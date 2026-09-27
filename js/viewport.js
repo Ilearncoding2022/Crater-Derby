@@ -1,4 +1,4 @@
-// Canvas sizing, rotation handling and the flight-following camera
+// Canvas sizing, rotation handling and the camera (flight follow, victory close-up)
 'use strict';
 
 /* ---------- sizing ---------- */

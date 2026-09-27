@@ -1,4 +1,4 @@
-// Explosion and smoke effects, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
+// Explosion, smoke, debris and confetti drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
 'use strict';
 
 const FX={post:true}; // menu toggle for the post-processing pass

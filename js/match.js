@@ -1,4 +1,4 @@
-// Match flow: setup, turn order, firing, the phase state machine and game over
+// Match flow: setup, turn order, firing, the phase state machine, game over and the victory ending
 'use strict';
 
 /* ---------- match ---------- */

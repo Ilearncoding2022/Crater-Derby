@@ -1,4 +1,4 @@
-// Setup menu: vehicle preview drawings and menu buttons
+// Setup menu: vehicle preview drawings and menu buttons, plus the results screen's winner drawing
 'use strict';
 
 /* ---------- menu previews ---------- */
