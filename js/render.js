@@ -21,6 +21,7 @@ function render(){
     ctx.strokeStyle=ink; ctx.lineWidth=1.6+OW; blades();
     ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
   }
+  drawProps(t,ink); // ground props (props.js)
   // dust motes
   for(const m of motes){ ctx.globalAlpha=m.a; ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`; ctx.beginPath(); ctx.arc(m.x,m.y,m.s,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
