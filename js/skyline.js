@@ -141,7 +141,7 @@ function skPal(i){
   // each nearer layer is the next hill tone laid over the one behind it: far = lightest and closest to the sky
   const far=skMix(skOver(T.hills[0],sky),haze,0.12), mid=skOver(T.hills[2],far), near=skMix(skOver(T.hills[2],mid),skOver(T.hills[3],mid),0.35);
   const top=skTint([far,mid,near][i],skRGB(B.far.c),Math.min(0.95,(0.78-nt*0.4)*(1-d*0.3)*B.far.k)), bot=skMix(top,skOver(T.hills[3],top),0.6);
-  return {top, bot, mist:skMix(top,haze,0.22-nt*0.1), lit:skMix(top,skRGB(T.sunGlow),0.5-nt*0.2), shade:skMix(top,skRGB(T.sky[0]),0.45), glow:skRGB(T.sunGlow),
+  return {top, bot, mist:skMix(top,haze,0.2-nt*0.1), lit:skMix(top,skRGB(T.sunGlow),0.5-nt*0.2), shade:skMix(top,skRGB(T.sky[0]),0.45), glow:skRGB(T.sunGlow),
     cap:skMix(skMix(skRGB(T.cloud[0]),top,0.3+d*0.2-nt*0.1),haze,0.1*d), d, nt};
 }
 function skPoly(path,pts,H){ path.moveTo(pts[0][0],pts[0][1]*H); for(let k=1;k<pts.length;k++) path.lineTo(pts[k][0],pts[k][1]*H); path.closePath(); }

@@ -22,7 +22,7 @@ const BIOMES={
   grass:{label:'Grassland', soil:{base:'#8a6440',mid:'#724f33',deep:'#553826',speck:'#654529',speckLight:'#a88058'}, cap:{hi:'#c8ec8a',mid:'#7cc456',lo:'#4d8f3c'},
          ink:'#2a1c14', scorch:'#3a2618', tuft:['#9ad66a','#6fb04e'], tuftH:1, mote:{c:'255,233,196',s:1,a:0.2,fall:0}, chunks:['#8a6440','#724f33','#7cc456'], far:{c:'#5f8f5c',k:0.9}},
   desert:{label:'Desert', soil:{base:'#d9a863',mid:'#c08a4a',deep:'#96643a',speck:'#b9854a',speckLight:'#f0cd8e'}, cap:{hi:'#fff0bf',mid:'#f2d48c',lo:'#d2a55e'},
-         ink:'#3a2414', scorch:'#6e4526', tuft:['#c9b06a','#9c8544'], tuftH:0.7, mote:{c:'255,225,170',s:1.2,a:0.28,fall:0}, chunks:['#d9a863','#c08a4a','#f2d48c'], far:{c:'#c8875a',k:1.25}},
+         ink:'#3a2414', scorch:'#6e4526', tuft:['#c9b06a','#9c8544'], tuftH:0.7, mote:{c:'255,225,170',s:1.2,a:0.28,fall:0}, chunks:['#d9a863','#c08a4a','#f2d48c'], far:{c:'#cf8a58',k:1.45}},
   snow:{label:'Snowfield', soil:{base:'#9dbfdd',mid:'#80a4cc',deep:'#5c7db1',speck:'#86a8cf',speckLight:'#d8e9f7'}, cap:{hi:'#ffffff',mid:'#e2f0fb',lo:'#b3cbe5'},
          ink:'#15203a', scorch:'#4a5d86', tuft:['#8fa4bd','#6c8098'], tuftH:0.6, mote:{c:'255,255,255',s:2.2,a:0.7,fall:0.35}, chunks:['#e2f0fb','#9dbfdd','#80a4cc'], far:{c:'#a9c0e0',k:0.8}},
   slate:{label:'Slate crater', soil:{base:'#5978a4',mid:'#4a6590',deep:'#364b72',speck:'#3f5883',speckLight:'#7d99c4'}, cap:{hi:'#baf5e3',mid:'#51d2b3',lo:'#2f9c8f'},
