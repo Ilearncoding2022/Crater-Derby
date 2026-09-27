@@ -33,6 +33,7 @@ function explode(x,y,R){
   }
   // scrub grass tufts that lost their ground
   tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05);
+  scrubProps(x,R); // and ground props (props.js)
 }
 
 // advances everything that is only for looks; runs every frame regardless of phase
