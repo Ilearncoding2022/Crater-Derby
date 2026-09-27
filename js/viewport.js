@@ -31,11 +31,18 @@ function remapHeight(h){
 window.addEventListener('resize',resize);
 
 /* ---------- camera ---------- */
-const cam={x:480,y:260,z:1,bump:0};
-function camTransform(c,k){ // k = extra scale factor (bloom canvas uses 0.25)
-  const z=cam.z*(1+cam.bump); const a=dpr*scale*z*k;
-  let ex=dpr*scale*k*(WORLD_W/2-cam.x*z), ey=dpr*scale*k*(worldH/2-cam.y*z);
-  if(shake>0.2){ ex+=(Math.random()*2-1)*shake*dpr*scale*k; ey+=(Math.random()*2-1)*shake*dpr*scale*k; }
+const cam={x:480,y:260,z:1,bump:0,sx:0,sy:0};
+const BACK_PAD=20; // world units the backdrop layers reach past each world edge, so shake can't open a gap (max shake is 15)
+function rollShake(){ // one shake offset per frame, shared by every depth layer and the bloom pass
+  cam.sx=cam.sy=0; if(shake>0.2){ cam.sx=(Math.random()*2-1)*shake; cam.sy=(Math.random()*2-1)*shake; }
+}
+// k = extra scale factor (bloom canvas uses 0.25). d = depth: 1 is the ground, smaller follows the camera's zoom, pan and shake less.
+function camTransform(c,k,d=1){
+  const z0=cam.z*(1+cam.bump), z=d===1?z0:1+(z0-1)*d, cx=d===1?cam.x:WORLD_W/2+(cam.x-WORLD_W/2)*d, cy=d===1?cam.y:worldH/2+(cam.y-worldH/2)*d;
+  const a=dpr*scale*z*k; // same operation order as before, so the ground (d=1) gets bit-identical transforms
+  let ex=dpr*scale*k*(WORLD_W/2-cx*z)+cam.sx*d*dpr*scale*k, ey=dpr*scale*k*(worldH/2-cy*z)+cam.sy*d*dpr*scale*k;
+  // backdrop layers: never let the padded world rect uncover a view edge
+  if(d<1){ const p=BACK_PAD*a; ex=clamp(ex,c.canvas.width-a*WORLD_W-p,p); ey=clamp(ey,c.canvas.height-a*worldH-p,p); }
   c.setTransform(a,0,0,a,ex,ey);
 }
 function updateCamera(dt){
