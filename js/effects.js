@@ -51,4 +51,5 @@ function tickEffects(dt){
   for(const q of players){ if(q.recoil) q.recoil*=Math.pow(0.85,k); if(q.muzT>0) q.muzT-=dt; if(q.kickT>0) q.kickT-=dt; }
   shake*=Math.pow(0.05,dt);
   for(const q of players){ vehicleSmoke(q,dt); if(q.dead) q.deathT+=dt; }
+  tickWeather(dt);
 }

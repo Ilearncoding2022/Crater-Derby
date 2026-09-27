@@ -37,6 +37,7 @@ function render(){
       ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW*0.8,0,7); ctx.fill();
       ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
   }
+  drawWeatherFront(t); // blowing sand (weather.js)
   drawShells(glows,ink);
   drawEffects(glows,ink);
   ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
