@@ -22,7 +22,7 @@ function remapHeight(h){
   const k=h/worldH; worldH=h;
   for(let x=0;x<WORLD_W;x++){ ground[x]=Math.min(h-12,ground[x]*k); ground0[x]=Math.min(h-12,ground0[x]*k); pile[x]*=k; }
   for(const cr of craters) cr.y*=k;
-  const sy=o=>{ o.y*=k; };
+  const sy=o=>{ if(o.y!==undefined) o.y*=k; }; // ember groups have no y of their own (they read the ground)
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
   remapSkyline(k);

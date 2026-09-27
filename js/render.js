@@ -5,7 +5,7 @@ function render(){
   if(!ground) return;
   const W=canvas.width, H=canvas.height;
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H);
-  if(terrainDirty) paintTerrain();
+  flushPile(); if(terrainDirty) paintTerrain();
   rollShake();
   const t=performance.now()/1000; const glows=[];
   drawBackdrop(t,glows); // sets its own depth transforms
