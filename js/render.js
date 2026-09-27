@@ -1,4 +1,4 @@
-// Draws a frame: backdrop, terrain, tufts, vehicles, aim, shells, effects, floating text, then the post pass
+// Draws a frame: backdrop, terrain and its blast light, tufts, embers, vehicles and their blast light, aim, shells, effects, floating text, then the post pass
 'use strict';
 
 function render(){
@@ -12,6 +12,7 @@ function render(){
   camTransform(ctx,1);
   // terrain (cached)
   ctx.drawImage(terrainCv,0,0,WORLD_W,worldH);
+  const lights=groundLight(); // blast light on the ground (fx.js); null while none is live
   // grass tufts swaying with the wind
   const ink=inkColor(); ctx.lineCap='round';
   for(const tf of tufts){
@@ -23,8 +24,10 @@ function render(){
   // dust motes
   for(const m of motes){ ctx.globalAlpha=m.a; ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`; ctx.beginPath(); ctx.arc(m.x,m.y,m.s,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
-  // vehicles
+  drawEmbers(glows,ink,t); // cooling crater floors
+  // vehicles, then the blast light on their facing sides
   for(const q of players) drawVehicle(q,t);
+  if(lights) vehicleLight(lights,t);
   // aim indicator
   const p=players[cur];
   if(phase==='aim' && p.hp>0){
