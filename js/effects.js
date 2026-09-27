@@ -14,7 +14,7 @@ function puff(x,y,c,n){
   for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()*2-1)*5,vy:-Math.random()*7-1,life:0.5+Math.random()*0.6,c,s:2+Math.random()*4,kind:'spark'});
 }
 function explode(x,y,R){
-  const k=R/30;
+  const k=R/30, n0=particles.length;
   effects.push({kind:'flash',x,y,r:R*1.6,life:0.35,max:0.35});
   effects.push({kind:'ring',x,y,r:R*2.6,life:0.55,max:0.55});
   for(let i=0;i<Math.round(14*k)+6;i++){
@@ -22,6 +22,7 @@ function explode(x,y,R){
     particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
       c:SCENE.biome.chunks[Math.floor(Math.random()*3)]});
   }
+  spreadDebris(particles.slice(n0),R); // chunks tagged dep land as loose soil
   for(let i=0;i<Math.round(6*k)+3;i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*0.9, sp=2+Math.random()*4;
     particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.3+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
@@ -37,8 +38,9 @@ function explode(x,y,R){
 function tickEffects(dt){
   const t0=performance.now()/1000;
   const k=dt*60;
-  for(const q of particles){ q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=dt; if(q.rot!==undefined) q.rot+=q.spin*k;
-    if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && q.y>=gAt(q.x)){ q.y=gAt(q.x); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
+  for(const q of particles){ q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
+    if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
+    if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && q.y>=gAt(q.x)){ if(q.dep){ deposit(q.x,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=gAt(q.x); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
   particles=particles.filter(q=>q.life>0);
   for(const e of effects){ e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
   effects=effects.filter(e=>e.life>0);

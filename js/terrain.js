@@ -3,6 +3,8 @@
 
 let terrainCv=null, terrainDirty=true, terrainSeed=12345;
 let ground0=null, craters=[]; // the surface as generated (the top layer survives where ground still matches it), and hits so far
+let pile=null, lastDug=0; // loose debris heaped on each column, and the area the latest crater dug out (its chunks share part of it)
+const PILE_MAX=13, SPOIL=0.24; // tallest heap of loose debris, and the share of a crater's area its chunks put back
 
 /* ---------- terrain ---------- */
 function genTerrain(){
@@ -15,20 +17,37 @@ function genTerrain(){
     let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
     ground[x]=clamp(y, worldH*0.34, worldH-24);
   }
-  ground0=ground.slice(); craters=[];
+  ground0=ground.slice(); pile=new Float32Array(WORLD_W); craters=[];
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
 }
 function gAt(x){ return ground[clamp(Math.round(x),0,WORLD_W-1)]; }
 function carve(cx,cy,R){
   const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R));
+  lastDug=0;
   for(let x=x0;x<=x1;x++){
     const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx));
-    if(ground[x]<cy+d) ground[x]=Math.min(worldH-12, cy+d);
+    if(ground[x]<cy+d){ const g=ground[x]; ground[x]=Math.min(worldH-12, cy+d); const dd=Math.max(0,ground[x]-g); lastDug+=dd; pile[x]=Math.max(0,pile[x]-dd); } // loose debris goes first
   }
   craters.push({x:cx,y:cy,r:R}); if(soilCv&&soilKey) scorch(soilCv.getContext('2d'),cx,cy,R);
   terrainDirty=true;
 }
+// Shares the latest crater's spoil among its flying chunks, by size and by how near the rim each should land (a ballistic
+// guess on flat ground), so most of it heaps just outside the rim. Far-flung ones get too little to count and fade as before.
+function spreadDebris(list,R){
+  if(!pile||!lastDug||!list.length) return;
+  const wt=list.map(q=>{ const t=Math.max(0,-q.vy)/0.16, d=Math.abs(q.vx*t+wind*0.001*t*t)/R; return q.s*Math.exp(-(((d-1.4)/0.9)**2)); }), sum=wt.reduce((a,b)=>a+b,0)||1;
+  list.forEach((q,i)=>{ const a=lastDug*SPOIL*wt[i]/sum; if(a>=1.5) q.dep=a; });
+  lastDug=0;
+}
+// a chunk landed at x: heap about area a on the ground in a smooth mound that levels off at PILE_MAX, and lift any vehicle on it
+function deposit(x,a,s){
+  const w=4+s*0.9, h=a/w, top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
+  for(let i=x0;i<=x1;i++){ const add=Math.min((PILE_MAX-pile[i])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; } }
+  for(const q of players){ const ny=gAt(q.x)-8; if(Math.abs(q.x-x)<=w+1 && ny<q.y) q.y=ny; }
+  terrainDirty=true;
+}
+function debrisAirborne(){ return particles.some(q=>q.dep); }
 // Flat soil strata, speckles (plus pebbles and crystals in Slate crater) and crater scorch marks, painted once per map
 // and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
 let soilCv=null, soilKey='';

@@ -83,7 +83,7 @@ function update(dt){
     if(projectiles.length===0){ phase='settle'; endT=0.7; }
   } else if(phase==='settle'){
     endT-=dt;
-    if(endT<=0){
+    if(endT<=0 && (endT<-1.5 || !debrisAirborne())){ // the next shot aims on the final ground
       const dead=players.filter(q=>q.hp<=0);
       if(dead.length){ gameOver(); } else nextTurn();
     }
