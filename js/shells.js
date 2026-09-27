@@ -4,7 +4,7 @@
 // shell tones in the vehicles' cel language (hi = lit, mid = base, lo = shadow)
 const SHELL_T={
   slug:{hi:'#aab3c8',mid:'#646c82',lo:'#3a4054'}, iron:{hi:'#8d93a8',mid:'#454a5e',lo:'#262a3a'},
-  hot:{hi:'#ffffff',mid:'#c8efff',lo:'#6fb8ea'}, body:{hi:'#ffffff',mid:'#dde2ec',lo:'#9098ad'}
+  hot:{hi:'#ffffff',mid:'#86d4ff',lo:'#2b7fd0'}, body:{hi:'#ffffff',mid:'#dde2ec',lo:'#9098ad'}
 };
 // trail ribbons per look: head and tail half-widths (k = times pr.r, else world units), gradient stops tail -> head
 const TRAILS={
@@ -42,7 +42,7 @@ function trailRibbon(tr,L,r){
 }
 // cel ball: ink rim, shadow crescent away from the light (lx,ly), lit crescent toward it, white specular dot
 function celBall(x,y,r,tn,ink,lx,ly){
-  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW,0,7); ctx.fill();
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+Math.min(OW,r*0.3),0,7); ctx.fill(); // tiny shells get a thinner rim, or they read as hollow rings
   ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.clip(); ctx.fillStyle=tn.lo; ctx.fill();
   ctx.fillStyle=tn.mid; ctx.beginPath(); ctx.arc(x+lx*r*0.3,y+ly*r*0.3,r*0.92,0,7); ctx.fill();
   const ox=x-lx*r*0.3, oy=y-ly*r*0.3; ctx.fillStyle=tn.hi; ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arc(x,y,r,0,7); ctx.moveTo(ox+r*1.02,oy); ctx.arc(ox,oy,r*1.02,0,7); ctx.fill('evenodd');
