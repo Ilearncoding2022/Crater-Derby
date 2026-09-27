@@ -10,6 +10,16 @@ function vehicleSmoke(q,dt){
   while(q.smokeAcc>=1){ q.smokeAcc-=1;
     effects.push({kind:'smoke',dark:q.dead,faint:!q.dead,x:q.x+(Math.random()*2-1)*6,y:q.y-14,r:q.dead?7+Math.random()*7:4+Math.random()*4,vx:(Math.random()*2-1)*0.25,vy:-(q.dead?0.9:0.6)-Math.random()*0.5,life:q.dead?2.4+Math.random():1.2+Math.random()*0.8,max:q.dead?3.2:2}); }
 }
+// driving (q.odo moved since last frame): suspension and antenna state (vehicles.js), and dust kicked up behind the rear wheel in the ground's own colours
+function wheelDust(q,dt){
+  const o=q.odo||0, d=o-(q.odo0===undefined?o:q.odo0); q.odo0=o; driveTick(q,d,dt);
+  if(!d) return;
+  q.dustAcc=(q.dustAcc||0)+Math.abs(d)*0.13;
+  while(q.dustAcc>=1){ q.dustAcc-=1; const s=Math.sign(d), x=q.x-s*VEH[q.type].w*0.42*1.3+(Math.random()*2-1)*2, y=gAt(x)-0.5;
+    particles.push({x,y,vx:-s*(0.4+Math.random()*0.9),vy:-0.6-Math.random()*1.1,life:0.5+Math.random()*0.3,s:1.2+Math.random()*0.9,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
+      c:SCENE.biome.chunks[Math.floor(Math.random()*3)]});
+    if(Math.random()<0.5) effects.push({kind:'smoke',faint:true,x:x-s*2,y:y-2,r:2+Math.random()*1.5,vx:-s*0.25,vy:-0.25-Math.random()*0.2,life:0.6+Math.random()*0.3,max:0.9}); }
+}
 function puff(x,y,c,n){
   for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()*2-1)*5,vy:-Math.random()*7-1,life:0.5+Math.random()*0.6,c,s:2+Math.random()*4,kind:'spark'});
 }
@@ -51,6 +61,6 @@ function tickEffects(dt){
   for(const cl of clouds){ cl.x+=wind*cl.sp*0.03*k; if(cl.x>WORLD_W+120) cl.x=-120; if(cl.x<-120) cl.x=WORLD_W+120; }
   for(const q of players){ if(q.recoil) q.recoil*=Math.pow(0.85,k); if(q.muzT>0) q.muzT-=dt; if(q.kickT>0) q.kickT-=dt; }
   shake*=Math.pow(0.05,dt);
-  for(const q of players){ vehicleSmoke(q,dt); if(q.dead) q.deathT+=dt; }
+  for(const q of players){ vehicleSmoke(q,dt); wheelDust(q,dt); if(q.dead) q.deathT+=dt; }
   tickWeather(dt);
 }
