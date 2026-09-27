@@ -113,26 +113,42 @@ function paintTerrain(){
   c.save(); c.clip();
   c.drawImage(soilCv,0,0,WORLD_W,worldH);
   c.lineJoin='round'; c.lineCap='round';
+  // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
+  const L=sunSteps(), nt=T.moon?0.4:1, P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
+  const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,L,-1,22); shadeSteps(c,a,b,L,-2,12); c.globalAlpha=1; };
   // freshly dug ground gets a dark rim; untouched ground keeps its top layer, in flat bands, with drips
-  for(const [a,b] of surfaceRuns(1)){ c.strokeStyle=B.soil.deep; c.lineWidth=7; strokeSurface(c,a,b); }
+  for(const [a,b] of surfaceRuns(1)){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
+    c.lineCap='butt'; c.globalAlpha=nt; c.strokeStyle=mixHex(P.base,P.speckLight,0.5); c.lineWidth=4; strokeSteps(c,a,b,L,1);
+    c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.8),0.2); c.lineWidth=2; strokeSteps(c,a,b,L,2); c.globalAlpha=1; c.lineCap='round'; }
   for(const [a,b] of surfaceRuns(0)){
-    c.globalAlpha=0.45; c.strokeStyle=B.soil.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
+    c.globalAlpha=0.45; c.strokeStyle=P.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
+    band(a,b);
     c.strokeStyle=B.cap.lo; c.lineWidth=16; strokeSurface(c,a,b);
     c.strokeStyle=B.cap.mid; c.lineWidth=11; strokeSurface(c,a,b);
     c.strokeStyle=B.cap.hi; c.lineWidth=4; strokeSurface(c,a,b);
+    c.lineCap='butt'; c.globalAlpha=nt;
+    c.lineWidth=11; c.strokeStyle=mixHex(B.cap.mid,B.cap.lo,0.45); strokeSteps(c,a,b,L,-2);
+    c.lineWidth=4; c.strokeStyle=mixHex(B.cap.hi,B.cap.mid,0.65); strokeSteps(c,a,b,L,-1);
+    c.lineWidth=10; c.strokeStyle=lit(B.cap.hi,0.15); strokeSteps(c,a,b,L,1);
+    c.lineWidth=4; c.strokeStyle=lit(B.cap.hi,0.5); strokeSteps(c,a,b,L,2);
+    c.globalAlpha=1; c.lineCap='round';
     c.fillStyle=B.cap.lo;
     for(let x=a+6;x<b-6;x+=17+((x*7)%11)){ const r=2+((x*13)%3); c.beginPath(); c.arc(x,ground[x]+7,r,0,Math.PI); c.fill(); }
   }
   // loose debris: turned soil down to the old surface it sits on, lit along the top, flecked lighter. The top layer it
   // buried is wiped back to bare soil, deeper where the heap is thicker, so it dives under the heap instead of riding over it.
-  const P=B.soil, loose=surfaceRuns(2);
+  const loose=surfaceRuns(2);
   for(const [a,b] of loose){
     c.save(); c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]+Math.min(14,pile[x]*4)); c.closePath();
     c.clip(); c.drawImage(soilCv,0,0,WORLD_W,worldH); c.restore();
     c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]); c.closePath();
     c.fillStyle=mixHex(P.base,P.mid,0.4); c.fill();
     c.strokeStyle=P.deep; c.lineWidth=2.2; c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]+pile[x]); c.stroke();
+    band(a,b);
     c.strokeStyle=mixHex(P.base,P.speckLight,0.45); c.lineWidth=5; strokeSurface(c,a,b);
+    c.lineCap='butt'; c.globalAlpha=nt; c.lineWidth=5; c.strokeStyle=mixHex(P.base,P.mid,0.4); strokeSteps(c,a,b,L,-1);
+    c.lineWidth=8; c.strokeStyle=mixHex(P.base,P.speckLight,0.45); strokeSteps(c,a,b,L,1);
+    c.lineWidth=4; c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.75),0.2); strokeSteps(c,a,b,L,2); c.globalAlpha=1; c.lineCap='round';
     for(let x=a+1;x<b;x+=3+(x*7)%4){ const p=pile[x]; if(p<3) continue;
       c.fillStyle=(x*5)%3?P.speckLight:P.deep; c.beginPath(); c.arc(x,ground[x]+2.5+(p-3.5)*(((x*37)%10)/10),0.7+((x*11)%5)*0.2,0,7); c.fill(); }
   }
@@ -155,5 +171,28 @@ function surfaceRuns(kind){
   const out=[]; let s=-1;
   for(let x=0;x<WORLD_W;x+=2){ const ok=(pile[x]>0.8?2:ground[x]-ground0[x]>=1.5?1:0)===kind; if(ok&&s<0) s=x; if(!ok&&s>=0){ out.push([s,x]); s=-1; } }
   if(s>=0) out.push([s,WORLD_W-2]); return out;
+}
+// how squarely each even column's surface faces the sun, in cel steps -2..2. The light comes from the sun's side (as on the
+// vehicles), flatter the lower the sun sits; steep faces run a little darker.
+function sunSteps(){
+  const L=new Int8Array(WORLD_W), hk=clamp(SUN.y/worldH*2.4,0.4,0.9), vk=-Math.sqrt(1-hk*hk);
+  for(let x=0;x<WORLD_W;x+=2){ const a=Math.max(0,x-6), b=Math.min(WORLD_W-1,x+6), dy=ground[b]-ground[a], ln=Math.hypot(b-a,dy);
+    const d=dy/ln*clamp((SUN.x-x)/90,-1,1)*hk+(1-(b-a)/ln)*vk*0.3;
+    L[x]=d>0.32?2:d>0.1?1:d<-0.32?-2:d<-0.1?-1:0; }
+  return L;
+}
+// strokes the stretches of the surface in a..b whose step is at least k (at most k if k<0)
+function strokeSteps(c,a,b,L,k){
+  c.beginPath(); let on=false;
+  for(let x=a;x<=b;x+=2){ const ok=k>0?L[x]>=k:L[x]<=k;
+    if(ok){ if(on) c.lineTo(x,ground[x]); else { const x0=Math.max(a,x-1); c.moveTo(x0,gAt(x0)); c.lineTo(x,ground[x]); on=true; } }
+    else if(on){ c.lineTo(x-1,gAt(x-1)); on=false; } }
+  c.stroke();
+}
+// fills a band d deep under the stretches of a..b whose step is at most k (k<0), tapering off at their ends
+function shadeSteps(c,a,b,L,k,d){
+  for(let x=a;x<=b;x+=2){ if(L[x]>k) continue; let e=x; while(e+2<=b&&L[e+2]<=k) e+=2;
+    if(e-x<8){ x=e; continue; } // too short to read as a shadow
+    c.beginPath(); for(let i=x;i<=e;i+=2) c.lineTo(i,ground[i]-2); for(let i=e;i>=x;i-=2) c.lineTo(i,ground[i]+d*Math.min(1,(i-x+2)/14,(e-i+2)/14)); c.fill(); x=e; }
 }
 function strokeSurface(c,a=0,b=WORLD_W-2){ c.beginPath(); for(let x=a;x<=b;x+=2){ if(x===a) c.moveTo(x,ground[x]); else c.lineTo(x,ground[x]); } c.stroke(); }
