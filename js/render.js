@@ -1,4 +1,4 @@
-// Draws a frame: backdrop, terrain and its blast light, tufts, embers, vehicles and their blast light, aim, shells, effects, floating text, then the post pass
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, vehicles and their blast light, aim, blowing sand, shells, effects, floating text, then the post pass
 'use strict';
 
 function render(){

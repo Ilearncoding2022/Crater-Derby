@@ -44,6 +44,8 @@ function strike(){
   const blobs=[]; for(let k=0;k<6;k++) blobs.push({x:x+(k-2.5)*(34+R()*16),y:y0-8-R()*18,r:30+R()*34});
   bolt={x,y0,pts,forks,fl,blobs,age:0};
 }
+// worldH changed mid-match (viewport.js remapHeight): a live strike keeps its place on the sky
+function remapWeather(k){ if(!bolt) return; bolt.y0*=k; for(const p of [bolt.pts,...bolt.forks]) for(const q of p) q[1]*=k; for(const c of bolt.blobs) c.y*=k; }
 function boltI(b){ let I=0; for(const [s,a] of b.fl) if(b.age>=s) I=Math.max(I,a*Math.exp(-(b.age-s)*16)); return I; }
 
 // drawn from drawBackdrop after the sun, before the clouds and the skyline, so the hills silhouette against it
