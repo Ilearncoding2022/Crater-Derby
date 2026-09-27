@@ -2,7 +2,7 @@
 'use strict';
 
 const FX={post:true}; // menu toggle for the post-processing pass
-let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null;
+let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null, vignetteCv=null;
 
 function drawEffects(glows,ink){
   const W=canvas.width, H=canvas.height;
@@ -52,8 +52,7 @@ function postFX(glows,W,H){
   const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
   if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
   const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
-  camTransform(b,0.25);
-  for(const g of glows){ const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
+  for(const g of glows){ camTransform(b,0.25,g.d||1); const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
     b.fillStyle=rg; b.beginPath(); b.arc(g.x,g.y,g.r,0,7); b.fill(); }
   // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
   let src=bloomCv;
@@ -71,10 +70,13 @@ function postFX(glows,W,H){
   const gr=ctx.createLinearGradient(0,0,0,H); const G3=SCENE.time.grade; gr.addColorStop(0,G3[0]); gr.addColorStop(0.6,G3[1]); gr.addColorStop(1,G3[2]);
   ctx.globalCompositeOperation='soft-light'; ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
   ctx.globalCompositeOperation='source-over';
-  // vignette
-  const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.45,W/2,H/2,Math.max(W,H)*0.78);
-  vg.addColorStop(0,'rgba(15,8,25,0)'); vg.addColorStop(1,'rgba(15,8,25,.5)');
-  ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  // vignette: painted once per canvas size at quarter res (it's that smooth), then stretched
+  if(!vignetteCv||vignetteCv.key!==W+'x'+H){ vignetteCv=vignetteCv||document.createElement('canvas'); vignetteCv.key=W+'x'+H; vignetteCv.width=bw; vignetteCv.height=bh;
+    const v=vignetteCv.getContext('2d'); v.scale(bw/W,bh/H);
+    const vg=v.createRadialGradient(W/2,H/2,Math.min(W,H)*0.45,W/2,H/2,Math.max(W,H)*0.78);
+    vg.addColorStop(0,'rgba(15,8,25,0)'); vg.addColorStop(1,'rgba(15,8,25,.5)');
+    v.fillStyle=vg; v.fillRect(0,0,W,H); }
+  ctx.drawImage(vignetteCv,0,0,W,H);
   // grain
   if(!grainCv){ grainCv=document.createElement('canvas'); grainCv.width=grainCv.height=160; const g=grainCv.getContext('2d'); const im=g.createImageData(160,160);
     for(let i=0;i<im.data.length;i+=4){ const v=128+Math.round((Math.random()*2-1)*60); im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } g.putImageData(im,0,0); }

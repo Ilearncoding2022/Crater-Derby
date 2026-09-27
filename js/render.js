@@ -6,9 +6,10 @@ function render(){
   const W=canvas.width, H=canvas.height;
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H);
   if(terrainDirty) paintTerrain();
-  camTransform(ctx,1);
+  rollShake();
   const t=performance.now()/1000; const glows=[];
-  drawBackdrop(t,glows);
+  drawBackdrop(t,glows); // sets its own depth transforms
+  camTransform(ctx,1);
   // terrain (cached)
   ctx.drawImage(terrainCv,0,0,WORLD_W,worldH);
   // grass tufts swaying with the wind
