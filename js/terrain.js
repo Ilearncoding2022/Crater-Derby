@@ -3,6 +3,8 @@
 
 let terrainCv=null, terrainDirty=true, terrainSeed=12345;
 let ground0=null, craters=[]; // the surface as generated (the top layer survives where ground still matches it), and hits so far
+let pile=null, lastDug=0; // loose debris heaped on each column, and the area the latest crater dug out (its chunks share part of it)
+const PILE_MAX=13, SPOIL=0.24; // tallest heap of loose debris, and the share of a crater's area its chunks put back
 
 /* ---------- terrain ---------- */
 function genTerrain(){
@@ -15,20 +17,37 @@ function genTerrain(){
     let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
     ground[x]=clamp(y, worldH*0.34, worldH-24);
   }
-  ground0=ground.slice(); craters=[];
+  ground0=ground.slice(); pile=new Float32Array(WORLD_W); craters=[];
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
 }
 function gAt(x){ return ground[clamp(Math.round(x),0,WORLD_W-1)]; }
 function carve(cx,cy,R){
   const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R));
+  lastDug=0;
   for(let x=x0;x<=x1;x++){
     const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx));
-    if(ground[x]<cy+d) ground[x]=Math.min(worldH-12, cy+d);
+    if(ground[x]<cy+d){ const g=ground[x]; ground[x]=Math.min(worldH-12, cy+d); const dd=Math.max(0,ground[x]-g); lastDug+=dd; pile[x]=Math.max(0,pile[x]-dd); } // loose debris goes first
   }
   craters.push({x:cx,y:cy,r:R}); if(soilCv&&soilKey) scorch(soilCv.getContext('2d'),cx,cy,R);
   terrainDirty=true;
 }
+// Shares the latest crater's spoil among its flying chunks, by size and by how near the rim each should land (a ballistic
+// guess on flat ground), so most of it heaps just outside the rim. Far-flung ones get too little to count and fade as before.
+function spreadDebris(list,R){
+  if(!pile||!lastDug||!list.length) return;
+  const wt=list.map(q=>{ const t=Math.max(0,-q.vy)/0.16, d=Math.abs(q.vx*t+wind*0.001*t*t)/R; return q.s*Math.exp(-(((d-1.4)/0.9)**2)); }), sum=wt.reduce((a,b)=>a+b,0)||1;
+  list.forEach((q,i)=>{ const a=lastDug*SPOIL*wt[i]/sum; if(a>=1.5) q.dep=a; });
+  lastDug=0;
+}
+// a chunk landed at x: heap about area a on the ground in a smooth mound that levels off at PILE_MAX, and lift any vehicle on it
+function deposit(x,a,s){
+  const w=4+s*0.9, h=a/w, top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
+  for(let i=x0;i<=x1;i++){ const add=Math.min((PILE_MAX-pile[i])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; } }
+  for(const q of players){ const ny=gAt(q.x)-8; if(Math.abs(q.x-x)<=w+1 && ny<q.y) q.y=ny; }
+  terrainDirty=true;
+}
+function debrisAirborne(){ return particles.some(q=>q.dep); }
 // Flat soil strata, speckles (plus pebbles and crystals in Slate crater) and crater scorch marks, painted once per map
 // and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
 let soilCv=null, soilKey='';
@@ -92,8 +111,8 @@ function paintTerrain(){
   c.drawImage(soilCv,0,0,WORLD_W,worldH);
   c.lineJoin='round'; c.lineCap='round';
   // freshly dug ground gets a dark rim; untouched ground keeps its top layer, in flat bands, with drips
-  for(const [a,b] of surfaceRuns(true)){ c.strokeStyle=B.soil.deep; c.lineWidth=7; strokeSurface(c,a,b); }
-  for(const [a,b] of surfaceRuns(false)){
+  for(const [a,b] of surfaceRuns(1)){ c.strokeStyle=B.soil.deep; c.lineWidth=7; strokeSurface(c,a,b); }
+  for(const [a,b] of surfaceRuns(0)){
     c.globalAlpha=0.45; c.strokeStyle=B.soil.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
     c.strokeStyle=B.cap.lo; c.lineWidth=16; strokeSurface(c,a,b);
     c.strokeStyle=B.cap.mid; c.lineWidth=11; strokeSurface(c,a,b);
@@ -101,16 +120,37 @@ function paintTerrain(){
     c.fillStyle=B.cap.lo;
     for(let x=a+6;x<b-6;x+=17+((x*7)%11)){ const r=2+((x*13)%3); c.beginPath(); c.arc(x,ground[x]+7,r,0,Math.PI); c.fill(); }
   }
+  // loose debris: turned soil down to the old surface it sits on, lit along the top, flecked lighter. The top layer it
+  // buried is wiped back to bare soil, deeper where the heap is thicker, so it dives under the heap instead of riding over it.
+  const P=B.soil, loose=surfaceRuns(2);
+  for(const [a,b] of loose){
+    c.save(); c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]+Math.min(14,pile[x]*4)); c.closePath();
+    c.clip(); c.drawImage(soilCv,0,0,WORLD_W,worldH); c.restore();
+    c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]); c.closePath();
+    c.fillStyle=mixHex(P.base,P.mid,0.4); c.fill();
+    c.strokeStyle=P.deep; c.lineWidth=2.2; c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]+pile[x]); c.stroke();
+    c.strokeStyle=mixHex(P.base,P.speckLight,0.45); c.lineWidth=5; strokeSurface(c,a,b);
+    for(let x=a+1;x<b;x+=3+(x*7)%4){ const p=pile[x]; if(p<3) continue;
+      c.fillStyle=(x*5)%3?P.speckLight:P.deep; c.beginPath(); c.arc(x,ground[x]+2.5+(p-3.5)*(((x*37)%10)/10),0.7+((x*11)%5)*0.2,0,7); c.fill(); }
+  }
   // time-of-day wash so the ground sits in the backdrop's light
   if(T.fg){ c.globalCompositeOperation='multiply'; c.fillStyle=T.fg; c.fillRect(0,0,WORLD_W,worldH); c.globalCompositeOperation='source-over'; }
   c.restore();
   c.strokeStyle=inkColor(); c.lineWidth=OW*2; c.lineJoin='round'; strokeSurface(c,0,WORLD_W-2);
+  // clods resting on the loose heaps, placed by x so repaints don't shuffle them
+  c.lineWidth=OW*1.2; const cc=B.chunks.map(fgColor);
+  for(const [a,b] of loose) for(let x=a+5;x<b-4;x+=9+(x*13)%9){ if(pile[x]<3||Math.abs(ground[x+3]-ground[x-3])>7) continue; // none on steep walls
+    const k=2+((x*11)%5)*0.4, r=x*2.3, ux=Math.cos(r)*k, uy=Math.sin(r)*k, y=ground[x]-k*0.35;
+    const A=[x-ux+uy*0.6,y-uy-ux*0.6], Bq=[x+ux*0.8+uy*0.8,y+uy*0.8-ux*0.8];
+    c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x+ux-uy*0.5,y+uy+ux*0.5); c.lineTo(x-ux*0.5-uy*0.7,y-uy*0.5+ux*0.7); c.closePath();
+    c.fillStyle=cc[(x*7)%3]; c.stroke(); c.fill();
+    c.fillStyle='rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x,y); c.fill(); }
   terrainDirty=false;
 }
-// x ranges (even x) where the ground has been dug below its generated surface (dug=true) or not
-function surfaceRuns(dug){
+// x ranges (even x) of one kind of surface: 0 as generated, 1 dug below it, 2 covered in loose debris
+function surfaceRuns(kind){
   const out=[]; let s=-1;
-  for(let x=0;x<WORLD_W;x+=2){ const ok=(ground[x]-ground0[x]>=1.5)===dug; if(ok&&s<0) s=x; if(!ok&&s>=0){ out.push([s,x]); s=-1; } }
+  for(let x=0;x<WORLD_W;x+=2){ const ok=(pile[x]>0.8?2:ground[x]-ground0[x]>=1.5?1:0)===kind; if(ok&&s<0) s=x; if(!ok&&s>=0){ out.push([s,x]); s=-1; } }
   if(s>=0) out.push([s,WORLD_W-2]); return out;
 }
 function strokeSurface(c,a=0,b=WORLD_W-2){ c.beginPath(); for(let x=a;x<=b;x+=2){ if(x===a) c.moveTo(x,ground[x]); else c.lineTo(x,ground[x]); } c.stroke(); }
