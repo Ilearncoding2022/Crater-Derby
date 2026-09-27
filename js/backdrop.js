@@ -37,9 +37,9 @@ function buildBackdrop(){
   for(let i=0;i<SKYLINE_COUNT;i++){
     const near=i===SKYLINE_COUNT-1;
     const paint=c=>{ paintSkylineLayer(c,i);
-      if(near){ const haze=c.createLinearGradient(0,worldH*0.45,0,worldH*0.75); // haze at horizon
+      if(near){ const haze=c.createLinearGradient(0,worldH*0.45,0,worldH*0.75); // haze at horizon, held to the bottom so deep valleys show no edge
         haze.addColorStop(0,`rgba(${T.haze},0)`); haze.addColorStop(1,`rgba(${T.haze},.28)`);
-        c.fillStyle=haze; c.fillRect(-P,worldH*0.45,WORLD_W+2*P,worldH*0.3); } };
+        c.fillStyle=haze; c.fillRect(-P,worldH*0.45,WORLD_W+2*P,worldH*0.55+P); } };
     const top=paintedTop(paint);
     hillLayers[i]=backLayer(hillLayers[i],-P,top,WORLD_W+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
   }
