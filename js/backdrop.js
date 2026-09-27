@@ -130,7 +130,7 @@ function buildCloudSprite(S,i,cl){
 function drawStreaks(t){
   const aw=Math.abs(wind); if(!aw) return;
   const T=SCENE.time, dir=Math.sign(wind), rm=reduceMotion?0.5:1, n=Math.max(2,Math.round((3+aw*1.1)*rm));
-  const col=T.moon?'205,220,255':'255,255,255', peak=T.moon?0.42:0.55, sp=(22+aw*8)*rm, len=24+aw*6, wd=Math.max(3.2+aw*0.15,1.8/scale); // never thinner than ~2 css px
+  const col=T.moon?'205,220,255':'255,255,255', peak=T.moon?0.42:0.55, sp=(22+aw*8)*rm, len=Math.max(24+aw*6,(14+aw*4)/scale), wd=Math.max(3.2+aw*0.15,1.8/scale); // floors keep them readable on small screens
   for(let i=0;i<n;i++){
     const per=(3+hash01(i*31+5)*1.8)/(rm*0.5+0.5), ph=t/per+hash01(i*31+7), cyc=Math.floor(ph), u=ph-cyc, h=k=>hash01(i*977+cyc*131+k*7);
     const low=i%4===3, y0=worldH*(low?0.44+h(1)*0.1:0.05+h(1)*0.36), x0=h(2)*(WORLD_W+160)-80+dir*sp*per*(u-0.5);
