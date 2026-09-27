@@ -1,0 +1,67 @@
+// Computer opponent: simulates shots and brackets its aim like a person would
+'use strict';
+
+// Planning simulates up to ~180 shots. Run in one go that froze the page for a third of a second,
+// so planAI is a generator that the match loop advances a few milliseconds per frame during the turn banner.
+const AI_BUDGET_MS=3;
+let planner=null;
+function startAI(p){ planner=p.isAI?planAI(p):null; }
+function thinkAI(){
+  if(!planner) return;
+  const end=performance.now()+AI_BUDGET_MS;
+  for(;;){
+    const r=planner.next();
+    if(r.done){ ai=r.value; planner=null; return; }
+    if(performance.now()>=end) return;
+  }
+}
+
+function simulate(p,ang,pw,w){
+  const save=p.angle; p.angle=ang; const pr=spawn(p,pw); p.angle=save; pr.split=false;
+  const tgt=players[1-p.id];
+  for(let i=0;i<1500;i++){
+    const r=advance(pr,w);
+    if(r==='out') return null;
+    if(r==='hit') return {x:pr.x,y:pr.y};
+    if(pr.age>12){ const c=nearOnPath(pr,tgt.x,tgt.y); if(Math.hypot(c.x-tgt.x,c.y-tgt.y)<HIT_R) return c; }
+  }
+  return null;
+}
+function* planAI(p){
+  const V=VEH[p.type], mn=V.minAngle||0, tgt=players[1-p.id];
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  // the computer misreads the wind, sometimes badly
+  let perceived=wind+rnd(-4,4); if(Math.random()<0.1) perceived=-wind;
+  let ang, pw;
+  const land=p.lastLand, last=p.lastShot;
+  const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
+  const fresh=!last||!land||Math.abs(tgt.x-last.tx)>80||Math.abs(lastMiss)>260;
+  if(fresh){
+    // first look: rough solve, then a wide scatter
+    let best=null;
+    for(const a of [30,35,40,45,50,55,60,65,70,75].filter(a=>a>=mn)) for(let w=15;w<=100;w+=5){
+      const l=simulate(p,a,w,perceived); yield;
+      if(!l) continue;
+      const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4);
+      if(!best||e<best.e) best={a,w,e};
+    }
+    if(!best) best={a:Math.max(50,mn),w:60,e:0};
+    ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14);
+  } else {
+    // bracket from the last miss like a person would: overcorrect, then undercorrect
+    const miss=(land.x-tgt.x)*p.facing; // positive = overshoot
+    const l1=simulate(p,last.ang,last.pw,perceived), l2=simulate(p,last.ang,Math.min(100,last.pw+8),perceived);
+    let slope=(l1&&l2)?((l2.x-l1.x)*p.facing)/8:6; if(!(slope>1)) slope=6;
+    const gain=rnd(0.7,1.5);
+    const corr=clamp(-miss/slope*gain,-30,30);
+    pw=last.pw+corr+rnd(-5,5); ang=last.ang+rnd(-2,2);
+    // out of power? change the angle instead, like a person would
+    if(pw>96 && miss<0 && ang>45) ang-=rnd(6,10);
+    if(pw<8 && miss>0) ang+=rnd(6,10);
+  }
+  // occasional blunder
+  if(Math.random()<0.12){ if(Math.random()<0.5) ang+=rnd(10,20)*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
+  ang=clamp(Math.round(ang),Math.max(5,mn),85); pw=clamp(pw,5,96);
+  p.lastShot={ang,pw,tx:tgt.x}; p.lastLand=null;
+  return {ang,pw,t:0,charging:false};
+}

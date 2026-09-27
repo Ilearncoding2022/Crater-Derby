@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crater Derby</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/menu.css">
+<link rel="stylesheet" href="css/play.css">
+<link rel="stylesheet" href="css/results.css">
+</head>
+<body>
+<div id="app">
+
+<section id="menu" class="screen">
+  <div class="top">
+  <h1>Crater Derby<span>Turn-based artillery. Aim, charge, mind the wind.</span></h1>
+  <div class="seg" id="modeSeg">
+    <button data-mode="hotseat" class="on">2 players, one phone</button>
+    <button data-mode="ai">Versus computer</button>
+  </div>
+  </div>
+  <div class="picks">
+  <div class="pick">
+    <h2><b style="background:var(--p1)"></b><span id="pickName0">Player 1</span></h2>
+    <div class="cards" data-side="0">
+      <button class="card on" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
+      <button class="card" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
+      <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell bounces once, then explodes. Reaches behind hills.</small></button>
+      <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
+      <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Parachute mine that sails with the wind after the apex. Biggest blast, weakest armor.</small></button>
+    </div>
+  </div>
+  <div class="pick">
+    <h2><b style="background:var(--p2)"></b><span id="pickName1">Player 2</span></h2>
+    <div class="cards" data-side="1">
+      <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
+      <button class="card on" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
+      <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell bounces once, then explodes. Reaches behind hills.</small></button>
+      <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
+      <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Parachute mine that sails with the wind after the apex. Biggest blast, weakest armor.</small></button>
+    </div>
+  </div>
+  </div>
+  <div class="foot">
+  <button id="start">Start match</button>
+  <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
+  <p class="rules">15 seconds per turn. Wind changes every turn. Terrain blows apart where shells land. Long flights hit harder, up to 2× (parachute time doesn't count). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
+  </div>
+</section>
+
+<section id="play" class="screen hidden">
+  <header id="hud">
+    <div class="pl" id="hud0"><div class="nm"><span class="who"></span><small class="hpv"></small></div><div class="bar"><i></i></div></div>
+    <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Double damage</div></div>
+    <div class="pl" id="hud1"><div class="nm"><span class="who"></span><small class="hpv"></small></div><div class="bar"><i></i></div></div>
+  </header>
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="banner" class="hidden"><b></b><span></span></div>
+  </div>
+  <div id="controls">
+    <div id="timer"><i></i></div>
+    <div class="row">
+      <button data-hold="left" aria-label="Move left">◀</button>
+      <button data-hold="right" aria-label="Move right">▶</button>
+      <div class="lbl">Moves<b id="moves">0</b></div>
+      <button data-hold="down" aria-label="Lower angle">−</button>
+      <div class="lbl">Angle<b id="angle">45°</b></div>
+      <button data-hold="up" aria-label="Raise angle">+</button>
+    </div>
+    <button id="fire"><i></i><b class="tick" style="left:20%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
+  </div>
+</section>
+
+<section id="over" class="screen hidden">
+  <h2 id="winner">Player 1 wins</h2>
+  <p id="overSub"></p>
+  <div class="btns"><button id="menuBtn">Change setup</button><button id="rematch" class="go">Rematch</button></div>
+</section>
+
+</div>
+<!-- Classic scripts, not ES modules, so the game still runs when opened straight from disk (file://).
+     They share one global scope: each file may use anything from the files above it. -->
+<script src="js/core.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/viewport.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/match.js"></script>
+<script src="js/render.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/input.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

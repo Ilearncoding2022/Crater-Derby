@@ -1,0 +1,31 @@
+/* Theme tokens (light/dark), page shell, shared button styles */
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#e7ecf3; --panel:#ffffff; --panel2:#dfe6f0; --text:#1b2540; --muted:#5f6b85;
+  --btn:#cdd7e6; --btntext:#1b2540; --fire:#ff7a45; --firetext:#fff;
+  --p1:#e09b00; --p2:#1ba3c9; --hp:#6cc26c; --hpbg:#c9d1de; --danger:#e04848; --focus:#2a6df4;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#151c30; --panel:#1f2a48; --panel2:#2a3760; --text:#f2efe6; --muted:#aab3c9;
+    --btn:#344771; --btntext:#f2efe6; --fire:#ff7a45; --firetext:#fff;
+    --p1:#ffb703; --p2:#5ad2f4; --hp:#8ee08e; --hpbg:#3a4a72; --danger:#ff6767; --focus:#8fb4ff;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151c30; --panel:#1f2a48; --panel2:#2a3760; --text:#f2efe6; --muted:#aab3c9;
+  --btn:#344771; --btntext:#f2efe6; --fire:#ff7a45; --firetext:#fff;
+  --p1:#ffb703; --p2:#5ad2f4; --hp:#8ee08e; --hpbg:#3a4a72; --danger:#ff6767; --focus:#8fb4ff;
+}
+*{box-sizing:inherit;-webkit-tap-highlight-color:transparent}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Fredoka,"Trebuchet MS",Verdana,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{position:relative;height:100%;max-width:1280px;margin:0 auto}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+.hidden{display:none !important}
+button{font:inherit;color:var(--btntext);background:var(--btn);border:0;border-radius:14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button:active{filter:brightness(1.12)}
+button.disabled,button:disabled{opacity:.45;pointer-events:none}

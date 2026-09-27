@@ -1,0 +1,51 @@
+// Particles, smoke, explosions and the per-frame tick for everything cosmetic
+'use strict';
+
+function vehicleSmoke(q,dt){
+  const frac=q.hp/VEH[q.type].hp;
+  let rate=0;
+  if(q.dead) rate=q.deathT<4?10:2.5; else if(frac<0.3) rate=3; else if(frac<0.6) rate=0.8;
+  if(rate<=0) return;
+  q.smokeAcc=(q.smokeAcc||0)+dt*rate;
+  while(q.smokeAcc>=1){ q.smokeAcc-=1;
+    effects.push({kind:'smoke',dark:q.dead,x:q.x+(Math.random()*2-1)*6,y:q.y-14,r:q.dead?7+Math.random()*7:4+Math.random()*4,vx:(Math.random()*2-1)*0.25,vy:-(q.dead?0.9:0.6)-Math.random()*0.5,life:q.dead?2.4+Math.random():1.2+Math.random()*0.8,max:q.dead?3.2:2}); }
+}
+function puff(x,y,c,n){
+  for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()*2-1)*5,vy:-Math.random()*7-1,life:0.5+Math.random()*0.6,c,s:2+Math.random()*4,kind:'spark'});
+}
+function explode(x,y,R){
+  const k=R/30;
+  effects.push({kind:'flash',x,y,r:R*1.6,life:0.35,max:0.35});
+  effects.push({kind:'ring',x,y,r:R*2.6,life:0.55,max:0.55});
+  for(let i=0;i<Math.round(14*k)+6;i++){
+    const ang=-Math.PI/2+(Math.random()*2-1)*1.1, sp=4+Math.random()*7*k;
+    particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
+      c:SCENE.biome.chunks[Math.floor(Math.random()*3)]});
+  }
+  for(let i=0;i<Math.round(6*k)+3;i++){
+    const ang=-Math.PI/2+(Math.random()*2-1)*0.9, sp=2+Math.random()*4;
+    particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.3+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
+  }
+  for(let i=0;i<Math.round(5*k)+3;i++){
+    effects.push({kind:'smoke',x:x+(Math.random()*2-1)*R*0.5,y:y-Math.random()*R*0.3,r:R*0.35+Math.random()*R*0.3,vx:(Math.random()*2-1)*0.4,vy:-0.5-Math.random()*0.8,life:1.4+Math.random()*1.2,max:2.2});
+  }
+  // scrub grass tufts that lost their ground
+  tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05);
+}
+
+// advances everything that is only for looks; runs every frame regardless of phase
+function tickEffects(dt){
+  const t0=performance.now()/1000;
+  const k=dt*60;
+  for(const q of particles){ q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=dt; if(q.rot!==undefined) q.rot+=q.spin*k;
+    if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && q.y>=gAt(q.x)){ q.y=gAt(q.x); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
+  particles=particles.filter(q=>q.life>0);
+  for(const e of effects){ e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
+  effects=effects.filter(e=>e.life>0);
+  for(const m of motes){ m.x+=(wind*0.12+m.vx)*k; m.y+=(Math.sin(t0*m.f+m.ph)*0.15+SCENE.biome.mote.fall)*k; if(m.x>WORLD_W+10) m.x=-10; if(m.x<-10) m.x=WORLD_W+10; if(m.y>worldH) m.y=-5; }
+  for(const t of texts){ t.y-=18*dt; t.life-=dt; } texts=texts.filter(t=>t.life>0);
+  for(const cl of clouds){ cl.x+=wind*cl.sp*0.03*k; if(cl.x>WORLD_W+120) cl.x=-120; if(cl.x<-120) cl.x=WORLD_W+120; }
+  for(const q of players) if(q.recoil) q.recoil*=Math.pow(0.85,k);
+  shake*=Math.pow(0.05,dt);
+  for(const q of players){ vehicleSmoke(q,dt); if(q.dead) q.deathT+=dt; }
+}

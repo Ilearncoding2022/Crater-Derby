@@ -1,0 +1,8 @@
+/* Game-over screen */
+/* over */
+#over{align-items:center;justify-content:center;padding:24px;gap:16px;text-align:center}
+#over h2{font-size:38px;margin:0}
+#over p{margin:0;color:var(--muted)}
+#over .btns{display:flex;gap:10px;width:100%;max-width:360px}
+#over .btns button{flex:1;padding:14px;font-size:17px;font-weight:600}
+#over .btns .go{background:var(--fire);color:var(--firetext)}
