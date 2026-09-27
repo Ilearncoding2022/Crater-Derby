@@ -7,7 +7,7 @@ function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6
 // What holds still for a whole match is painted once into offscreen layers: the sky gradient, the sun or moon with its halo,
 // and each hill layer (the horizon haze baked into the nearest). Rebuilt when the scene, canvas size or world height changes.
 const CAM_ZMAX=1.15*1.08; // flight zoom times the biggest hit bump
-let backScene=null, backKey='', skyStrip=null, sunLayer=null, hillLayers=[];
+let backScene=null, backKey='', skyStrip=null, sunLayer=null, hillLayers=[], cloudSprites=[], cloudTmp=null;
 // L: {cv,x,y,w,h}, reused. Paints world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom. cw: fixed pixel width.
 function backLayer(L,x,y,w,h,d,paint,cw){
   let px=dpr*scale*(1+(CAM_ZMAX-1)*d); px=Math.min(px,Math.sqrt(8e6/(w*h))); // pixels per world unit, capped at 8 Mpx a layer
@@ -43,6 +43,8 @@ function buildBackdrop(){
     const top=paintedTop(paint);
     hillLayers[i]=backLayer(hillLayers[i],-P,top,WORLD_W+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
   }
+  cloudSprites.length=Math.min(cloudSprites.length,clouds.length);
+  clouds.forEach((cl,i)=>{ cloudSprites[i]=buildCloudSprite(cloudSprites[i],i,cl); });
 }
 // topmost world y a layer paints at, found on a coarse probe (8 world units a pixel)
 let probeCv=null;
@@ -78,24 +80,65 @@ function drawBackdrop(t,glows){
     ctx.globalAlpha=0.5+Math.sin(t*1.5+st.ph)*0.4; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
   ctx.drawImage(sunLayer.cv,sunLayer.x,sunLayer.y,sunLayer.w,sunLayer.h);
   glows.push({x:sx,y:sy,r:T.moon?45:70,c:T.sunGlow,a:T.moon?0.6:0.9,d:SKY_D});
-  // clouds (drift with wind)
-  camTransform(ctx,1,CLOUD_D);
-  for(const cl of clouds){
-    drawCloud(cl.x,cl.y+Math.sin(t*0.4+cl.x)*2,cl.s);
-  }
+  // clouds (drift with wind), each a cached sprite
+  camTransform(ctx,1,CLOUD_D); ctx.globalAlpha=T.moon?0.85:0.95;
+  clouds.forEach((cl,i)=>{ const S=cloudSprites[i]; if(S) ctx.drawImage(S.cv,cl.x+S.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(S.y+16)*cl.s,S.w*cl.s,S.h*cl.s); });
+  ctx.globalAlpha=1;
   // parallax hills, horizon haze baked into the nearest
   hillLayers.forEach((L,i)=>{ camTransform(ctx,1,skylineDepth(i)); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h); });
   // wind streaks
   camTransform(ctx,1,STREAK_D);
-  ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=1.5;
-  for(let i=0;i<6;i++){ const len=6+Math.abs(wind)*5; let x=((t*wind*18+i*173)%WORLD_W+WORLD_W)%WORLD_W; const y=30+i*22+Math.sin(t+i)*4;
-    if(wind!==0){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-Math.sign(wind)*len,y); ctx.stroke(); } }
+  drawStreaks(t);
 }
-function drawCloud(x,y,s){
-  const parts=[[0,0,26],[22,4,20],[-24,6,18],[8,-10,18],[-8,8,16]];
-  for(const [dx,dy,r] of parts){
-    const cg=ctx.createRadialGradient(x+dx*s-r*s*0.3,y+dy*s-r*s*0.4,0,x+dx*s,y+dy*s,r*s);
-    const T=SCENE.time; cg.addColorStop(0,`rgba(${T.cloud[0]},.85)`); cg.addColorStop(0.7,`rgba(${T.cloud[1]},.45)`); cg.addColorStop(1,`rgba(${T.cloud[1]},0)`);
-    ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(x+dx*s,y+dy*s,r*s,0,7); ctx.fill();
+// stable 0..1 from an integer (cloud shapes and streaks must not draw on Math.random, which lays out the match)
+function hash01(n){ n=Math.imul(n^n>>>16,0x45d9f3b); n=Math.imul(n^n>>>16,0x45d9f3b); return ((n^n>>>16)>>>0)/4294967296; }
+// Clouds: a flat-bottomed cumulus of overlapping lobes, in cloud units (x centred, base at y 0; the cloud's s scales it)
+function cloudShape(i,s){
+  const r=k=>hash01(i*7919+k*104729+Math.round(s*1e4)), w=60+r(0)*60, n=Math.round(w/22)+1, L=[];
+  for(let k=0;k<n;k++){ const u=k/(n-1), e=1-Math.pow(2*u-1,2); L.push({x:(u-0.5)*w+(r(k+1)-0.5)*8, y:-(4+e*10+r(k+11)*9), r:9+e*13+r(k+21)*9}); }
+  // one or two towering crowns, off centre
+  for(let k=0;k<(w>95?2:1);k++){ const cr=13+r(34+k)*10; L.push({x:(r(31+k)-0.5)*w*0.55, y:-(22+r(32+k)*12)*(k?0.8:1), r:k?cr*0.8:cr}); }
+  return L;
+}
+// painted once per scene and scale: soft halo, lit colour, base colour offset down and away from the light (leaving a lit band
+// along the top), shaded underside, then everything below the base erased on a soft edge so the bottom is flat
+function buildCloudSprite(S,i,cl){
+  const T=SCENE.time, L=cloudShape(i,cl.s), P=6, rgb=v=>v.split(',').map(Number), c0=rgb(T.cloud[0]), c1=rgb(T.cloud[1]);
+  const x0=Math.min(...L.map(q=>q.x-q.r))-P, x1=Math.max(...L.map(q=>q.x+q.r))+P, y0=Math.min(...L.map(q=>q.y-q.r))-P, y1=P*0.5;
+  const px=dpr*scale*(1+(CAM_ZMAX-1)*CLOUD_D)*cl.s, cw=Math.ceil((x1-x0)*px), ch=Math.ceil((y1-y0)*px);
+  S=S||{cv:document.createElement('canvas')}; Object.assign(S,{x:x0,y:y0,w:cw/px,h:ch/px});
+  if(S.cv.width!==cw||S.cv.height!==ch){ S.cv.width=cw; S.cv.height=ch; }
+  const c=S.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch); c.setTransform(px,0,0,px,-x0*px,-y0*px);
+  const path=new Path2D(); for(const q of L){ path.moveTo(q.x+q.r,q.y); path.arc(q.x,q.y,q.r,0,7); }
+  const lit=skMix(c0,rgb(T.sunGlow),0.3), base=skMix(c0,c1,0.5), shade=skMix(c1,skRGB(T.sky[1]),0.3), lx=SUN.x>WORLD_W/2?1:-1;
+  c.lineJoin='round'; for(const [w,a] of [[11,0.07],[7,0.09],[3.5,0.12]]){ c.strokeStyle=skCss(base,a); c.lineWidth=w; c.stroke(path); }
+  c.save(); c.clip(path);
+  c.fillStyle=skCss(lit); c.fillRect(x0,y0,x1-x0,y1-y0);
+  c.translate(-lx*2.5,4); c.fillStyle=skCss(base); c.fill(path); c.translate(lx*2.5,-4);
+  const sg=c.createLinearGradient(0,y0*0.45,0,0); sg.addColorStop(0,skCss(shade,0)); sg.addColorStop(0.6,skCss(shade,0.55)); sg.addColorStop(1,skCss(shade,0.9));
+  c.fillStyle=sg; c.fillRect(x0,y0*0.45,x1-x0,-y0*0.45);
+  c.restore();
+  const cut=c.createLinearGradient(0,-1.5,0,1.5); cut.addColorStop(0,'rgba(0,0,0,0)'); cut.addColorStop(1,'#000');
+  c.globalCompositeOperation='destination-out'; c.fillStyle=cut; c.fillRect(x0,-1.5,x1-x0,S.y+S.h+1.5); c.globalCompositeOperation='source-over';
+  // a slight blur takes the cut-out look off every edge (skipped where canvas filters are missing)
+  if('filter' in c){ cloudTmp=cloudTmp||document.createElement('canvas'); cloudTmp.width=cw; cloudTmp.height=ch; cloudTmp.getContext('2d').drawImage(S.cv,0,0);
+    c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch); c.filter=`blur(${(0.7*px).toFixed(2)}px)`; c.drawImage(cloudTmp,0,0); c.filter='none'; }
+  return S;
+}
+// Wind streaks: short curved ribbons that fade in, ride the wind and fade out, more and longer the stronger it blows.
+// Each slot's life is a pure function of t: cycle n of slot i picks its spot and curve from a hash.
+function drawStreaks(t){
+  const aw=Math.abs(wind); if(!aw) return;
+  const T=SCENE.time, dir=Math.sign(wind), rm=reduceMotion?0.5:1, n=Math.max(2,Math.round((3+aw*1.1)*rm));
+  const col=T.moon?'205,220,255':'255,255,255', peak=T.moon?0.42:0.55, sp=(22+aw*8)*rm, len=24+aw*6, wd=Math.max(3.2+aw*0.15,1.8/scale); // never thinner than ~2 css px
+  for(let i=0;i<n;i++){
+    const per=(3+hash01(i*31+5)*1.8)/(rm*0.5+0.5), ph=t/per+hash01(i*31+7), cyc=Math.floor(ph), u=ph-cyc, h=k=>hash01(i*977+cyc*131+k*7);
+    const low=i%4===3, y0=worldH*(low?0.44+h(1)*0.1:0.05+h(1)*0.36), x0=h(2)*(WORLD_W+160)-80+dir*sp*per*(u-0.5);
+    const a=peak*Math.min(1,Math.sin(Math.PI*u)*2.2), L=len*(0.7+h(3)*0.6)*(0.45+0.55*Math.min(1,u*2.5)), A=(1+h(4)*2.5)*(h(5)<0.5?1:-1), S=h(6)<0.45;
+    const pts=[]; for(let k=0;k<=12;k++){ const s=k/12; pts.push([x0-dir*L*s, y0+A*(S?Math.sin(2*Math.PI*s)*0.6:Math.sin(Math.PI*s))]); }
+    const side=[]; for(let k=0;k<=12;k++){ const s=k/12, [x,y]=pts[k], [xa,ya]=pts[Math.max(0,k-1)], [xb,yb]=pts[Math.min(12,k+1)], dx=xb-xa, dy=yb-ya, l=Math.hypot(dx,dy)||1;
+      const w=wd*0.5*Math.pow(1-s,0.8)*Math.min(1,0.4+s*5); side.push([x-dy/l*w,y+dx/l*w,x+dy/l*w,y-dx/l*w]); }
+    const g=ctx.createLinearGradient(x0,0,x0-dir*L,0); g.addColorStop(0,`rgba(${col},${a})`); g.addColorStop(0.35,`rgba(${col},${a*0.7})`); g.addColorStop(1,`rgba(${col},0)`);
+    ctx.fillStyle=g; ctx.beginPath(); side.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y)); for(let k=12;k>=0;k--) ctx.lineTo(side[k][2],side[k][3]); ctx.closePath(); ctx.fill();
   }
 }
