@@ -33,6 +33,7 @@ window.addEventListener('resize',resize);
 
 /* ---------- camera ---------- */
 const cam={x:480,y:260,z:1,bump:0,sx:0,sy:0};
+const END_Z=1.3; // victory close-up zoom; the terrain cache is canvas-sized, so more than this softens its outlines
 const BACK_PAD=20; // world units the backdrop layers reach past each world edge, so shake can't open a gap (max shake is 15)
 function rollShake(){ // one shake offset per frame, shared by every depth layer and the bloom pass
   cam.sx=cam.sy=0; if(shake>0.2){ cam.sx=(Math.random()*2-1)*shake; cam.sy=(Math.random()*2-1)*shake; }
@@ -54,10 +55,12 @@ function updateCamera(dt){
     const xs=players.map(q=>q.x).concat([sx]); const spread=Math.max(...xs)-Math.min(...xs)+240;
     tz=clamp(Math.min(1.15, WORLD_W/spread),1,1.15);
     tx=(sx+ (Math.min(...xs)+Math.max(...xs))/2)/2; ty=Math.min(sy+40, worldH/2+40);
+  } else if(phase==='over'){ // the ending (match.js): close in a little above the winner, or settle between both wrecks for a draw
+    const [a,b]=players; if(overWin){ tz=END_Z; tx=overWin.x; ty=overWin.y-40; } else { tz=1.08; tx=(a.x+b.x)/2; ty=(a.y+b.y)/2-30; }
   }
   const hw=WORLD_W/(2*tz), hh=worldH/(2*tz);
   tx=clamp(tx,hw,WORLD_W-hw); ty=clamp(ty,hh,worldH-hh);
-  const k=1-Math.exp(-dt*4);
+  const k=phase!=='over'?1-Math.exp(-dt*4):reduceMotion?1:1-Math.exp(-dt*2.2); // reduced motion: the ending cuts to its framing
   cam.x+=(tx-cam.x)*k; cam.y+=(ty-cam.y)*k; cam.z+=(tz-cam.z)*k;
   cam.bump*=Math.exp(-dt*6);
 }

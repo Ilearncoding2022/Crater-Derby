@@ -33,6 +33,11 @@ function drawEffects(glows,ink){
       ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(k,k*0.5); ctx.lineTo(-k*0.5,k*0.7); ctx.closePath();
       ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
       ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(0,0); ctx.fill(); ctx.restore();
+    } else if(q.kind==='confetti'){ // paper bit: spin, flip (scaleY=cos) to show its darker back, then outline at full weight
+      const fl=Math.cos(q.fp), k=q.s; ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.scale(1,Math.abs(fl)<0.15?(fl<0?-0.15:0.15):fl); ctx.beginPath();
+      if(q.rib){ const b=Math.sin(q.ph*2)*k; ctx.moveTo(-k*1.9,-k*0.35); ctx.quadraticCurveTo(0,b-k*0.35,k*1.9,-k*0.35); ctx.lineTo(k*1.9,k*0.35); ctx.quadraticCurveTo(0,b+k*0.35,-k*1.9,k*0.35); ctx.closePath(); }
+      else ctx.rect(-k,-k*0.65,k*2,k*1.3);
+      ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
     } else { const g2=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s); g2.addColorStop(0,'#fff6d0'); g2.addColorStop(0.5,q.c); g2.addColorStop(1,'rgba(255,150,60,0)');
       ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.fill(); }
   }

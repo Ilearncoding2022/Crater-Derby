@@ -1,8 +1,37 @@
-/* Game-over screen */
-/* over */
-#over{align-items:center;justify-content:center;padding:24px;gap:16px;text-align:center}
-#over h2{font-size:38px;margin:0}
-#over p{margin:0;color:var(--muted)}
-#over .btns{display:flex;gap:10px;width:100%;max-width:360px}
+/* Game-over screen: winner on its chunk of ground, outlined two-tone title, stat row, rematch buttons */
+/* over: --hud1/--hud2 (time of day), --team, --t1/--t2 (title tones) and --ink are set by gameOver() */
+#over{--hud1:#3b2f5e;--hud2:#27214a;--team:#c7ccd9;--t1:#eef0f4;--t2:#c7ccd9;--ink:#2a1c14;
+  align-items:center;justify-content:center;padding:24px 18px;overflow:auto;color:#fff;
+  background:linear-gradient(180deg,var(--hud1),var(--hud2));
+  background:radial-gradient(70% 50% at 50% 30%,color-mix(in srgb,var(--team) 24%,transparent),transparent 72%),linear-gradient(180deg,var(--hud1),var(--hud2))}
+#over.draw{background:linear-gradient(180deg,var(--hud1),var(--hud2))}
+#over:not(.hidden) .res{animation:overPop .55s cubic-bezier(.2,1.35,.45,1) both}
+@keyframes overFade{from{opacity:0}}
+@keyframes overPop{from{opacity:0;transform:translateY(16px) scale(.94)}}
+.res{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:520px;margin:auto;text-align:center}
+/* soft sunburst behind the winner: backdrop art, so no outlines */
+.hero{position:relative;width:min(500px,86vw);aspect-ratio:2/1}
+.hero::before{content:'';position:absolute;left:50%;top:52%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;
+  background:repeating-conic-gradient(rgba(255,255,255,.1) 0 8deg,transparent 8deg 20deg);
+  -webkit-mask:radial-gradient(closest-side,#000 15%,transparent);mask:radial-gradient(closest-side,#000 15%,transparent);animation:rays 60s linear infinite}
+#over.draw .hero::before{display:none}
+@keyframes rays{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#overVeh{position:relative;display:block;width:100%;height:100%}
+/* the in-canvas floating-text look: ink outline with a drop, light top half, team-colour bottom half */
+#winner{position:relative;isolation:isolate;margin:0;font-size:clamp(40px,11vw,64px);font-weight:700;line-height:1.1;letter-spacing:.5px;
+  color:var(--ink);-webkit-text-stroke:.26em var(--ink);text-shadow:0 .09em 0 var(--ink)}
+#winner::after{content:attr(data-t);position:absolute;inset:0;-webkit-text-stroke:0;text-shadow:none;color:transparent;
+  background:linear-gradient(180deg,var(--t1) 52%,var(--t2) 52%);-webkit-background-clip:text;background-clip:text}
+#overSub{margin:0;color:rgba(255,255,255,.72);font-size:16px}
+.stats{display:flex;gap:8px;justify-content:center;margin-top:4px}
+.stats span{display:flex;flex-direction:column;align-items:center;min-width:96px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.24);font-size:13px;color:rgba(255,255,255,.7)}
+.stats b{font-size:24px;font-weight:600;line-height:1.15;color:#fff}
+.stats small{font-size:15px;font-weight:400;color:rgba(255,255,255,.6)}
+#over .btns{display:flex;gap:10px;width:100%;max-width:380px;margin-top:8px}
 #over .btns button{flex:1;padding:14px;font-size:17px;font-weight:600}
+#over #menuBtn{background:rgba(255,255,255,.14);color:#fff}
 #over .btns .go{background:var(--fire);color:var(--firetext)}
+@media (prefers-reduced-motion:reduce){
+  #over:not(.hidden) .res{animation:overFade .4s ease-out both}
+  .hero::before{animation:none}
+}
