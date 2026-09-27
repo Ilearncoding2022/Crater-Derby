@@ -1,7 +1,7 @@
-// Random time-of-day and biome looks, plus the backdrop they generate (hills, clouds, stars, tufts, motes, sun)
+// Random time-of-day and biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun)
 'use strict';
 
-let hills=[], clouds=[];
+let clouds=[];
 const SUN={x:600,y:180};
 const TIMES={
   dawn:{label:'Dawn', fg:'#eed8e6', inkNight:0.15, sky:['#2b2f5e','#6e5a8c','#d98f8e','#f4bb85','#fbe4b4'], sun:'#fff3d6', sunGlow:'255,210,170', moon:false,
@@ -36,12 +36,8 @@ function buildScene(){
   SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]};
   if(SCENE.time.moon||tk==='dawn') for(let i=0;i<70;i++) SCENE.stars.push({x:Math.random()*WORLD_W,y:Math.random()*worldH*0.5,s:0.6+Math.random()*1.2,ph:Math.random()*6});
   applyHudTheme();
-  hills=[]; clouds=[];
-  for(let layer=0;layer<2;layer++){
-    const pts=[]; const base=worldH*(0.42+layer*0.09); const a1=18+Math.random()*16, a2=6+Math.random()*8, k1=0.006+Math.random()*0.004, k2=0.02+Math.random()*0.01, ph=Math.random()*9;
-    for(let x=0;x<=WORLD_W;x+=12) pts.push(base+Math.sin(x*k1+ph)*a1+Math.sin(x*k2)*a2);
-    hills.push(pts);
-  }
+  clouds=[];
+  buildSkyline();
   for(let i=0;i<4;i++) clouds.push({x:Math.random()*WORLD_W, y:30+Math.random()*worldH*0.28, s:0.7+Math.random()*0.8, sp:0.15+Math.random()*0.2});
   tufts=[]; for(let x=6;x<WORLD_W-6;x+=8+Math.random()*10) tufts.push({x, h:5+Math.random()*7, ph:Math.random()*6, lean:(Math.random()*2-1)*0.3, c:fgColor(SCENE.biome.tuft[Math.random()>0.5?0:1])});
   tufts.forEach(tf=>tf.h*=SCENE.biome.tuftH);

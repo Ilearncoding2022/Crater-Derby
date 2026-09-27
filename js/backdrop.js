@@ -23,13 +23,7 @@ function drawBackdrop(t,glows){
     drawCloud(cl.x,cl.y+Math.sin(t*0.4+cl.x)*2,cl.s);
   }
   // parallax hills
-  hills.forEach((pts,i)=>{
-    const hg=ctx.createLinearGradient(0,worldH*0.4,0,worldH);
-    if(i===0){ hg.addColorStop(0,T.hills[0]); hg.addColorStop(1,T.hills[1]); }
-    else { hg.addColorStop(0,T.hills[2]); hg.addColorStop(1,T.hills[3]); }
-    ctx.fillStyle=hg; ctx.beginPath(); ctx.moveTo(0,worldH);
-    pts.forEach((y,j)=>ctx.lineTo(j*12,y)); ctx.lineTo(WORLD_W,worldH); ctx.fill();
-  });
+  for(let i=0;i<SKYLINE_COUNT;i++) paintSkylineLayer(ctx,i);
   // haze at horizon
   const haze=ctx.createLinearGradient(0,worldH*0.45,0,worldH*0.75);
   haze.addColorStop(0,`rgba(${T.haze},0)`); haze.addColorStop(1,`rgba(${T.haze},.28)`);

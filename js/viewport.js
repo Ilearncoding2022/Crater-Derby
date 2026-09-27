@@ -24,7 +24,7 @@ function remapHeight(h){
   const sy=o=>{ o.y*=k; };
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
-  hills=hills.map(pts=>pts.map(y=>y*k));
+  remapSkyline(k);
   SUN.y*=k; cam.y*=k;
   for(const q of players) q.y=gAt(q.x)-8;
 }
