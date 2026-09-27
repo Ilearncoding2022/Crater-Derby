@@ -36,11 +36,19 @@ function explode(x,y,R){
   scrubProps(x,R); // and ground props (props.js)
 }
 
+// confetti (match.js ending): tumbles and flutters down under strong air drag, drifts with the wind, then lies where it lands and fades
+function flutter(q,dt,k){
+  if(q.landed){ q.life-=dt; return; }
+  q.vx=(q.vx+wind*0.003*k)*Math.pow(0.95,k); q.vy=(q.vy+0.1*k)*Math.pow(0.92-0.03*Math.abs(Math.cos(q.fp)),k); // falls slower while it lies flat
+  q.fp+=q.fsp*k; q.ph+=q.fsp*0.6*k; q.rot+=q.spin*k; q.x+=(q.vx+Math.sin(q.ph)*q.fsp*4)*k; q.y+=q.vy*k;
+  if(q.x<0||q.x>=WORLD_W||q.y>worldH+10) q.life=0;
+  else if(q.vy>0&&q.y>=gAt(q.x)-1){ q.y=gAt(q.x)-1; q.landed=1; q.life=1+Math.random()*0.8; }
+}
 // advances everything that is only for looks; runs every frame regardless of phase
 function tickEffects(dt){
   const t0=performance.now()/1000;
   const k=dt*60;
-  for(const q of particles){ q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
+  for(const q of particles){ if(q.kind==='confetti'){ flutter(q,dt,k); continue; } q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
     if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
     if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && q.y>=gAt(q.x)){ if(q.dep){ deposit(q.x,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=gAt(q.x); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
   particles=particles.filter(q=>q.life>0);

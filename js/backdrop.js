@@ -6,7 +6,7 @@ const SKY_D=0.08, CLOUD_D=0.18, STREAK_D=0.8;
 function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6; } // farthest 0.3 .. nearest 0.6
 // What holds still for a whole match is painted once into offscreen layers: the sky gradient, the sun or moon with its halo,
 // and each hill layer (the horizon haze baked into the nearest). Rebuilt when the scene, canvas size or world height changes.
-const CAM_ZMAX=1.15*1.08; // flight zoom times the biggest hit bump
+const CAM_ZMAX=Math.max(1.15*1.08,END_Z); // flight zoom times the biggest hit bump, or the victory close-up (viewport.js)
 let backScene=null, backKey='', skyStrip=null, sunLayer=null, hillLayers=[], cloudSprites=[], cloudTmp=null;
 // L: {cv,x,y,w,h}, reused. Paints world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom. cw: fixed pixel width.
 function backLayer(L,x,y,w,h,d,paint,cw){
