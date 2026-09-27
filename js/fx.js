@@ -37,12 +37,13 @@ function drawEffects(glows,ink){
       ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.fill(); }
   }
   ctx.globalAlpha=1;
+  const nk=SCENE.time.inkNight/0.55; // 0 at noon, 1 at night: flash and ring stay subtle by day, and read after dark without blowing out to white
   for(const e of effects){
     const f=clamp(e.life/e.max,0,1);
-    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f}); const fg=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
-      fg.addColorStop(0,`rgba(255,255,230,${f})`); fg.addColorStop(0.35,`rgba(255,190,90,${f*0.8})`); fg.addColorStop(1,'rgba(255,120,50,0)');
+    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f*(0.8-0.25*nk)}); const fg=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
+      fg.addColorStop(0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${f*(0.85+0.15*nk)})`); fg.addColorStop(0.35,`rgba(255,190,90,${f*0.8})`); fg.addColorStop(1,'rgba(255,120,50,0)');
       ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,7); ctx.fill(); }
-    else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(235,210,170,${f*0.7})`; ctx.lineWidth=3+6*f;
+    else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
       ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
   }
 }
