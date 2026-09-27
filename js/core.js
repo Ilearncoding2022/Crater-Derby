@@ -5,7 +5,7 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const WORLD_W=960, T_MAX=150, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=15, DOUBLE_AT=180, MOVE_SPEED=1.3;
+const WORLD_W=960, T_MAX=150, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3;
 const VEH={
   tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:60, w:40, h:16},
   buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:110, w:34, h:12, split:true},
@@ -14,7 +14,20 @@ const VEH={
   drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:80, w:32, h:14, chute:true}
 };
 const BURN=42, HIT_R=22;
+const AIR_GRACE=60; // frames (1 s) of flight before the long-flight bonus starts building (a bounce starts it early)
 const COLORS=['#ffb703','#5ad2f4'];
+// Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
+const OW=1.6; // outline weight, world units
+const TEAM=[{hi:'#ffe07a',mid:'#f7ad1a',lo:'#d6670f',ink:'#2a1a12'},{hi:'#b9f3ff',mid:'#45c3ef',lo:'#2270c9',ink:'#13203f'}];
+const TONES={
+  dead:{hi:'#9a9aa6',mid:'#6d6d7a',lo:'#474755'}, steel:{hi:'#d4dcea',mid:'#8e9bb5',lo:'#56607f'}, rubber:{hi:'#5e6378',mid:'#3b3f52',lo:'#262a39'},
+  glass:{hi:'#f0fdff',mid:'#a3e8f8',lo:'#5aa9cf'}, balloon:{hi:'#ffd0bd',mid:'#ff8a66',lo:'#d2503c'},
+  lamp:{hi:'#fff6c2',mid:'#ffd23f',lo:'#f29b1a'}, red:{hi:'#ffb3a6',mid:'#ff5a4f',lo:'#c52f35'}
+};
+function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
+  const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);
+  return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('');
+}
 // Safari < 16 has no roundRect
 if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
   r=Math.min(typeof r==='number'?r:0,Math.abs(w)/2,Math.abs(h)/2);

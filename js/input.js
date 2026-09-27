@@ -17,14 +17,15 @@ function release(){ if(canAct()&&charging){ fire(players[cur],Math.max(3,power))
 fireBtn.addEventListener('pointerdown',e=>{ e.preventDefault(); startCharge(); });
 fireBtn.addEventListener('pointerup',release); fireBtn.addEventListener('pointercancel',release); fireBtn.addEventListener('pointerleave',()=>{ if(charging) release(); });
 fireBtn.addEventListener('contextmenu',e=>e.preventDefault());
-const keyMap={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+// by physical key (e.code), so WASD works with any layout, Caps Lock or Shift
+const keyMap={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
 window.addEventListener('keydown',e=>{
   if(!playing()) return; // leave Space/arrows alone on the menu so buttons stay keyboard-usable
-  if(keyMap[e.key]){ e.preventDefault(); if(canAct()) holds[keyMap[e.key]]=true; }
+  if(keyMap[e.code]){ e.preventDefault(); if(canAct()) holds[keyMap[e.code]]=true; }
   if(e.key===' '){ e.preventDefault(); if(!e.repeat) startCharge(); }
 });
 window.addEventListener('keyup',e=>{
   if(!playing()) return;
-  if(keyMap[e.key]) holds[keyMap[e.key]]=false;
+  if(keyMap[e.code]) holds[keyMap[e.code]]=false;
   if(e.key===' ') release();
 });

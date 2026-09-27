@@ -10,13 +10,13 @@ Open `Crater Derby.html` in a browser. There's no build step, no server and no i
 
 | Action | Touch / mouse | Keyboard |
 | --- | --- | --- |
-| Move | ◀ ▶ (limited distance per turn) | ← → |
-| Aim | − + | ↓ ↑ |
+| Move | ◀ ▶ (limited distance per turn) | ← → or A D |
+| Aim | − + | ↓ ↑ or S W |
 | Fire | Hold **Fire** to charge, release to shoot | Hold Space, release |
 
 The green tick on the Fire button marks your last shot's power.
 
-**Rules:** 15 seconds per turn. Long flights hit harder, up to 2× (time under a parachute doesn't count). After 3 minutes every hit does double damage.
+**Rules:** 20 seconds per turn. Long flights hit harder, up to 2×, counting from a second after launch (or from a bounce); time under a parachute counts half. After 3 minutes every hit does double damage.
 
 ## Vehicles
 
@@ -28,6 +28,10 @@ The green tick on the Fire button marks your last shot's power.
 | Rocket | Engine burns after launch for a flat, fast flight. Hits hard with a small crater. |
 | Drifter | Parachute mine that sails with the wind after its apex. Biggest blast, weakest armor. |
 
+## Battlefields
+
+Every match picks a random time of day (dawn, noon, dusk or night) and ground (grassland, desert, snowfield or slate crater). The sky, sun, clouds and far hills are soft and painterly. Everything on the ground (terrain, vehicles, shells, smoke and debris) has dark outlines and flat shading, tinted to match the time of day. Craters dig through the top layer and leave a scorched rim.
+
 ## Code layout
 
 ```
@@ -35,6 +39,8 @@ Crater Derby.html   page markup; loads everything below
 css/                base (theme), menu, play (HUD and controls), results
 js/                 one file per job: terrain, combat, ai, render, input…
 ```
+
+Art settings: the outline weight and the vehicle and team colours are in `js/core.js`; the time-of-day and ground palettes are in `js/scene.js`.
 
 The scripts are plain `<script>` tags, not ES modules, so the game runs straight from disk (`file://`). They share one global scope, so **load order matters**: a file can use anything defined in the files above it in `Crater Derby.html`. The first line of each file says what it's for.
 

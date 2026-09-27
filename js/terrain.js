@@ -2,6 +2,7 @@
 'use strict';
 
 let terrainCv=null, terrainDirty=true, terrainSeed=12345;
+let ground0=null, craters=[]; // the surface as generated (the top layer survives where ground still matches it), and hits so far
 
 /* ---------- terrain ---------- */
 function genTerrain(){
@@ -14,6 +15,7 @@ function genTerrain(){
     let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
     ground[x]=clamp(y, worldH*0.34, worldH-24);
   }
+  ground0=ground.slice(); craters=[];
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
 }
@@ -24,59 +26,91 @@ function carve(cx,cy,R){
     const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx));
     if(ground[x]<cy+d) ground[x]=Math.min(worldH-12, cy+d);
   }
+  craters.push({x:cx,y:cy,r:R}); if(soilCv&&soilKey) scorch(soilCv.getContext('2d'),cx,cy,R);
   terrainDirty=true;
 }
-// Soil gradient + ~90 soft blobs, painted once per map and size. Craters only reshape the clip,
-// so repainting after a hit is one image copy instead of 90 radial gradients.
+// Flat soil strata, speckles (plus pebbles and crystals in Slate crater) and crater scorch marks, painted once per map
+// and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
 let soilCv=null, soilKey='';
-function paintSoil(w,h,top){
+function paintSoil(w,h){
   if(!soilCv) soilCv=document.createElement('canvas');
   soilCv.width=w; soilCv.height=h;
   const c=soilCv.getContext('2d'); c.setTransform(dpr*scale,0,0,dpr*scale,0,0);
-  const B=SCENE.biome;
-  const g=c.createLinearGradient(0,top,0,worldH);
-  g.addColorStop(0,B.soil[0]); g.addColorStop(0.35,B.soil[1]); g.addColorStop(1,B.soil[2]);
-  c.fillStyle=g; c.fillRect(0,0,WORLD_W,worldH);
+  const B=SCENE.biome, P=B.soil, ink=inkColor();
   let r=terrainSeed;
   const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
-  for(let i=0;i<90;i++){
-    const x=rnd()*WORLD_W, y=ground[x|0]+rnd()*(worldH-ground[x|0]); const rad=14+rnd()*40;
-    const bg=c.createRadialGradient(x,y,0,x,y,rad);
-    const dark=rnd()>0.5; bg.addColorStop(0,dark?B.blobs[0]:B.blobs[1]); bg.addColorStop(1,'rgba(0,0,0,0)');
-    c.fillStyle=bg; c.beginPath(); c.arc(x,y,rad,0,7); c.fill();
+  const g0=x=>ground0[clamp(x|0,0,WORLD_W-1)];
+  c.fillStyle=P.base; c.fillRect(0,0,WORLD_W,worldH);
+  // strata follow the surface as generated, in hard-edged bands
+  [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
+    c.fillStyle=col; c.beginPath(); c.moveTo(0,worldH);
+    for(let x=0;x<=WORLD_W;x+=4) c.lineTo(x,g0(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
+    c.lineTo(WORLD_W,worldH); c.fill();
+  });
+  // speckle clusters, as many as the soil area needs
+  let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(worldH-g0(x))*8;
+  const nClusters=Math.round(area/2000);
+  for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(worldH-g0(cx));
+    for(let j=0;j<14;j++){ const x=cx+(rnd()*2-1)*26, y=cy+(rnd()*2-1)*14; if(y<g0(x)+10) continue;
+      c.fillStyle=rnd()<0.28?P.speckLight:P.speck; c.beginPath(); c.ellipse(x,y,0.9+rnd()*1.6,0.7+rnd()*1.1,rnd()*3,0,7); c.fill(); } }
+  if(B.rocks){
+    c.lineJoin='round';
+    for(let i=0;i<Math.round(area/2600);i++){ const x=rnd()*WORLD_W, y=g0(x)+18+rnd()*(worldH-g0(x)-10), rad=2.6+rnd()*4.2, pts=[];
+      for(let k=0;k<6;k++){ const a=k/6*6.283+rnd()*0.5; pts.push([x+Math.cos(a)*rad*(0.8+rnd()*0.35),y+Math.sin(a)*rad*0.72*(0.8+rnd()*0.35)]); }
+      const pp=new Path2D(); pts.forEach((p,k)=>k?pp.lineTo(p[0],p[1]):pp.moveTo(p[0],p[1])); pp.closePath();
+      c.strokeStyle=ink; c.lineWidth=1.4; c.stroke(pp); c.fillStyle=P.mid; c.fill(pp);
+      c.save(); c.clip(pp); c.fillStyle=P.speckLight; c.beginPath(); c.ellipse(x-rad*0.25,y-rad*0.45,rad*0.8,rad*0.45,0,0,7); c.fill(); c.restore(); }
+    for(let i=0;i<Math.max(3,Math.round(area/20000));i++){ const x=60+rnd()*(WORLD_W-120), y=g0(x)+45+rnd()*Math.max(10,worldH-g0(x)-60);
+      for(let k=0;k<4;k++) shard(c,x+(k-1.5)*6,y,8+rnd()*12,3+rnd()*2.4,-1.57+(k-1.5)*0.38+(rnd()-0.5)*0.2,B.crystal,ink); }
   }
+  for(const cr of craters) scorch(c,cr.x,cr.y,cr.r);
+}
+function shard(c,x,y,len,w,a,C,ink){ // one faceted crystal
+  const ux=Math.cos(a), uy=Math.sin(a), P=(s,t)=>[x+ux*s-uy*t,y+uy*s+ux*t];
+  const path=new Path2D(); [P(0,-w),P(len*0.75,-w),P(len,0),P(len*0.75,w),P(0,w)].forEach((p,k)=>k?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1])); path.closePath();
+  c.lineJoin='round'; c.strokeStyle=ink; c.lineWidth=1.6; c.stroke(path); c.fillStyle=C.mid; c.fill(path);
+  const face=(pts,col)=>{ c.fillStyle=col; c.beginPath(); pts.forEach((p,k)=>k?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])); c.fill(); };
+  face([P(0,-w),P(len*0.75,-w),P(len,0),P(0,0)],C.hi); face([P(0,w*0.2),P(len*0.3,w),P(0,w)],C.lo);
+  const gl=P(len*0.55,-w*0.45); c.fillStyle='#fff'; c.beginPath(); c.ellipse(gl[0],gl[1],1.1,0.6,a,0,7); c.fill();
+}
+function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides the middle
+  c.fillStyle=SCENE.biome.scorch; c.globalAlpha=0.55; c.beginPath(); c.arc(x,y,R+9,0,7); c.fill();
+  c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
+  for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
 function paintTerrain(){
   if(!terrainCv){ terrainCv=document.createElement('canvas'); }
   const w=Math.round(WORLD_W*dpr*scale), h=Math.round(worldH*dpr*scale);
   if(terrainCv.width!==w||terrainCv.height!==h){ terrainCv.width=w; terrainCv.height=h; } // resizing reallocates, so only when needed
   const c=terrainCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(dpr*scale,0,0,dpr*scale,0,0);
-  const top=Math.min(...ground);
-  const key=terrainSeed+':'+w+'x'+h;
-  if(key!==soilKey){ paintSoil(w,h,top); soilKey=key; }
-  const B=SCENE.biome;
+  const key=terrainSeed+':'+w+'x'+h+':'+worldH.toFixed(1);
+  if(key!==soilKey){ paintSoil(w,h); soilKey=key; }
+  const B=SCENE.biome, T=SCENE.time;
   c.beginPath(); c.moveTo(0,worldH+10);
   for(let x=0;x<WORLD_W;x+=2) c.lineTo(x,ground[x]); c.lineTo(WORLD_W-1,ground[WORLD_W-1]); c.lineTo(WORLD_W,worldH+10); c.closePath();
-  // soil texture, clipped to the current ground shape
   c.save(); c.clip();
   c.drawImage(soilCv,0,0,WORLD_W,worldH);
-  // grass band: thick soft top edge
-  c.lineCap='round'; c.lineJoin='round';
-  const grassG=c.createLinearGradient(0,top-6,0,top+18);
-  grassG.addColorStop(0,B.top[0]); grassG.addColorStop(1,B.top[1]);
-  c.strokeStyle=B.band; c.lineWidth=14; strokeSurface(c);
-  c.strokeStyle=grassG; c.lineWidth=7; strokeSurface(c);
-  c.strokeStyle=B.edge; c.lineWidth=2; c.translate(0,-2); strokeSurface(c); c.translate(0,2);
-  // slope lighting: warm where the ground faces the sun, cool where it faces away
-  c.lineWidth=4;
-  for(let x=2;x<WORLD_W-2;x+=4){
-    const sl=(ground[x+2]-ground[x-2])/4; const nl=Math.hypot(sl,1); const nx=sl/nl, ny=-1/nl;
-    const lx=SUN.x-x, ly=SUN.y-ground[x]; const ll=Math.hypot(lx,ly); const dot=(nx*lx+ny*ly)/ll;
-    if(dot>0.3){ c.strokeStyle=`rgba(255,205,130,${(dot-0.3)*0.55})`; }
-    else if(dot<0){ c.strokeStyle=`rgba(50,50,110,${-dot*0.4})`; } else continue;
-    c.beginPath(); c.moveTo(x,ground[x]+4); c.lineTo(x,ground[x]+26); c.stroke();
+  c.lineJoin='round'; c.lineCap='round';
+  // freshly dug ground gets a dark rim; untouched ground keeps its top layer, in flat bands, with drips
+  for(const [a,b] of surfaceRuns(true)){ c.strokeStyle=B.soil.deep; c.lineWidth=7; strokeSurface(c,a,b); }
+  for(const [a,b] of surfaceRuns(false)){
+    c.globalAlpha=0.45; c.strokeStyle=B.soil.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
+    c.strokeStyle=B.cap.lo; c.lineWidth=16; strokeSurface(c,a,b);
+    c.strokeStyle=B.cap.mid; c.lineWidth=11; strokeSurface(c,a,b);
+    c.strokeStyle=B.cap.hi; c.lineWidth=4; strokeSurface(c,a,b);
+    c.fillStyle=B.cap.lo;
+    for(let x=a+6;x<b-6;x+=17+((x*7)%11)){ const r=2+((x*13)%3); c.beginPath(); c.arc(x,ground[x]+7,r,0,Math.PI); c.fill(); }
   }
+  // time-of-day wash so the ground sits in the backdrop's light
+  if(T.fg){ c.globalCompositeOperation='multiply'; c.fillStyle=T.fg; c.fillRect(0,0,WORLD_W,worldH); c.globalCompositeOperation='source-over'; }
   c.restore();
+  c.strokeStyle=inkColor(); c.lineWidth=OW*2; c.lineJoin='round'; strokeSurface(c,0,WORLD_W-2);
   terrainDirty=false;
 }
-function strokeSurface(c){ c.beginPath(); for(let x=0;x<WORLD_W;x+=2){ if(x===0) c.moveTo(x,ground[x]); else c.lineTo(x,ground[x]); } c.stroke(); }
+// x ranges (even x) where the ground has been dug below its generated surface (dug=true) or not
+function surfaceRuns(dug){
+  const out=[]; let s=-1;
+  for(let x=0;x<WORLD_W;x+=2){ const ok=(ground[x]-ground0[x]>=1.5)===dug; if(ok&&s<0) s=x; if(!ok&&s>=0){ out.push([s,x]); s=-1; } }
+  if(s>=0) out.push([s,WORLD_W-2]); return out;
+}
+function strokeSurface(c,a=0,b=WORLD_W-2){ c.beginPath(); for(let x=a;x<=b;x+=2){ if(x===a) c.moveTo(x,ground[x]); else c.lineTo(x,ground[x]); } c.stroke(); }

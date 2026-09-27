@@ -2,7 +2,7 @@
 'use strict';
 
 const FX={post:true}; // menu toggle for the post-processing pass
-let bloomCv=null, bloomBlurCv=null, grainCv=null;
+let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null;
 
 function render(){
   if(!ground) return;
@@ -49,11 +49,12 @@ function render(){
   // terrain (cached)
   ctx.drawImage(terrainCv,0,0,WORLD_W,worldH);
   // grass tufts swaying with the wind
-  ctx.lineCap='round'; ctx.lineWidth=1.6;
+  const ink=inkColor(); ctx.lineCap='round';
   for(const tf of tufts){
     const gy=gAt(tf.x); const sway=Math.sin(t*2.2+tf.ph)*(0.6+Math.abs(wind)*0.25)+wind*0.45+tf.lean*3;
-    ctx.strokeStyle=tf.c;
-    for(let b=-1;b<=1;b++){ ctx.beginPath(); ctx.moveTo(tf.x+b*1.6,gy+1); ctx.quadraticCurveTo(tf.x+b*1.6+sway*0.5, gy-tf.h*0.6, tf.x+b*2.4+sway, gy-tf.h); ctx.stroke(); }
+    const blades=()=>{ ctx.beginPath(); for(let b=-1;b<=1;b++){ ctx.moveTo(tf.x+b*1.6,gy+1); ctx.quadraticCurveTo(tf.x+b*1.6+sway*0.5, gy-tf.h*0.6, tf.x+b*2.4+sway, gy-tf.h); } ctx.stroke(); };
+    ctx.strokeStyle=ink; ctx.lineWidth=1.6+OW; blades();
+    ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
   }
   // dust motes
   for(const m of motes){ ctx.globalAlpha=m.a; ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`; ctx.beginPath(); ctx.arc(m.x,m.y,m.s,0,7); ctx.fill(); }
@@ -66,8 +67,8 @@ function render(){
     const m=muzzle(p); const a=p.angle*Math.PI/180; const len=56+(charging?power:0)*1.2;
     for(let i=1;i<=12;i++){ const d=i/12*len; const r=3-i*0.15;
       const x=m.x+p.facing*Math.cos(a)*d, y=m.y-Math.sin(a)*d;
-      const dg=ctx.createRadialGradient(x,y,0,x,y,r*2); dg.addColorStop(0,'rgba(255,255,255,.95)'); dg.addColorStop(1,'rgba(255,255,255,0)');
-      ctx.fillStyle=dg; ctx.beginPath(); ctx.arc(x,y,r*2,0,7); ctx.fill(); }
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW*0.8,0,7); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
   }
   // projectile ground shadows
   for(const pr of projectiles){
@@ -93,7 +94,8 @@ function render(){
       if(pr.burn>0){ const fl=ctx.createRadialGradient(-6,0,1,-10,0,10); fl.addColorStop(0,'rgba(255,240,180,.95)'); fl.addColorStop(0.5,'rgba(255,140,40,.7)'); fl.addColorStop(1,'rgba(255,80,20,0)');
         ctx.fillStyle=fl; ctx.beginPath(); ctx.ellipse(-11,0,10+Math.random()*3,4,0,0,7); ctx.fill(); }
       const bg=ctx.createLinearGradient(0,-3,0,3); bg.addColorStop(0,'#f2f2f2'); bg.addColorStop(0.5,'#b8b8c0'); bg.addColorStop(1,'#5a5a62');
-      ctx.fillStyle=bg; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(2,-3); ctx.lineTo(-7,-3); ctx.lineTo(-7,3); ctx.lineTo(2,3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=bg; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(2,-3); ctx.lineTo(-7,-3); ctx.lineTo(-7,3); ctx.lineTo(2,3); ctx.closePath();
+      ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fill();
       ctx.fillStyle='#d94b3a'; ctx.beginPath(); ctx.moveTo(-7,-3); ctx.lineTo(-10,-6); ctx.lineTo(-7,0); ctx.lineTo(-10,6); ctx.lineTo(-7,3); ctx.closePath(); ctx.fill();
       ctx.restore();
     } else if(isDrift){
@@ -105,10 +107,12 @@ function render(){
         ctx.strokeStyle='rgba(120,40,30,.5)'; ctx.beginPath(); for(const k of [-6,0,6]){ ctx.moveTo(pr.x+sw+k,pr.y-16); ctx.lineTo(pr.x+sw+k*0.7,pr.y-27); } ctx.stroke();
       }
       ctx.strokeStyle='#2a2a2a'; ctx.lineWidth=2; ctx.beginPath(); for(let k=0;k<8;k++){ const a=k*Math.PI/4+pr.age*0.05; ctx.moveTo(pr.x,pr.y); ctx.lineTo(pr.x+Math.cos(a)*9,pr.y+Math.sin(a)*9); } ctx.stroke();
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(pr.x,pr.y,6+OW,0,7); ctx.fill();
       const mg=ctx.createRadialGradient(pr.x-2,pr.y-2,1,pr.x,pr.y,6); mg.addColorStop(0,'#8a8a90'); mg.addColorStop(1,'#1e1e22');
       ctx.fillStyle=mg; ctx.beginPath(); ctx.arc(pr.x,pr.y,6,0,7); ctx.fill();
       ctx.fillStyle=pr.age%20<10?'#ff4040':'#6a1a1a'; ctx.beginPath(); ctx.arc(pr.x,pr.y,1.8,0,7); ctx.fill();
     } else if(isMortar){
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(pr.x,pr.y,6+OW,0,7); ctx.fill();
       const mg=ctx.createRadialGradient(pr.x-2,pr.y-2,1,pr.x,pr.y,6); mg.addColorStop(0,'#7a7a80'); mg.addColorStop(1,'#141416');
       ctx.fillStyle=mg; ctx.beginPath(); ctx.arc(pr.x,pr.y,6,0,7); ctx.fill();
       const fx=pr.x+Math.cos(pr.age*0.3)*4, fy=pr.y-6;
@@ -119,23 +123,39 @@ function render(){
       const glow=ctx.createRadialGradient(pr.x,pr.y,0,pr.x,pr.y,pr.r*3.2);
       glow.addColorStop(0,hot?'rgba(200,240,255,.9)':'rgba(255,220,140,.9)'); glow.addColorStop(0.4,hot?'rgba(120,200,255,.35)':'rgba(255,160,80,.35)'); glow.addColorStop(1,'rgba(255,150,80,0)');
       ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r*3.2,0,7); ctx.fill();
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r+OW,0,7); ctx.fill();
       const body=ctx.createRadialGradient(pr.x-pr.r*0.35,pr.y-pr.r*0.35,pr.r*0.2,pr.x,pr.y,pr.r);
       body.addColorStop(0,'#ffe9a8'); body.addColorStop(0.5,'#5a4a3a'); body.addColorStop(1,'#1c1612');
       ctx.fillStyle=body; ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r,0,7); ctx.fill();
     }
   }
-  // smoke behind, then chunks, then flash and ring on top
-  for(const e of effects){ if(e.kind!=='smoke') continue; const a=clamp(e.life/e.max,0,1)*(e.dark?0.7:0.55);
-    const sg=ctx.createRadialGradient(e.x-e.r*0.25,e.y-e.r*0.25,e.r*0.1,e.x,e.y,e.r);
-    if(e.dark){ sg.addColorStop(0,`rgba(70,60,60,${a})`); sg.addColorStop(0.6,`rgba(30,25,28,${a*0.8})`); sg.addColorStop(1,'rgba(20,15,18,0)'); }
-    else { sg.addColorStop(0,`rgba(120,95,80,${a})`); sg.addColorStop(0.6,`rgba(70,55,50,${a*0.7})`); sg.addColorStop(1,'rgba(50,40,40,0)'); }
-    ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,7); ctx.fill(); }
+  // smoke behind, then chunks, then flash and ring on top. Smoke is cartoon puffs: outline, base, lit top-left.
+  // outline every puff first, then fill them, so a cluster of puffs reads as one cloud
+  const puffs=[];
+  for(const e of effects){ if(e.kind!=='smoke') continue; const f=1-clamp(e.life/e.max,0,1);
+    const fire=e.fire&&f<0.38;
+    const col=fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:['#dde0ea','#a3a8be'];
+    if(fire) glows.push({x:e.x,y:e.y,r:e.r*1.6,c:'255,170,80',a:0.5*(1-f/0.38)});
+    const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
+  // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
+  // so each puff's outline doesn't show through its fill
+  const faint=puffs.filter(u=>u.faint);
+  if(faint.length){
+    if(!faintCv) faintCv=document.createElement('canvas');
+    if(faintCv.width!==W||faintCv.height!==H){ faintCv.width=W; faintCv.height=H; }
+    const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,W,H); fc.setTransform(ctx.getTransform());
+    drawPuffs(fc,faint,ink);
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0); ctx.restore();
+  }
+  drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
+  ctx.globalAlpha=1;
   for(const q of particles){
     ctx.globalAlpha=clamp(q.life,0,1);
     if(q.kind==='dirt'){
-      ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot);
-      const dg=ctx.createRadialGradient(-q.s*0.3,-q.s*0.3,0,0,0,q.s); dg.addColorStop(0,shade(q.c,0.35)); dg.addColorStop(0.7,q.c); dg.addColorStop(1,shade(q.c,-0.5));
-      ctx.fillStyle=dg; ctx.beginPath(); ctx.ellipse(0,0,q.s,q.s*0.7,0,0,7); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); const k=q.s;
+      ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(k,k*0.5); ctx.lineTo(-k*0.5,k*0.7); ctx.closePath();
+      ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(0,0); ctx.fill(); ctx.restore();
     } else { const g2=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s); g2.addColorStop(0,'#fff6d0'); g2.addColorStop(0.5,q.c); g2.addColorStop(1,'rgba(255,150,60,0)');
       ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.fill(); }
   }
@@ -148,9 +168,14 @@ function render(){
     else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(235,210,170,${f*0.7})`; ctx.lineWidth=3+6*f;
       ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
   }
-  ctx.font='700 16px Fredoka, sans-serif'; ctx.textAlign='center';
-  for(const tx of texts){ ctx.globalAlpha=clamp(tx.life,0,1); ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillText(tx.t,tx.x+1,tx.y+2); ctx.fillStyle=tx.c; ctx.fillText(tx.t,tx.x,tx.y); }
-  ctx.globalAlpha=1;
+  ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
+  for(const tx of texts){
+    if(!tx.max) tx.max=tx.life; const f=1-tx.life/tx.max, pop=f<0.1?0.6+f/0.1*0.7:f<0.2?1.3-(f-0.1)*3:1;
+    ctx.save(); ctx.translate(tx.x,tx.y); ctx.scale(pop,pop); ctx.globalAlpha=clamp(tx.life*2,0,1);
+    ctx.font='700 18px Fredoka, sans-serif'; ctx.strokeStyle=ink; ctx.lineWidth=5; ctx.strokeText(tx.t,0,1.5); ctx.strokeText(tx.t,0,0);
+    const tg=ctx.createLinearGradient(0,-8,0,8); tg.addColorStop(0,mixHex(tx.c,'#ffffff',0.7)); tg.addColorStop(0.5,mixHex(tx.c,'#ffffff',0.7)); tg.addColorStop(0.5,tx.c); tg.addColorStop(1,tx.c);
+    ctx.fillStyle=tg; ctx.fillText(tx.t,0,0); ctx.restore(); }
+  ctx.globalAlpha=1; ctx.textBaseline='alphabetic';
   if(FX.post) postFX(glows,W,H);
 }
 function postFX(glows,W,H){
@@ -197,8 +222,9 @@ function drawCloud(x,y,s){
     ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(x+dx*s,y+dy*s,r*s,0,7); ctx.fill();
   }
 }
-function shade(hex,amt){ // amt -1..1
-  const n=parseInt(hex.slice(1),16); let r=n>>16,g=(n>>8)&255,b=n&255;
-  const f=v=>clamp(Math.round(amt<0?v*(1+amt):v+(255-v)*amt),0,255);
-  return `rgb(${f(r)},${f(g)},${f(b)})`;
+function drawPuffs(c,puffs,ink){ // outline pass, base pass, lit top-left pass
+  for(const pass of [0,1,2]) for(const u of puffs){
+    c.globalAlpha=u.a; c.fillStyle=pass===0?ink:u.col[pass===1?1:0]; c.beginPath();
+    if(pass===2) c.arc(u.x-u.r*0.22,u.y-u.r*0.24,u.r*0.66,0,7); else c.arc(u.x,u.y,pass===0?u.r+OW:u.r,0,7); c.fill(); }
+  c.globalAlpha=1;
 }

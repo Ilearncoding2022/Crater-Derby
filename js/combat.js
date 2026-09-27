@@ -20,7 +20,9 @@ function spawn(p,pw){
 // advances one projectile one frame; returns 'fly' | 'out' | 'hit' | 'split'
 // w: the wind to fly in (the AI passes its own misjudged reading)
 function advance(pr,w=wind){
-  pr.age++; if(!pr.chute) pr.air++; // parachute time doesn't build the long-flight bonus
+  pr.age++;
+  // long-flight bonus: builds after the first second, or straight away once a shell has bounced; parachute time counts half
+  if(pr.age>AIR_GRACE||pr.hasBounced) pr.air+=pr.chute?0.5:1;
   let g=G, wf=pr.windF;
   if(pr.burn>0){ pr.burn--; const h=Math.atan2(pr.vy,pr.vx); pr.vx+=Math.cos(h)*pr.thrust; pr.vy+=Math.sin(h)*pr.thrust; g=G*0.3; }
   if(pr.chute){ g=G*0.3; wf=3.0; }
@@ -41,7 +43,7 @@ function advance(pr,w=wind){
       pr.bounces--;
       const xi=clamp(Math.round(pr.x),3,WORLD_W-4); const sl=Math.atan2(ground[xi+3]-ground[xi-3],6);
       const nx=Math.sin(sl), ny=-Math.cos(sl); const d=pr.vx*nx+pr.vy*ny;
-      pr.vx=(pr.vx-2*d*nx)*0.5; pr.vy=(pr.vy-2*d*ny)*0.5; pr.y=gAt(pr.x)-2; pr.bounced=true;
+      pr.vx=(pr.vx-2*d*nx)*0.5; pr.vy=(pr.vy-2*d*ny)*0.5; pr.y=gAt(pr.x)-2; pr.bounced=true; pr.hasBounced=true;
       return 'fly';
     }
     return 'hit';
@@ -62,7 +64,7 @@ function stepProjectiles(){
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
     if(pr.type==='mortar' && pr.age%3===0) particles.push({x:pr.x+Math.cos(pr.age*0.3)*4,y:pr.y-6,vx:(Math.random()*2-1)*1.5,vy:-Math.random()*1.5,life:0.25,s:1.5,kind:'spark',c:'#ffcc66'});
     if(r==='split'){
-      for(const dv of [-1.3,0,1.3]) next.push({x:pr.x,y:pr.y,px:pr.x,py:pr.y,vx:pr.vx+dv,vy:pr.vy,owner:pr.owner,type:'bomblet',dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:pr.windF,split:false,r:3,age:20,air:pr.air,trail:[],bounces:0,chute:false,burn:0});
+      for(const dv of [-1.3,0,1.3]) next.push({x:pr.x,y:pr.y,px:pr.x,py:pr.y,vx:pr.vx+dv,vy:pr.vy,owner:pr.owner,type:'bomblet',dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:pr.windF,split:false,r:3,age:Math.max(20,pr.age),air:pr.air,trail:[],bounces:0,chute:false,burn:0});
       puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
@@ -95,7 +97,7 @@ function impact(pr){
 }
 function damage(q,amt,color){
   q.hp=Math.max(0,q.hp-amt);
-  texts.push({x:q.x,y:q.y-22,t:'-'+amt,life:1.1,c:color||'#fff'});
+  texts.push({x:q.x,y:q.y-22,t:'-'+amt,life:1.1,c:color||'#ffffff'});
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
 }
