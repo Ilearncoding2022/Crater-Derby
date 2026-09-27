@@ -1,25 +1,38 @@
 // HUD: player bars, wind gauge, turn banner, control state and the per-frame readouts
 'use strict';
 
+const BANNER_TONE={"Time's up":'#e3e8f4','Double damage':TONES.red.mid}; // neutral / warning; turn banners take the team colour
 function banner(t,s,ms){
-  const b=$('#banner'); b.querySelector('b').textContent=t; b.querySelector('span').textContent=s||''; b.classList.remove('hidden');
-  clearTimeout(banner.tm); banner.tm=setTimeout(()=>b.classList.add('hidden'), ms||1100);
+  const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[cur];
+  h.textContent=t; h.dataset.t=t; b.querySelector('span').textContent=s||'';
+  b.style.setProperty('--bc',c); b.style.setProperty('--bhi',mixHex(c,'#ffffff',0.7)); b.style.setProperty('--bink',inkColor());
+  clearTimeout(banner.tm); clearTimeout(banner.tm2);
+  b.classList.remove('hidden','out','in'); void b.offsetWidth; b.classList.add('in'); // reflow restarts the pop
+  banner.tm=setTimeout(()=>{ b.classList.replace('in','out'); banner.tm2=setTimeout(()=>b.classList.add('hidden'),240); }, ms||1100);
 }
 function setControls(on){ $$('#controls button').forEach(b=>b.classList.toggle('disabled',!on)); }
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
 function updateHud(){
   players.forEach((q,i)=>{
-    const h=$('#hud'+i); h.querySelector('.who').textContent=q.name;
-    h.querySelector('.hpv').textContent=VEH[q.type].name+' '+q.hp+' HP';
-    h.querySelector('.bar i').style.width=(q.hp/VEH[q.type].hp*100)+'%';
-    h.querySelector('.bar i').classList.toggle('low',q.hp/VEH[q.type].hp<0.3);
+    const h=$('#hud'+i), V=VEH[q.type], f=q.hp/V.hp, bar=h.querySelector('.bar'), fill=bar.querySelector('i'), ghost=bar.querySelector('b');
+    h.querySelector('.who').textContent=q.name; h.style.setProperty('--tc',COLORS[i]);
+    h.querySelector('.hpv').textContent=V.name+' '+q.hp+' HP';
+    if(h._q!==q||q.hp>h._hp){ // new match (or a heal): snap both, no ghost from the old value
+      bar.classList.add('snap'); fill.style.width=ghost.style.width=(f*100)+'%'; void bar.offsetWidth; bar.classList.remove('snap');
+      h.classList.remove('hit','bighit');
+    } else if(q.hp<h._hp){ // the ghost keeps the lost chunk, then drains (transition-delay in play.css)
+      fill.style.width=ghost.style.width=(f*100)+'%';
+      h.classList.remove('hit','bighit'); void h.offsetWidth; h.classList.add((h._hp-q.hp)/V.hp>0.2?'bighit':'hit');
+    }
+    h._q=q; h._hp=q.hp;
+    fill.classList.toggle('low',f<0.3);
     h.classList.toggle('hot',i===cur); h.classList.toggle('dead',q.hp<=0);
   });
-  const w=$('#wind'); const a=Math.abs(wind);
-  const len=6+a*1.1, dir=wind<0?-1:1;
-  const arrow=a===0?'<circle cx="17" cy="17" r="3" fill="rgba(255,255,255,.8)"/>'
-    :`<line x1="${17-dir*len}" y1="17" x2="${17+dir*len}" y2="17" stroke="#fff" stroke-width="3" stroke-linecap="round"/><polygon points="${17+dir*len},17 ${17+dir*(len-6)},12 ${17+dir*(len-6)},22" fill="#fff"/>`;
-  w.innerHTML=`<svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="rgba(0,0,0,.28)" stroke="rgba(255,255,255,.35)"/><line x1="17" y1="5" x2="17" y2="8" stroke="rgba(255,255,255,.5)"/><line x1="17" y1="26" x2="17" y2="29" stroke="rgba(255,255,255,.5)"/>${arrow}</svg><span>${a}<small>wind${a===0?' calm':''}</small></span>`;
+  const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), col=mixHex('#ffffff','#ff8a2a',clamp(a/10,0,1)); // calm white -> gale orange
+  const len=6+a*1.1, dir=wind<0?-1:1, x0=17-dir*len, x1=17+dir*(len-4);
+  const arrow=a===0?`<circle cx="17" cy="17" r="3.4" fill="#fff" stroke="${ink}" stroke-width="1.8"/>`
+    :`<line x1="${x0}" y1="17" x2="${x1}" y2="17" stroke="${ink}" stroke-width="6.4" stroke-linecap="round"/><polygon points="${17+dir*(len+1)},17 ${17+dir*(len-6)},11.5 ${17+dir*(len-6)},22.5" fill="${col}" stroke="${ink}" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="17" x2="${x1}" y2="17" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`;
+  w.innerHTML=`<svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="rgba(0,0,0,.28)" stroke="rgba(255,255,255,.35)"/><line x1="17" y1="5" x2="17" y2="8" stroke="rgba(255,255,255,.5)"/><line x1="17" y1="26" x2="17" y2="29" stroke="rgba(255,255,255,.5)"/>${arrow}</svg><span style="color:${col}">${a}<small>wind${a===0?' calm':''}</small></span>`;
 }
 
 function tickHud(p){
