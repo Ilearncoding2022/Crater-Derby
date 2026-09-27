@@ -142,8 +142,8 @@ function skPal(i){
   const far=skMix(skOver(T.hills[0],sky),haze,0.12), mid=skOver(T.hills[2],far), near=skMix(skOver(T.hills[2],mid),skOver(T.hills[3],mid),0.35);
   let top=skTint([far,mid,near][i],skRGB(B.far.c),Math.min(0.95,(0.78-nt*0.4)*(1-d*0.3)*B.far.k)), bot=skMix(top,skOver(T.hills[3],top),0.6), shade=skMix(top,skRGB(T.sky[0]),0.45);
   // noon desert: the blue noon hill tones leave the tinted layers grey-mauve, so lay them toward sand (paler into the haze with distance)
-  if(T===TIMES.noon&&B===BIOMES.desert){ const sand=skMix(skRGB(B.far.c),skRGB(B.cap.mid),0.55);
-    top=skMix(top,skMix(skMix(sand,skRGB(B.soil.mid),0.4*(1-d)),haze,0.4*d),0.75); bot=skMix(top,skRGB(B.soil.mid),0.45); shade=skMix(top,skRGB(B.soil.deep),0.4); }
+  if(T===TIMES.noon&&B===BIOMES.desert){ const sand=skMix(skRGB(B.far.c),skRGB(B.cap.mid),0.45);
+    top=skMix(top,skMix(skMix(sand,skRGB(B.soil.mid),0.5*(1-d)),haze,0.15*d),0.72); bot=skMix(top,skRGB(B.soil.mid),0.45); shade=skMix(top,skRGB(B.soil.deep),0.4); }
   return {top, bot, mist:skMix(top,haze,0.2-nt*0.1), lit:skMix(top,skRGB(T.sunGlow),0.5-nt*0.2), shade, glow:skRGB(T.sunGlow),
     cap:skMix(skMix(skRGB(T.cloud[0]),top,0.3+d*0.2-nt*0.1),haze,0.1*d), d, nt};
 }
