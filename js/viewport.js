@@ -3,9 +3,10 @@
 
 /* ---------- sizing ---------- */
 // Every frame repaints the whole canvas several times (sky, bloom, grading, grain), so cost grows with its pixel count.
-// Past this budget the canvas renders smaller and the browser scales it up; the soft art hides the difference.
-// main.js lowers it further on machines that can't keep up.
-let maxCanvasPx=1.1e6;
+// Past this budget the canvas renders smaller and the browser scales it up, which blurs the ink outlines.
+// The default covers a 1280x900 stage at 2x; main.js lowers it on machines that can't keep up (and raises it back when they can).
+const MAX_CANVAS_PX=5e6;
+let maxCanvasPx=MAX_CANVAS_PX;
 function resize(){
   const r=$('#stage').getBoundingClientRect();
   if(r.width<1||r.height<1) return; // stage hidden (menu/results): keep the last good size
