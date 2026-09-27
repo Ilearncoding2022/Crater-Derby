@@ -15,7 +15,8 @@ function puff(x,y,c,n){
 }
 function explode(x,y,R){
   const k=R/30;
-  effects.push({kind:'flash',x,y,r:R*1.6,life:0.35,max:0.35});
+  effects.push({kind:'flash',x,y,r:R*1.6,life:0.35,max:0.35,lit:true});
+  blastLight(x,y,R); // light on the ground and vehicles, embers in the fresh crater (fx.js)
   effects.push({kind:'ring',x,y,r:R*2.6,life:0.55,max:0.55});
   for(let i=0;i<Math.round(14*k)+6;i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*1.1, sp=4+Math.random()*7*k;
