@@ -103,12 +103,15 @@ function impact(pr){
     if(q.hp<=0) continue;
     const d=Math.hypot(pr.x-q.x,pr.y-q.y);
     const raw=pr.dmg*Math.max(0,1-d/splash);
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a'); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
   }
   settle();
 }
-function damage(q,amt,color){
+// bx: blast x, for the knockback shove (fall damage has none)
+function damage(q,amt,color,bx){
   q.hp=Math.max(0,q.hp-amt);
+  q.hitAt=performance.now()/1000; // white hit flash
+  if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
   texts.push({x:q.x,y:q.y-22,t:'-'+amt,life:1.1,c:color||'#ffffff'});
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();

@@ -94,6 +94,8 @@ function drawVehicle(q,t){
   const recoil=q.recoil||0, live=!q.preview&&!reduceMotion;
   // squash on firing: squat then overshoot into a little stretch as the recoil dies away
   const rk=recoil/6, sq=live?0.09*rk*Math.cos((1-rk)*Math.PI*1.5):0;
+  // knockback: a springy shove away from the blast plus a tip onto the far wheel, for looks only (q.x/q.y never move)
+  const ku=q.kickT>0?1-q.kickT/0.4:1, kw=live&&ku<1?Math.exp(-4*ku)*Math.sin(2*Math.PI*ku)*2.25:0, kick=(q.kick||0)*kw;
   const frac=q.hp/V.hp; const dead=!!q.dead;
   const dk=dead?Math.min(1,q.deathT/0.6):0; const ease=dk<1?1-Math.pow(1-dk,3):1; // flip onto its side
   const ls=Math.sign(SUN.x-q.x)||1;
@@ -106,7 +108,8 @@ function drawVehicle(q,t){
     ctx.save(); ctx.translate(q.x-ls*V.w*0.5,q.y+6); ctx.scale(1,0.2); ctx.fillStyle=cs; ctx.beginPath(); ctx.arc(0,0,V.w*0.9,0,7); ctx.fill(); ctx.restore(); }
   // body frame: tilt with the slope (plus the death spin), then mirror so parts always face right
   const rot=slope+(dead?ease*q.deathSpin*1.25:0);
-  ctx.save(); ctx.translate(q.x-q.facing*recoil,q.y+(dead?ease*3:Math.sin(t*3+q.x)*0.4)); ctx.rotate(rot);
+  ctx.save(); ctx.translate(q.x-q.facing*recoil+kick*7,q.y+(dead?ease*3:Math.sin(t*3+q.x)*0.4)); ctx.rotate(rot);
+  if(kick){ const px=Math.sign(kick)*V.w*0.4; ctx.translate(px,9); ctx.rotate(kick*0.1); ctx.translate(-px,-9); }
   if(sq){ ctx.translate(0,9); ctx.scale(1+sq*0.6,1-sq); ctx.translate(0,-9); } // anchored at the wheels
   if(dead) ctx.translate(0,-ease*4);
   ctx.scale(q.facing,1);
@@ -151,6 +154,10 @@ function drawVehicle(q,t){
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.3,-5-((i*7+q.id*5)%8),2.6+(i%3),1.8+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-10); ctx.stroke(); }
   }
+  // hit flash: the whole silhouette goes white inside its outline for 80 ms (real time, so hit slow-mo doesn't drag it out), then fades
+  const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.08)/0.07,0,1);
+  if(hf>0){ ctx.globalAlpha=hf; ctx.fillStyle=ctx.strokeStyle='#fff';
+    for(const p of P){ if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); } ctx.globalAlpha=1; }
   const M=MUZ[q.type];
   if(q.muzT>0&&!dead&&P.gun){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
     drawBurst(M,clamp(q.muzT/M.t,0,1),ink,Math.round(q.muzT*60)%2); ctx.restore(); }
