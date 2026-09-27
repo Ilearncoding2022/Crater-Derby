@@ -111,8 +111,8 @@ function paintTerrain(){
   c.drawImage(soilCv,0,0,WORLD_W,worldH);
   c.lineJoin='round'; c.lineCap='round';
   // freshly dug ground gets a dark rim; untouched ground keeps its top layer, in flat bands, with drips
-  for(const [a,b] of surfaceRuns(true)){ c.strokeStyle=B.soil.deep; c.lineWidth=7; strokeSurface(c,a,b); }
-  for(const [a,b] of surfaceRuns(false)){
+  for(const [a,b] of surfaceRuns(1)){ c.strokeStyle=B.soil.deep; c.lineWidth=7; strokeSurface(c,a,b); }
+  for(const [a,b] of surfaceRuns(0)){
     c.globalAlpha=0.45; c.strokeStyle=B.soil.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
     c.strokeStyle=B.cap.lo; c.lineWidth=16; strokeSurface(c,a,b);
     c.strokeStyle=B.cap.mid; c.lineWidth=11; strokeSurface(c,a,b);
@@ -120,16 +120,37 @@ function paintTerrain(){
     c.fillStyle=B.cap.lo;
     for(let x=a+6;x<b-6;x+=17+((x*7)%11)){ const r=2+((x*13)%3); c.beginPath(); c.arc(x,ground[x]+7,r,0,Math.PI); c.fill(); }
   }
+  // loose debris: turned soil down to the old surface it sits on, lit along the top, flecked lighter. The top layer it
+  // buried is wiped back to bare soil, deeper where the heap is thicker, so it dives under the heap instead of riding over it.
+  const P=B.soil, loose=surfaceRuns(2);
+  for(const [a,b] of loose){
+    c.save(); c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]+Math.min(14,pile[x]*4)); c.closePath();
+    c.clip(); c.drawImage(soilCv,0,0,WORLD_W,worldH); c.restore();
+    c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]); c.closePath();
+    c.fillStyle=mixHex(P.base,P.mid,0.4); c.fill();
+    c.strokeStyle=P.deep; c.lineWidth=2.2; c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]+pile[x]); c.stroke();
+    c.strokeStyle=mixHex(P.base,P.speckLight,0.45); c.lineWidth=5; strokeSurface(c,a,b);
+    for(let x=a+1;x<b;x+=3+(x*7)%4){ const p=pile[x]; if(p<3) continue;
+      c.fillStyle=(x*5)%3?P.speckLight:P.deep; c.beginPath(); c.arc(x,ground[x]+2.5+(p-3.5)*(((x*37)%10)/10),0.7+((x*11)%5)*0.2,0,7); c.fill(); }
+  }
   // time-of-day wash so the ground sits in the backdrop's light
   if(T.fg){ c.globalCompositeOperation='multiply'; c.fillStyle=T.fg; c.fillRect(0,0,WORLD_W,worldH); c.globalCompositeOperation='source-over'; }
   c.restore();
   c.strokeStyle=inkColor(); c.lineWidth=OW*2; c.lineJoin='round'; strokeSurface(c,0,WORLD_W-2);
+  // clods resting on the loose heaps, placed by x so repaints don't shuffle them
+  c.lineWidth=OW*1.2; const cc=B.chunks.map(fgColor);
+  for(const [a,b] of loose) for(let x=a+5;x<b-4;x+=9+(x*13)%9){ if(pile[x]<3||Math.abs(ground[x+3]-ground[x-3])>7) continue; // none on steep walls
+    const k=2+((x*11)%5)*0.4, r=x*2.3, ux=Math.cos(r)*k, uy=Math.sin(r)*k, y=ground[x]-k*0.35;
+    const A=[x-ux+uy*0.6,y-uy-ux*0.6], Bq=[x+ux*0.8+uy*0.8,y+uy*0.8-ux*0.8];
+    c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x+ux-uy*0.5,y+uy+ux*0.5); c.lineTo(x-ux*0.5-uy*0.7,y-uy*0.5+ux*0.7); c.closePath();
+    c.fillStyle=cc[(x*7)%3]; c.stroke(); c.fill();
+    c.fillStyle='rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x,y); c.fill(); }
   terrainDirty=false;
 }
-// x ranges (even x) where the ground has been dug below its generated surface (dug=true) or not
-function surfaceRuns(dug){
+// x ranges (even x) of one kind of surface: 0 as generated, 1 dug below it, 2 covered in loose debris
+function surfaceRuns(kind){
   const out=[]; let s=-1;
-  for(let x=0;x<WORLD_W;x+=2){ const ok=(ground[x]-ground0[x]>=1.5)===dug; if(ok&&s<0) s=x; if(!ok&&s>=0){ out.push([s,x]); s=-1; } }
+  for(let x=0;x<WORLD_W;x+=2){ const ok=(pile[x]>0.8?2:ground[x]-ground0[x]>=1.5?1:0)===kind; if(ok&&s<0) s=x; if(!ok&&s>=0){ out.push([s,x]); s=-1; } }
   if(s>=0) out.push([s,WORLD_W-2]); return out;
 }
 function strokeSurface(c,a=0,b=WORLD_W-2){ c.beginPath(); for(let x=a;x<=b;x+=2){ if(x===a) c.moveTo(x,ground[x]); else c.lineTo(x,ground[x]); } c.stroke(); }
