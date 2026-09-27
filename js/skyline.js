@@ -70,7 +70,7 @@ function buildSkyline(){
     F.p=skLine(x=>{ let u=0.018+0.012*a(x); for(const m of ms) u=Math.max(u,m.h*mUp(m,x)+0.002*r(x)); return Y(0,u); });
     for(const m of ms){ const top=Y(0,m.h), sh=(side,x)=>[[x-side*2,top-0.01],[x+side*m.cw*1.4,top-0.01],[x+side*m.cw*1.8,top+up(m.h*m.cl)],[x-side*m.tal*0.4,Y(0,0)],[x-side*m.tal*3,1.02],[x-side*2,1.02]];
       F.faces.push({cx:(m.x0+m.x1)/2,l:sh(1,m.x0),r:sh(-1,m.x1),y:top,d:up(m.h)}); }
-    for(let y=Y(0,0.16);y<base[0];y+=up(skR(0.006,0.014))) F.strata.push({y,t:up(skR(0.002,0.006)),s:Math.random()<0.5?1:-1});
+    for(let k=0;k<3;k++) F.strata.push({y:Y(0,0.11-k*0.032+skR(-0.006,0.006)),t:up(skR(0.012,0.02)),s:k%2?-1:1}); // a few wide, soft rock bands
     // middle: eroded buttes, hoodoo spires and one arch
     const bs=[]; for(let x=skR(-40,80);x<WORLD_W;x+=skR(110,240)){ const w=skR(22,70); bs.push({x0:x,x1:x+w,h:skR(0.06,0.11),cl:skR(0.45,0.7),cw:skR(2,5),tal:skR(10,22)}); x+=w; }
     const ax=skR(0.15,0.8)*WORLD_W, aw=skR(34,56), aL=skR(10,16), ah=up(skR(0.055,0.075)), b=skNoise(6), c=skNoise(40,true);
@@ -81,7 +81,7 @@ function buildSkyline(){
     for(let k=0,n=4+Math.floor(Math.random()*5);k<n;k++){ const x=skR(10,WORLD_W-10); if(Math.abs(x-ax-aw/2)<aw) continue;
       const w=skR(4,9), h=up(skR(0.035,0.08)), y=skAt(M.p,x)+up(0.004), cap=skR(1.1,1.4);
       M.shapes.push([[x-w/2,y],[x-w*0.34,y-h*0.55],[x-w*0.25,y-h*0.8],[x-w*cap/2,y-h*0.86],[x-w*cap/2+0.6,y-h],[x+w*cap/2-0.6,y-h],[x+w*cap/2,y-h*0.86],[x+w*0.25,y-h*0.8],[x+w*0.34,y-h*0.55],[x+w/2,y]]); }
-    for(let y=Y(1,0.1);y<base[1];y+=up(skR(0.008,0.016))) M.strata.push({y,t:up(skR(0.002,0.005)),s:Math.random()<0.5?1:-1});
+    for(let k=0;k<2;k++) M.strata.push({y:Y(1,0.075-k*0.03+skR(-0.005,0.005)),t:up(skR(0.01,0.016)),s:k%2?1:-1});
     // near dunes: long windward slope, sharp crest, steep slip face
     const dir=Math.random()<0.5?1:-1, ds=[], n=skNoise(5);
     for(let x=skR(-60,20);x<WORLD_W+80;x+=skR(90,170)) ds.push({x,h:skR(0.03,0.065),lw:skR(70,130),ll:skR(22,40)});
@@ -140,8 +140,11 @@ function skPal(i){
   const T=SCENE.time, B=SCENE.biome, nt=T.inkNight||0, d=[1,0.5,0][i], sky=skRGB(T.sky[3]), haze=skRGB(T.haze);
   // each nearer layer is the next hill tone laid over the one behind it: far = lightest and closest to the sky
   const far=skMix(skOver(T.hills[0],sky),haze,0.12), mid=skOver(T.hills[2],far), near=skMix(skOver(T.hills[2],mid),skOver(T.hills[3],mid),0.35);
-  const top=skTint([far,mid,near][i],skRGB(B.far.c),Math.min(0.95,(0.78-nt*0.4)*(1-d*0.3)*B.far.k)), bot=skMix(top,skOver(T.hills[3],top),0.6);
-  return {top, bot, mist:skMix(top,haze,0.2-nt*0.1), lit:skMix(top,skRGB(T.sunGlow),0.5-nt*0.2), shade:skMix(top,skRGB(T.sky[0]),0.45), glow:skRGB(T.sunGlow),
+  let top=skTint([far,mid,near][i],skRGB(B.far.c),Math.min(0.95,(0.78-nt*0.4)*(1-d*0.3)*B.far.k)), bot=skMix(top,skOver(T.hills[3],top),0.6), shade=skMix(top,skRGB(T.sky[0]),0.45);
+  // noon desert: the blue noon hill tones leave the tinted layers grey-mauve, so lay them toward sand (paler into the haze with distance)
+  if(T===TIMES.noon&&B===BIOMES.desert){ const sand=skMix(skRGB(B.far.c),skRGB(B.cap.mid),0.45);
+    top=skMix(top,skMix(skMix(sand,skRGB(B.soil.mid),0.5*(1-d)),haze,0.15*d),0.72); bot=skMix(top,skRGB(B.soil.mid),0.45); shade=skMix(top,skRGB(B.soil.deep),0.4); }
+  return {top, bot, mist:skMix(top,haze,0.2-nt*0.1), lit:skMix(top,skRGB(T.sunGlow),0.5-nt*0.2), shade, glow:skRGB(T.sunGlow),
     cap:skMix(skMix(skRGB(T.cloud[0]),top,0.3+d*0.2-nt*0.1),haze,0.1*d), d, nt};
 }
 function skPoly(path,pts,H){ path.moveTo(pts[0][0],pts[0][1]*H); for(let k=1;k<pts.length;k++) path.lineTo(pts[k][0],pts[k][1]*H); path.closePath(); }
@@ -166,7 +169,8 @@ function paintSkylineLayer(c,i){
   c.fillStyle=g; c.fill(body);
   c.clip(body);
   // rock strata, snow caps, shade faces
-  for(const s of L.strata){ c.fillStyle=skCss(s.s>0?P.lit:P.shade,0.1+0.05*(1-P.d)); c.fillRect(0,s.y*H,WORLD_W,s.t*H); }
+  for(const s of L.strata){ const sg=c.createLinearGradient(0,s.y*H,0,(s.y+s.t)*H), col=s.s>0?P.lit:P.shade, a=0.2+0.08*(1-P.d);
+    sg.addColorStop(0,skCss(col,0)); sg.addColorStop(0.3,skCss(col,a)); sg.addColorStop(0.7,skCss(col,a)); sg.addColorStop(1,skCss(col,0)); c.fillStyle=sg; c.fillRect(0,s.y*H,WORLD_W,s.t*H); }
   if(L.caps.length){ const cg=c.createLinearGradient(0,top*H,0,(top+0.12)*H); cg.addColorStop(0,skCss(P.cap)); cg.addColorStop(1,skCss(P.cap,0.75));
     c.fillStyle=cg; const cp=new Path2D(); L.caps.forEach(s=>skPoly(cp,s,H)); c.fill(cp); }
   for(const f of L.faces){ const pts=SUN.x>f.cx?f.l:f.r, fg=c.createLinearGradient(0,f.y*H,0,(f.y+f.d)*H), a=0.17+0.1*(1-P.d)-P.nt*0.06;
