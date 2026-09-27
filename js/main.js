@@ -15,14 +15,16 @@ function watchPerf(ms,work){
   if(perfWarm>0){ perfWarm-=ms/1000; return; }
   perfWin.push(ms); workWin.push(work); if(perfWin.length<PERF_WINDOW) return;
   const med=perfWin.sort((a,b)=>a-b)[PERF_WINDOW>>1], wmed=workWin.sort((a,b)=>a-b)[PERF_WINDOW>>1]; perfWin=[]; workWin=[];
+  // judge the pixels the canvas really has: once it is at the screen's own resolution, more budget buys nothing
+  const cpx=canvas.width*canvas.height, px=Math.min(maxCanvasPx,cpx), capped=cpx>maxCanvasPx*0.95;
   if(med>=SLOW_FRAME_MS){
-    slowPx=Math.min(slowPx,maxCanvasPx);
-    if(FX.post){ FX.post=false; $('#fxToggle').checked=false; postAutoOff=true; postSlowPx=maxCanvasPx; }
-    else if(maxCanvasPx>MIN_CANVAS_PX){ maxCanvasPx=Math.max(MIN_CANVAS_PX,maxCanvasPx*0.6); resize(); }
+    slowPx=Math.min(slowPx,px);
+    if(FX.post){ FX.post=false; $('#fxToggle').checked=false; postAutoOff=true; postSlowPx=px; }
+    else if(px>MIN_CANVAS_PX){ maxCanvasPx=Math.max(MIN_CANVAS_PX,px*0.6); resize(); }
     else return;
   } else if(wmed<FAST_WORK_MS){
-    if(postAutoOff&&maxCanvasPx<=postSlowPx*0.85){ FX.post=true; $('#fxToggle').checked=true; postAutoOff=false; }
-    else if(maxCanvasPx<Math.min(MAX_CANVAS_PX,slowPx*0.85)){ maxCanvasPx=Math.min(MAX_CANVAS_PX,slowPx*0.85,maxCanvasPx*1.25); resize(); }
+    if(postAutoOff&&px<=postSlowPx*0.85){ FX.post=true; $('#fxToggle').checked=true; postAutoOff=false; }
+    else if(capped&&maxCanvasPx<Math.min(MAX_CANVAS_PX,slowPx*0.85)){ maxCanvasPx=Math.min(MAX_CANVAS_PX,slowPx*0.85,maxCanvasPx*1.25); resize(); }
     else return;
   } else return;
   resetPerfWatch();
