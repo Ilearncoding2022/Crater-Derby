@@ -40,7 +40,7 @@ function canAct(){ return phase==='aim' && !players[cur].isAI; }
 function fire(p,pw){
   p.lastPower=pw;
   projectiles.push(spawn(p,pw));
-  p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
+  muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds();
 }
 

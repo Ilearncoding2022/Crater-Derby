@@ -14,7 +14,8 @@ function tubeP(x,y,ang,len,w,tip){ // barrel, or just its muzzle band when tip i
 function vehicleParts(q,phi,t){
   const P=[];
   const wheel=(x,r,y=3)=>{ P.push({p:circP(x,y,r),tone:'rubber',y0:y-r,y1:y+r}); P.push({p:circP(x,y,r*0.45),tone:'steel',hub:{x,y,r:r*0.45}}); };
-  const barrel=(x,y,len,w)=>{ P.push({p:tubeP(x,y,phi,len,w),tone:'steel',flat:true}); P.push({p:tubeP(x,y,phi,len,w,true),tone:'steel',flat:true}); };
+  const barrel=(x,y,len,w)=>{ P.push({p:tubeP(x,y,phi,len,w),tone:'steel',flat:true}); P.push({p:tubeP(x,y,phi,len,w,true),tone:'steel',flat:true});
+    P.gun={x,y,tx:x+Math.cos(phi)*len,ty:y+Math.sin(phi)*len,phi}; };
   const lamp=(x,y,r,tone='lamp')=>P.push({p:circP(x,y,r),tone,lamp:{x,y,r}});
   if(q.type==='tank'){
     barrel(3,-15,24,5.5);
@@ -57,12 +58,42 @@ function vehicleParts(q,phi,t){
   return P;
 }
 
+// muzzle flash per vehicle: t = seconds on screen (2-3 frames), L/W = starburst length/width, n = spikes,
+// smoke = puffs, rise = extra lift for them, glow = bloom flash radius; the rocket's backblast leaves the rear of the launcher instead
+const MUZ={
+  tank:{t:0.06,L:15,W:9,n:7,smoke:4,sr:5,rise:0,glow:16},
+  buggy:{t:0.04,L:8,W:5,n:5,smoke:2,sr:3,rise:0,glow:10},
+  mortar:{t:0.06,L:17,W:6.5,n:6,smoke:5,sr:4.5,rise:0.6,glow:15},
+  rocket:{t:0.07,L:13,W:7,n:6,smoke:5,sr:4.5,rise:0.3,glow:16,back:true},
+  drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9}
+};
+// aim angle is in world space; turn it into the vehicle's tilted, mirrored frame
+function localAim(q,a,slope){ const th=Math.atan2(-Math.sin(a),q.facing*Math.cos(a))-slope; return Math.atan2(Math.sin(th),q.facing*Math.cos(th)); }
+// world position and outward direction of the drawn muzzle (or the rocket's rear) for smoke and glow
+function muzzleTip(q){
+  const xi=clamp(Math.round(q.x),5,WORLD_W-6), slope=ground?Math.atan2(ground[xi+4]-ground[xi-4],8):0, a=q.angle*Math.PI/180;
+  const g=vehicleParts(q,localAim(q,a,slope),0).gun, back=MUZ[q.type].back, X=q.facing*(back?g.x:g.tx), Y=back?g.y:g.ty;
+  const rx=Math.cos(slope)*X-Math.sin(slope)*Y, ry=Math.sin(slope)*X+Math.cos(slope)*Y, s=back?-1:1;
+  return {x:q.x+1.3*rx, y:q.y+2+1.3*(ry-2), dx:s*q.facing*Math.cos(a), dy:-s*Math.sin(a)};
+}
+// flat cel starburst in lamp tones, pointing along +x; k shrinks it as the flash dies, odd frames turn it half a spike
+function drawBurst(M,k,ink,odd){
+  const star=f=>{ ctx.beginPath(); for(let i=0;i<M.n*2;i++){ const a=(i+(odd?1:0))*Math.PI/M.n, r=(i%2?0.42:1)*f;
+    const x=Math.cos(a)*r*(Math.cos(a)>0?M.L:M.L*0.35), y=Math.sin(a)*r*M.W; i?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.closePath(); };
+  ctx.save(); ctx.translate(M.L*0.22*k,0); const f=0.55+0.45*k;
+  star(f); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*2/1.3; ctx.stroke(); ctx.fillStyle=TONES.lamp.lo; ctx.fill();
+  star(f*0.7); ctx.fillStyle=TONES.lamp.mid; ctx.fill(); star(f*0.4); ctx.fillStyle=TONES.lamp.hi; ctx.fill();
+  ctx.restore();
+}
+
 function drawVehicle(q,t){
   const V=VEH[q.type]; const xi=clamp(Math.round(q.x),5,WORLD_W-6);
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
   const slope=ground&&!q.preview?Math.atan2(ground[xi+4]-ground[xi-4],8):0;
   const hot=q===players[cur]&&(phase==='aim'||phase==='banner');
-  const recoil=q.recoil||0;
+  const recoil=q.recoil||0, live=!q.preview&&!reduceMotion;
+  // squash on firing: squat then overshoot into a little stretch as the recoil dies away
+  const rk=recoil/6, sq=live?0.09*rk*Math.cos((1-rk)*Math.PI*1.5):0;
   const frac=q.hp/V.hp; const dead=!!q.dead;
   const dk=dead?Math.min(1,q.deathT/0.6):0; const ease=dk<1?1-Math.pow(1-dk,3):1; // flip onto its side
   const ls=Math.sign(SUN.x-q.x)||1;
@@ -76,11 +107,12 @@ function drawVehicle(q,t){
   // body frame: tilt with the slope (plus the death spin), then mirror so parts always face right
   const rot=slope+(dead?ease*q.deathSpin*1.25:0);
   ctx.save(); ctx.translate(q.x-q.facing*recoil,q.y+(dead?ease*3:Math.sin(t*3+q.x)*0.4)); ctx.rotate(rot);
+  if(sq){ ctx.translate(0,9); ctx.scale(1+sq*0.6,1-sq); ctx.translate(0,-9); } // anchored at the wheels
   if(dead) ctx.translate(0,-ease*4);
   ctx.scale(q.facing,1);
-  // aim angle is in world space; turn it into this tilted, mirrored frame (a wreck's barrel drops)
+  // a wreck's barrel drops
   const a=dead?(q.angle*Math.PI/180)*(1-ease)+ease*0.1:q.angle*Math.PI/180;
-  const th=Math.atan2(-Math.sin(a),q.facing*Math.cos(a))-slope, phi=Math.atan2(Math.sin(th),q.facing*Math.cos(th));
+  const phi=localAim(q,a,slope);
   const P=vehicleParts(q,phi,t);
   const team=TEAM[q.id]||TEAM[0], ink=dead?'#1c1c24':team.ink;
   const hurt=dead?0:(frac<0.3?0.3:(frac<0.6?0.12:0)); // damaged hulls darken
@@ -119,6 +151,9 @@ function drawVehicle(q,t){
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.3,-5-((i*7+q.id*5)%8),2.6+(i%3),1.8+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-10); ctx.stroke(); }
   }
+  const M=MUZ[q.type];
+  if(q.muzT>0&&!dead&&P.gun){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
+    drawBurst(M,clamp(q.muzT/M.t,0,1),ink,Math.round(q.muzT*60)%2); ctx.restore(); }
   ctx.restore();
   if(hot&&!dead){ const pulse=0.6+Math.sin(t*4)*0.3; ctx.globalAlpha=pulse; ctx.beginPath(); ctx.moveTo(q.x,q.y-36); ctx.lineTo(q.x-6,q.y-46); ctx.lineTo(q.x+6,q.y-46); ctx.closePath();
     ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4/1.3; ctx.stroke(); ctx.fillStyle=team.mid; ctx.fill(); ctx.globalAlpha=1; }

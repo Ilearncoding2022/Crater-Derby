@@ -45,7 +45,7 @@ function tickEffects(dt){
   for(const m of motes){ m.x+=(wind*0.12+m.vx)*k; m.y+=(Math.sin(t0*m.f+m.ph)*0.15+SCENE.biome.mote.fall)*k; if(m.x>WORLD_W+10) m.x=-10; if(m.x<-10) m.x=WORLD_W+10; if(m.y>worldH) m.y=-5; }
   for(const t of texts){ t.y-=18*dt; t.life-=dt; } texts=texts.filter(t=>t.life>0);
   for(const cl of clouds){ cl.x+=wind*cl.sp*0.03*k; if(cl.x>WORLD_W+120) cl.x=-120; if(cl.x<-120) cl.x=WORLD_W+120; }
-  for(const q of players) if(q.recoil) q.recoil*=Math.pow(0.85,k);
+  for(const q of players){ if(q.recoil) q.recoil*=Math.pow(0.85,k); if(q.muzT>0) q.muzT-=dt; }
   shake*=Math.pow(0.05,dt);
   for(const q of players){ vehicleSmoke(q,dt); if(q.dead) q.deathT+=dt; }
 }
