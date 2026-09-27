@@ -155,12 +155,12 @@ function drawVehicle(q,t){
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-10); ctx.stroke(); }
   }
   // hit flash: the whole silhouette goes white inside its outline for 80 ms (real time, so hit slow-mo doesn't drag it out), then fades
-  const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.08)/0.07,0,1);
+  const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.08)/0.07,0,1)*(reduceMotion?0.45:1); // reduced motion: a soft pale wash, not a white flash
   if(hf>0){ ctx.globalAlpha=hf; ctx.fillStyle=ctx.strokeStyle='#fff';
     for(const p of P){ if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); } ctx.globalAlpha=1; }
   const M=MUZ[q.type];
   if(q.muzT>0&&!dead&&P.gun){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
-    drawBurst(M,clamp(q.muzT/M.t,0,1),ink,Math.round(q.muzT*60)%2); ctx.restore(); }
+    drawBurst(M,clamp(q.muzT/M.t,0,1),ink,!reduceMotion&&Math.round(q.muzT*60)%2); ctx.restore(); }
   ctx.restore();
   if(hot&&!dead){ const pulse=0.6+Math.sin(t*4)*0.3; ctx.globalAlpha=pulse; ctx.beginPath(); ctx.moveTo(q.x,q.y-36); ctx.lineTo(q.x-6,q.y-46); ctx.lineTo(q.x+6,q.y-46); ctx.closePath();
     ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4/1.3; ctx.stroke(); ctx.fillStyle=team.mid; ctx.fill(); ctx.globalAlpha=1; }
