@@ -45,6 +45,7 @@ function buildScene(){
   motes=[]; const mo=SCENE.biome.mote; for(let i=0;i<(mo.fall?40:26);i++) motes.push({x:Math.random()*WORLD_W, y:mo.fall?Math.random()*worldH:worldH*0.25+Math.random()*worldH*0.5, vx:(Math.random()*2-1)*0.2, f:0.6+Math.random()*1.2, ph:Math.random()*6, s:(1+Math.random()*1.6)*mo.s, a:(0.15+Math.random()*0.25)*mo.a/0.2});
   SUN.x=WORLD_W*(0.55+Math.random()*0.2); SUN.y=worldH*(SCENE.time===TIMES.noon?0.16:SCENE.time.moon?0.24:0.36); // the moon clears the far skyline
   terrainDirty=true;
+  resetWeather(); // last: it may draw from Math.random
 }
 // the time-of-day wash applied to a foreground colour drawn outside the cached terrain (tufts)
 function fgColor(hex){ const f=SCENE.time.fg; if(!f) return hex; const a=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)), b=[1,3,5].map(i=>parseInt(f.slice(i,i+2),16));

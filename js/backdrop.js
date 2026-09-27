@@ -80,6 +80,7 @@ function drawBackdrop(t,glows){
     ctx.globalAlpha=0.5+Math.sin(t*1.5+st.ph)*0.4; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
   ctx.drawImage(sunLayer.cv,sunLayer.x,sunLayer.y,sunLayer.w,sunLayer.h);
   glows.push({x:sx,y:sy,r:T.moon?45:70,c:T.sunGlow,a:T.moon?0.6:0.9,d:SKY_D});
+  drawWeatherBack(t,glows); // distant lightning, behind the clouds and hills (weather.js)
   // clouds (drift with wind)
   camTransform(ctx,1,CLOUD_D);
   ctx.globalAlpha=T.moon?0.85:0.95; // each a cached sprite (buildCloudSprite)
