@@ -29,7 +29,7 @@ window.addEventListener('resize',drawPreviews);
 function drawResult(){
   const cv=$('#overVeh'), r=cv.getBoundingClientRect(); if(r.width<1) return; // results hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-  const H=overWin?Math.max(150,VEH_BOX[overWin.type].top+84):128; // world units tall: the winner and its flag, or the wrecks
+  const H=overWin?Math.max(150,VEH_BOX[overWin.type].top+102):128; // world units tall: the winner and its flag, or the wrecks
   const c=cv.getContext('2d'), s=r.height/H; c.setTransform(d*s,0,0,d*s,0,0);
   const cx=r.width/s/2, gy=H-28, pw=overWin?62:118, B=SCENE.biome, ink=inkColor();
   const qs=overWin?[{preview:true,id:overWin.id,type:overWin.type,hp:overWin.hp,x:cx,y:gy-8,facing:overWin.id===0?1:-1,angle:Math.max(45,VEH[overWin.type].minAngle||0),color:COLORS[overWin.id]}]
@@ -54,6 +54,9 @@ $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
 $$('.cards').forEach(g=>g.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{
   setup.pick[+g.dataset.side]=c.dataset.veh; g.querySelectorAll('.card').forEach(x=>x.classList.toggle('on',x===c));
 })));
+// each card lists the vehicle's other weapon and its ultimate (ARMS in core.js)
+$$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], d=document.createElement('span'); d.className='arms';
+  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b>`; c.appendChild(d); });
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
 $('#rematch').addEventListener('click',newMatch);

@@ -1,16 +1,16 @@
-// Match flow: setup, turn order, firing, the phase state machine, game over and the victory ending
+// Match flow: setup, turn order, firing, pause, the phase state machine, game over and the victory ending
 'use strict';
 
 /* ---------- match ---------- */
 function newMatch(){
-  showScreen('play'); resize(); genTerrain();
+  unpause(); showScreen('play'); resize(); genTerrain();
   const isAI=setup.mode==='ai';
   // each side starts in its own half, 900 to 2600 apart, so even the slow-shelled tank can reach across on flat ground
   const x0=200+Math.random()*(WORLD_W/2-500), lo=Math.max(WORLD_W/2+300,x0+900), hi=Math.min(WORLD_W-200,x0+2600), xs=[x0,lo+Math.random()*(hi-lo)];
   players=[0,1].map(i=>{
     const V=VEH[setup.pick[i]], x=xs[i];
     return {id:i, type:setup.pick[i], hp:V.hp, x, y:gAt(x)-8, facing:i===0?1:-1, angle:Math.max(45,V.minAngle||0), moves:V.move,
-            isAI:isAI&&i===1, aiShots:0, shots:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
+            isAI:isAI&&i===1, aiShots:0, shots:0, wpn:0, turns:0, ults:ULT_USES, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); // no prop stands where a vehicle starts
@@ -22,13 +22,15 @@ function newMatch(){
 function nextTurn(){
   cur=1-cur; const p=players[cur];
   wind=Math.round((Math.random()*2-1)*10);
-  p.moves=VEH[p.type].move;
+  p.moves=VEH[p.type].move; p.turns++;
+  if(!armOK(p,p.wpn)) p.wpn=0;
   charging=false; power=0; ai=null; clearHolds();
   for(const q of players) faceFoe(q);
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
-  banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+VEH[p.type].name+' · aim and fire');
-  setControls(!p.isAI);
+  const ult=ARMS[p.type][2], news=p.turns===ULT_TURN?'Ultimate ready: '+ult.name:VEH[p.type].name+' · aim and fire';
+  banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+news);
+  setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
   const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
   updateHud();
@@ -37,13 +39,40 @@ function faceFoe(q){ const o=players[1-q.id]; if(o) q.facing=Math.sign(o.x-q.x)|
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
 function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu') drawPreviews(); }
 function playing(){ return !$('#play').classList.contains('hidden'); }
-function canAct(){ return phase==='aim' && !players[cur].isAI; }
+function canAct(){ return phase==='aim' && !players[cur].isAI && !paused; }
+
+/* ---------- pause ---------- */
+// Freezes the game clock and the picture (main.js skips update and render) under the pause menu. Not during the ending.
+// A charge the player was holding is dropped; the computer's carries on where it was. Esc or P toggles it (input.js),
+// and hiding the tab pauses too.
+let paused=false, pausedAt=0, pauseRedraw=false;
+function setPaused(on){
+  if(on===paused||on&&(!playing()||phase==='over')) return;
+  paused=on; $('#pauseMenu').classList.toggle('hidden',!on);
+  if(on){
+    pausedAt=performance.now(); clearHolds();
+    if(charging&&!players[cur].isAI){ charging=false; power=0; }
+    $('#resume').focus({preventScroll:true});
+  } else {
+    const d=performance.now()-pausedAt; chargeStart+=d; // the charge meter runs on the wall clock
+    for(const q of players) if(q.hitAt) q.hitAt+=d/1000;
+    if(document.activeElement) document.activeElement.blur(); // Space goes back to charging, not to a focused button
+  }
+}
+function unpause(){ paused=false; $('#pauseMenu').classList.add('hidden'); } // leaving the match: nothing to shift
+$('#pauseBtn').addEventListener('click',()=>setPaused(true));
+$('#resume').addEventListener('click',()=>setPaused(false));
+$('#pauseRestart').addEventListener('click',()=>{ unpause(); newMatch(); });
+$('#pauseQuit').addEventListener('click',()=>{ unpause(); showScreen('menu'); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused(true); });
+window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears the canvas: draw the frozen frame again
 
 function fire(p,pw){
   p.lastPower=pw; p.shots++;
-  projectiles.push(spawn(p,pw));
+  projectiles.push(...volleyOf(p,pw));
+  if(armOf(p).ult){ p.ults--; p.wpn=0; } // back to the classic shot, so the next ultimate is always a choice
   muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
-  setControls(false); clearHolds();
+  setControls(false); clearHolds(); updateArms();
 }
 
 function update(dt){

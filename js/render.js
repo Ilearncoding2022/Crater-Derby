@@ -23,9 +23,10 @@ function render(){
     ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
   }
   drawProps(t,ink); // ground props (props.js)
-  // dust motes: one strip MOTE_W wide, repeated along the world
+  // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
-  for(const m of motes) for(let x=m.x+Math.ceil((v0-5-m.x)/MOTE_W)*MOTE_W;x<=v1+5;x+=MOTE_W){ ctx.globalAlpha=m.a; ctx.beginPath(); ctx.arc(x,m.y,m.s,0,7); ctx.fill(); }
+  const mTop=SCENE.biome.mote.fall?cam.y-worldH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
+  for(const m of motes) for(let x=m.x+Math.ceil((v0-5-m.x)/MOTE_W)*MOTE_W;x<=v1+5;x+=MOTE_W) for(let y=m.y;y>=mTop-5;y-=mH){ ctx.globalAlpha=m.a; ctx.beginPath(); ctx.arc(x,y,m.s,0,7); ctx.fill(); if(!SCENE.biome.mote.fall) break; }
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
   // vehicles, then the blast light on their facing sides

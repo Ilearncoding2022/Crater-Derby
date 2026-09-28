@@ -51,11 +51,19 @@ function deposit(x,a,s){
   for(const q of players){ const ny=gAt(q.x)-8; if(Math.abs(q.x-x)<=w+1 && ny<q.y) q.y=ny; }
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
+// a Dirt Clod's mound: a smooth hump h tall and w either side of x, laid as loose debris (so the next blast digs it first),
+// lifting any vehicle it lands under
+function raise(x,h,w){
+  const top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
+  for(let i=x0;i<=x1;i++){ const add=Math.min(h*(0.5+0.5*Math.cos(Math.PI*(i-x)/w)),ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
+  for(const q of players){ const ny=gAt(q.x)-8; if(ny<q.y) q.y=ny; }
+  markTerrain(x0-TILE_M,x1+TILE_M);
+}
 function debrisAirborne(){ return particles.some(q=>q.dep); }
 // heaps repaint the terrain at most every 4th frame while chunks rain down (the heightmap itself is always current), and at once after the last lands
 let pileDirty=false, pileHold=0, pileA=Infinity, pileB=-Infinity; // pileA..pileB: where heaps grew since the last repaint
 function flushPile(){ if(pileHold>0) pileHold--; if(pileDirty&&(!pileHold||!debrisAirborne())){ pileDirty=false; pileHold=4; markTerrain(pileA-TILE_M,pileB+TILE_M); pileA=Infinity; pileB=-Infinity; } }
-// The cache is MAP_K tiles, one view wide each: a single canvas the width of the world would pass the 16.7 Mpx a canvas
+// The cache is MAP_K tiles, TILE_W wide each: a single canvas the width of the world would pass the 16.7 Mpx a canvas
 // may have on iOS, and every hit would repaint all of it. Each tile paints TILE_M past its own edges so strokes, bands
 // and their ends are whole where they cross a seam, then only its own core is drawn (drawTerrain).
 const TILE_M=24;
@@ -64,7 +72,7 @@ function terrainTile(list,i,cw,ch,px){
   const T=list[i]=list[i]||{cv:document.createElement('canvas')};
   if(T.cv.width!==cw||T.cv.height!==ch){ T.cv.width=cw; T.cv.height=ch; } // resizing reallocates, so only when needed
   // x0 on a whole pixel of the world at this density, so at zoom 1 a tile lands 1:1 on the canvas
-  T.x0=Math.round((i*VIEW_W-TILE_M)*px)/px; T.w=cw/px; T.h=ch/px; T.px=px; return T;
+  T.x0=Math.round((i*TILE_W-TILE_M)*px)/px; T.w=cw/px; T.h=ch/px; T.px=px; return T;
 }
 // Flat soil strata, speckles (plus pebbles and crystals in Slate crater) and crater scorch marks, painted once per map
 // and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
@@ -122,7 +130,7 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
 }
 // Repaints the tiles the dirty range touches (all of them after a resize or a new map), then clears the range
 function paintTerrain(){
-  const px=dpr*scale, cw=Math.round((VIEW_W+2*TILE_M)*px), ch=Math.round(worldH*px);
+  const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
   const key=terrainSeed+':'+cw+'x'+ch+':'+worldH.toFixed(1);
   let a=dirtyA, b=dirtyB; if(!(a<=b)||key!==soilKey){ a=-Infinity; b=Infinity; } // a bare terrainDirty=true means everything
   if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
@@ -203,7 +211,7 @@ function paintTile(T,S,L,runs){
 // rect: some browsers copy the source rect out of the tile every frame.)
 function drawTerrain(c,xa=0,xb=WORLD_W){
   const M=c.getTransform(), snap=x=>(Math.round(M.a*x+M.e)-M.e)/M.a, n=terrainTiles.length;
-  terrainTiles.forEach((T,i)=>{ const c0=i*VIEW_W, c1=c0+VIEW_W; if(c1<xa||c0>xb) return;
+  terrainTiles.forEach((T,i)=>{ const c0=i*TILE_W, c1=c0+TILE_W; if(c1<xa||c0>xb) return;
     const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w; c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
     c.drawImage(T.cv,T.x0,0,T.w,T.h); c.restore(); });
 }

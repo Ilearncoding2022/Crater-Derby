@@ -1,4 +1,4 @@
-// Explosion, smoke, debris and confetti drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
+// Explosion, smoke, debris, confetti and thunderhead-lightning drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
 'use strict';
 
 const FX={post:true}; // menu toggle for the post-processing pass
@@ -50,6 +50,12 @@ function drawEffects(glows,ink){
       ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,7); ctx.fill(); }
     else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
       ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
+    else if(e.kind==='zap'){ // a thunderhead's bolt: ink edge, blue halo, white core, flickering out
+      const a=f*(0.6+0.4*Math.sin(e.life*90)), P=e.pts, line=(w,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
+      ctx.lineJoin='round'; ctx.lineCap='round'; ctx.globalAlpha=a;
+      line(7,'rgba(140,170,255,.45)'); line(3.4+OW,ink); line(3.4,'#dfe8ff'); line(1.4,'#ffffff');
+      ctx.globalAlpha=1;
+      const [gx,gy]=P[P.length-1]; glows.push({x:gx,y:gy-30,r:70,c:'190,205,255',a:0.9*f}); }
   }
 }
 function postFX(glows,W,H){

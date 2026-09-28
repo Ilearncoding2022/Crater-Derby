@@ -37,7 +37,9 @@ function buildScene(){
   SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]};
   // the sky and the clouds pan less than the ground (backdrop.js), so each only needs its own span, at the old density per view
   const [s0,s1]=layerSpan(SKY_D), [c0,c1]=layerSpan(CLOUD_D);
-  if(SCENE.time.moon||tk==='dawn') for(let i=0;i<Math.round(70*(s1-s0)/VIEW_W);i++) SCENE.stars.push({x:s0+Math.random()*(s1-s0),y:Math.random()*worldH*0.5,s:0.6+Math.random()*1.2,ph:Math.random()*6});
+  // stars fill the upper half of the sky, and on up as high as a drag can look (LOOK_UP, slid by the sky's depth)
+  const sUp=SKY_D*LOOK_UP, sH=worldH*0.5+sUp;
+  if(SCENE.time.moon||tk==='dawn') for(let i=0;i<Math.round(70*(s1-s0)/VIEW_W*sH/(worldH*0.5));i++) SCENE.stars.push({x:s0+Math.random()*(s1-s0),y:Math.random()*sH-sUp,s:0.6+Math.random()*1.2,ph:Math.random()*6});
   applyHudTheme();
   clouds=[];
   buildSkyline();

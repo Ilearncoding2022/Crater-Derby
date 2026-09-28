@@ -22,11 +22,13 @@ function backLayer(L,x,y,w,h,d,paint,cw){
 }
 function buildBackdrop(){
   const T=SCENE.time, P=BACK_PAD, sx=SUN.x, sy=SUN.y, [k0,k1]=layerSpan(SKY_D);
-  // sky gradient: it only varies with height, so a thin strip stretched across
-  skyStrip=backLayer(skyStrip,k0-P,-P,k1-k0+2*P,worldH+2*P,SKY_D,c=>{
+  // sky gradient: it only varies with height, so a thin strip stretched across. It reaches up as far as a drag can look
+  // (LOOK_UP, slid by this depth), holding the top colour above the world
+  const up=P+SKY_D*LOOK_UP;
+  skyStrip=backLayer(skyStrip,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,c=>{
     const sky=c.createLinearGradient(0,0,0,worldH);
     sky.addColorStop(0,T.sky[0]); sky.addColorStop(0.35,T.sky[1]); sky.addColorStop(0.62,T.sky[2]); sky.addColorStop(0.85,T.sky[3]); sky.addColorStop(1,T.sky[4]);
-    c.fillStyle=sky; c.fillRect(k0-P,-P,k1-k0+2*P,worldH+2*P); },4);
+    c.fillStyle=sky; c.fillRect(k0-P,-up,k1-k0+2*P,worldH+P+up); },4);
   // sun or moon, then its halo slid in behind (destination-over); the moon is a real crescent, its dark side cut away
   sunLayer=backLayer(sunLayer,sx-172,sy-172,344,344,SKY_D,c=>{
     c.fillStyle=T.sun; c.beginPath(); c.arc(sx,sy,T.moon?20:24,0,7); c.fill();

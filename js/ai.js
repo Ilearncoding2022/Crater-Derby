@@ -1,4 +1,4 @@
-// Computer opponent: simulates shots and brackets its aim like a person would
+// Computer opponent: picks a weapon, simulates shots and brackets its aim like a person would
 'use strict';
 
 // Planning simulates up to ~180 shots. Run in one go that froze the page for a third of a second,
@@ -16,28 +16,42 @@ function thinkAI(){
   }
 }
 
+// where the picked weapon's main shell does its work: where it lands (after rolling or digging in), where the airstrike's flare
+// plants, or where the thunderhead's first bolt comes down. Splits are ignored: the middle bomblet falls where the shell would.
 function simulate(p,ang,pw,w){
-  const save=p.angle; p.angle=ang; const pr=spawn(p,pw); p.angle=save; pr.split=false;
+  const save=p.angle; p.angle=ang; const pr=spawn(p,pw); p.angle=save; pr.splits=0;
   const tgt=players[1-p.id];
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
-    if(r==='out') return null;
-    if(r==='hit') return {x:pr.x,y:pr.y};
-    if(pr.age>OWN_AGE){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
+    if(r==='out'||r==='gone') return null;
+    if(r==='hit'||r==='call') return {x:pr.x,y:pr.y};
+    if(r==='zap') return {x:pr.x,y:gAt(pr.x)};
+    if(pr.age>OWN_AGE&&!pr.cloud){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
   }
   return null;
+}
+// which weapon to take this turn: the ultimate about half the time once it's ready, else the second weapon where it suits
+function pickArm(p){
+  const tgt=players[1-p.id], R=Math.random;
+  if(ultReady(p)&&R()<0.55) return 2;
+  if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
+  if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
+  if(p.type==='drifter') return R()<0.12?1:0; // the dirt clod, now and then
+  return R()<0.35?1:0;
 }
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 function* planAI(p){
   const V=VEH[p.type], mn=V.minAngle||0, tgt=players[1-p.id];
   const rnd=(a,b)=>a+Math.random()*(b-a);
+  p.wpn=pickArm(p); updateArms();
   // the computer misreads the wind, sometimes badly
   let perceived=wind+rnd(-4,4); if(Math.random()<0.1) perceived=-wind;
   let ang, pw;
   const land=p.lastLand, last=p.lastShot;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
-  const fresh=!last||!land||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K;
+  // a different weapon flies differently: start over rather than correct from the last one's miss
+  const fresh=!last||!land||last.wpn!==p.wpn||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K;
   if(fresh){
     // first look: rough solve, then a wide scatter
     let best=null;
@@ -64,6 +78,6 @@ function* planAI(p){
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=rnd(10,20)*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
   ang=clamp(Math.round(ang),Math.max(5,mn),85); pw=clamp(pw,5,96);
-  p.lastShot={ang,pw,tx:tgt.x}; p.lastLand=null;
+  p.lastShot={ang,pw,tx:tgt.x,wpn:p.wpn}; p.lastLand=null;
   return {ang,pw,t:0,charging:false};
 }
