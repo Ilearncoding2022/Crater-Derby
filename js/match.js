@@ -9,8 +9,8 @@ function newMatch(){
   const x0=200+Math.random()*(WORLD_W/2-500), lo=Math.max(WORLD_W/2+300,x0+900), hi=Math.min(WORLD_W-200,x0+2600), xs=[x0,lo+Math.random()*(hi-lo)];
   players=[0,1].map(i=>{
     const V=VEH[setup.pick[i]], x=xs[i];
-    return {id:i, type:setup.pick[i], hp:V.hp, x, y:gAt(x)-8, facing:i===0?1:-1, angle:Math.max(45,V.minAngle||0), moves:V.move,
-            isAI:isAI&&i===1, aiShots:0, shots:0, wpn:0, turns:0, ults:ULT_USES, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
+    return {id:i, type:setup.pick[i], hp:V.hp, x, y:restY({type:setup.pick[i]},x), facing:i===0?1:-1, angle:startAim(setup.pick[i]), moves:V.move,
+            isAI:isAI&&i===1, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); // no prop stands where a vehicle starts
@@ -23,12 +23,13 @@ function nextTurn(){
   cur=1-cur; const p=players[cur];
   wind=Math.round((Math.random()*2-1)*10);
   p.moves=VEH[p.type].move; p.turns++;
+  const earned=p.turns%ULT_EVERY===0&&p.ults<ULT_MAX; if(earned) p.ults++;
   if(!armOK(p,p.wpn)) p.wpn=0;
   charging=false; power=0; ai=null; clearHolds();
   for(const q of players) faceFoe(q);
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
-  const ult=ARMS[p.type][2], news=p.turns===ULT_TURN?'Ultimate ready: '+ult.name:VEH[p.type].name+' · aim and fire';
+  const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':VEH[p.type].name+' · aim and fire';
   banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
@@ -40,6 +41,20 @@ function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in hold
 function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu') drawPreviews(); }
 function playing(){ return !$('#play').classList.contains('hidden'); }
 function canAct(){ return phase==='aim' && !players[cur].isAI && !paused; }
+
+/* ---------- full screen ---------- */
+// Mostly for phones, where the browser's bars eat the battlefield: the button in the stage's top-right corner toggles it,
+// and on a touch screen Start match enters it (a tap is the gesture the browser needs). Hidden where the device can't do it.
+const fsDoc=document, fsEl=fsDoc.documentElement, fsOK=!!(fsDoc.fullscreenEnabled||fsDoc.webkitFullscreenEnabled);
+const isFull=()=>!!(fsDoc.fullscreenElement||fsDoc.webkitFullscreenElement);
+function setFull(on){
+  if(!fsOK||on===isFull()) return;
+  try{ const r=on?(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl,{navigationUI:'hide'}):(fsDoc.exitFullscreen||fsDoc.webkitExitFullscreen).call(fsDoc);
+    if(r&&r.catch) r.catch(()=>{}); } catch(e){}
+}
+const fsBtn=$('#fsBtn'), fsSync=()=>{ fsBtn.classList.toggle('on',isFull()); fsBtn.setAttribute('aria-label',isFull()?'Leave full screen':'Full screen'); fsBtn.title=fsBtn.getAttribute('aria-label'); };
+if(fsOK){ fsBtn.classList.remove('hidden'); fsBtn.addEventListener('click',()=>setFull(!isFull())); ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>fsDoc.addEventListener(ev,fsSync)); }
+$('#start').addEventListener('click',()=>{ if(matchMedia('(pointer:coarse)').matches) setFull(true); });
 
 /* ---------- pause ---------- */
 // Freezes the game clock and the picture (main.js skips update and render) under the pause menu. Not during the ending.
@@ -96,14 +111,15 @@ function update(dt){
     } else {
       turnT-=dt;
       const k=dt*60;
-      const mn=VEH[p.type].minAngle||0;
-      if(holds.up) p.angle=clamp(p.angle+0.9*k,mn,90);
-      if(holds.down) p.angle=clamp(p.angle-0.9*k,mn,90);
+      const ad=(holds.up?1:0)-(holds.down?1:0); // a tap turns the gun one whole degree; held, it turns on smoothly after AIM_WAIT, speeding up
+      if(!ad) aimHeld=-1;
+      else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
+      else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
       if((holds.left||holds.right) && p.moves>0 && !charging){
         const dir=holds.left?-1:1; const step=Math.min(MOVE_SPEED*k,p.moves);
         const nx=clamp(p.x+dir*step,20,WORLD_W-20);
-        const uphill=gAt(p.x)-gAt(nx+dir*3);
-        if(uphill<5 && nx!==p.x){ p.x=nx; p.y=gAt(p.x)-8; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
+        const uphill=gAt(p.x)-gAt(nx+dir*3); // too steep to drive up, unless it floats
+        if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; p.y=restY(p); p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
       }
       if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }

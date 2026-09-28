@@ -33,14 +33,16 @@ function render(){
   for(const q of players) drawVehicle(q,t);
   if(lights) vehicleLight(lights,t);
   for(const q of players) drawFlag(q,t); // team flags float over everything on the ground
-  // aim indicator
+  // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
   const p=players[cur];
   if(phase==='aim' && p.hp>0){
+    const D=aimDial(p); drawDialArc(p,D,ink);
     const m=muzzle(p); const a=p.angle*Math.PI/180; const len=84+(charging?power:0)*1.8;
     for(let i=1;i<=12;i++){ const d=i/12*len; const r=3-i*0.15;
       const x=m.x+p.facing*Math.cos(a)*d, y=m.y-Math.sin(a)*d;
       ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW*0.8,0,7); ctx.fill();
       ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
+    drawDialKnob(p,D,ink);
   }
   drawWeatherFront(t); // blowing sand (weather.js)
   drawShells(glows,ink);
@@ -55,4 +57,36 @@ function render(){
   ctx.globalAlpha=1; ctx.textBaseline='alphabetic';
   if(FX.post) postFX(glows,W,H);
   drawMinimap(); drawEnemyArrow(); // screen space, after the post pass so neither is bloomed or graded (minimap.js)
+}
+
+// The aim dial: an arc in the team colour ringing the gun, in front of it, over the angles the vehicle can aim at, with a knob
+// at the aim and its angle beside it. ↑/↓ turn it, or drag it (input.js). Sizes are world units, but never smaller on screen
+// than a finger needs (px = world units per css pixel).
+function aimDial(p){
+  const g=gunPivot(p), px=1/(scale*cam.z);
+  return {x:g.x, y:g.y, R:g.len+Math.max(30,26*px), mn:VEH[p.type].minAngle, mx:VEH[p.type].maxAngle, band:Math.max(7,6*px), knob:Math.max(8,9*px), font:Math.max(16,13*px), px};
+}
+// canvas angle of aim angle deg (0 = level toward the side it faces, 90 = straight up, below 0 = down)
+function dialTh(p,deg){ const a=deg*Math.PI/180; return Math.atan2(-Math.sin(a),p.facing*Math.cos(a)); }
+function drawDialArc(p,D,ink){
+  const t0=dialTh(p,D.mn), t1=dialTh(p,D.mx), ccw=p.facing>0, band=()=>{ ctx.beginPath(); ctx.arc(D.x,D.y,D.R,t0,t1,ccw); ctx.stroke(); };
+  ctx.lineCap='round';
+  ctx.strokeStyle=ink; ctx.lineWidth=D.band+2*OW; band();
+  ctx.globalAlpha=0.85; ctx.strokeStyle=COLORS[p.id]; ctx.lineWidth=D.band; band(); ctx.globalAlpha=1;
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*0.8; ctx.lineCap='butt'; // a tick every 15°
+  for(let d=Math.ceil(D.mn/15)*15;d<=D.mx;d+=15){ const th=dialTh(p,d), c=Math.cos(th), s=Math.sin(th), r0=D.R-D.band*0.5, r1=D.R+D.band*0.5;
+    ctx.beginPath(); ctx.moveTo(D.x+c*r0,D.y+s*r0); ctx.lineTo(D.x+c*r1,D.y+s*r1); ctx.stroke(); }
+  ctx.lineCap='round';
+}
+function drawDialKnob(p,D,ink){
+  const th=dialTh(p,p.angle), c=Math.cos(th), s=Math.sin(th), x=D.x+c*D.R, y=D.y+s*D.R, tc=COLORS[p.id];
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,D.knob+OW,0,7); ctx.fill();
+  ctx.fillStyle=mixHex(tc,'#ffffff',0.7); ctx.beginPath(); ctx.arc(x,y,D.knob,0,7); ctx.fill();
+  ctx.fillStyle=tc; ctx.beginPath(); ctx.arc(x,y,D.knob*0.45,0,7); ctx.fill();
+  // the angle rides just outside the knob, two-tone like the floating text
+  const r=D.R+D.knob+D.font*0.95, tx=D.x+c*r, ty=D.y+s*r, t=Math.round(p.angle)+'°';
+  ctx.save(); ctx.font='700 '+D.font+'px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
+  ctx.strokeStyle=ink; ctx.lineWidth=D.font*0.3; ctx.strokeText(t,tx,ty);
+  const tg=ctx.createLinearGradient(0,ty-D.font*0.45,0,ty+D.font*0.45); tg.addColorStop(0,'#ffffff'); tg.addColorStop(0.5,'#ffffff'); tg.addColorStop(0.5,mixHex(tc,'#ffffff',0.7)); tg.addColorStop(1,mixHex(tc,'#ffffff',0.7));
+  ctx.fillStyle=tg; ctx.fillText(t,tx,ty); ctx.restore();
 }

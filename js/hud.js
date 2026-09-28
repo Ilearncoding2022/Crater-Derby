@@ -11,14 +11,14 @@ function banner(t,s,ms){
   banner.tm=setTimeout(()=>{ b.classList.replace('in','out'); banner.tm2=setTimeout(()=>b.classList.add('hidden'),240); }, ms||1100);
 }
 function setControls(on){ $$('#controls button').forEach(b=>b.classList.toggle('disabled',!on)); }
-// the weapon chips: the side to move's three weapons, the picked one lit; the ultimate shows its uses left, or its unlock countdown
+// the weapon chips: the side to move's three weapons, the picked one lit; the ultimate shows its charges, or the turns to the next
 function updateArms(){
   const p=players[cur]; if(!p) return;
   $$('#arms button').forEach((b,i)=>{
-    const A=ARMS[p.type][i], ok=armOK(p,i), left=ULT_TURN-p.turns;
+    const A=ARMS[p.type][i], ok=armOK(p,i), left=ULT_EVERY-p.turns%ULT_EVERY;
     b.querySelector('b').textContent=A.name; b.title=A.tip;
-    b.querySelector('small').textContent=!A.ult?'Standard':p.ults<=0?'Ultimate · used up':ok?'Ultimate · '+'●'.repeat(p.ults)+'○'.repeat(ULT_USES-p.ults)
-      :'Ultimate · turn '+ULT_TURN+' ('+left+' to go)';
+    b.querySelector('small').innerHTML=!A.ult?'Standard':'<span class="k">Ultimate · </span>'+(ok?'●'.repeat(p.ults)+'○'.repeat(ULT_MAX-p.ults)
+      :'in '+left+(left===1?' turn':' turns')); // the prefix drops on a phone on its side, where the gold rim says it
     b.classList.toggle('on',i===(p.wpn||0)); b.setAttribute('aria-checked',i===(p.wpn||0)); b.classList.toggle('locked',!ok);
   });
 }

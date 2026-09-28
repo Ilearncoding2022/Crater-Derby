@@ -16,7 +16,7 @@ function drawPreviews(){
       c.setTransform(d*s,0,0,d*s,0,0);
       const w=r.width/s, h=r.height/s;
       const type=card.dataset.veh, V=VEH[type], facing=side===0?1:-1;
-      const q={preview:true,id:side,type,hp:V.hp,x:w/2-facing*9,y:h-17,facing,angle:Math.max(45,V.minAngle||0),color:COLORS[side]};
+      const q={preview:true,id:side,type,hp:V.hp,x:w/2-facing*9,y:h-17,facing,angle:startAim(type),color:COLORS[side]};
       // a strip of ground to park on
       c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
       c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
@@ -32,7 +32,7 @@ function drawResult(){
   const H=overWin?Math.max(150,VEH_BOX[overWin.type].top+102):128; // world units tall: the winner and its flag, or the wrecks
   const c=cv.getContext('2d'), s=r.height/H; c.setTransform(d*s,0,0,d*s,0,0);
   const cx=r.width/s/2, gy=H-28, pw=overWin?62:118, B=SCENE.biome, ink=inkColor();
-  const qs=overWin?[{preview:true,id:overWin.id,type:overWin.type,hp:overWin.hp,x:cx,y:gy-8,facing:overWin.id===0?1:-1,angle:Math.max(45,VEH[overWin.type].minAngle||0),color:COLORS[overWin.id]}]
+  const qs=overWin?[{preview:true,id:overWin.id,type:overWin.type,hp:overWin.hp,x:cx,y:gy-8,facing:overWin.id===0?1:-1,angle:startAim(overWin.type),color:COLORS[overWin.id]}]
     :players.map((p,i)=>({preview:true,id:i,type:p.type,hp:0,dead:true,deathT:9,deathSpin:i?1:-1,x:cx+(i?58:-58),y:gy-8,facing:i?-1:1,angle:45,color:COLORS[i]}));
   const P=new Path2D(); P.moveTo(cx-pw-2,gy); P.lineTo(cx+pw+2,gy); P.quadraticCurveTo(cx+pw+5,gy+4,cx+pw-5,gy+9); P.lineTo(cx+pw*0.35,gy+16);
   P.quadraticCurveTo(cx,gy+20,cx-pw*0.35,gy+16); P.lineTo(cx-pw+5,gy+9); P.quadraticCurveTo(cx-pw-5,gy+4,cx-pw-2,gy); P.closePath();
@@ -54,9 +54,9 @@ $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
 $$('.cards').forEach(g=>g.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{
   setup.pick[+g.dataset.side]=c.dataset.veh; g.querySelectorAll('.card').forEach(x=>x.classList.toggle('on',x===c));
 })));
-// each card lists the vehicle's other weapon and its ultimate (ARMS in core.js)
-$$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], d=document.createElement('span'); d.className='arms';
-  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b>`; c.appendChild(d); });
+// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at
+$$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], V=VEH[c.dataset.veh], d=document.createElement('span'); d.className='arms';
+  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${String(V.minAngle).replace('-','−')}° to ${V.maxAngle}°</b>`; c.appendChild(d); });
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
 $('#rematch').addEventListener('click',newMatch);

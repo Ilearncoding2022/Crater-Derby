@@ -85,10 +85,10 @@ function vehicleParts(q,phi,t){
     gun(10,-15.6,[[-1,8,5,'gun'],[7,28,3.3,'steel'],[14,15.8,4.3,'gun'],[25,30,5.4,'gun',0,1]],30);
     P.push({seam:turn(10,-15.6,phi,[[27.5,-2.2],[27.5,2.2]])}); // slot in the muzzle brake
   } else if(q.type==='buggy'){
-    // dune racer: roll cage, rear wing, side pipe, racing stripe and badge, a triple-barrel gun for the three-way split
-    const aw=whipPts(-18.6,-14.6,antA(q,t),5,2.7), at=aw[5]; line(aw,0.8,'steel',{ow:1.5}); part(circP(at[0],at[1],1.3),'red',at[1]-1.3,at[1]+1.3);
-    line([[-15.4,-8],[-17,-14]],1.3,'gun'); line([[-12,-8],[-13.6,-14]],1.3,'gun');
-    part(polyP([[-23.2,-15.6],[-12.6,-16],[-12.4,-13.6],[-22.6,-13.2]]),'gun',-16,-13.2); // rear wing
+    // dune racer: roll cage, side pipe, racing stripe and badge, a whip antenna on the front fender, and a short one-shot rocket
+    // tube on an A-frame over the rear deck
+    const aw=whipPts(12.4,-5.6,antA(q,t),5,2.7), at=aw[5]; line(aw,0.8,'steel',{ow:1.5}); part(circP(at[0],at[1],1.3),'red',at[1]-1.3,at[1]+1.3);
+    line([[-19.2,-8.4],[-17,-16.4]],1.4,'gun'); line([[-13.6,-8.8],[-16.6,-16.4]],1.4,'gun'); // A-frame legs
     line([[-12.6,-8],[-10,-19.6],[2.6,-19.6],[6.2,-6.4]],1.9,'steel'); line([[-10,-19.6],[-2.6,-8]],1.3,'steel'); // roll cage
     part(rrP(-12,-13.6,5.2,6.2,1.6),'rubber',-13.6,-7.4); // seat
     part(polyP([[-20,0],[-19.2,-8.6],[-9,-9.4],[-5,-6.6],[8,-6.6],[19.6,-3.4],[20.6,-0.4],[15,1.6],[-16,1.6]]),'sun',-9.4,1.6,{side:true,gl:[-17.4,-8.2]});
@@ -96,8 +96,12 @@ function vehicleParts(q,phi,t){
     seam([-5,-6.4],[-6,1.4]); bolts([[-17.5,-6.6],[-17.5,-1],[-8,-7.8]]);
     part(circP(-1.4,-2.4,2.6),'ivory',-5,0.2,{det:true}); part(polyP([[-1.2,-4.4],[-2.9,-2.1],[-1.6,-2.1],[-2,-0.4],[0.1,-2.9],[-1.2,-2.9]]),'red',-4.4,-0.4,{det:true}); // badge
     part(rrP(-16.5,-1.6,10.5,1.9,0.9),'steel',-1.6,0.3); part(rrP(-18.8,-2.1,2.6,2.9,0.8),'gun',-2.1,0.8); // side pipe
-    part(rrP(0.8,-22,3,3,0.6),'gun',-22,-19); // gun post
-    gun(2.3,-21.6,[[3,20,1.2,'steel',-1.5],[3,20,1.2,'steel',0],[3,20,1.2,'steel',1.5],[6,7.6,5.2,'gun'],[15,16.6,5.2,'gun'],[-3,4,5.4,'gun']],20);
+    part(rrP(-18.6,-18.4,3.4,2.8,0.7),'gun',-18.4,-15.6); // mount head
+    // the tube: flared venturi at the back, a hazard band, a muzzle ring, and one rocket's red warhead poking out of the front
+    const tx=-16.9, ty=-17.6;
+    gun(tx,ty,[[-5,-2.4,4.6,'steel',0,1.2],[-3.4,8.6,3.4,'gun',0,1],[1.2,3.4,3.8,'sun'],[7.2,8.8,4,'steel']],12.2);
+    P.push({p:polyP(turn(tx,ty,phi,[[8.6,-1.3],[10.4,-1.45],[12.2,0],[10.4,1.45],[8.6,1.3]])),tone:'red',flat:true,ang:phi});
+    P.push({p:polyP(turn(tx,ty,phi,[[3.6,1.7],[5.2,1.7],[4.8,4.2],[3.8,4.2]])),tone:'gun',flat:true,ang:phi}); // grip
     lamp(19.2,-2.1,1.5,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id))); // headlamp breathes
     wheel(-10.5,1.8,7.2,6); wheel(11.5,2.8,6.2,5);
   } else if(q.type==='mortar'){
@@ -136,13 +140,14 @@ function vehicleParts(q,phi,t){
     P.gun={x:L(0,-4.25)[0],y:L(0,-4.25)[1],tx:L(26.4,-4.25)[0],ty:L(26.4,-4.25)[1],phi};
     wheel(-14,3.2,5.8,6); wheel(-3.4,3.2,5.8,6); wheel(12.6,3.2,5.8,6);
   } else if(q.type==='drifter'){
-    // airship cart: a striped, patched balloon on ropes over a plank gondola, sandbags, a pusher propeller and a bell-mouthed mine launcher.
+    // airship cart: a long striped, patched envelope on ropes over a plank gondola floating clear of the ground (no wheels: it hovers
+    // level, bobbing, see drawVehicle), sandbags, a pusher propeller and a bell-mouthed mine launcher.
     // The balloon bobs, leans downwind and flutters (more in a stiff wind); a wreck's balloon goes slack and flops down beside it, lying flat
     const dd=q.dead?clamp(q.deathT/1.5,0,1):0, still=q.preview||reduceMotion||q.dead, fl=still?0:1+Math.abs(wind)*0.2;
     const R=q.dead?(1-Math.pow(1-Math.min(1,q.deathT/0.6),3))*q.deathSpin*1.25:0; // the wreck's roll, as drawVehicle turns it
-    const bob=Math.sin(t*1.6+q.x)*2, lean=q.preview?0:wind*0.5*q.facing, sw=fl*Math.sin(t*6.3+q.id*2)*0.025;
+    const bob=Math.sin(t*1.6+q.x)*0.4, lean=q.preview?0:wind*0.5*q.facing, sw=fl*Math.sin(t*6.3+q.id*2)*0.025;
     const rot=(fl*(Math.sin(t*4.7+q.id)*0.035+Math.sin(t*7.9+q.x)*0.015)+lean*0.03)*(1-dd)-dd*R*q.facing;
-    const ba=9.6*(1+sw+dd*0.2), bb=11*(1-sw-dd*0.6), bx=lean+(q.facing*Math.sin(R)*10-lean)*dd, by=-35+bob+(Math.cos(R)*10+22-bob)*dd;
+    const ba=19.2*(1+sw+dd*0.2), bb=11*(1-sw-dd*0.6), bx=lean+(q.facing*Math.sin(R)*10-lean)*dd, by=-35+bob+(Math.cos(R)*10+22-bob)*dd;
     const E=(u,v)=>turn(bx,by,rot,[[u*ba,v*bb]])[0], slack=1-dd;
     for(const [gx,u] of [[-11,-0.62],[0,0],[11,0.62]]) line([[gx,-10.6],E(u,Math.sqrt(1-u*u)*0.97)],0.8,'wood',{ow:1.3,hide:!slack}); // ropes
     const b=new Path2D(); b.ellipse(bx,by,ba,bb,rot,0,7);
@@ -156,13 +161,13 @@ function vehicleParts(q,phi,t){
     const pa=still?0.6:t*(16+Math.abs(wind)*1.5);
     part(ellP(-23,-6.6,1.1,6*Math.abs(Math.cos(pa))+0.4),'wood',-12.6,-0.6,{det:true}); part(ellP(-23,-6.6,1.1,6*Math.abs(Math.sin(pa))+0.4),'wood',-12.6,-0.6,{det:true});
     part(rrP(-21.4,-9.8,5.4,6.4,1.4),'gun',-9.8,-3.4); part(circP(-23,-6.6,1.1),'brass',-7.7,-5.5,{det:true});
-    part(rrP(5.6,-13.2,5,2.6,0.8),'gun',-13.2,-10.6); // launcher mount
-    gun(8,-12,[[-1.6,7,4.2,'gun'],[3,4.2,5,'brass'],[6.6,10.6,6.4,'brass']],10.6);
     part(polyP([[-16.4,-8.6],[16.4,-8.6],[14.5,-1],[10,2.6],[-10,2.6],[-14.5,-1]]),'wood',-8.6,2.6,{side:true,gl:[-12.4,-7.6]}); // gondola
     seam([-15.6,-5.6],[15.6,-5.6]); seam([-14.8,-2.6],[14.8,-2.6]); seam([-6,-8.4],[-6,2.4]); seam([6,-8.4],[6,2.4]);
     part(polyP([[-17.2,-11.2],[17.2,-11.2],[16.5,-8.4],[-16.5,-8.4]]),'plum',-11.2,-8.4,{side:true}); bolts([-13,-7,-1,5,11].map(x=>[x,-9.8])); // trim rail
+    // the launcher sits on the front of the rail, in front of the planks, so it can fire down over the side
+    part(rrP(10.4,-13.4,5,2.6,0.8),'gun',-13.4,-10.8); // launcher mount
+    gun(12.9,-12.2,[[-1.6,7,4.2,'gun'],[3,4.2,5,'brass'],[6.6,10.6,6.4,'brass']],10.6);
     line([[-11.4,-8.6],[-11.4,-6.4]],0.6,'wood',{ow:1.2}); part(polyP([[-12.4,-6.6],[-10.4,-6.6],[-9.3,-3.6],[-10,-1.8],[-12.8,-1.8],[-13.5,-3.6]]),'canvas',-6.6,-1.8); // sandbag
-    wheel(-9,4.8,4.2,5); wheel(9,4.8,4.2,5);
   }
   return P;
 }
@@ -181,14 +186,20 @@ function localAim(q,a,slope){ const th=Math.atan2(-Math.sin(a),q.facing*Math.cos
 // world position and outward direction of the drawn muzzle (or the rocket's rear, unless front is set) for shells, smoke and glow
 // (building a vehicle's parts is costly and the AI asks hundreds of times a turn, so the gun's local geometry is cached per aim)
 const tipCache=new Map();
-function muzzleTip(q,front){
-  const xi=clamp(Math.round(q.x),5,WORLD_W-6), slope=ground?Math.atan2(ground[xi+4]-ground[xi-4],8):0, a=q.angle*Math.PI/180, phi=localAim(q,a,slope);
+function gunAt(q){
+  const xi=clamp(Math.round(q.x),5,WORLD_W-6), slope=ground&&!VEH[q.type].hover?Math.atan2(ground[xi+4]-ground[xi-4],8):0, a=q.angle*Math.PI/180, phi=localAim(q,a,slope);
   const key=q.type+':'+phi.toFixed(4); let g=tipCache.get(key);
   if(!g){ if(tipCache.size>400) tipCache.clear(); g=vehicleParts({type:q.type,id:0,facing:1,x:0,preview:true},phi,0).gun; tipCache.set(key,g); }
-  const back=MUZ[q.type].back&&!front, X=q.facing*(back?g.x:g.tx), Y=back?g.y:g.ty;
-  const rx=Math.cos(slope)*X-Math.sin(slope)*Y, ry=Math.sin(slope)*X+Math.cos(slope)*Y, s=back?-1:1;
-  return {x:q.x+VEH_S*rx, y:q.y+VEH_A+VEH_S*(ry-VEH_A), dx:s*q.facing*Math.cos(a), dy:-s*Math.sin(a)};
+  // a point (X,Y) of the gun's local frame in the world
+  const at=(X,Y)=>{ X*=q.facing; const rx=Math.cos(slope)*X-Math.sin(slope)*Y, ry=Math.sin(slope)*X+Math.cos(slope)*Y; return {x:q.x+VEH_S*rx, y:q.y+VEH_A+VEH_S*(ry-VEH_A)}; };
+  return {g,a,at};
 }
+function muzzleTip(q,front){
+  const {g,a,at}=gunAt(q), back=MUZ[q.type].back&&!front, m=back?at(g.x,g.y):at(g.tx,g.ty), s=back?-1:1;
+  return {x:m.x, y:m.y, dx:s*q.facing*Math.cos(a), dy:-s*Math.sin(a)};
+}
+// world position of the gun's pivot, and how far out its tip reaches (the aim dial rings it: render.js)
+function gunPivot(q){ const {g,at}=gunAt(q), o=at(g.x,g.y); o.len=VEH_S*Math.hypot(g.tx-g.x,g.ty-g.y); return o; }
 // flat cel starburst in lamp tones, pointing along +x; k shrinks it as the flash dies, odd frames turn it half a spike
 function drawBurst(M,k,ink,odd){
   const star=f=>{ ctx.beginPath(); for(let i=0;i<M.n*2;i++){ const a=(i+(odd?1:0))*Math.PI/M.n, r=(i%2?0.42:1)*f;
@@ -205,7 +216,7 @@ function hurtTone(tn,k){ const key=tn.mid+k; return hurtT[key]||(hurtT[key]={hi:
 function drawVehicle(q,t){
   const V=VEH[q.type]; const xi=clamp(Math.round(q.x),5,WORLD_W-6);
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
-  const slope=ground&&!q.preview?Math.atan2(ground[xi+4]-ground[xi-4],8):0;
+  const slope=ground&&!q.preview&&!V.hover?Math.atan2(ground[xi+4]-ground[xi-4],8):0; // a hovering vehicle stays level
   const recoil=q.recoil||0, live=!q.preview&&!reduceMotion;
   // squash on firing: squat then overshoot into a little stretch as the recoil dies away
   const rk=recoil/6, sq=live?0.09*rk*Math.cos((1-rk)*Math.PI*1.5):0;
@@ -224,8 +235,8 @@ function drawVehicle(q,t){
   // body frame: tilt with the slope (plus the death spin), then mirror so parts always face right
   const rot=slope+(dead?ease*q.deathSpin*1.25:0);
   // the body bobs over planted wheels: a slow idle float, plus suspension bounce tied to distance driven (q.drv fades it in and out)
-  const od=q.odo||0, bob=dead?0:Math.sin(t*3+q.x)*0.4+(live&&q.drv?q.drv*(BOUNCE[q.type]||0.7)*(Math.sin(od*0.42)*0.7+Math.sin(od*1.13+1)*0.3):0);
-  ctx.save(); ctx.translate(q.x-q.facing*recoil+kick*7,q.y+(dead?ease*3:0)); ctx.rotate(rot);
+  const od=q.odo||0, bob=dead?0:(V.hover?Math.sin(t*1.7+q.x)*0.24:Math.sin(t*3+q.x)*0.4)+(live&&q.drv?q.drv*(BOUNCE[q.type]||0.7)*(Math.sin(od*0.42)*0.7+Math.sin(od*1.13+1)*0.3):0);
+  ctx.save(); ctx.translate(q.x-q.facing*recoil+kick*7,q.y+(dead?ease*(V.hover?7:3):0)); ctx.rotate(rot); // a dead balloon's gondola drops to the ground
   if(kick){ const px=Math.sign(kick)*V.w*0.4; ctx.translate(px,9); ctx.rotate(kick*0.1); ctx.translate(-px,-9); }
   if(sq){ ctx.translate(0,9); ctx.scale(1+sq*0.6,1-sq); ctx.translate(0,-9); } // anchored at the wheels
   if(dead) ctx.translate(0,-ease*4);
@@ -318,7 +329,7 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.7};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06};
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback
 function driveTick(q,d,dt){
