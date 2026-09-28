@@ -27,7 +27,7 @@ function remapHeight(h){
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
   remapSkyline(k); remapWeather(k);
   SUN.y*=k; cam.y*=k;
-  for(const q of players) q.y=gAt(q.x)-8;
+  for(const q of players) q.y=restY(q);
   gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
 }
 window.addEventListener('resize',resize);
@@ -73,6 +73,11 @@ function camTransform(c,k,d=1){
   // (the sky strip reaches that far above the world's top; the hill layers are clear above their ridges anyway)
   if(d<1){ const [x0,x1]=layerSpan(d), p=BACK_PAD*a; ex=clamp(ex,c.canvas.width-a*x1-p,p-a*x0); ey=clamp(ey,c.canvas.height-a*worldH-p,p+a*d*LOOK_UP); }
   c.setTransform(a,0,0,a,ex,ey);
+}
+// a point on the page (clientX/Y) in world units: camTransform at the ground's depth, undone (in css pixels)
+function toWorld(px,py){
+  const r=canvas.getBoundingClientRect(), z=cam.z*(1+cam.bump), a=scale*z;
+  return {x:(px-r.left-scale*(VIEW_W/2-cam.x*z)-cam.sx*scale)/a, y:(py-r.top-scale*(worldH/2-cam.y*z)-cam.sy*scale)/a};
 }
 // where the camera wants to be this frame: {x,y,z,r}, r = how fast it eases there (per second)
 function camTarget(){

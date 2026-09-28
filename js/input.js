@@ -1,4 +1,4 @@
-// Touch, mouse and keyboard controls for aiming, moving, firing and pausing, plus looking around the battlefield (drag, wheel, minimap, zoom)
+// Touch, mouse and keyboard controls for aiming (keys or the aim dial), moving, firing and pausing, plus looking around the battlefield (drag, wheel, minimap, zoom)
 'use strict';
 
 $$('[data-hold]').forEach(b=>{
@@ -42,20 +42,32 @@ window.addEventListener('keyup',e=>{
 // Dragging down looks up into the sky, to follow a high lob. Each axis takes over once the finger has moved PAN_SLOP along it,
 // so a straight vertical drag leaves the shell follow running sideways. A manual pan holds until the phase changes or a shot is fired (viewport.js).
 // Zooming: two fingers pinch; ctrl+wheel (a trackpad pinch arrives as one) zooms too; so do the − + buttons and keys.
-const PAN_SLOP=6; let panPtr=null, pinch=null;
+// Aiming by hand: press on the aim dial's arc (render.js) and drag, and the knob follows the finger around the gun.
+const PAN_SLOP=6; let panPtr=null, pinch=null, aimPtr=null;
 const touches=new Map(); // pointers down on the canvas: id -> {x,y}
 const canPan=()=>playing()&&phase!=='over'&&!paused&&!!ground; // the ending: any press skips it instead (match.js)
+// the aim angle toward world point w from the gun, or null when w is off the dial (a band round the arc, a little past its ends)
+function dialAim(w){
+  const p=players[cur], D=aimDial(p), dx=w.x-D.x, dy=w.y-D.y, d=Math.hypot(dx,dy), deg=Math.atan2(-dy,p.facing*dx)*180/Math.PI;
+  if(d<D.R*0.4||d>D.R+Math.max(D.knob*1.6,22*D.px)||deg<D.mn-25||deg>D.mx+25) return null;
+  return deg;
+}
+const aimTo=w=>{ const p=players[cur], D=aimDial(p); p.angle=clamp(Math.atan2(-(w.y-D.y),p.facing*(w.x-D.x))*180/Math.PI,D.mn,D.mx); };
 canvas.addEventListener('pointerdown',e=>{
   if(!canPan()) return;
+  const r=canvas.getBoundingClientRect(), mx=miniAt(e.clientX-r.left,e.clientY-r.top);
+  if(aimPtr===null&&!touches.size&&mx===null&&canAct()){ const w=toWorld(e.clientX,e.clientY);
+    if(dialAim(w)!==null){ aimPtr=e.pointerId; if(canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); aimTo(w); canvas.style.cursor='grabbing'; return; } }
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); // keep the moves coming when the finger leaves the canvas
   if(touches.size===2){ const [a,b]=[...touches.values()]; pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.zu}; panPtr=null; return; } // a second finger: pinch, not pan
   if(panPtr||touches.size>2) return;
-  const r=canvas.getBoundingClientRect(), mx=miniAt(e.clientX-r.left,e.clientY-r.top);
   panPtr={id:e.pointerId,x0:e.clientX,y0:e.clientY,mini:mx!==null,ax:false,ay:false};
   if(mx!==null) panTo(mx);
 });
 canvas.addEventListener('pointermove',e=>{
+  if(aimPtr===e.pointerId){ if(canAct()) aimTo(toWorld(e.clientX,e.clientY)); return; }
+  if(e.pointerType==='mouse'&&!e.buttons){ const c=canAct()&&dialAim(toWorld(e.clientX,e.clientY))!==null?'grab':''; if(canvas.style.cursor!==c) canvas.style.cursor=c; }
   const t=touches.get(e.pointerId); if(t){ t.x=e.clientX; t.y=e.clientY; }
   if(pinch&&touches.size>=2){ if(canPan()){ const [a,b]=[...touches.values()]; setZoom(pinch.z0*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d0,true); } return; }
   const P=panPtr; if(!P||P.id!==e.pointerId||!canPan()) return;
@@ -66,7 +78,7 @@ canvas.addEventListener('pointermove',e=>{
   if(P.ax){ panTo(P.cx-(e.clientX-P.x0)/(scale*cam.z)); cam.x=cam.man; }
   if(P.ay){ panToY(P.cy-(e.clientY-P.y0)/(scale*cam.z)); cam.y=cam.manY; }
 });
-const endPan=e=>{ touches.delete(e.pointerId); if(touches.size<2) pinch=null; if(panPtr&&panPtr.id===e.pointerId) panPtr=null; };
+const endPan=e=>{ if(aimPtr===e.pointerId){ aimPtr=null; canvas.style.cursor=''; } touches.delete(e.pointerId); if(touches.size<2) pinch=null; if(panPtr&&panPtr.id===e.pointerId) panPtr=null; };
 canvas.addEventListener('pointerup',endPan); canvas.addEventListener('pointercancel',endPan);
 canvas.addEventListener('wheel',e=>{
   if(!canPan()) return; e.preventDefault();

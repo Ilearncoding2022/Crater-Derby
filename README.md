@@ -8,17 +8,20 @@ Two players share one phone (or one keyboard), or you play against the computer.
 
 Open `Crater Derby.html` in a browser. There's no build step, no server and no install.
 
+To play on a phone without a server, run `node tools/build-single.js`. It writes `dist/Crater Derby.html`, one self-contained file with the styles, scripts and font inlined, that plays offline. Copy it to the phone and open it in the browser.
+
 | Action | Touch / mouse | Keyboard |
 | --- | --- | --- |
 | Move | ◀ ▶ (limited distance per turn) | ← → or A D |
-| Aim | − + | ↓ ↑ or S W |
+| Aim | ▼ ▲ (a tap is one degree, hold to turn faster), or drag the dial on the arc in front of your gun | ↓ ↑ or S W |
 | Pick a weapon | Tap one of the three chips above the controls | 1 2 3, or Q E to cycle |
 | Fire | Hold **Fire** to charge, release to shoot | Hold Space, release |
 | Look around | Drag the battlefield (down to look up into the sky), scroll (wheel or trackpad), or tap the minimap | |
 | Zoom | The + / − buttons under the pause button, pinch with two fingers, or ctrl+wheel (a trackpad pinch) | + and − |
 | Pause | The ⏸ button in the top-left corner of the battlefield | Esc or P |
+| Full screen | The button in the top-right corner of the battlefield (starting a match on a phone enters it too) | |
 
-The green tick on the Fire button marks your last shot's power. Pausing freezes the turn timer and the shell in flight; the pause menu can also restart the match or go back to the setup. Switching away from the tab pauses too.
+While you aim, an arc in your team colour rings the front of your gun, spanning the angles your vehicle can aim at (each has its own range, below). The knob on it marks your angle, with the angle in degrees beside it; press anywhere on the arc and drag to turn it. The green tick on the Fire button marks your last shot's power. Pausing freezes the turn timer and the shell in flight; the pause menu can also restart the match or go back to the setup. Switching away from the tab pauses too.
 
 The camera frames whoever's turn it is, leaning toward the enemy, then chases the shell and holds on the blast for a moment. Look around as much as you like: the camera stays where you put it until the shot or the next turn. Zoom out up to twice as far to see more of the field (the ground stays along the bottom of the screen, with more sky above); your zoom stays as you set it. Dragging down lifts the view high into the sky, to watch a steep lob all the way to its top; even while you look up, the camera keeps following the shell sideways. The minimap across the top shows the whole field, both vehicles and any shell in the air, with a box for what's on screen. While you aim with the enemy out of view, an arrow on the edge of the screen points the way.
 
@@ -26,23 +29,23 @@ The camera frames whoever's turn it is, leaning toward the enemy, then chases th
 
 ## Vehicles
 
-| Vehicle | Style |
-| --- | --- |
-| Tank | Olive armoured crawler with a banded cannon. Heavy single shell, big crater, drifts a lot in wind. Tough but slow. |
-| Buggy | Yellow dune racer with a triple-barrel gun. Fast shot that splits into three at the top of its arc. Barely affected by wind. Fragile. |
-| Mortar | Teal siege carrier; the elevation gear turns as you aim. Always lobs high. The shell bounces once, then explodes, so it can reach behind hills. |
-| Rocket | Launcher truck; the rocket box tilts up on a ram. Engine burns after launch for a flat, fast flight. Hits hard with a small crater. |
-| Drifter | Balloon cart with a plank gondola and a propeller that spins faster in wind. Parachute mine that sails with the wind after its apex. Biggest blast, weakest armor. |
+| Vehicle | Style | Aims |
+| --- | --- | --- |
+| Tank | Olive armoured crawler with a banded cannon. Heavy single shell, big crater, drifts a lot in wind. Tough but slow. | −10° to 60°, starting at 25°: the turret dips a little but can't point up |
+| Buggy | Yellow dune racer with a short one-shot rocket tube on an A-frame over the rear deck. Fast shot that splits into three at the top of its arc. Barely affected by wind. Fragile. | 0° to 85°: a light tube on a post swings nearly anywhere |
+| Mortar | Teal siege carrier; the elevation gear turns as you aim. Always lobs high. The shell blows up and throws two small bombs, so it can reach behind hills. | 45° to 90°: lobs only |
+| Rocket | Launcher truck; the rocket box tilts up on a ram. Engine burns after launch for a flat, fast flight. Hits hard with a small crater. | 0° to 60°: the ram only lifts the rocket box so far |
+| Drifter | Airship: a plank gondola floating level under a long striped envelope, with no wheels, and a propeller that spins faster in wind. It drives up any slope and takes no fall damage. Parachute mine that sails with the wind after its apex. Biggest blast, weakest armor. | −35° to 60°: fires down over the gondola's side; the balloon blocks steep shots |
 
 ### Weapons
 
-Every vehicle carries two standard weapons, free to use every turn, and an ultimate. The ultimate unlocks on your own 5th turn and fires twice a match; the chip counts down the turns until then and shows the uses left after. Firing it switches you back to the first weapon.
+Every vehicle carries two standard weapons, free to use every turn, and an ultimate. You earn one shot of the ultimate on every 3rd turn of your own (turns 3, 6, 9 and so on) and can hold up to 3; a shot earned while you already hold 3 is lost. A shot earned this turn can be fired this turn. The chip shows the shots you hold, or counts down the turns to the next one. Firing it switches you back to the first weapon.
 
 | Vehicle | Standard 1 | Standard 2 | Ultimate |
 | --- | --- | --- | --- |
 | Tank | **Heavy Shell**: big crater, hard hit, drifts in wind | **Sabot Round**: faster and flatter, barely drifts, bores through up to about 90 units of ground (so it can clear a ridge), smaller hit | **Triple Salvo**: three heavy shells in quick succession, short, on target and long |
-| Buggy | **Splitter**: splits into three at the top of its arc | **Scattergun**: five pellets in a fan; short range, hardest up close, down to 30% far off | **Cluster Storm**: splits into three, then each splits into three again |
-| Mortar | **Bouncer**: bounces once, then explodes | **Roller**: lands, rolls downhill and goes off where it stops, or on touching a vehicle | **Bunker Buster**: burrows in and blows a huge pit, so the target drops in and takes fall damage too |
+| Buggy | **Splitter**: splits into three at the top of its arc | **Scattergun**: five pellets in a fan; fairly short range, hardest up close, down to 30% far off | **Cluster Storm**: splits into three, then each splits into three again |
+| Mortar | **Bouncer**: blows up, then throws two small bombs in a fan that blow where they land (each with half the damage and a smaller blast) | **Roller**: lands and rolls downhill, grinding any enemy it rolls through (10 damage a second while touching), and goes off where it stops, so a target in a dip takes a beating | **Bunker Buster**: burrows in and blows a huge pit, so the target drops in and takes fall damage too |
 | Rocket | **Booster**: engine burn for a flat, fast flight | **Swarm Pods**: three mini rockets that wander apart | **Airstrike**: a flare plants where the shot lands and five missiles rain down around it |
 | Drifter | **Chute Mine**: sails with the wind after its apex | **Dirt Clod**: barely hurts, but heaps a mound of soil, for cover or to wall the enemy in | **Thunderhead**: a storm cloud that drifts on the wind and strikes the ground below it three times |
 

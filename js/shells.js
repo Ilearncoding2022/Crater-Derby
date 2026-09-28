@@ -105,8 +105,9 @@ function drawSlug(pr,ink,lx,ly,long){
   ctx.fillStyle='#fff'; ctx.beginPath(); ctx.roundRect(0.05*r,s*0.5*r-0.7,0.55*r*long,1.4,0.7); ctx.fill();
   ctx.restore();
 }
-// the mortar's iron ball with its fuse cord and spark
+// the mortar's iron ball with its fuse cord and spark (drawn smaller for the Bouncer's small bombs)
 function drawFuseBall(pr,ink,lx,ly){
+  const k=pr.small?pr.r/6:1; if(k!==1){ ctx.save(); ctx.translate(pr.x,pr.y); ctx.scale(k,k); ctx.translate(-pr.x,-pr.y); }
   const fx=pr.x+Math.cos(pr.age*0.3)*4, fy=pr.y-6;
   const cord=()=>{ ctx.beginPath(); ctx.moveTo(pr.x,pr.y-6.5); ctx.quadraticCurveTo(pr.x,fy-2,fx,fy); ctx.stroke(); };
   ctx.strokeStyle=ink; ctx.lineWidth=1.2+OW*1.4; cord(); ctx.strokeStyle='#c9a36a'; ctx.lineWidth=1.2; cord();
@@ -115,6 +116,7 @@ function drawFuseBall(pr,ink,lx,ly){
   ctx.fillStyle=TONES.steel.lo; ctx.fillRect(pr.x-2,pr.y-7.4,4,2.4); ctx.fillStyle=TONES.steel.mid; ctx.fillRect(pr.x-2,pr.y-7.4,4,0.9);
   const fg=ctx.createRadialGradient(fx,fy,0,fx,fy,5); fg.addColorStop(0,'rgba(255,255,200,1)'); fg.addColorStop(0.5,'rgba(255,170,60,.7)'); fg.addColorStop(1,'rgba(255,120,40,0)');
   ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(fx,fy,5,0,7); ctx.fill();
+  if(k!==1) ctx.restore();
 }
 // the thunderhead: a dark cel cloud (ink rim, base, lit crown, shaded belly), a little rain, lit up white as it strikes
 const STORM_LOBES=[[-20,3,13],[-8,-6,16],[8,-4,15],[21,3,11],[1,6,14]];

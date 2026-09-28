@@ -26,6 +26,10 @@ function genTerrain(){
   buildScene();
 }
 function gAt(x){ return ground[clamp(Math.round(x),0,WORLD_W-1)]; }
+// a vehicle's y at x: on the ground under it, or for a hovering one (the Drifter), clear of the highest ground under its
+// gondola and propeller (out to HOVER_W either side), so a slope never cuts into it
+const HOVER_W=44;
+function restY(q,x=q.x){ let g=gAt(x); if(VEH[q.type].hover) for(let d=11;d<=HOVER_W;d+=11) g=Math.min(g,gAt(x-d),gAt(x+d)); return g-8; }
 function carve(cx,cy,R){
   const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R));
   lastDug=0;
@@ -48,7 +52,7 @@ function spreadDebris(list,R){
 function deposit(x,a,s){
   const w=4+s*0.9, h=a/w, top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
   for(let i=x0;i<=x1;i++){ const add=Math.min((PILE_MAX-pile[i])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
-  for(const q of players){ const ny=gAt(q.x)-8; if(Math.abs(q.x-x)<=w+1 && ny<q.y) q.y=ny; }
+  for(const q of players){ const ny=restY(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
 // a Dirt Clod's mound: a smooth hump h tall and w either side of x, laid as loose debris (so the next blast digs it first),
@@ -56,7 +60,7 @@ function deposit(x,a,s){
 function raise(x,h,w){
   const top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
   for(let i=x0;i<=x1;i++){ const add=Math.min(h*(0.5+0.5*Math.cos(Math.PI*(i-x)/w)),ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
-  for(const q of players){ const ny=gAt(q.x)-8; if(ny<q.y) q.y=ny; }
+  for(const q of players){ const ny=restY(q); if(ny<q.y) q.y=ny; }
   markTerrain(x0-TILE_M,x1+TILE_M);
 }
 function debrisAirborne(){ return particles.some(q=>q.dep); }

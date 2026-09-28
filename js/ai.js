@@ -42,7 +42,7 @@ function pickArm(p){
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 function* planAI(p){
-  const V=VEH[p.type], mn=V.minAngle||0, tgt=players[1-p.id];
+  const V=VEH[p.type], mn=V.minAngle, mx=V.maxAngle, tgt=players[1-p.id];
   const rnd=(a,b)=>a+Math.random()*(b-a);
   p.wpn=pickArm(p); updateArms();
   // the computer misreads the wind, sometimes badly
@@ -55,13 +55,14 @@ function* planAI(p){
   if(fresh){
     // first look: rough solve, then a wide scatter
     let best=null;
-    for(const a of [30,35,40,45,50,55,60,65,70,75].filter(a=>a>=mn)) for(let w=15;w<=100;w+=5){
+    const angs=[]; for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=5) angs.push(a); // its whole range, downward shots included
+    for(const a of angs) for(let w=15;w<=100;w+=5){
       const l=simulate(p,a,w,perceived); yield;
       if(!l) continue;
       const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4);
       if(!best||e<best.e) best={a,w,e};
     }
-    if(!best) best={a:Math.max(50,mn),w:60,e:0};
+    if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14);
   } else {
     // bracket from the last miss like a person would: overcorrect, then undercorrect
@@ -77,7 +78,7 @@ function* planAI(p){
   }
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=rnd(10,20)*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
-  ang=clamp(Math.round(ang),Math.max(5,mn),85); pw=clamp(pw,5,96);
+  ang=clamp(Math.round(ang),mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(pw,5,96);
   p.lastShot={ang,pw,tx:tgt.x,wpn:p.wpn}; p.lastLand=null;
   return {ang,pw,t:0,charging:false};
 }

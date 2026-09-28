@@ -12,19 +12,24 @@ const TILE_W=960, MAP_K=4, WORLD_W=TILE_W*MAP_K, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
 const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3*1.5;
-// dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them
+// dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them.
+// hover: floats level over the ground instead of riding it (restY), climbs any slope and takes no fall damage.
+// aim0: the angle it starts a match at (45 if not given).
+// minAngle..maxAngle: the aim it can take (0 = level, 90 = straight up, below 0 = down): a turret dips a little but can't point
+// up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
 const VEH={
-  tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:90, w:40, h:16},
-  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:165, w:34, h:12},
-  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:105, w:38, h:14, minAngle:45},
-  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:135, w:36, h:12},
-  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:120, w:32, h:14}
+  tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:180, w:40, h:16, minAngle:-10, maxAngle:60, aim0:25},
+  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, minAngle:0, maxAngle:85},
+  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, minAngle:45, maxAngle:90},
+  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, minAngle:0, maxAngle:60},
+  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, minAngle:-35, maxAngle:60}
 };
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
-// unlocks on its owner's ULT_TURN-th turn and fires ULT_USES times a match. look: the projectile art (shells.js). Behaviours
-// (combat.js): split (levels), bounce, thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
+// fires from a store of charges: its owner earns one every ULT_EVERY-th turn of theirs, holding at most ULT_MAX (one earned
+// on a full store is lost). look: the projectile art (shells.js). Behaviours
+// (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
 // counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), mound. Stats not given come from VEH.
-const ULT_TURN=5, ULT_USES=2;
+const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
     {id:'heavy',name:'Heavy Shell',tip:'Big crater, hard hit, drifts a lot in wind',look:'slug'},
@@ -32,11 +37,11 @@ const ARMS={
     {id:'salvo',name:'Triple Salvo',tip:'Three heavy shells: short, on target, long',look:'slug',ult:true,dmg:30,salvo:3}],
   buggy:[
     {id:'splitter',name:'Splitter',tip:'Splits into three at the top of its arc',look:'canister',split:1},
-    {id:'scatter',name:'Scattergun',tip:'Five pellets: brutal up close, weak far off',look:'pellet',dmg:11,splash:24,crater:9,pellets:5},
+    {id:'scatter',name:'Scattergun',tip:'Five pellets: brutal up close, weak far off',look:'pellet',dmg:11,splash:24,crater:9,pellets:5,speed:1.15*Math.SQRT2},
     {id:'cluster',name:'Cluster Storm',tip:'Splits in three, then each splits in three again',look:'canister',ult:true,dmg:13,split:2}],
   mortar:[
-    {id:'bouncer',name:'Bouncer',tip:'Bounces once, then explodes',look:'fuse',bounce:1},
-    {id:'roller',name:'Roller',tip:'Rolls downhill; blows where it stops or on contact',look:'roller',dmg:30,roll:true},
+    {id:'bouncer',name:'Bouncer',tip:'Blows up, then throws two small bombs that blow where they land',look:'fuse',burst:2},
+    {id:'roller',name:'Roller',tip:'Rolls downhill, grinding any enemy it rolls through; blows where it stops',look:'roller',dmg:30,roll:true},
     {id:'buster',name:'Bunker Buster',tip:'Burrows in, then blows a huge pit to drop the target in',look:'drill',ult:true,dmg:34,splash:80,crater:62,burrow:true}],
   rocket:[
     {id:'booster',name:'Booster',tip:'Engine burn for a flat, fast flight',look:'rocket',thrust:1},
@@ -47,8 +52,10 @@ const ARMS={
     {id:'clod',name:'Dirt Clod',tip:'Barely hurts, but heaps a mound of soil',look:'clod',dmg:10,splash:34,crater:0,mound:true},
     {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes three times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:3}]
 };
+function aimClamp(type,a){ const V=VEH[type]; return clamp(a,V.minAngle,V.maxAngle); } // an aim held to what the vehicle can take
+function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
 function armOf(p){ return ARMS[p.type][p.wpn||0]; } // the weapon a player has picked
-function ultReady(p){ return p.turns>=ULT_TURN&&p.ults>0; }
+function ultReady(p){ return p.ults>0; }
 function armOK(p,i){ return !ARMS[p.type][i].ult||ultReady(p); }
 const BLAST_K=1.3; // every blast's reach (damage splash, crater and the explosion drawn over it) is the VEH value times this
 const BURN=42*SHOT_K;
@@ -96,4 +103,5 @@ let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
 const holds={left:false,right:false,up:false,down:false}, holdPtr={};
+const AIM_WAIT=0.3; let aimHeld=-1; // seconds before a held aim button or key turns the gun smoothly; how long it's been held (-1: not)
 let slowT=0; // hit slow-motion timer

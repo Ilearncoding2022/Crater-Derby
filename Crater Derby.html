@@ -28,9 +28,9 @@
     <div class="cards" data-side="0">
       <button class="card on" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
       <button class="card" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
-      <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell bounces once, then explodes. Reaches behind hills.</small></button>
+      <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></button>
       <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
-      <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Parachute mine that sails with the wind after the apex. Biggest blast, weakest armor.</small></button>
+      <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></button>
     </div>
   </div>
   <div class="pick">
@@ -38,16 +38,16 @@
     <div class="cards" data-side="1">
       <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
       <button class="card on" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
-      <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell bounces once, then explodes. Reaches behind hills.</small></button>
+      <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></button>
       <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
-      <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Parachute mine that sails with the wind after the apex. Biggest blast, weakest armor.</small></button>
+      <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></button>
     </div>
   </div>
   </div>
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate that unlocks on your 5th turn and fires twice a match. Terrain blows apart where shells land. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
+  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
   </div>
 </section>
 
@@ -61,6 +61,7 @@
     <canvas id="game"></canvas>
     <div id="banner" class="hidden"><b></b><span></span></div>
     <button id="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)"></button>
+    <button id="fsBtn" class="hidden" aria-label="Full screen" title="Full screen"><svg class="enter" viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><svg class="exit" viewBox="0 0 20 20"><path d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg></button>
     <div id="zoomBtns"><button id="zoomIn" aria-label="Zoom in (+)" title="Zoom in (+)">+</button><button id="zoomOut" aria-label="Zoom out (−)" title="Zoom out (−)">−</button></div>
   </div>
   <div id="controls">
@@ -72,11 +73,11 @@
     </div>
     <div class="row">
       <button data-hold="left" aria-label="Move left">◀</button>
-      <button data-hold="right" aria-label="Move right">▶</button>
       <div class="lbl">Moves<b id="moves">0</b></div>
-      <button data-hold="down" aria-label="Lower angle">−</button>
+      <button data-hold="right" aria-label="Move right">▶</button>
+      <button data-hold="down" aria-label="Lower angle">▼</button>
       <div class="lbl">Angle<b id="angle">45°</b></div>
-      <button data-hold="up" aria-label="Raise angle">+</button>
+      <button data-hold="up" aria-label="Raise angle">▲</button>
     </div>
     <button id="fire"><i></i><b class="tick" style="left:20%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
   </div>
