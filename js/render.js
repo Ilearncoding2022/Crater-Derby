@@ -29,6 +29,7 @@ function render(){
   // vehicles, then the blast light on their facing sides
   for(const q of players) drawVehicle(q,t);
   if(lights) vehicleLight(lights,t);
+  for(const q of players) drawFlag(q,t); // team flags float over everything on the ground
   // aim indicator
   const p=players[cur];
   if(phase==='aim' && p.hp>0){

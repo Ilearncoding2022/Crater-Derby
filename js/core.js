@@ -18,18 +18,27 @@ const VEH={
 const BURN=42;
 // vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact)
 const VEH_S=1.95, VEH_A=7;
-// where shells connect with a vehicle: an ellipse over the drawn body. top = world units from q.y up to the roof (flags float above it)
-const VEH_BOX={tank:{top:52,rx:40,ry:30,cy:18},buggy:{top:44,rx:34,ry:26,cy:14},mortar:{top:48,rx:37,ry:28,cy:16},rocket:{top:46,rx:37,ry:27,cy:15},drifter:{top:76,rx:31,ry:26,cy:14}};
+// where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
+// top = world units from q.y up to the roof (the team flag floats over it), fx = the flag's offset toward the vehicle's rear, clear of the gun
+const VEH_BOX={tank:{top:62,fx:20,rx:41,ry:32,cy:21},buggy:{top:52,fx:18,rx:40,ry:28,cy:17},mortar:{top:48,fx:28,rx:42,ry:27,cy:15},
+  rocket:{top:44,fx:-18,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_GRACE=60; // frames (1 s) of flight before the long-flight bonus starts building (a bounce starts it early)
-const COLORS=['#ffb703','#5ad2f4'];
+const COLORS=['#ff5a4f','#4a9bff'];
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
 const OW=1.6; // outline weight, world units
-const TEAM=[{hi:'#ffe07a',mid:'#f7ad1a',lo:'#d6670f',ink:'#2a1a12'},{hi:'#b9f3ff',mid:'#45c3ef',lo:'#2270c9',ink:'#13203f'}];
+// team colours: red and blue, worn by the flag floating over each vehicle (the vehicles themselves wear their own paint)
+const TEAM=[{hi:'#ffb0a3',mid:'#ec4a40',lo:'#a8242b',ink:'#2a1418'},{hi:'#a9d6ff',mid:'#3f8ff0',lo:'#1f56b8',ink:'#121c3a'}];
+const VEH_INK='#211b27'; // vehicle outlines, the same for both sides
 const TONES={
   dead:{hi:'#9a9aa6',mid:'#6d6d7a',lo:'#474755'}, steel:{hi:'#d4dcea',mid:'#8e9bb5',lo:'#56607f'}, rubber:{hi:'#5e6378',mid:'#3b3f52',lo:'#262a39'},
   glass:{hi:'#f0fdff',mid:'#a3e8f8',lo:'#5aa9cf'}, balloon:{hi:'#ffd0bd',mid:'#ff8a66',lo:'#d2503c'},
-  lamp:{hi:'#fff6c2',mid:'#ffd23f',lo:'#f29b1a'}, red:{hi:'#ffb3a6',mid:'#ff5a4f',lo:'#c52f35'}
+  lamp:{hi:'#fff6c2',mid:'#ffd23f',lo:'#f29b1a'}, red:{hi:'#ffb3a6',mid:'#ff5a4f',lo:'#c52f35'},
+  // materials: gunmetal, brass trim, planks, canvas, and each vehicle's own paint
+  gun:{hi:'#9aa3b8',mid:'#5b6378',lo:'#373d50'}, brass:{hi:'#ffe9a6',mid:'#dca645',lo:'#9a6720'}, wood:{hi:'#e6ad6e',mid:'#ae713d',lo:'#704325'},
+  canvas:{hi:'#fff6df',mid:'#efd6a6',lo:'#c49c66'},
+  olive:{hi:'#c3cc74',mid:'#86923f',lo:'#566029'}, sun:{hi:'#ffec8f',mid:'#f6c12d',lo:'#c98912'}, teal:{hi:'#a8e6d2',mid:'#4fa890',lo:'#2c6a61'},
+  ivory:{hi:'#ffffff',mid:'#e1e5ec',lo:'#9ba4b7'}, plum:{hi:'#dcb0ee',mid:'#9d63bb',lo:'#62387f'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
   const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);
