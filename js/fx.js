@@ -116,7 +116,8 @@ function blastLight(x,y,R){
 }
 // glowing seam and specks on crater floors, cooling yellow, orange, deep red, gone. Positions follow the ground as it changes.
 function drawEmbers(glows,ink,t){
-  for(const e of effects){ if(e.kind!=='embers'||e.life<=0) continue;
+  const [v0,v1]=viewSpan();
+  for(const e of effects){ if(e.kind!=='embers'||e.life<=0||e.x+e.R<v0-10||e.x-e.R>v1+10) continue;
     const f=1-clamp(e.life/e.max,0,1), a=f<0.55?1:(1-f)/0.45, c=emberRGB(f);
     const seam=new Path2D(); let prev=-9; for(const px of e.pts){ const y=gAt(px)+1.4; if(px-prev>3) seam.moveTo(px,y); else seam.lineTo(px,y); prev=px; }
     ctx.lineCap='round'; ctx.lineJoin='round';
@@ -172,7 +173,7 @@ function groundLight(){
     g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); g.strokeStyle=rg; g.stroke(lip); }
   // times the ground's own colour (the cached terrain)
   const c=albedoCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
-  c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); c.drawImage(terrainCv,0,0,WORLD_W,worldH);
+  c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); drawTerrain(c,x0,x1);
   warmOnBlack(c,dw,dh); c.globalCompositeOperation='multiply'; c.drawImage(lightCv,0,0,dw,dh,0,0,dw,dh); c.globalCompositeOperation='source-over';
   // first filter the lit ground warm (adding orange alone turns blue ground pink), then add the light
   const k=lightK(); ctx.save(); ctx.clip(body); ctx.globalCompositeOperation='multiply';
@@ -187,19 +188,20 @@ function groundLight(){
 function vehicleLight(L,t){
   const k=lightK()*0.75;
   for(const q of players){ let best=0,bx=0,by=0;
-    for(const l of L){ if(!l.veh) continue; const s=l.a*(1-Math.hypot(q.x-l.x,q.y-8-l.y)/l.r); if(s>best){ best=s; bx=l.x; by=l.y; } }
+    for(const l of L){ if(!l.veh) continue; const s=l.a*(1-Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)/l.r); if(s>best){ best=s; bx=l.x; by=l.y; } }
     if(best*k>0.02) rimLight(q,bx,by,best*k,t); }
 }
 // the vehicle redrawn on a small scratch canvas, times a warm gradient from the light's side, added on
 function rimLight(q,lx,ly,s,t){
-  const M=ctx.getTransform(), V=VEH[q.type], wx=q.x-V.w-18, wy=q.y-66, ww=2*V.w+36, wh=92;
+  // a window round the drawn vehicle, barrel and flag included
+  const M=ctx.getTransform(), V=VEH[q.type], Bx=VEH_BOX[q.type], hw=V.w*VEH_S*0.5+40, wx=q.x-hw, wy=q.y-Bx.top-30, ww=2*hw, wh=Bx.top+50;
   const dx=Math.floor(M.a*wx+M.e), dy=Math.floor(M.d*wy+M.f), dw=Math.ceil(M.a*ww)+2, dh=Math.ceil(M.d*wh)+2;
   rimCv=scratchCv(rimCv,dw,dh);
   const c=rimCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
   c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
   const keep=ctx; ctx=c; try{ drawVehicle(q,t); } finally{ ctx=keep; }
   warmOnBlack(c,dw,dh); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
-  const cx=q.x, cy=q.y-10, d=Math.hypot(lx-cx,ly-cy)||1, ux=(lx-cx)/d, uy=(ly-cy)/d, R=V.w*0.9;
+  const cx=q.x, cy=q.y-Bx.cy, d=Math.hypot(lx-cx,ly-cy)||1, ux=(lx-cx)/d, uy=(ly-cy)/d, R=V.w*VEH_S*0.7;
   const g=c.createLinearGradient(cx+ux*R,cy+uy*R,cx-ux*R*0.4,cy-uy*R*0.4);
   g.addColorStop(0,'rgb(255,190,110)'); g.addColorStop(0.3,'rgb(150,90,40)'); g.addColorStop(1,'rgb(10,5,0)');
   c.globalCompositeOperation='multiply'; c.fillStyle=g; c.fillRect(wx,wy,ww,wh); c.globalCompositeOperation='source-over';

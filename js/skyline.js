@@ -4,13 +4,16 @@
 // Contract with backdrop.js: SKYLINE_COUNT layers, 0 = farthest. buildSkyline() makes new shapes (called by buildScene),
 // paintSkylineLayer(c,i) paints layer i in world units on a context already transformed to world space,
 // remapSkyline(k) stretches the shapes vertically when the world height changes.
-// Every y is stored as a fraction of worldH, so a stretch is free. Each layer fills down to worldH and spans 0..WORLD_W.
+// Every y is stored as a fraction of worldH, so a stretch is free. Each layer fills down to worldH and spans 0..WORLD_W, though
+// backdrop.js only paints the part its depth can show. Sizes and counts are per view width (VIEW_W), as seen on screen.
+const SK_N=MAP_K; // one view's worth of features, times the views across the world
 const SKYLINE_COUNT=3, SKY_DX=2;
 // per layer: p = top edge every SKY_DX, shapes = extra clockwise polygons in the body (trees, hoodoos, boulders), blobs = round tree crowns,
 // arch, faces = shade-side facet polygons {cx, l, r}, caps = snow caps, strata = rock bands, crystals
 let skyline=[];
 const skR=(a,b)=>a+Math.random()*(b-a);
-function skNoise(cells,lin){ const v=Array.from({length:cells+2},()=>Math.random()*2-1);
+// smooth random wiggle along the world, with cells control points per view width (lin: straight between them)
+function skNoise(cells,lin){ cells*=SK_N; const v=Array.from({length:cells+2},()=>Math.random()*2-1);
   return x=>{ const u=clamp(x/WORLD_W,0,1)*cells, i=Math.min(cells,Math.floor(u)), t=u-i, s=lin?t:t*t*(3-2*t); return v[i]+(v[i+1]-v[i])*s; }; }
 function skLine(fn){ const p=[]; for(let x=0;x<=WORLD_W;x+=SKY_DX) p.push(fn(x)); return p; }
 const skAt=(p,x)=>p[clamp(Math.round(x/SKY_DX),0,p.length-1)];
@@ -58,7 +61,7 @@ function buildSkyline(){
     // pines crowd the middle ridge in forest patches
     for(let x=skR(0,6);x<WORLD_W;x+=skR(3,7)) if(f(x)>-0.25||Math.random()<0.08) skPine(M,x,skAt(M.p,x)+up(0.004),up(skR(0.02,0.042)*(f(x)>0.2?1.15:0.9)));
     // near hills: a few clumps of round trees
-    for(let k=0,n=4+Math.floor(Math.random()*3);k<n;k++){ const cx=skR(30,WORLD_W-30), m=3+Math.floor(Math.random()*5);
+    for(let k=0,n=(4+Math.floor(Math.random()*3))*SK_N;k<n;k++){ const cx=skR(30,WORLD_W-30), m=3+Math.floor(Math.random()*5);
       for(let t=0;t<m;t++){ const x=cx+skR(-1,1)*m*5, r=up(skR(0.009,0.017))*H, y=skAt(N.p,x)*H-r*skR(0.5,0.9);
         if(Math.random()<0.25) skPine(N,x,skAt(N.p,x)+up(0.004),up(skR(0.035,0.05))); else N.blobs.push({x,y:y/H,r},{x:x+r*0.6,y:(y+r*0.35)/H,r:r*0.75}); } }
     skFacets(F,30,up(0.025),0.8,0.3,4);
@@ -73,12 +76,12 @@ function buildSkyline(){
     for(let k=0;k<3;k++) F.strata.push({y:Y(0,0.11-k*0.032+skR(-0.006,0.006)),t:up(skR(0.012,0.02)),s:k%2?-1:1}); // a few wide, soft rock bands
     // middle: eroded buttes, hoodoo spires and one arch
     const bs=[]; for(let x=skR(-40,80);x<WORLD_W;x+=skR(110,240)){ const w=skR(22,70); bs.push({x0:x,x1:x+w,h:skR(0.06,0.11),cl:skR(0.45,0.7),cw:skR(2,5),tal:skR(10,22)}); x+=w; }
-    const ax=skR(0.15,0.8)*WORLD_W, aw=skR(34,56), aL=skR(10,16), ah=up(skR(0.055,0.075)), b=skNoise(6), c=skNoise(40,true);
+    const [m0,m1]=layerSpan(skylineDepth(1)), ax=m0+skR(0.15,0.8)*(m1-m0), aw=skR(34,56), aL=skR(10,16), ah=up(skR(0.055,0.075)), b=skNoise(6), c=skNoise(40,true);
     M.p=skLine(x=>{ let u=0.025+0.015*b(x)+0.003*c(x); for(const m of bs) u=Math.max(u,m.h*mUp(m,x)); if(Math.abs(x-ax-aw/2)<aw/2+aL+8) u=0.03; return Y(1,u); });
     const ab=Y(1,0.03); M.arch={x0:ax,x1:ax+aw,leg:aL,by:ab,top:ab-ah,th:ah*skR(0.25,0.35)};
     for(const m of bs){ const top=Y(1,m.h), sh=(side,x)=>[[x-side*2,top-0.01],[x+side*m.cw*1.6,top-0.01],[x+side*m.cw*2,Y(1,0.02)],[x-side*m.tal*3,1.02],[x-side*2,1.02]];
       M.faces.push({cx:(m.x0+m.x1)/2,l:sh(1,m.x0),r:sh(-1,m.x1),y:top,d:up(m.h)}); }
-    for(let k=0,n=4+Math.floor(Math.random()*5);k<n;k++){ const x=skR(10,WORLD_W-10); if(Math.abs(x-ax-aw/2)<aw) continue;
+    for(let k=0,n=(4+Math.floor(Math.random()*5))*SK_N;k<n;k++){ const x=skR(10,WORLD_W-10); if(Math.abs(x-ax-aw/2)<aw) continue;
       const w=skR(4,9), h=up(skR(0.035,0.08)), y=skAt(M.p,x)+up(0.004), cap=skR(1.1,1.4);
       M.shapes.push([[x-w/2,y],[x-w*0.34,y-h*0.55],[x-w*0.25,y-h*0.8],[x-w*cap/2,y-h*0.86],[x-w*cap/2+0.6,y-h],[x+w*cap/2-0.6,y-h],[x+w*cap/2,y-h*0.86],[x+w*0.25,y-h*0.8],[x+w*0.34,y-h*0.55],[x+w/2,y]]); }
     for(let k=0;k<2;k++) M.strata.push({y:Y(1,0.075-k*0.03+skR(-0.005,0.005)),t:up(skR(0.01,0.016)),s:k%2?1:-1});
@@ -107,7 +110,7 @@ function buildSkyline(){
     // far: the crater rim, broken into angular pinnacles
     const vx=[]; for(let x=-40;x<WORLD_W+60;x+=skR(14,40)) vx.push([x,skR(0.05,0.1)]);
     const pl=x=>{ let k=0; while(k<vx.length-2&&vx[k+1][0]<x) k++; const [x0,u0]=vx[k], [x1,u1]=vx[k+1]; return u0+(u1-u0)*clamp((x-x0)/(x1-x0),0,1); };
-    const pins=[]; for(let k=0,n=6+Math.floor(Math.random()*5);k<n;k++) pins.push({x:skR(0,WORLD_W),w:skR(10,26),h:skR(0.05,0.13),o:skR(-0.3,0.3)});
+    const pins=[]; for(let k=0,n=(6+Math.floor(Math.random()*5))*SK_N;k<n;k++) pins.push({x:skR(0,WORLD_W),w:skR(10,26),h:skR(0.05,0.13),o:skR(-0.3,0.3)});
     const pin=(ps,x)=>{ let u=0; for(const q of ps){ const ap=q.x+q.o*q.w, t=x<ap?(x-(q.x-q.w/2))/(ap-q.x+q.w/2):((q.x+q.w/2)-x)/(q.x+q.w/2-ap); if(t>0) u=Math.max(u,q.h*Math.min(1,t)); } return u; };
     const a=skNoise(3);
     F.p=skLine(x=>Y(0,pl(x)+0.03*a(x)+pin(pins,x)));
@@ -115,7 +118,7 @@ function buildSkyline(){
     // middle: low jagged rock with crystal spires
     const b=skNoise(6), c=skNoise(70,true);
     M.p=skLine(x=>Y(1,0.03+0.018*b(x)+0.008*c(x)));
-    for(let k=0,n=5+Math.floor(Math.random()*4);k<n;k++){ const cx=skR(20,WORLD_W-20), m=2+Math.floor(Math.random()*4);
+    for(let k=0,n=(5+Math.floor(Math.random()*4))*SK_N;k<n;k++){ const cx=skR(20,WORLD_W-20), m=2+Math.floor(Math.random()*4);
       for(let t=0;t<m;t++){ const x=cx+skR(-18,18), big=t===0; M.crystals.push({x,y:skAt(M.p,x)+up(0.006),w:skR(10,17)*(big?1.4:1),h:up(skR(0.045,0.08)*(big?1.6:1)),o:skR(-0.35,0.35)+(x-cx)*0.012}); } }
     M.crystals.sort((p,q)=>q.h-p.h);
     skFacets(M,6,up(0.012),0.8,0.2,2);
@@ -123,7 +126,7 @@ function buildSkyline(){
     const vn=[]; let u=0.04; for(let x=-30;x<WORLD_W+50;x+=skR(10,36)){ u=clamp(u+(Math.random()<0.3?skR(-0.03,0.03):skR(-0.008,0.008)),0.015,0.075); vn.push([x,u]); }
     const nl=x=>{ let k=0; while(k<vn.length-2&&vn[k+1][0]<x) k++; const [x0,u0]=vn[k], [x1,u1]=vn[k+1]; const t=clamp((x-x0)/(x1-x0),0,1); return u0+(u1-u0)*(t<0.2?t*2.5:0.5+(t-0.2)*0.625); };
     N.p=skLine(x=>Y(2,nl(x)));
-    for(let k=0,n=3+Math.floor(Math.random()*4);k<n;k++){ const x=skR(10,WORLD_W-10), r=skR(5,12), y=skAt(N.p,x)+up(0.003), s=[];
+    for(let k=0,n=(3+Math.floor(Math.random()*4))*SK_N;k<n;k++){ const x=skR(10,WORLD_W-10), r=skR(5,12), y=skAt(N.p,x)+up(0.003), s=[];
       for(let t=0;t<6;t++){ const g=Math.PI+t/5*Math.PI; s.push([x+Math.cos(g)*r*skR(0.8,1.2),y+Math.sin(g)*up(r/V*skR(0.7,1.2))]); } N.shapes.push(s); }
     skFacets(N,5,up(0.008),0.9,0.3,2);
   }

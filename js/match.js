@@ -5,15 +5,17 @@
 function newMatch(){
   showScreen('play'); resize(); genTerrain();
   const isAI=setup.mode==='ai';
+  // each side starts in its own half, 900 to 2600 apart, so even the slow-shelled tank can reach across on flat ground
+  const x0=200+Math.random()*(WORLD_W/2-500), lo=Math.max(WORLD_W/2+300,x0+900), hi=Math.min(WORLD_W-200,x0+2600), xs=[x0,lo+Math.random()*(hi-lo)];
   players=[0,1].map(i=>{
-    const V=VEH[setup.pick[i]];
-    const x= i===0 ? 80+Math.random()*150 : WORLD_W-80-Math.random()*150;
+    const V=VEH[setup.pick[i]], x=xs[i];
     return {id:i, type:setup.pick[i], hp:V.hp, x, y:gAt(x)-8, facing:i===0?1:-1, angle:Math.max(45,V.minAngle||0), moves:V.move,
             isAI:isAI&&i===1, aiShots:0, shots:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
   });
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.x=WORLD_W/2; cam.y=worldH/2; cam.z=1; overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
-  clearHolds(); resetPerfWatch();
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
+  clearHolds(); resetPerfWatch(); clearProps(players); // no prop stands where a vehicle starts
   cur=Math.random()<0.5?0:1; nextTurn(); // nextTurn flips cur, so either side may open
+  snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
   updateHud();
 }
