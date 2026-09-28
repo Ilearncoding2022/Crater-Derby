@@ -2,7 +2,7 @@
 
 Turn-based artillery in the browser. Aim, charge, mind the wind.
 
-Two players share one phone (or one keyboard), or you play against the computer. The two of you start in opposite halves of a battlefield four screens wide, every shell blows a crater in the ground, the wind changes every turn, and the last vehicle standing wins.
+Two players share one phone (or one keyboard), or you play against the computer. The two of you start in opposite halves of a battlefield about three screens wide, every shell blows a crater in the ground, the wind changes every turn, and the last vehicle standing wins.
 
 ## Play
 
@@ -12,14 +12,17 @@ Open `Crater Derby.html` in a browser. There's no build step, no server and no i
 | --- | --- | --- |
 | Move | ◀ ▶ (limited distance per turn) | ← → or A D |
 | Aim | − + | ↓ ↑ or S W |
+| Pick a weapon | Tap one of the three chips above the controls | 1 2 3, or Q E to cycle |
 | Fire | Hold **Fire** to charge, release to shoot | Hold Space, release |
-| Look around | Drag the battlefield, scroll (wheel or trackpad), or tap the minimap | |
+| Look around | Drag the battlefield (down to look up into the sky), scroll (wheel or trackpad), or tap the minimap | |
+| Zoom | The + / − buttons under the pause button, pinch with two fingers, or ctrl+wheel (a trackpad pinch) | + and − |
+| Pause | The ⏸ button in the top-left corner of the battlefield | Esc or P |
 
-The green tick on the Fire button marks your last shot's power.
+The green tick on the Fire button marks your last shot's power. Pausing freezes the turn timer and the shell in flight; the pause menu can also restart the match or go back to the setup. Switching away from the tab pauses too.
 
-The camera frames whoever's turn it is, leaning toward the enemy, then chases the shell and holds on the blast for a moment. Look around as much as you like: the camera stays where you put it until the shot or the next turn. The minimap across the top shows the whole field, both vehicles and any shell in the air, with a box for what's on screen. While you aim with the enemy out of view, an arrow on the edge of the screen points the way.
+The camera frames whoever's turn it is, leaning toward the enemy, then chases the shell and holds on the blast for a moment. Look around as much as you like: the camera stays where you put it until the shot or the next turn. Zoom out up to twice as far to see more of the field (the ground stays along the bottom of the screen, with more sky above); your zoom stays as you set it. Dragging down lifts the view high into the sky, to watch a steep lob all the way to its top; even while you look up, the camera keeps following the shell sideways. The minimap across the top shows the whole field, both vehicles and any shell in the air, with a box for what's on screen. While you aim with the enemy out of view, an arrow on the edge of the screen points the way.
 
-**Rules:** 20 seconds per turn. Long flights hit harder, up to 2×, counting from about two seconds after launch (or from a bounce); time under a parachute counts half. After 3 minutes every hit does double damage. Soil thrown out by a blast lands in heaps that are real ground: shells hit them and vehicles ride up onto them.
+**Rules:** 20 seconds per turn. Long flights hit harder and blast wider, up to 2× damage and 1.5× blast size, reached after about three more seconds in the air, counting from about two seconds after launch (or from a bounce); time under a parachute counts half. After 3 minutes every hit does double damage. Soil thrown out by a blast lands in heaps that are real ground: shells hit them and vehicles ride up onto them.
 
 ## Vehicles
 
@@ -30,6 +33,20 @@ The camera frames whoever's turn it is, leaning toward the enemy, then chases th
 | Mortar | Teal siege carrier; the elevation gear turns as you aim. Always lobs high. The shell bounces once, then explodes, so it can reach behind hills. |
 | Rocket | Launcher truck; the rocket box tilts up on a ram. Engine burns after launch for a flat, fast flight. Hits hard with a small crater. |
 | Drifter | Balloon cart with a plank gondola and a propeller that spins faster in wind. Parachute mine that sails with the wind after its apex. Biggest blast, weakest armor. |
+
+### Weapons
+
+Every vehicle carries two standard weapons, free to use every turn, and an ultimate. The ultimate unlocks on your own 5th turn and fires twice a match; the chip counts down the turns until then and shows the uses left after. Firing it switches you back to the first weapon.
+
+| Vehicle | Standard 1 | Standard 2 | Ultimate |
+| --- | --- | --- | --- |
+| Tank | **Heavy Shell**: big crater, hard hit, drifts in wind | **Sabot Round**: faster and flatter, barely drifts, bores through up to about 90 units of ground (so it can clear a ridge), smaller hit | **Triple Salvo**: three heavy shells in quick succession, short, on target and long |
+| Buggy | **Splitter**: splits into three at the top of its arc | **Scattergun**: five pellets in a fan; short range, hardest up close, down to 30% far off | **Cluster Storm**: splits into three, then each splits into three again |
+| Mortar | **Bouncer**: bounces once, then explodes | **Roller**: lands, rolls downhill and goes off where it stops, or on touching a vehicle | **Bunker Buster**: burrows in and blows a huge pit, so the target drops in and takes fall damage too |
+| Rocket | **Booster**: engine burn for a flat, fast flight | **Swarm Pods**: three mini rockets that wander apart | **Airstrike**: a flare plants where the shot lands and five missiles rain down around it |
+| Drifter | **Chute Mine**: sails with the wind after its apex | **Dirt Clod**: barely hurts, but heaps a mound of soil, for cover or to wall the enemy in | **Thunderhead**: a storm cloud that drifts on the wind and strikes the ground below it three times |
+
+The long-flight bonus and double damage apply to every weapon. A shell that strikes a vehicle's body does its full damage, however high on the body it hits.
 
 Each vehicle wears its own paint with steel, brass, wood and glass parts. Your side is shown by the numbered flag floating over it, red for player 1 and blue for player 2, streaming downwind; a marker bounces over the flag whose turn it is. Rivets and panel seams only appear where the vehicle is drawn big enough to show them.
 
@@ -45,11 +62,11 @@ css/                base (theme), menu, play (HUD and controls), results
 js/                 one file per job: terrain, combat, ai, render, minimap, input…
 ```
 
-The battlefield is `MAP_K` views wide (`js/core.js`) and `viewport.js` scrolls a camera along it; deeper backdrop layers pan less, so each only builds the stretch its depth can ever show. Shots fly `SHOT_K` times faster than they would on a single screen, with every timing stretched to match, so each arc keeps its shape, only bigger.
+The battlefield is `MAP_K` tiles of `TILE_W` wide, and the screen shows `VIEW_ZOOM_OUT` times a tile across (`js/core.js`); `viewport.js` scrolls a camera along it; deeper backdrop layers pan less, so each only builds the stretch its depth can ever show. Shots fly `SHOT_K` times faster than they would on a single screen, with every timing stretched to match, so each arc keeps its shape, only bigger.
 
-Drawing is split by layer: `backdrop.js` paints the sky, sun or moon, clouds and wind streaks into cached layers with parallax, `skyline.js` builds each ground's far skyline, `terrain.js` paints the ground itself (cached in view-wide tiles, and only the tiles a blast touches are repainted), `props.js` places and draws the small ground details, `weather.js` runs the sandstorm and the lightning, `vehicles.js` and `shells.js` draw the vehicles and the shells with their trails, and `fx.js` draws explosions, smoke, debris, confetti, blast light and embers, plus the bloom/grading/grain pass, and `minimap.js` draws the minimap and the edge arrow on top. `render.js` puts it all together in frame order.
+Drawing is split by layer: `backdrop.js` paints the sky, sun or moon, clouds and wind streaks into cached layers with parallax, `skyline.js` builds each ground's far skyline, `terrain.js` paints the ground itself (cached in `TILE_W`-wide tiles, and only the tiles a blast touches are repainted), `props.js` places and draws the small ground details, `weather.js` runs the sandstorm and the lightning, `vehicles.js` and `shells.js` draw the vehicles and the shells with their trails, and `fx.js` draws explosions, smoke, debris, confetti, blast light and embers, plus the bloom/grading/grain pass, and `minimap.js` draws the minimap and the edge arrow on top. `render.js` puts it all together in frame order.
 
-Art settings: the outline weight, the team colours, the vehicle materials (`TONES`), the vehicle draw scale (`VEH_S`) and the hit and flag boxes (`VEH_BOX`) are in `js/core.js`; the vehicle parts are in `vehicleParts()` in `js/vehicles.js`; the time-of-day and ground palettes are in `js/scene.js`; the skyline shapes are in `js/skyline.js` and the prop colours in `js/props.js`.
+Weapon settings (the `ARMS` table: names, stats and which tricks each has, plus when ultimates unlock) are in `js/core.js`, and their flight behaviour is in `js/combat.js`. Art settings: the outline weight, the team colours, the vehicle materials (`TONES`), the vehicle draw scale (`VEH_S`) and the hit and flag boxes (`VEH_BOX`) are in `js/core.js`; the vehicle parts are in `vehicleParts()` in `js/vehicles.js`; the time-of-day and ground palettes are in `js/scene.js`; the skyline shapes are in `js/skyline.js` and the prop colours in `js/props.js`.
 
 The scripts are plain `<script>` tags, not ES modules, so the game runs straight from disk (`file://`). They share one global scope, so **load order matters**: code that runs as a file loads can only use what the files above it in `Crater Derby.html` define (inside functions, everything is there once the page has loaded), and a new file needs its own `<script>` tag in the right place. The first line of each file says what it's for.
 

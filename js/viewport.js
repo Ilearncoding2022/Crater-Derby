@@ -1,4 +1,4 @@
-// Canvas sizing, rotation handling and the scrolling camera (turn framing, shell follow, manual pan, victory close-up) with its view spans
+// Canvas sizing, rotation handling and the scrolling camera (turn framing, shell follow, manual pan and look-up, victory close-up) with its view spans
 'use strict';
 
 /* ---------- sizing ---------- */
@@ -33,16 +33,30 @@ function remapHeight(h){
 window.addEventListener('resize',resize);
 
 /* ---------- camera ---------- */
-// x,y,z: where it looks and its zoom. man: a spot the player dragged or scrolled to, which overrides the automatic framing
-// until the phase changes (firing included). hitX: the latest impact, held on while the dust settles.
-const cam={x:VIEW_W/2,y:260,z:1,bump:0,sx:0,sy:0,man:null,ph:'',hitX:null};
+// x,y,z: where it looks and its zoom. man, manY: a spot the player dragged or scrolled to (each axis on its own), which overrides
+// the automatic framing until the phase changes (firing included). hitX: the latest impact, held on while the dust settles.
+// zu: the player's own zoom (the − + buttons, keys, pinch, ctrl+wheel), 1 down to ZOOM_MIN, kept until they change it.
+const cam={x:VIEW_W/2,y:260,z:1,zu:1,bump:0,sx:0,sy:0,man:null,manY:null,ph:'',hitX:null};
+// how far above the ground's own framing a drag can look, in world units: past the top of the highest arc any shell can fly
+const LOOK_UP=2400;
+const ZOOM_MIN=0.5, ZOOM_STEP=Math.cbrt(2); // zoomed all the way out the view is twice as wide and tall; the buttons get there in 3 steps
+// the y range the camera's centre can take at zoom z. The world's bottom never lifts off the screen's bottom, so zoomed out past
+// the world's height the ground sits on the bottom edge and the extra is sky. look: a drag can go LOOK_UP higher
+function camYRange(z,look){ const hh=worldH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:0),hi]; }
+// the player zooms: now = at once (pinch, wheel), else the camera eases there
+function setZoom(z,now){
+  cam.zu=clamp(z,ZOOM_MIN,1); updateZoomBtns();
+  if(now&&phase!=='over'){ cam.z=cam.zu; const hw=VIEW_W/(2*cam.z), [y0,y1]=camYRange(cam.z,true); cam.x=clamp(cam.x,hw,WORLD_W-hw); cam.y=clamp(cam.y,y0,y1); }
+}
+function updateZoomBtns(){ $('#zoomOut').classList.toggle('off',cam.zu<=ZOOM_MIN+1e-3); $('#zoomIn').classList.toggle('off',cam.zu>=1-1e-3); }
 const END_Z=1.3; // victory close-up zoom; the terrain cache is canvas-sized, so more than this softens its outlines
 const BACK_PAD=20; // world units the backdrop layers reach past their span, so shake can't open a gap (max shake is 15)
 function rollShake(){ // one shake offset per frame, shared by every depth layer and the bloom pass
   cam.sx=cam.sy=0; if(shake>0.2){ cam.sx=(Math.random()*2-1)*shake; cam.sy=(Math.random()*2-1)*shake; }
 }
 // The world x range a layer at depth d can ever show. A deeper layer pans less (see camTransform), so it needs less than
-// the full world: at d=1 it is 0..WORLD_W, at d=0 just the one view in the middle. The camera clamp makes zoom 1 the widest case.
+// the full world: at d=1 it is 0..WORLD_W, at d=0 just the one view in the middle. Zoom 1 is the widest case: zoomed out, the
+// camera can't pan as close to the world's ends, which more than makes up for a deep layer's (barely) wider view.
 function layerSpan(d){ const m=(WORLD_W-VIEW_W)*(1-d)/2; return [m,WORLD_W-m]; }
 // the world x range visible right now at depth d, shake included
 function viewSpan(d=1){
@@ -55,13 +69,15 @@ function camTransform(c,k,d=1){
   const a=dpr*scale*z*k; // same operation order as before, so the ground (d=1) gets bit-identical transforms
   let ex=dpr*scale*k*(VIEW_W/2-cx*z)+cam.sx*d*dpr*scale*k, ey=dpr*scale*k*(worldH/2-cy*z)+cam.sy*d*dpr*scale*k;
   if(d===1){ ex=Math.round(ex); ey=Math.round(ey); } // whole device pixels: at zoom 1 the terrain tiles copy across unfiltered, and stay crisp
-  // backdrop layers: never let the padded layer rect uncover a view edge
-  if(d<1){ const [x0,x1]=layerSpan(d), p=BACK_PAD*a; ex=clamp(ex,c.canvas.width-a*x1-p,p-a*x0); ey=clamp(ey,c.canvas.height-a*worldH-p,p); }
+  // backdrop layers: never let the padded layer rect uncover a view edge. Looking up slides them down by d times the lift
+  // (the sky strip reaches that far above the world's top; the hill layers are clear above their ridges anyway)
+  if(d<1){ const [x0,x1]=layerSpan(d), p=BACK_PAD*a; ex=clamp(ex,c.canvas.width-a*x1-p,p-a*x0); ey=clamp(ey,c.canvas.height-a*worldH-p,p+a*d*LOOK_UP); }
   c.setTransform(a,0,0,a,ex,ey);
 }
 // where the camera wants to be this frame: {x,y,z,r}, r = how fast it eases there (per second)
 function camTarget(){
-  let tx=cam.x, ty=worldH/2, tz=1, r=4;
+  let tx=cam.x, ty=worldH/2, tz=cam.zu, r=4;
+  const vw=VIEW_W/cam.zu; // the view's width at the player's zoom
   const p=players[cur], o=players[1-cur];
   if(phase==='over'){ // the ending (match.js): close in a little above the winner, or settle between both wrecks for a draw
     const [a,b]=players; r=reduceMotion?Infinity:2.2; // reduced motion: the ending cuts to its framing
@@ -71,24 +87,27 @@ function camTarget(){
   else if(phase==='flight'&&projectiles.length){
     // the shells' mean position, led along their flight so the view runs ahead of them (firmly held on screen by updateCamera)
     let sx=0,vx=0; for(const pr of projectiles){ sx+=pr.x; vx+=pr.vx; } sx/=projectiles.length; vx/=projectiles.length;
-    tx=sx+clamp(vx*14,-VIEW_W*0.3,VIEW_W*0.3); r=6;
+    tx=sx+clamp(vx*14,-vw*0.3,vw*0.3); r=6;
   } else if(phase==='settle'){ if(cam.hitX!==null) tx=cam.hitX; }
   else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close)
-    tx=p.x+clamp((o.x-p.x)/2,-VIEW_W*0.25,VIEW_W*0.25); r=3.5; }
+    tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); r=3.5; }
   return {x:tx,y:ty,z:tz,r};
 }
 function updateCamera(dt){
-  if(phase!==cam.ph){ cam.ph=phase; cam.man=null; if(phase==='flight'||phase==='aim') cam.hitX=null; } // a new phase (or a shot) ends any manual pan
+  if(phase!==cam.ph){ cam.ph=phase; cam.man=cam.manY=null; if(phase==='flight'||phase==='aim') cam.hitX=null; } // a new phase (or a shot) ends any manual pan
   const T=camTarget(), k=1-Math.exp(-dt*T.r);
   cam.z+=(T.z-cam.z)*k;
-  const hw=VIEW_W/(2*cam.z), hh=worldH/(2*cam.z);
-  cam.x+=(clamp(T.x,hw,WORLD_W-hw)-cam.x)*k; cam.y+=(clamp(T.y,hh,worldH-hh)-cam.y)*k;
+  const hw=VIEW_W/(2*cam.z), [ya,yb]=camYRange(cam.z,cam.manY!==null), [yl]=camYRange(cam.z,true);
+  if(cam.manY!==null) T.y=cam.manY; // a vertical drag holds on its own, even while the shell follow runs x
+  cam.x+=(clamp(T.x,hw,WORLD_W-hw)-cam.x)*k; cam.y+=(clamp(T.y,ya,yb)-cam.y)*k;
   // a fast shell outruns any easing: keep the live ones within the middle 76% of the view
   if(phase==='flight'&&cam.man===null&&projectiles.length){ let sx=0; for(const pr of projectiles) sx+=pr.x; sx/=projectiles.length; cam.x=clamp(cam.x,sx-hw*0.76,sx+hw*0.76); }
-  cam.x=clamp(cam.x,hw,WORLD_W-hw); cam.y=clamp(cam.y,hh,worldH-hh);
+  cam.x=clamp(cam.x,hw,WORLD_W-hw); cam.y=clamp(cam.y,yl,yb); // once a drag lets go, the ease above brings it back down
   cam.bump*=Math.exp(-dt*6);
 }
 // jump straight to the automatic framing (match start)
-function snapCamera(){ cam.man=null; cam.ph=phase; const T=camTarget(); cam.z=T.z; const hw=VIEW_W/(2*cam.z); cam.x=clamp(T.x,hw,WORLD_W-hw); cam.y=worldH/2; }
+function snapCamera(){ cam.man=cam.manY=null; cam.ph=phase; const T=camTarget(); cam.z=T.z; const hw=VIEW_W/(2*cam.z); cam.x=clamp(T.x,hw,WORLD_W-hw); const [y0,y1]=camYRange(cam.z); cam.y=clamp(worldH/2,y0,y1); }
 // manual pan to world x (drag, wheel, minimap), clamped to the world
 function panTo(x){ const hw=VIEW_W/(2*cam.z); cam.man=clamp(x,hw,WORLD_W-hw); }
+// manual look to world y (drag): up to LOOK_UP above the automatic framing, down to the bottom of the world
+function panToY(y){ const [y0,y1]=camYRange(cam.z,true); cam.manY=clamp(y,y0,y1); }

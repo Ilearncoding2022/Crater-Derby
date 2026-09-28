@@ -335,10 +335,13 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 
 // Team flag floating over a vehicle: a short pole with a brass knob and a cloth in the team's red or blue, numbered,
 // streaming downwind. The side whose turn it is gets a bouncing marker over it; a wreck's flag hangs limp and faded.
+// Drawn FLAG_S times its local units about the foot of the pole, which stands FLAG_UP above the roof; outlines keep their world weight.
+const FLAG_S=1.3, FLAG_UP=22;
 function drawFlag(q,t){
   const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead;
   const hot=!dead&&q===players[cur]&&(phase==='aim'||phase==='banner');
-  const x=q.x-q.facing*VEH_BOX[q.type].fx, base=q.y-VEH_BOX[q.type].top-8+(still?0:Math.sin(t*2+q.id*1.7)*1.6), top=base-20, dir=wind?Math.sign(wind):-q.facing;
+  ctx.save(); ctx.translate(q.x-q.facing*VEH_BOX[q.type].fx,q.y-VEH_BOX[q.type].top-FLAG_UP+(still?0:Math.sin(t*2+q.id*1.7)*1.6)); ctx.scale(FLAG_S,FLAG_S);
+  const ow=OW/FLAG_S, x=0, base=0, top=base-20, dir=wind?Math.sign(wind):-q.facing;
   const W=15, H=10, wave=u=>still?u*u*4:Math.sin(t*7-u*4.5+q.id)*u*2.2, droop=dead?0.75:0;
   const pts=[]; for(let k=0;k<=6;k++){ const u=k/6; pts.push([x+dir*u*W*(1-droop*0.5),top+wave(u)+u*u*droop*H*1.2]); }
   const tail=[x+dir*W*0.78*(1-droop*0.5),top+H*0.5+wave(0.8)+droop*H*0.6];
@@ -346,8 +349,8 @@ function drawFlag(q,t){
   for(let k=6;k>=0;k--){ const p=pts[k]; cloth.lineTo(p[0],p[1]+H*(1-droop*0.4)); } cloth.closePath();
   ctx.save(); if(dead) ctx.globalAlpha=0.5;
   ctx.lineJoin='round'; ctx.lineCap='round'; ctx.strokeStyle=ink;
-  ctx.lineWidth=1.2+OW*1.4; ctx.beginPath(); ctx.moveTo(x,base); ctx.lineTo(x,top-1); ctx.stroke();
-  ctx.lineWidth=OW*1.6; ctx.stroke(cloth); ctx.beginPath(); ctx.arc(x,top-2,2,0,7); ctx.stroke();
+  ctx.lineWidth=1.2+ow*1.4; ctx.beginPath(); ctx.moveTo(x,base); ctx.lineTo(x,top-1); ctx.stroke();
+  ctx.lineWidth=ow*1.6; ctx.stroke(cloth); ctx.beginPath(); ctx.arc(x,top-2,2,0,7); ctx.stroke();
   ctx.lineWidth=1.2; ctx.strokeStyle=TONES.steel.mid; ctx.beginPath(); ctx.moveTo(x,base); ctx.lineTo(x,top-1); ctx.stroke();
   const tn=dead?TONES.dead:T;
   ctx.fillStyle=tn.mid; ctx.fill(cloth); ctx.save(); ctx.clip(cloth);
@@ -359,5 +362,6 @@ function drawFlag(q,t){
   ctx.fillStyle=ink; ctx.font='700 5.6px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(q.id+1),cx,cy+0.3);
   ctx.restore();
   if(hot){ const y=top-9-(reduceMotion?0:Math.abs(Math.sin(t*4))*4); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-5.5,y-8); ctx.lineTo(x+5.5,y-8); ctx.closePath();
-    ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=T.mid; ctx.fill(); ctx.fillStyle=T.hi; ctx.beginPath(); ctx.moveTo(x-3.6,y-6.8); ctx.lineTo(x+3.6,y-6.8); ctx.lineTo(x+2.4,y-5.2); ctx.lineTo(x-2.4,y-5.2); ctx.fill(); }
+    ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=ow*1.4; ctx.stroke(); ctx.fillStyle=T.mid; ctx.fill(); ctx.fillStyle=T.hi; ctx.beginPath(); ctx.moveTo(x-3.6,y-6.8); ctx.lineTo(x+3.6,y-6.8); ctx.lineTo(x+2.4,y-5.2); ctx.lineTo(x-2.4,y-5.2); ctx.fill(); }
+  ctx.restore();
 }

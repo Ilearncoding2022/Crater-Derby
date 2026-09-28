@@ -36,8 +36,9 @@ let last=0;
 function loop(ts){
   const ms=ts-last;
   let dt=Math.min(0.05,ms/1000)||0; last=ts;
-  if(slowT>0){ slowT-=dt; dt*=0.4; }
-  if(playing()){ const t0=performance.now(); update(dt); updateCamera(dt); render(); if(phase!=='over') watchPerf(ms,performance.now()-t0); } // nothing to draw behind the menu
+  if(slowT>0&&!paused){ slowT-=dt; dt*=0.4; }
+  if(playing()&&paused){ if(pauseRedraw){ pauseRedraw=false; render(); } } // frozen: only a resize redraws (match.js)
+  else if(playing()){ const t0=performance.now(); update(dt); updateCamera(dt); render(); if(phase!=='over') watchPerf(ms,performance.now()-t0); } // nothing to draw behind the menu
   requestAnimationFrame(loop);
 }
 

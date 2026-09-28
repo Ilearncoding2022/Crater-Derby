@@ -47,7 +47,7 @@
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <p class="rules">20 seconds per turn. Wind changes every turn. Terrain blows apart where shells land. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
+  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate that unlocks on your 5th turn and fires twice a match. Terrain blows apart where shells land. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
   </div>
 </section>
 
@@ -60,9 +60,16 @@
   <div id="stage">
     <canvas id="game"></canvas>
     <div id="banner" class="hidden"><b></b><span></span></div>
+    <button id="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)"></button>
+    <div id="zoomBtns"><button id="zoomIn" aria-label="Zoom in (+)" title="Zoom in (+)">+</button><button id="zoomOut" aria-label="Zoom out (−)" title="Zoom out (−)">−</button></div>
   </div>
   <div id="controls">
     <div id="timer"><i></i></div>
+    <div id="arms" role="radiogroup" aria-label="Weapon">
+      <button data-w="0" role="radio"><b></b><small></small></button>
+      <button data-w="1" role="radio"><b></b><small></small></button>
+      <button data-w="2" role="radio" class="ult"><b></b><small></small></button>
+    </div>
     <div class="row">
       <button data-hold="left" aria-label="Move left">◀</button>
       <button data-hold="right" aria-label="Move right">▶</button>
@@ -72,6 +79,15 @@
       <button data-hold="up" aria-label="Raise angle">+</button>
     </div>
     <button id="fire"><i></i><b class="tick" style="left:20%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
+  </div>
+  <div id="pauseMenu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="box">
+      <h2 id="pauseTitle">Paused</h2>
+      <button id="resume" class="go">Resume</button>
+      <button id="pauseRestart">Restart match</button>
+      <button id="pauseQuit">Change setup</button>
+      <p>Esc or P to pause and resume</p>
+    </div>
   </div>
 </section>
 

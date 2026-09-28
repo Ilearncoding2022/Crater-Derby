@@ -5,8 +5,8 @@
 // paintSkylineLayer(c,i) paints layer i in world units on a context already transformed to world space,
 // remapSkyline(k) stretches the shapes vertically when the world height changes.
 // Every y is stored as a fraction of worldH, so a stretch is free. Each layer fills down to worldH and spans 0..WORLD_W, though
-// backdrop.js only paints the part its depth can show. Sizes and counts are per view width (VIEW_W), as seen on screen.
-const SK_N=MAP_K; // one view's worth of features, times the views across the world
+// backdrop.js only paints the part its depth can show. Sizes and counts are per tile width (TILE_W).
+const SK_N=MAP_K; // one tile's worth of features, times the tiles across the world
 const SKYLINE_COUNT=3, SKY_DX=2;
 // per layer: p = top edge every SKY_DX, shapes = extra clockwise polygons in the body (trees, hoodoos, boulders), blobs = round tree crowns,
 // arch, faces = shade-side facet polygons {cx, l, r}, caps = snow caps, strata = rock bands, crystals

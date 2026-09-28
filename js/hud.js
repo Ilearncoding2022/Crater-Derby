@@ -1,4 +1,4 @@
-// HUD: player bars, wind gauge, turn banner, control state and the per-frame readouts
+// HUD: player bars, wind gauge, turn banner, control state, weapon chips and the per-frame readouts
 'use strict';
 
 const BANNER_TONE={"Time's up":'#e3e8f4','Double damage':TONES.red.mid}; // neutral / warning; turn banners take the team colour
@@ -11,6 +11,19 @@ function banner(t,s,ms){
   banner.tm=setTimeout(()=>{ b.classList.replace('in','out'); banner.tm2=setTimeout(()=>b.classList.add('hidden'),240); }, ms||1100);
 }
 function setControls(on){ $$('#controls button').forEach(b=>b.classList.toggle('disabled',!on)); }
+// the weapon chips: the side to move's three weapons, the picked one lit; the ultimate shows its uses left, or its unlock countdown
+function updateArms(){
+  const p=players[cur]; if(!p) return;
+  $$('#arms button').forEach((b,i)=>{
+    const A=ARMS[p.type][i], ok=armOK(p,i), left=ULT_TURN-p.turns;
+    b.querySelector('b').textContent=A.name; b.title=A.tip;
+    b.querySelector('small').textContent=!A.ult?'Standard':p.ults<=0?'Ultimate · used up':ok?'Ultimate · '+'●'.repeat(p.ults)+'○'.repeat(ULT_USES-p.ults)
+      :'Ultimate · turn '+ULT_TURN+' ('+left+' to go)';
+    b.classList.toggle('on',i===(p.wpn||0)); b.setAttribute('aria-checked',i===(p.wpn||0)); b.classList.toggle('locked',!ok);
+  });
+}
+function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
+$$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
 function updateHud(){
   players.forEach((q,i)=>{

@@ -5,29 +5,63 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The view shows VIEW_W world units across at zoom 1; the battlefield is MAP_K views wide and the camera scrolls along it
-const VIEW_W=960, MAP_K=4, WORLD_W=VIEW_W*MAP_K;
+// The battlefield is MAP_K tiles of TILE_W world units (the terrain cache's tiles). The view shows VIEW_W units across at
+// zoom 1, VIEW_ZOOM_OUT times a tile, and the camera scrolls along the rest
+const TILE_W=960, MAP_K=4, WORLD_W=TILE_W*MAP_K, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
 const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3*1.5;
+// dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them
 const VEH={
   tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:90, w:40, h:16},
-  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:165, w:34, h:12, split:true},
-  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:105, w:38, h:14, minAngle:45, bounce:1},
-  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:135, w:36, h:12, thrust:true},
-  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:120, w:32, h:14, chute:true}
+  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:165, w:34, h:12},
+  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:105, w:38, h:14, minAngle:45},
+  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:135, w:36, h:12},
+  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:120, w:32, h:14}
 };
+// Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
+// unlocks on its owner's ULT_TURN-th turn and fires ULT_USES times a match. look: the projectile art (shells.js). Behaviours
+// (combat.js): split (levels), bounce, thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
+// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), mound. Stats not given come from VEH.
+const ULT_TURN=5, ULT_USES=2;
+const ARMS={
+  tank:[
+    {id:'heavy',name:'Heavy Shell',tip:'Big crater, hard hit, drifts a lot in wind',look:'slug'},
+    {id:'sabot',name:'Sabot Round',tip:'Fast, flat and barely drifts; punches through a ridge',look:'sabot',dmg:26,splash:40,crater:14,wind:0.35,speed:1.17,pierce:90},
+    {id:'salvo',name:'Triple Salvo',tip:'Three heavy shells: short, on target, long',look:'slug',ult:true,dmg:30,salvo:3}],
+  buggy:[
+    {id:'splitter',name:'Splitter',tip:'Splits into three at the top of its arc',look:'canister',split:1},
+    {id:'scatter',name:'Scattergun',tip:'Five pellets: brutal up close, weak far off',look:'pellet',dmg:11,splash:24,crater:9,pellets:5},
+    {id:'cluster',name:'Cluster Storm',tip:'Splits in three, then each splits in three again',look:'canister',ult:true,dmg:13,split:2}],
+  mortar:[
+    {id:'bouncer',name:'Bouncer',tip:'Bounces once, then explodes',look:'fuse',bounce:1},
+    {id:'roller',name:'Roller',tip:'Rolls downhill; blows where it stops or on contact',look:'roller',dmg:30,roll:true},
+    {id:'buster',name:'Bunker Buster',tip:'Burrows in, then blows a huge pit to drop the target in',look:'drill',ult:true,dmg:34,splash:80,crater:62,burrow:true}],
+  rocket:[
+    {id:'booster',name:'Booster',tip:'Engine burn for a flat, fast flight',look:'rocket',thrust:1},
+    {id:'swarm',name:'Swarm Pods',tip:'Three mini rockets that wander apart',look:'pod',dmg:17,splash:28,crater:10,thrust:0.9,swarm:3},
+    {id:'airstrike',name:'Airstrike',tip:'A flare marks the spot; five missiles rain down on it',look:'flare',ult:true,dmg:30,splash:55,crater:22,thrust:1,flare:5}],
+  drifter:[
+    {id:'chute',name:'Chute Mine',tip:'Sails with the wind after its apex',look:'mine',chute:true},
+    {id:'clod',name:'Dirt Clod',tip:'Barely hurts, but heaps a mound of soil',look:'clod',dmg:10,splash:34,crater:0,mound:true},
+    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes three times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:3}]
+};
+function armOf(p){ return ARMS[p.type][p.wpn||0]; } // the weapon a player has picked
+function ultReady(p){ return p.turns>=ULT_TURN&&p.ults>0; }
+function armOK(p,i){ return !ARMS[p.type][i].ult||ultReady(p); }
+const BLAST_K=1.3; // every blast's reach (damage splash, crater and the explosion drawn over it) is the VEH value times this
 const BURN=42*SHOT_K;
 const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired it
 // vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact)
 const VEH_S=1.95, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
-// top = world units from q.y up to the roof (the team flag floats over it), fx = the flag's offset toward the vehicle's rear, clear of the gun
-const VEH_BOX={tank:{top:62,fx:20,rx:41,ry:32,cy:21},buggy:{top:52,fx:18,rx:40,ry:28,cy:17},mortar:{top:48,fx:28,rx:42,ry:27,cy:15},
-  rocket:{top:44,fx:-18,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9}};
+// top = world units from q.y up to the roof (the team flag floats over it), fx = the flag's offset toward the vehicle's rear, near the centre line
+const VEH_BOX={tank:{top:62,fx:7,rx:41,ry:32,cy:21},buggy:{top:52,fx:6,rx:40,ry:28,cy:17},mortar:{top:48,fx:10,rx:42,ry:27,cy:15},
+  rocket:{top:44,fx:-6,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_GRACE=60*SHOT_K; // frames (1.9 s) of flight before the long-flight bonus starts building (a bounce starts it early)
+const AIR_RATE=1.5; // how fast that bonus builds: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
 const COLORS=['#ff5a4f','#4a9bff'];
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
 const OW=1.6; // outline weight, world units
