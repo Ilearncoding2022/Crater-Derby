@@ -1,7 +1,8 @@
-// Random time-of-day and biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun)
+// Random time-of-day and biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun), each spread over the span its layer can show
 'use strict';
 
 let clouds=[];
+const MOTE_W=VIEW_W+20; // the strip the motes wrap in
 const SUN={x:600,y:180};
 const TIMES={
   dawn:{label:'Dawn', fg:'#eed8e6', inkNight:0.15, sky:['#2b2f5e','#6e5a8c','#d98f8e','#f4bb85','#fbe4b4'], sun:'#fff3d6', sunGlow:'255,210,170', moon:false,
@@ -34,17 +35,20 @@ let SCENE={time:TIMES.dusk, biome:BIOMES.grass, stars:[]};
 function buildScene(){
   const tk=Object.keys(TIMES)[Math.floor(Math.random()*4)], bks=Object.keys(BIOMES), bk=bks[Math.floor(Math.random()*bks.length)];
   SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]};
-  if(SCENE.time.moon||tk==='dawn') for(let i=0;i<70;i++) SCENE.stars.push({x:Math.random()*WORLD_W,y:Math.random()*worldH*0.5,s:0.6+Math.random()*1.2,ph:Math.random()*6});
+  // the sky and the clouds pan less than the ground (backdrop.js), so each only needs its own span, at the old density per view
+  const [s0,s1]=layerSpan(SKY_D), [c0,c1]=layerSpan(CLOUD_D);
+  if(SCENE.time.moon||tk==='dawn') for(let i=0;i<Math.round(70*(s1-s0)/VIEW_W);i++) SCENE.stars.push({x:s0+Math.random()*(s1-s0),y:Math.random()*worldH*0.5,s:0.6+Math.random()*1.2,ph:Math.random()*6});
   applyHudTheme();
   clouds=[];
   buildSkyline();
-  for(let i=0;i<4;i++) clouds.push({x:Math.random()*WORLD_W, y:30+Math.random()*worldH*0.28, s:0.7+Math.random()*0.8, sp:0.15+Math.random()*0.2});
+  for(let i=0;i<Math.round(4*(c1-c0)/VIEW_W);i++) clouds.push({x:c0+Math.random()*(c1-c0), y:30+Math.random()*worldH*0.28, s:0.7+Math.random()*0.8, sp:0.15+Math.random()*0.2});
   tufts=[]; for(let x=6;x<WORLD_W-6;x+=8+Math.random()*10) tufts.push({x, h:5+Math.random()*7, ph:Math.random()*6, lean:(Math.random()*2-1)*0.3, c:fgColor(SCENE.biome.tuft[Math.random()>0.5?0:1])});
   tufts.forEach(tf=>tf.h*=SCENE.biome.tuftH);
   buildProps(); // flowers, cacti, rocks... (props.js)
-  motes=[]; const mo=SCENE.biome.mote; for(let i=0;i<(mo.fall?40:26);i++) motes.push({x:Math.random()*WORLD_W, y:mo.fall?Math.random()*worldH:worldH*0.25+Math.random()*worldH*0.5, vx:(Math.random()*2-1)*0.2, f:0.6+Math.random()*1.2, ph:Math.random()*6, s:(1+Math.random()*1.6)*mo.s, a:(0.15+Math.random()*0.25)*mo.a/0.2});
-  SUN.x=WORLD_W*(0.55+Math.random()*0.2); SUN.y=worldH*(SCENE.time===TIMES.noon?0.16:SCENE.time.moon?0.24:0.36); // the moon clears the far skyline
-  terrainDirty=true;
+  // motes live in one view-wide strip that repeats along the world (render.js), so their count and cost stay per view
+  motes=[]; const mo=SCENE.biome.mote; for(let i=0;i<(mo.fall?40:26);i++) motes.push({x:Math.random()*MOTE_W, y:mo.fall?Math.random()*worldH:worldH*0.25+Math.random()*worldH*0.5, vx:(Math.random()*2-1)*0.2, f:0.6+Math.random()*1.2, ph:Math.random()*6, s:(1+Math.random()*1.6)*mo.s, a:(0.15+Math.random()*0.25)*mo.a/0.2});
+  SUN.x=s0+(s1-s0)*(0.55+Math.random()*0.2); SUN.y=worldH*(SCENE.time===TIMES.noon?0.16:SCENE.time.moon?0.24:0.36); // the moon clears the far skyline
+  markTerrain();
   resetWeather(); // last: it may draw from Math.random
 }
 // the time-of-day wash applied to a foreground colour drawn outside the cached terrain (tufts)

@@ -11,20 +11,19 @@ const PROP_TONES={
 // what each biome scatters, with weights and a cap on the big ones
 const PROP_KINDS={grass:[['flowers',3],['bush',1,2]], desert:[['saguaro',1.1,2],['barrel',1.4],['shrub',1.3],['tumbleweed',0.7,2]],
   snow:[['rock',2.4],['deadTree',1,2]], slate:[['crystals',2],['pebbles',2]]};
-const PROP_ZONE=[272,WORLD_W-272]; // clear of both start zones (x 80-230 from each edge) by 40
 
-// 6-11 props on the open middle ground, spaced out and off steep slopes. Seeded from the map, so the match's own
-// random sequence (spawns, wind) is untouched.
+// 6-11 props per view width, spaced out and off steep slopes (clearProps then moves them off the start spots). Seeded
+// from the map, so the match's own random sequence (spawns, wind) is untouched.
 function buildProps(){
   props=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
   let r=(terrainSeed*48271)%2147483647||1; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
   const W=o=>({hi:fgColor(o.hi),mid:fgColor(o.mid),lo:fgColor(o.lo)}), used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
-  const n=6+Math.floor(rnd()*6);
-  for(let tries=0;props.length<n&&tries<200;tries++){
-    const x=PROP_ZONE[0]+rnd()*(PROP_ZONE[1]-PROP_ZONE[0]);
+  const n=(6+Math.floor(rnd()*6))*MAP_K;
+  for(let tries=0;props.length<n&&tries<200*MAP_K;tries++){
+    const x=40+rnd()*(WORLD_W-80);
     if(props.some(p=>Math.abs(p.x-x)<22)||Math.abs(ground0[Math.round(x)+6]-ground0[Math.round(x)-6])>8) continue;
     let q=rnd()*tot, k=kinds[0]; for(const kk of kinds){ if((q-=kk[1])<0){ k=kk; break; } }
-    if(k[2]&&(used[k[0]]||0)>=k[2]) continue; used[k[0]]=(used[k[0]]||0)+1;
+    if(k[2]&&(used[k[0]]||0)>=k[2]*MAP_K) continue; used[k[0]]=(used[k[0]]||0)+1;
     const p={x, kind:k[0], ph:rnd()*6, flip:rnd()<0.5?-1:1, s:0.85+rnd()*0.3, bits:[]};
     PROP_MAKE[k[0]](p,rnd,W,B); props.push(p);
   }
@@ -85,8 +84,8 @@ function strokePropLine(c,pts,w,col){ c.strokeStyle=col; c.lineWidth=w; c.beginP
 const PROP_BOUND=[-26,-44,52,50]; // local box every prop fits in, outlines included
 function drawProps(t,ink){
   if(!props.length) return;
-  const sz=1.2*clamp(worldH/680,1,1.3), B=PROP_BOUND; // a touch bigger on tall (portrait) worlds, where everything draws small
-  for(const p of props){
+  const sz=1.2*clamp(worldH/680,1,1.3), B=PROP_BOUND, [v0,v1]=viewSpan(); // a touch bigger on tall (portrait) worlds, where everything draws small
+  for(const p of props){ if(p.x<v0-40||p.x>v1+40) continue;
     const sl=(gAt(p.x+5)-gAt(p.x-5))/10, g=gAt(p.x); if(Math.abs(sl)>1||gAt(p.x-p.w*0.4)+gAt(p.x+p.w*0.4)-g*2>4) continue; // too steep, or hanging over a crater lip
     const k=sz*p.s, R=dpr*scale*k, ls=Math.sign(SUN.x-p.x)||1, sw=p.sway?((reduceMotion?0:Math.sin(t*2.2+p.ph)*(0.6+Math.abs(wind)*0.25))+wind*0.45)*p.sway:0;
     if(!p.cv||p.key!==R+ink+ls) paintProp(p,R,k,ink,ls);
@@ -112,6 +111,8 @@ function paintProp(p,R,k,ink,ls){
     if(q.ribs){ c.strokeStyle=ink; c.lineWidth=ow*0.35; for(const x of q.ribs){ c.beginPath(); c.moveTo(x,-1); c.quadraticCurveTo(x*1.5,-4.6,x,-9); c.stroke(); } }
     if(q.scrib){ const r=q.scrib; c.strokeStyle=ink; c.lineWidth=ow*0.35; c.beginPath(); for(let i=0;i<4;i++) c.arc(Math.cos(i*1.7)*r*0.3,-r+0.6+Math.sin(i*1.7)*r*0.3,r*0.55,i,i+2.6); c.stroke(); } }
 }
+// props standing where the vehicles start are taken away (vehicles are drawn over them, so they'd only poke out)
+function clearProps(qs){ props=props.filter(p=>qs.every(q=>Math.abs(p.x-q.x)>p.w*0.5+44)); }
 // an explosion clears the props it dug out, each throwing a couple of bits of itself
 function scrubProps(x,R){
   props=props.filter(p=>{ if(Math.abs(p.x-x)>R*1.05+p.w*0.3) return true;

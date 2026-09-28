@@ -7,15 +7,19 @@ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The view shows VIEW_W world units across at zoom 1; the battlefield is MAP_K views wide and the camera scrolls along it
 const VIEW_W=960, MAP_K=4, WORLD_W=VIEW_W*MAP_K;
-const T_MAX=150, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3;
+// Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
+// trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
+const SHOT_K=1.9;
+const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3*1.5;
 const VEH={
-  tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:60, w:40, h:16},
-  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:110, w:34, h:12, split:true},
-  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:70, w:38, h:14, minAngle:45, bounce:1},
-  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:90, w:36, h:12, thrust:true},
-  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:80, w:32, h:14, chute:true}
+  tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:90, w:40, h:16},
+  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:165, w:34, h:12, split:true},
+  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:105, w:38, h:14, minAngle:45, bounce:1},
+  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:135, w:36, h:12, thrust:true},
+  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:120, w:32, h:14, chute:true}
 };
-const BURN=42;
+const BURN=42*SHOT_K;
+const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired it
 // vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact)
 const VEH_S=1.95, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
@@ -23,7 +27,7 @@ const VEH_S=1.95, VEH_A=7;
 const VEH_BOX={tank:{top:62,fx:20,rx:41,ry:32,cy:21},buggy:{top:52,fx:18,rx:40,ry:28,cy:17},mortar:{top:48,fx:28,rx:42,ry:27,cy:15},
   rocket:{top:44,fx:-18,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
-const AIR_GRACE=60; // frames (1 s) of flight before the long-flight bonus starts building (a bounce starts it early)
+const AIR_GRACE=60*SHOT_K; // frames (1.9 s) of flight before the long-flight bonus starts building (a bounce starts it early)
 const COLORS=['#ff5a4f','#4a9bff'];
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
 const OW=1.6; // outline weight, world units

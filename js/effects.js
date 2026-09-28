@@ -15,7 +15,7 @@ function wheelDust(q,dt){
   const o=q.odo||0, d=o-(q.odo0===undefined?o:q.odo0); q.odo0=o; driveTick(q,d,dt);
   if(!d) return;
   q.dustAcc=(q.dustAcc||0)+Math.abs(d)*0.13;
-  while(q.dustAcc>=1){ q.dustAcc-=1; const s=Math.sign(d), x=q.x-s*VEH[q.type].w*0.42*1.3+(Math.random()*2-1)*2, y=gAt(x)-0.5;
+  while(q.dustAcc>=1){ q.dustAcc-=1; const s=Math.sign(d), x=q.x-s*VEH[q.type].w*0.42*VEH_S+(Math.random()*2-1)*2, y=gAt(x)-0.5;
     particles.push({x,y,vx:-s*(0.4+Math.random()*0.9),vy:-0.6-Math.random()*1.1,life:0.5+Math.random()*0.3,s:1.2+Math.random()*0.9,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
       c:SCENE.biome.chunks[Math.floor(Math.random()*3)]});
     if(Math.random()<0.5) effects.push({kind:'smoke',faint:true,x:x-s*2,y:y-2,r:2+Math.random()*1.5,vx:-s*0.25,vy:-0.25-Math.random()*0.2,life:0.6+Math.random()*0.3,max:0.9}); }
@@ -64,9 +64,10 @@ function tickEffects(dt){
   particles=particles.filter(q=>q.life>0);
   for(const e of effects){ e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
   effects=effects.filter(e=>e.life>0);
-  for(const m of motes){ m.x+=(wind*0.12+m.vx)*k; m.y+=(Math.sin(t0*m.f+m.ph)*0.15+SCENE.biome.mote.fall)*k; if(m.x>WORLD_W+10) m.x=-10; if(m.x<-10) m.x=WORLD_W+10; if(m.y>worldH) m.y=-5; }
+  for(const m of motes){ m.x+=(wind*0.12+m.vx)*k; m.y+=(Math.sin(t0*m.f+m.ph)*0.15+SCENE.biome.mote.fall)*k; if(m.x>MOTE_W-10) m.x-=MOTE_W; if(m.x<-10) m.x+=MOTE_W; if(m.y>worldH) m.y=-5; }
   for(const t of texts){ t.y-=18*dt; t.life-=dt; } texts=texts.filter(t=>t.life>0);
-  for(const cl of clouds){ cl.x+=wind*cl.sp*0.03*k; if(cl.x>WORLD_W+120) cl.x=-120; if(cl.x<-120) cl.x=WORLD_W+120; }
+  const [c0,c1]=layerSpan(CLOUD_D); // clouds wrap round the span their layer can show
+  for(const cl of clouds){ cl.x+=wind*cl.sp*0.03*k; if(cl.x>c1+120) cl.x=c0-120; if(cl.x<c0-120) cl.x=c1+120; }
   for(const q of players){ if(q.recoil) q.recoil*=Math.pow(0.85,k); if(q.muzT>0) q.muzT-=dt; if(q.kickT>0) q.kickT-=dt; }
   shake*=Math.pow(0.05,dt);
   for(const q of players){ vehicleSmoke(q,dt); wheelDust(q,dt); if(q.dead) q.deathT+=dt; }

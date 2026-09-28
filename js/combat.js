@@ -8,10 +8,10 @@ function muzzle(p){
 }
 function spawn(p,pw){
   const V=VEH[p.type]; const a=p.angle*Math.PI/180; const m=muzzle(p);
-  let spd=(5+pw/100*13)*V.speed;
+  let spd=(5+pw/100*13)*V.speed*SHOT_K;
   const pr={x:m.x,y:m.y,px:m.x,py:m.y,owner:p,type:p.type,dmg:V.dmg,splash:V.splash,crater:V.crater,windF:V.wind,split:!!V.split,r:V.split?4:6,age:0,air:0,trail:[],
             bounces:V.bounce||0, chute:false, burn:0};
-  if(V.thrust){ spd=5; pr.burn=BURN; pr.thrust=0.2+pw/100*0.36; pr.r=5; }
+  if(V.thrust){ spd=5*SHOT_K; pr.burn=BURN; pr.thrust=0.2+pw/100*0.36; pr.r=5; }
   if(V.chute){ pr.r=6; }
   if(V.bounce){ pr.r=6; }
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
@@ -41,11 +41,12 @@ function advance(pr,w=wind){
   pr.px=pr.x; pr.py=pr.y;
   pr.vy+=g; pr.vx+=w*WIND_K*wf; pr.x+=pr.vx; pr.y+=pr.vy;
   if(pr.vy<0) pr.rose=true;
-  if(pr.chute && pr.vy>2.6) pr.vy=2.6;
+  if(pr.chute && pr.vy>2.6*SHOT_K) pr.vy=2.6*SHOT_K;
   if(pr.type==='drifter' && !pr.chute && pr.vy>0){ pr.chute=true; pr.vy*=0.4; }
-  if(pr.split && pr.vy>0 && (pr.rose||pr.age>=15)) return 'split'; // flat shots never rise, so split a little way out
+  if(pr.split && pr.vy>0 && (pr.rose||pr.age>=15*SHOT_K)) return 'split'; // flat shots never rise, so split a little way out
   if(pr.x<-60||pr.x>WORLD_W+60||pr.y>worldH+40) return 'out';
-  // sample the path so fast shells can't skip through thin ridges
+  // sample the path so fast shells can't skip through thin ridges (no need while the whole step is above the highest ground)
+  if(pr.y<gTop&&pr.py<gTop) return 'fly';
   const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/4));
   let under=false;
   for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
@@ -76,14 +77,14 @@ function stepProjectiles(){
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
     if(pr.type==='mortar' && pr.age%3===0) particles.push({x:pr.x+Math.cos(pr.age*0.3)*4,y:pr.y-6,vx:(Math.random()*2-1)*1.5,vy:-Math.random()*1.5,life:0.25,s:1.5,kind:'spark',c:'#ffcc66'});
     if(r==='split'){
-      for(const dv of [-1.3,0,1.3]) next.push({x:pr.x,y:pr.y,px:pr.x,py:pr.y,vx:pr.vx+dv,vy:pr.vy,owner:pr.owner,type:'bomblet',dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:pr.windF,split:false,r:3,age:Math.max(20,pr.age),air:pr.air,trail:[],bounces:0,chute:false,burn:0});
+      for(const dv of [-1.3*SHOT_K,0,1.3*SHOT_K]) next.push({x:pr.x,y:pr.y,px:pr.x,py:pr.y,vx:pr.vx+dv,vy:pr.vy,owner:pr.owner,type:'bomblet',dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:pr.windF,split:false,r:3,age:Math.max(20*SHOT_K,pr.age),air:pr.air,trail:[],bounces:0,chute:false,burn:0});
       puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
     if(r==='out'){ if(pr.owner.isAI&&!pr.owner.lastLand) pr.owner.lastLand={x:pr.x,y:pr.y}; continue; }
     let hit=r==='hit';
-    if(!hit) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&pr.age<12) continue;
-      const c=nearOnPath(pr,q.x,q.y); if(Math.hypot(c.x-q.x,c.y-q.y)<HIT_R){ pr.x=c.x; pr.y=c.y; hit=true; break; } }
+    if(!hit) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&pr.age<OWN_AGE) continue;
+      const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; hit=true; break; } }
     if(hit){ impact(pr); continue; }
     next.push(pr);
   }
@@ -94,14 +95,14 @@ function impact(pr){
   const f=Math.min(1,pr.air/T_MAX);
   const dmgM=1+f, radM=1+0.5*f;
   const crater=pr.crater*radM, splash=pr.splash*radM;
-  carve(pr.x,pr.y,crater);
+  carve(pr.x,pr.y,crater); cam.hitX=pr.x; // the settle camera holds here
   explode(pr.x,pr.y,crater);
   shake=Math.max(shake, reduceMotion?0:crater/4);
   if(f>0.15) texts.push({x:pr.x,y:pr.y-crater-10,t:'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
   const mult=(doubleOn?2:1)*dmgM;
   for(const q of players){
     if(q.hp<=0) continue;
-    const d=Math.hypot(pr.x-q.x,pr.y-q.y);
+    const d=Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12); // from the hull, not the origin, so a direct hit on the big body keeps full damage
     const raw=pr.dmg*Math.max(0,1-d/splash);
     if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
   }
@@ -112,7 +113,7 @@ function damage(q,amt,color,bx){
   q.hp=Math.max(0,q.hp-amt);
   q.hitAt=performance.now()/1000; // white hit flash
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
-  texts.push({x:q.x,y:q.y-22,t:'-'+amt,life:1.1,c:color||'#ffffff'});
+  texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-6,t:'-'+amt,life:1.1,c:color||'#ffffff'});
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
 }

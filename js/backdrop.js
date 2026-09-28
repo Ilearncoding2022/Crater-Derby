@@ -6,11 +6,13 @@ const SKY_D=0.08, CLOUD_D=0.18, STREAK_D=0.8;
 function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6; } // farthest 0.3 .. nearest 0.6
 // What holds still for a whole match is painted once into offscreen layers: the sky gradient, the sun or moon with its halo,
 // and each hill layer (the horizon haze baked into the nearest). Rebuilt when the scene, canvas size or world height changes.
-const CAM_ZMAX=Math.max(1.15*1.08,END_Z); // flight zoom times the biggest hit bump, or the victory close-up (viewport.js)
+// Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
+const CAM_ZMAX=Math.max(1.08,END_Z); // the biggest hit bump at zoom 1, or the victory close-up (viewport.js)
 let backScene=null, backKey='', skyStrip=null, sunLayer=null, hillLayers=[], cloudSprites=[], cloudTmp=null;
 // L: {cv,x,y,w,h}, reused. Paints world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom. cw: fixed pixel width.
 function backLayer(L,x,y,w,h,d,paint,cw){
-  let px=dpr*scale*(1+(CAM_ZMAX-1)*d); px=Math.min(px,Math.sqrt(8e6/(w*h))); // pixels per world unit, capped at 8 Mpx a layer
+  // pixels per world unit, capped at 8 Mpx a layer and 8192 px across (wider than a GPU texture, it would be drawn without the GPU)
+  let px=dpr*scale*(1+(CAM_ZMAX-1)*d); px=Math.min(px,Math.sqrt(8e6/(w*h)),8192/w);
   L=L||{cv:document.createElement('canvas')}; Object.assign(L,{x,y,w,h});
   cw=cw||Math.max(1,Math.ceil(w*px)); const ch=Math.max(1,Math.ceil(h*px));
   if(L.cv.width!==cw||L.cv.height!==ch){ L.cv.width=cw; L.cv.height=ch; }
@@ -19,12 +21,12 @@ function backLayer(L,x,y,w,h,d,paint,cw){
   return L;
 }
 function buildBackdrop(){
-  const T=SCENE.time, P=BACK_PAD, sx=SUN.x, sy=SUN.y;
+  const T=SCENE.time, P=BACK_PAD, sx=SUN.x, sy=SUN.y, [k0,k1]=layerSpan(SKY_D);
   // sky gradient: it only varies with height, so a thin strip stretched across
-  skyStrip=backLayer(skyStrip,-P,-P,WORLD_W+2*P,worldH+2*P,SKY_D,c=>{
+  skyStrip=backLayer(skyStrip,k0-P,-P,k1-k0+2*P,worldH+2*P,SKY_D,c=>{
     const sky=c.createLinearGradient(0,0,0,worldH);
     sky.addColorStop(0,T.sky[0]); sky.addColorStop(0.35,T.sky[1]); sky.addColorStop(0.62,T.sky[2]); sky.addColorStop(0.85,T.sky[3]); sky.addColorStop(1,T.sky[4]);
-    c.fillStyle=sky; c.fillRect(-P,-P,WORLD_W+2*P,worldH+2*P); },4);
+    c.fillStyle=sky; c.fillRect(k0-P,-P,k1-k0+2*P,worldH+2*P); },4);
   // sun or moon, then its halo slid in behind (destination-over); the moon is a real crescent, its dark side cut away
   sunLayer=backLayer(sunLayer,sx-172,sy-172,344,344,SKY_D,c=>{
     c.fillStyle=T.sun; c.beginPath(); c.arc(sx,sy,T.moon?20:24,0,7); c.fill();
@@ -35,29 +37,29 @@ function buildBackdrop(){
   // hill layers, cropped to where they have paint
   hillLayers.length=Math.min(hillLayers.length,SKYLINE_COUNT);
   for(let i=0;i<SKYLINE_COUNT;i++){
-    const near=i===SKYLINE_COUNT-1;
+    const near=i===SKYLINE_COUNT-1, [x0,x1]=layerSpan(skylineDepth(i));
     const paint=c=>{ paintSkylineLayer(c,i);
       if(near){ const haze=c.createLinearGradient(0,worldH*0.45,0,worldH*0.75); // haze at horizon, held to the bottom so deep valleys show no edge
         haze.addColorStop(0,`rgba(${T.haze},0)`); haze.addColorStop(1,`rgba(${T.haze},.28)`);
-        c.fillStyle=haze; c.fillRect(-P,worldH*0.45,WORLD_W+2*P,worldH*0.55+P); } };
-    const top=paintedTop(paint);
-    hillLayers[i]=backLayer(hillLayers[i],-P,top,WORLD_W+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
+        c.fillStyle=haze; c.fillRect(x0-P,worldH*0.45,x1-x0+2*P,worldH*0.55+P); } };
+    const top=paintedTop(paint,x0-P,x1+P);
+    hillLayers[i]=backLayer(hillLayers[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
   }
   cloudSprites.length=Math.min(cloudSprites.length,clouds.length);
   clouds.forEach((cl,i)=>{ cloudSprites[i]=buildCloudSprite(cloudSprites[i],i,cl); });
 }
-// topmost world y a layer paints at, found on a coarse probe (8 world units a pixel)
+// topmost world y a layer paints at within world x x0..x1, found on a coarse probe (8 world units a pixel)
 let probeCv=null;
-function paintedTop(paint){
-  const w=Math.ceil(WORLD_W/8), h=Math.ceil(worldH/8);
+function paintedTop(paint,x0,x1){
+  const w=Math.ceil((x1-x0)/8), h=Math.ceil(worldH/8);
   if(!probeCv) probeCv=document.createElement('canvas');
   probeCv.width=w; probeCv.height=h; const c=probeCv.getContext('2d',{willReadFrequently:true});
-  c.setTransform(1/8,0,0,1/8,0,0); paint(c);
+  c.setTransform(1/8,0,0,1/8,-x0/8,0); paint(c);
   const a=c.getImageData(0,0,w,h).data;
   for(let i=3;i<a.length;i+=4) if(a[i]){ const row=Math.floor(i/4/w); return row?row*8-16:-BACK_PAD; }
   return worldH-8;
 }
-// the skyline is painted over the world rect only: smear its edge columns and bottom row out into the padding
+// the skyline is painted down to worldH only (and at the world's ends, not past them): smear its edge columns and bottom row out into the padding
 function extendEdges(c,P){
   const cv=c.canvas, T=c.getTransform(), left=Math.ceil(P*T.a)+1, right=Math.floor(cv.width-P*T.a)-2, bot=Math.floor(T.f+worldH*T.d)-2;
   c.save(); c.setTransform(1,0,0,1,0,0);
@@ -75,8 +77,8 @@ function drawBackdrop(t,glows){
   // sky, stars (twinkling, so live, and hidden behind the moon's dark side), then the sun or moon over them
   camTransform(ctx,1,SKY_D);
   ctx.drawImage(skyStrip.cv,skyStrip.x,skyStrip.y,skyStrip.w,skyStrip.h);
-  const sx=SUN.x, sy=SUN.y;
-  for(const st of SCENE.stars){ if(T.moon&&Math.hypot(st.x-sx,st.y-sy)<21) continue;
+  const sx=SUN.x, sy=SUN.y, [s0,s1]=viewSpan(SKY_D);
+  for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||T.moon&&Math.hypot(st.x-sx,st.y-sy)<21) continue;
     ctx.globalAlpha=0.5+Math.sin(t*1.5+st.ph)*0.4; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
   ctx.drawImage(sunLayer.cv,sunLayer.x,sunLayer.y,sunLayer.w,sunLayer.h);
   glows.push({x:sx,y:sy,r:T.moon?45:70,c:T.sunGlow,a:T.moon?0.6:0.9,d:SKY_D});
@@ -84,7 +86,8 @@ function drawBackdrop(t,glows){
   // clouds (drift with wind)
   camTransform(ctx,1,CLOUD_D);
   ctx.globalAlpha=T.moon?0.85:0.95; // each a cached sprite (buildCloudSprite)
-  clouds.forEach((cl,i)=>{ const S=cloudSprites[i]; if(S) ctx.drawImage(S.cv,cl.x+S.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(S.y+16)*cl.s,S.w*cl.s,S.h*cl.s); });
+  const [q0,q1]=viewSpan(CLOUD_D);
+  clouds.forEach((cl,i)=>{ const S=cloudSprites[i]; if(S&&cl.x+(S.x+S.w)*cl.s>q0&&cl.x+S.x*cl.s<q1) ctx.drawImage(S.cv,cl.x+S.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(S.y+16)*cl.s,S.w*cl.s,S.h*cl.s); });
   ctx.globalAlpha=1;
   // parallax hills, horizon haze baked into the nearest
   hillLayers.forEach((L,i)=>{ camTransform(ctx,1,skylineDepth(i)); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h); });
@@ -128,14 +131,18 @@ function buildCloudSprite(S,i,cl){
   return S;
 }
 // Wind streaks: short curved ribbons that fade in, ride the wind and fade out, more and longer the stronger it blows.
-// Each slot's life is a pure function of t: cycle n of slot i picks its spot and curve from a hash.
+// Each slot's life is a pure function of t: cycle n of slot i picks its spot and curve from a hash. The slots repeat in
+// tiles STREAK_TW wide along the layer (each tile hashing its own), so every view gets the same number and each stays put in the world.
+const STREAK_TW=VIEW_W+160;
 function drawStreaks(t){
   const aw=Math.abs(wind); if(!aw) return;
   const T=SCENE.time, dir=Math.sign(wind), rm=reduceMotion?0.5:1, n=Math.max(2,Math.round((3+aw*1.1)*rm));
   const col=T.moon?'205,220,255':'255,255,255', peak=T.moon?0.42:0.55, sp=(22+aw*8)*rm, len=Math.max(24+aw*6,(14+aw*4)/scale), wd=Math.max(3.2+aw*0.15,1.8/scale); // floors keep them readable on small screens
-  for(let i=0;i<n;i++){
-    const per=(3+hash01(i*31+5)*1.8)/(rm*0.5+0.5), ph=t/per+hash01(i*31+7), cyc=Math.floor(ph), u=ph-cyc, h=k=>hash01(i*977+cyc*131+k*7);
-    const low=i%4===3, y0=worldH*(low?0.44+h(1)*0.1:0.05+h(1)*0.36), x0=h(2)*(WORLD_W+160)-80+dir*sp*per*(u-0.5);
+  const [v0,v1]=viewSpan(STREAK_D), reach=len*1.3+sp*3.4+80; // how far a streak can sit from its slot's spot
+  for(let j=Math.floor((v0-reach)/STREAK_TW);j<=Math.floor((v1+reach)/STREAK_TW);j++) for(let i=0;i<n;i++){
+    const s=i+j*1013, per=(3+hash01(s*31+5)*1.8)/(rm*0.5+0.5), ph=t/per+hash01(s*31+7), cyc=Math.floor(ph), u=ph-cyc, h=k=>hash01(s*977+cyc*131+k*7);
+    const low=i%4===3, y0=worldH*(low?0.44+h(1)*0.1:0.05+h(1)*0.36), x0=j*STREAK_TW+h(2)*STREAK_TW-80+dir*sp*per*(u-0.5);
+    if(x0+len*1.3<v0||x0-len*1.3>v1) continue;
     const a=peak*Math.min(1,Math.sin(Math.PI*u)*2.2), L=len*(0.7+h(3)*0.6)*(0.45+0.55*Math.min(1,u*2.5)), A=(1+h(4)*2.5)*(h(5)<0.5?1:-1), S=h(6)<0.45;
     const pts=[]; for(let k=0;k<=12;k++){ const s=k/12; pts.push([x0-dir*L*s, y0+A*(S?Math.sin(2*Math.PI*s)*0.6:Math.sin(Math.PI*s))]); }
     const side=[]; for(let k=0;k<=12;k++){ const s=k/12, [x,y]=pts[k], [xa,ya]=pts[Math.max(0,k-1)], [xb,yb]=pts[Math.min(12,k+1)], dx=xb-xa, dy=yb-ya, l=Math.hypot(dx,dy)||1;
