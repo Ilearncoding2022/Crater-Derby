@@ -2,7 +2,7 @@
 
 Turn-based artillery in the browser. Aim, charge, mind the wind.
 
-Two players share one phone (or one keyboard), or you play against the computer. Every shell blows a crater in the ground, the wind changes every turn, and the last vehicle standing wins.
+Two players share one phone (or one keyboard), or you play against the computer. The two of you start in opposite halves of a battlefield four screens wide, every shell blows a crater in the ground, the wind changes every turn, and the last vehicle standing wins.
 
 ## Play
 
@@ -13,10 +13,13 @@ Open `Crater Derby.html` in a browser. There's no build step, no server and no i
 | Move | ◀ ▶ (limited distance per turn) | ← → or A D |
 | Aim | − + | ↓ ↑ or S W |
 | Fire | Hold **Fire** to charge, release to shoot | Hold Space, release |
+| Look around | Drag the battlefield, scroll (wheel or trackpad), or tap the minimap | |
 
 The green tick on the Fire button marks your last shot's power.
 
-**Rules:** 20 seconds per turn. Long flights hit harder, up to 2×, counting from a second after launch (or from a bounce); time under a parachute counts half. After 3 minutes every hit does double damage. Soil thrown out by a blast lands in heaps that are real ground: shells hit them and vehicles ride up onto them.
+The camera frames whoever's turn it is, leaning toward the enemy, then chases the shell and holds on the blast for a moment. Look around as much as you like: the camera stays where you put it until the shot or the next turn. The minimap across the top shows the whole field, both vehicles and any shell in the air, with a box for what's on screen. While you aim with the enemy out of view, an arrow on the edge of the screen points the way.
+
+**Rules:** 20 seconds per turn. Long flights hit harder, up to 2×, counting from about two seconds after launch (or from a bounce); time under a parachute counts half. After 3 minutes every hit does double damage. Soil thrown out by a blast lands in heaps that are real ground: shells hit them and vehicles ride up onto them.
 
 ## Vehicles
 
@@ -30,17 +33,19 @@ The green tick on the Fire button marks your last shot's power.
 
 ## Battlefields
 
-Every match picks a random time of day (dawn, noon, dusk or night) and ground (grassland, desert, snowfield or slate crater). The sky, sun or moon, clouds and far skyline (rolling pines, mesas, ice peaks or crystal spires, depending on the ground) are soft and painterly, and drift slower than the ground when the camera moves. Everything on the ground (terrain, vehicles, shells, smoke and debris) has dark outlines and flat shading, tinted to match the time of day. Small props stand on the surface (flowers, cacti, snowy rocks, crystals) and get blown away by nearby hits. In the desert a strong wind raises a sandstorm, and night skies sometimes flash with distant lightning. Craters dig through the top layer, throw soil that lands in loose heaps, and glow with embers for a while. Vehicles bounce on their suspension as they drive, kick up dust and blink their lamps, and the winner gets a few seconds of confetti on the battlefield before the results (tap or press a key to skip).
+Every match picks a random time of day (dawn, noon, dusk or night) and ground (grassland, desert, snowfield or slate crater), with big hills and valleys across the whole field. The sky, sun or moon, clouds and far skyline (rolling pines, mesas, ice peaks or crystal spires, depending on the ground) are soft and painterly, and drift slower than the ground as the camera scrolls. Everything on the ground (terrain, vehicles, shells, smoke and debris) has dark outlines and flat shading, tinted to match the time of day. Small props stand on the surface (flowers, cacti, snowy rocks, crystals) and get blown away by nearby hits. In the desert a strong wind raises a sandstorm, and night skies sometimes flash with distant lightning. Craters dig through the top layer, throw soil that lands in loose heaps, and glow with embers for a while. Vehicles bounce on their suspension as they drive, kick up dust and blink their lamps, and the winner gets a few seconds of confetti on the battlefield before the results (tap or press a key to skip).
 
 ## Code layout
 
 ```
 Crater Derby.html   page markup; loads everything below
 css/                base (theme), menu, play (HUD and controls), results
-js/                 one file per job: terrain, combat, ai, render, input…
+js/                 one file per job: terrain, combat, ai, render, minimap, input…
 ```
 
-Drawing is split by layer: `backdrop.js` paints the sky, sun or moon, clouds and wind streaks into cached layers with parallax, `skyline.js` builds each ground's far skyline, `terrain.js` paints the ground itself, `props.js` places and draws the small ground details, `weather.js` runs the sandstorm and the lightning, `vehicles.js` and `shells.js` draw the vehicles and the shells with their trails, and `fx.js` draws explosions, smoke, debris, confetti, blast light and embers, plus the bloom/grading/grain pass. `render.js` puts it all together in frame order.
+The battlefield is `MAP_K` views wide (`js/core.js`) and `viewport.js` scrolls a camera along it; deeper backdrop layers pan less, so each only builds the stretch its depth can ever show. Shots fly `SHOT_K` times faster than they would on a single screen, with every timing stretched to match, so each arc keeps its shape, only bigger.
+
+Drawing is split by layer: `backdrop.js` paints the sky, sun or moon, clouds and wind streaks into cached layers with parallax, `skyline.js` builds each ground's far skyline, `terrain.js` paints the ground itself (cached in view-wide tiles, and only the tiles a blast touches are repainted), `props.js` places and draws the small ground details, `weather.js` runs the sandstorm and the lightning, `vehicles.js` and `shells.js` draw the vehicles and the shells with their trails, and `fx.js` draws explosions, smoke, debris, confetti, blast light and embers, plus the bloom/grading/grain pass, and `minimap.js` draws the minimap and the edge arrow on top. `render.js` puts it all together in frame order.
 
 Art settings: the outline weight and the vehicle and team colours are in `js/core.js`; the time-of-day and ground palettes are in `js/scene.js`; the skyline shapes are in `js/skyline.js` and the prop colours in `js/props.js`.
 
