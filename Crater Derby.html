@@ -53,9 +53,9 @@
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="pl" id="hud0"><div class="nm"><span class="who"></span><small class="hpv"></small></div><div class="bar"><i></i></div></div>
+    <div class="pl" id="hud0"><div class="nm"><span class="who"></span><small class="hpv"></small></div><div class="bar"><b></b><i></i></div></div>
     <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Double damage</div></div>
-    <div class="pl" id="hud1"><div class="nm"><span class="who"></span><small class="hpv"></small></div><div class="bar"><i></i></div></div>
+    <div class="pl" id="hud1"><div class="nm"><span class="who"></span><small class="hpv"></small></div><div class="bar"><b></b><i></i></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
@@ -76,9 +76,13 @@
 </section>
 
 <section id="over" class="screen hidden">
-  <h2 id="winner">Player 1 wins</h2>
-  <p id="overSub"></p>
-  <div class="btns"><button id="menuBtn">Change setup</button><button id="rematch" class="go">Rematch</button></div>
+  <div class="res">
+    <div class="hero"><canvas id="overVeh" aria-hidden="true"></canvas></div>
+    <h2 id="winner">Player 1 wins</h2>
+    <p id="overSub"></p>
+    <div id="overStats" class="stats"></div>
+    <div class="btns"><button id="menuBtn">Change setup</button><button id="rematch" class="go">Rematch</button></div>
+  </div>
 </section>
 
 </div>
@@ -86,13 +90,19 @@
      They share one global scope: each file may use anything from the files above it. -->
 <script src="js/core.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/skyline.js"></script>
 <script src="js/terrain.js"></script>
+<script src="js/props.js"></script>
 <script src="js/viewport.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/combat.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/match.js"></script>
+<script src="js/backdrop.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/shells.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/render.js"></script>
 <script src="js/vehicles.js"></script>
 <script src="js/menu.js"></script>

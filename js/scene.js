@@ -1,7 +1,7 @@
-// Random time-of-day and biome looks, plus the backdrop they generate (hills, clouds, stars, tufts, motes, sun)
+// Random time-of-day and biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun)
 'use strict';
 
-let hills=[], clouds=[];
+let clouds=[];
 const SUN={x:600,y:180};
 const TIMES={
   dawn:{label:'Dawn', fg:'#eed8e6', inkNight:0.15, sky:['#2b2f5e','#6e5a8c','#d98f8e','#f4bb85','#fbe4b4'], sun:'#fff3d6', sunGlow:'255,210,170', moon:false,
@@ -17,16 +17,16 @@ const TIMES={
         hills:['rgba(40,55,100,.6)','rgba(25,35,70,.8)','rgba(30,40,80,.8)','rgba(15,22,50,.95)'], haze:'70,90,150', cloud:['150,170,210','90,105,150'],
         grade:['rgba(20,30,90,.28)','rgba(30,40,90,.12)','rgba(60,70,140,.10)'], hud:['#141c3a','#0d1328']}
 };
-// Foreground palettes (terrain cross-section, debris, tufts). soil: base, deeper strata, speckles; cap: the top layer, lit/base/shade.
+// Foreground palettes (terrain cross-section, debris, tufts). soil: base, deeper strata, speckles; cap: the top layer, lit/base/shade. far: skyline tint and its strength.
 const BIOMES={
   grass:{label:'Grassland', soil:{base:'#8a6440',mid:'#724f33',deep:'#553826',speck:'#654529',speckLight:'#a88058'}, cap:{hi:'#c8ec8a',mid:'#7cc456',lo:'#4d8f3c'},
-         ink:'#2a1c14', scorch:'#3a2618', tuft:['#9ad66a','#6fb04e'], tuftH:1, mote:{c:'255,233,196',s:1,a:0.2,fall:0}, chunks:['#8a6440','#724f33','#7cc456']},
+         ink:'#2a1c14', scorch:'#3a2618', tuft:['#9ad66a','#6fb04e'], tuftH:1, mote:{c:'255,233,196',s:1,a:0.2,fall:0}, chunks:['#8a6440','#724f33','#7cc456'], far:{c:'#5f8f5c',k:0.9}},
   desert:{label:'Desert', soil:{base:'#d9a863',mid:'#c08a4a',deep:'#96643a',speck:'#b9854a',speckLight:'#f0cd8e'}, cap:{hi:'#fff0bf',mid:'#f2d48c',lo:'#d2a55e'},
-         ink:'#3a2414', scorch:'#6e4526', tuft:['#c9b06a','#9c8544'], tuftH:0.7, mote:{c:'255,225,170',s:1.2,a:0.28,fall:0}, chunks:['#d9a863','#c08a4a','#f2d48c']},
+         ink:'#3a2414', scorch:'#6e4526', tuft:['#c9b06a','#9c8544'], tuftH:0.7, mote:{c:'255,225,170',s:1.2,a:0.28,fall:0}, chunks:['#d9a863','#c08a4a','#f2d48c'], far:{c:'#cf8a58',k:1.45}},
   snow:{label:'Snowfield', soil:{base:'#9dbfdd',mid:'#80a4cc',deep:'#5c7db1',speck:'#86a8cf',speckLight:'#d8e9f7'}, cap:{hi:'#ffffff',mid:'#e2f0fb',lo:'#b3cbe5'},
-         ink:'#15203a', scorch:'#4a5d86', tuft:['#8fa4bd','#6c8098'], tuftH:0.6, mote:{c:'255,255,255',s:2.2,a:0.7,fall:0.35}, chunks:['#e2f0fb','#9dbfdd','#80a4cc']},
+         ink:'#15203a', scorch:'#4a5d86', tuft:['#8fa4bd','#6c8098'], tuftH:0.6, mote:{c:'255,255,255',s:2.2,a:0.7,fall:0.35}, chunks:['#e2f0fb','#9dbfdd','#80a4cc'], far:{c:'#a9c0e0',k:0.8}},
   slate:{label:'Slate crater', soil:{base:'#5978a4',mid:'#4a6590',deep:'#364b72',speck:'#3f5883',speckLight:'#7d99c4'}, cap:{hi:'#baf5e3',mid:'#51d2b3',lo:'#2f9c8f'},
-         ink:'#1a2236', scorch:'#28324e', tuft:['#7fe6c9','#3fbfa0'], tuftH:0.9, mote:{c:'200,255,240',s:1,a:0.25,fall:0}, chunks:['#5978a4','#4a6590','#51d2b3'],
+         ink:'#1a2236', scorch:'#28324e', tuft:['#7fe6c9','#3fbfa0'], tuftH:0.9, mote:{c:'200,255,240',s:1,a:0.25,fall:0}, chunks:['#5978a4','#4a6590','#51d2b3'], far:{c:'#485c8e',k:1},
          rocks:true, crystal:{hi:'#e2f8ff',mid:'#62c4f5',lo:'#2f73c9'}}
 };
 let SCENE={time:TIMES.dusk, biome:BIOMES.grass, stars:[]};
@@ -36,18 +36,16 @@ function buildScene(){
   SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]};
   if(SCENE.time.moon||tk==='dawn') for(let i=0;i<70;i++) SCENE.stars.push({x:Math.random()*WORLD_W,y:Math.random()*worldH*0.5,s:0.6+Math.random()*1.2,ph:Math.random()*6});
   applyHudTheme();
-  hills=[]; clouds=[];
-  for(let layer=0;layer<2;layer++){
-    const pts=[]; const base=worldH*(0.42+layer*0.09); const a1=18+Math.random()*16, a2=6+Math.random()*8, k1=0.006+Math.random()*0.004, k2=0.02+Math.random()*0.01, ph=Math.random()*9;
-    for(let x=0;x<=WORLD_W;x+=12) pts.push(base+Math.sin(x*k1+ph)*a1+Math.sin(x*k2)*a2);
-    hills.push(pts);
-  }
+  clouds=[];
+  buildSkyline();
   for(let i=0;i<4;i++) clouds.push({x:Math.random()*WORLD_W, y:30+Math.random()*worldH*0.28, s:0.7+Math.random()*0.8, sp:0.15+Math.random()*0.2});
   tufts=[]; for(let x=6;x<WORLD_W-6;x+=8+Math.random()*10) tufts.push({x, h:5+Math.random()*7, ph:Math.random()*6, lean:(Math.random()*2-1)*0.3, c:fgColor(SCENE.biome.tuft[Math.random()>0.5?0:1])});
   tufts.forEach(tf=>tf.h*=SCENE.biome.tuftH);
+  buildProps(); // flowers, cacti, rocks... (props.js)
   motes=[]; const mo=SCENE.biome.mote; for(let i=0;i<(mo.fall?40:26);i++) motes.push({x:Math.random()*WORLD_W, y:mo.fall?Math.random()*worldH:worldH*0.25+Math.random()*worldH*0.5, vx:(Math.random()*2-1)*0.2, f:0.6+Math.random()*1.2, ph:Math.random()*6, s:(1+Math.random()*1.6)*mo.s, a:(0.15+Math.random()*0.25)*mo.a/0.2});
-  SUN.x=WORLD_W*(0.55+Math.random()*0.2); SUN.y=worldH*(SCENE.time===TIMES.noon?0.16:0.36);
+  SUN.x=WORLD_W*(0.55+Math.random()*0.2); SUN.y=worldH*(SCENE.time===TIMES.noon?0.16:SCENE.time.moon?0.24:0.36); // the moon clears the far skyline
   terrainDirty=true;
+  resetWeather(); // last: it may draw from Math.random
 }
 // the time-of-day wash applied to a foreground colour drawn outside the cached terrain (tufts)
 function fgColor(hex){ const f=SCENE.time.fg; if(!f) return hex; const a=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)), b=[1,3,5].map(i=>parseInt(f.slice(i,i+2),16));

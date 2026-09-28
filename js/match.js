@@ -1,4 +1,4 @@
-// Match flow: setup, turn order, firing, the phase state machine and game over
+// Match flow: setup, turn order, firing, the phase state machine, game over and the victory ending
 'use strict';
 
 /* ---------- match ---------- */
@@ -9,9 +9,9 @@ function newMatch(){
     const V=VEH[setup.pick[i]];
     const x= i===0 ? 80+Math.random()*150 : WORLD_W-80-Math.random()*150;
     return {id:i, type:setup.pick[i], hp:V.hp, x, y:gAt(x)-8, facing:i===0?1:-1, angle:Math.max(45,V.minAngle||0), moves:V.move,
-            isAI:isAI&&i===1, aiShots:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
+            isAI:isAI&&i===1, aiShots:0, shots:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
   });
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.x=WORLD_W/2; cam.y=worldH/2; cam.z=1; overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch();
   cur=Math.random()<0.5?0:1; nextTurn(); // nextTurn flips cur, so either side may open
   $('#dbl').classList.add('hidden');
@@ -38,9 +38,9 @@ function playing(){ return !$('#play').classList.contains('hidden'); }
 function canAct(){ return phase==='aim' && !players[cur].isAI; }
 
 function fire(p,pw){
-  p.lastPower=pw;
+  p.lastPower=pw; p.shots++;
   projectiles.push(spawn(p,pw));
-  p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
+  muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds();
 }
 
@@ -83,20 +83,46 @@ function update(dt){
     if(projectiles.length===0){ phase='settle'; endT=0.7; }
   } else if(phase==='settle'){
     endT-=dt;
-    if(endT<=0){
+    if(endT<=0 && (endT<-1.5 || !debrisAirborne())){ // the next shot aims on the final ground
       const dead=players.filter(q=>q.hp<=0);
       if(dead.length){ gameOver(); } else nextTurn();
     }
-  }
+  } else if(phase==='over') tickEnding(dt);
   tickEffects(dt);
   tickHud(p);
 }
 function gameOver(){
-  phase='over';
-  const alive=players.filter(q=>q.hp>0);
-  let title, sub;
-  if(alive.length===1){ const w=alive[0]; title= setup.mode==='ai'?(w.id===0?'You win':'Computer wins'):w.name+' wins'; sub=VEH[w.type].name+' survives with '+w.hp+' HP'; }
-  else { title='Both destroyed'; sub='Nobody left standing. Call it a draw.'; }
-  $('#winner').textContent=title; $('#overSub').textContent=sub;
-  setTimeout(()=>showScreen('over'),1700);
+  phase='over'; overT=0;
+  const alive=players.filter(q=>q.hp>0), w=overWin=alive.length===1?alive[0]:null;
+  const c=w?COLORS[w.id]:'#c7ccd9', o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
+  const title= w?(setup.mode==='ai'?(w.id===0?'You win':'Computer wins'):w.name+' wins'):'Both destroyed';
+  const stat=(v,l)=>`<span><b>${v}</b>${l}</span>`;
+  $('#winner').textContent=$('#winner').dataset.t=title;
+  $('#overSub').textContent=w?VEH[w.type].name+' · '+SCENE.time.label+' '+SCENE.biome.label.toLowerCase():'Nobody left standing. Call it a draw.';
+  $('#overStats').innerHTML=(w?stat(w.hp+'<small>/'+VEH[w.type].hp+'</small>','HP left'):'')+stat(m+':'+(s<10?'0':'')+s,'Match time')+stat(w?w.shots:players[0].shots+players[1].shots,'Shots fired');
+  // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
+  [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));
+  o.classList.toggle('draw',!w);
 }
+
+/* ---------- ending ---------- */
+// A few seconds on the battlefield before the results: the camera eases in on the winner (viewport.js) while the wreck
+// smokes, then confetti bursts over the winner. A draw gets no confetti. Runs on the game clock; any tap or key skips it.
+const END_S=3, END_POPS=[[0.45,64],[1.1,44]]; // confetti bursts: [seconds in, pieces]
+let overWin=null, overT=0;
+function tickEnding(dt){
+  const t0=overT; overT+=dt;
+  if(overWin) for(const [t,n] of END_POPS) if(t0<t&&overT>=t) confetti(overWin,n);
+  if(overT>=END_S) showResults();
+}
+// flat paper quads and ribbons in the team's tones plus white, each with a darker back (flutter() in effects.js moves them)
+function confetti(w,n){
+  const T=TEAM[w.id], cols=[[T.hi,T.mid],[T.mid,T.lo],[T.lo,mixHex(T.lo,'#1c1c24',0.3)],['#ffffff','#d3d8e6']];
+  const z=Math.sqrt(Math.max(1,1.2/scale)); // a little bigger where the world is drawn small (phones), so the bits still read
+  for(let i=0;i<n;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.0, sp=reduceMotion?0:3+Math.random()*5, c=cols[i%4]; // reduced motion: no burst, a gentle shower
+    particles.push({kind:'confetti',x:w.x+(Math.random()*2-1)*(reduceMotion?70:8),y:w.y-(reduceMotion?80+Math.random()*60:60),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:9,s:(2.4+Math.random()*1.4)*z,rib:Math.random()<0.3,c:c[0],b:c[1],
+      rot:Math.random()*6,spin:reduceMotion?0:(Math.random()*2-1)*0.2,fp:Math.random()*6,fsp:reduceMotion?0:0.1+Math.random()*0.16,ph:Math.random()*6}); }
+}
+function showResults(){ showScreen('over'); drawResult(); }
+function skipEnding(e){ if(phase==='over'&&playing()&&!e.repeat) showResults(); }
+window.addEventListener('pointerdown',skipEnding); window.addEventListener('keydown',skipEnding);

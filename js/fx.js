@@ -1,0 +1,207 @@
+// Explosion, smoke, debris and confetti drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
+'use strict';
+
+const FX={post:true}; // menu toggle for the post-processing pass
+let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null, vignetteCv=null;
+
+function drawEffects(glows,ink){
+  const W=canvas.width, H=canvas.height;
+  // smoke behind, then chunks, then flash and ring on top. Smoke is cartoon puffs: outline, base, lit top-left.
+  // outline every puff first, then fill them, so a cluster of puffs reads as one cloud
+  const puffs=[];
+  for(const e of effects){ if(e.kind!=='smoke') continue; const f=1-clamp(e.life/e.max,0,1);
+    const fire=e.fire&&f<0.38;
+    const col=fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:['#dde0ea','#a3a8be'];
+    if(fire) glows.push({x:e.x,y:e.y,r:e.r*1.6,c:'255,170,80',a:0.5*(1-f/0.38)});
+    const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
+  // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
+  // so each puff's outline doesn't show through its fill
+  const faint=puffs.filter(u=>u.faint);
+  if(faint.length){
+    if(!faintCv) faintCv=document.createElement('canvas');
+    if(faintCv.width!==W||faintCv.height!==H){ faintCv.width=W; faintCv.height=H; }
+    const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,W,H); fc.setTransform(ctx.getTransform());
+    drawPuffs(fc,faint,ink);
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0); ctx.restore();
+  }
+  drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
+  ctx.globalAlpha=1;
+  for(const q of particles){
+    ctx.globalAlpha=clamp(q.life,0,1);
+    if(q.kind==='dirt'){
+      ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); const k=q.s;
+      ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(k,k*0.5); ctx.lineTo(-k*0.5,k*0.7); ctx.closePath();
+      ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(0,0); ctx.fill(); ctx.restore();
+    } else if(q.kind==='confetti'){ // paper bit: spin, flip (scaleY=cos) to show its darker back, then outline at full weight
+      const fl=Math.cos(q.fp), k=q.s; ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.scale(1,Math.abs(fl)<0.15?(fl<0?-0.15:0.15):fl); ctx.beginPath();
+      if(q.rib){ const b=Math.sin(q.ph*2)*k; ctx.moveTo(-k*1.9,-k*0.35); ctx.quadraticCurveTo(0,b-k*0.35,k*1.9,-k*0.35); ctx.lineTo(k*1.9,k*0.35); ctx.quadraticCurveTo(0,b+k*0.35,-k*1.9,k*0.35); ctx.closePath(); }
+      else ctx.rect(-k,-k*0.65,k*2,k*1.3);
+      ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
+    } else { const g2=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s); g2.addColorStop(0,'#fff6d0'); g2.addColorStop(0.5,q.c); g2.addColorStop(1,'rgba(255,150,60,0)');
+      ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.fill(); }
+  }
+  ctx.globalAlpha=1;
+  const nk=SCENE.time.inkNight/0.55; // 0 at noon, 1 at night: flash and ring stay subtle by day, and read after dark without blowing out to white
+  for(const e of effects){
+    const f=clamp(e.life/e.max,0,1);
+    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f*(0.8-0.25*nk)}); const fg=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
+      fg.addColorStop(0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${f*(0.85+0.15*nk)})`); fg.addColorStop(0.35,`rgba(255,190,90,${f*0.8})`); fg.addColorStop(1,'rgba(255,120,50,0)');
+      ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,7); ctx.fill(); }
+    else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
+      ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
+  }
+}
+function postFX(glows,W,H){
+  // bloom: quarter-res additive pass
+  if(!bloomCv) bloomCv=document.createElement('canvas');
+  const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
+  if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
+  const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
+  for(const g of glows){ camTransform(b,0.25,g.d||1); const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
+    b.fillStyle=rg; b.beginPath(); b.arc(g.x,g.y,g.r,0,7); b.fill(); }
+  // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
+  let src=bloomCv;
+  if('filter' in b){
+    if(!bloomBlurCv) bloomBlurCv=document.createElement('canvas');
+    if(bloomBlurCv.width!==bw||bloomBlurCv.height!==bh){ bloomBlurCv.width=bw; bloomBlurCv.height=bh; }
+    const bb=bloomBlurCv.getContext('2d'); bb.clearRect(0,0,bw,bh); bb.filter='blur(1.5px)'; bb.drawImage(bloomCv,0,0); bb.filter='none';
+    src=bloomBlurCv;
+  }
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55;
+  ctx.drawImage(src,0,0,W,H);
+  ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  // grading: cool top, warm bottom
+  const gr=ctx.createLinearGradient(0,0,0,H); const G3=SCENE.time.grade; gr.addColorStop(0,G3[0]); gr.addColorStop(0.6,G3[1]); gr.addColorStop(1,G3[2]);
+  ctx.globalCompositeOperation='soft-light'; ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='source-over';
+  // vignette: painted once per canvas size at quarter res (it's that smooth), then stretched
+  if(!vignetteCv||vignetteCv.key!==W+'x'+H){ vignetteCv=vignetteCv||document.createElement('canvas'); vignetteCv.key=W+'x'+H; vignetteCv.width=bw; vignetteCv.height=bh;
+    const v=vignetteCv.getContext('2d'); v.scale(bw/W,bh/H);
+    const vg=v.createRadialGradient(W/2,H/2,Math.min(W,H)*0.45,W/2,H/2,Math.max(W,H)*0.78);
+    vg.addColorStop(0,'rgba(15,8,25,0)'); vg.addColorStop(1,'rgba(15,8,25,.5)');
+    v.fillStyle=vg; v.fillRect(0,0,W,H); }
+  ctx.drawImage(vignetteCv,0,0,W,H);
+  // grain
+  if(!grainCv){ grainCv=document.createElement('canvas'); grainCv.width=grainCv.height=160; const g=grainCv.getContext('2d'); const im=g.createImageData(160,160);
+    for(let i=0;i<im.data.length;i+=4){ const v=128+Math.round((Math.random()*2-1)*60); im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } g.putImageData(im,0,0); }
+  const pat=ctx.createPattern(grainCv,'repeat'); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=0.07;
+  ctx.translate(Math.floor(Math.random()*160),Math.floor(Math.random()*160)); ctx.fillStyle=pat; ctx.fillRect(-160,-160,W+160,H+160);
+  ctx.restore();
+}
+function drawPuffs(c,puffs,ink){ // outline pass, base pass, lit top-left pass
+  for(const pass of [0,1,2]) for(const u of puffs){
+    c.globalAlpha=u.a; c.fillStyle=pass===0?ink:u.col[pass===1?1:0]; c.beginPath();
+    if(pass===2) c.arc(u.x-u.r*0.22,u.y-u.r*0.24,u.r*0.66,0,7); else c.arc(u.x,u.y,pass===0?u.r+OW:u.r,0,7); c.fill(); }
+  c.globalAlpha=1;
+}
+
+// Blast light and cooling craters. explode() calls blastLight() right after carve(): a short 'light' effect, plus
+// 'embers' along the fresh crater floor. Both are plain effects, so tickEffects ages and drops them.
+const EMBER=[[255,228,130],[255,196,84],[244,112,40],[168,40,26],[96,22,22]]; // hot to cold, evenly spaced
+function emberRGB(f){ const i=Math.min(3,Math.floor(f*4)), u=f*4-i, A=EMBER[i], B=EMBER[i+1]; return A.map((v,j)=>Math.round(v+(B[j]-v)*u)).join(','); }
+const emberHash=(x,i)=>{ const s=Math.sin(x*12.9898+i*78.233)*43758.5453; return s-Math.floor(s); }; // cosmetic, keeps Math.random's sequence untouched
+function blastLight(x,y,R){
+  effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5});
+  // columns this crater dug: carve() left them exactly on its circle
+  const dug=px=>{ const dx=px-x; return px>=0&&px<WORLD_W&&Math.abs(dx)<R&&Math.abs(ground[px]-Math.min(worldH-12,y+Math.sqrt(R*R-dx*dx)))<0.6; };
+  // older embers on ground this crater dug away are gone; its own embers take over
+  for(const e of effects) if(e.kind==='embers'){ e.pts=e.pts.filter(px=>!dug(px)); e.specks=e.specks.filter(s=>!dug(s.x)); if(!e.pts.length&&!e.specks.length) e.life=0; }
+  const pts=[]; for(let px=Math.ceil(x-R);px<=x+R;px+=2) if(dug(px)) pts.push(px);
+  if(pts.length<3) return;
+  const specks=[]; for(let i=0;i<Math.min(6,2+Math.round(R/10));i++) specks.push({x:pts[Math.floor(emberHash(x,i)*pts.length)],off:-0.8+emberHash(y,i)*5.5,s:0.9+emberHash(x+y,i)*1.5,ph:emberHash(i,x)*6});
+  effects.push({kind:'embers',x,R,pts,specks,life:2.8,max:2.8});
+  let n=0; for(let i=effects.length-1;i>=0;i--) if(effects[i].kind==='embers'&&++n>6) effects[i].life=0; // bounded
+}
+// glowing seam and specks on crater floors, cooling yellow, orange, deep red, gone. Positions follow the ground as it changes.
+function drawEmbers(glows,ink,t){
+  for(const e of effects){ if(e.kind!=='embers'||e.life<=0) continue;
+    const f=1-clamp(e.life/e.max,0,1), a=f<0.55?1:(1-f)/0.45, c=emberRGB(f);
+    const seam=new Path2D(); let prev=-9; for(const px of e.pts){ const y=gAt(px)+1.4; if(px-prev>3) seam.moveTo(px,y); else seam.lineTo(px,y); prev=px; }
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.strokeStyle=`rgba(${c},${a*0.3})`; ctx.lineWidth=4.5; ctx.save(); ctx.translate(0,1.2); ctx.stroke(seam); ctx.restore();
+    ctx.strokeStyle=`rgba(${c},${a})`; ctx.lineWidth=1.5; ctx.stroke(seam);
+    const cs=emberRGB(f*0.85);
+    for(const s of e.specks){ const y=gAt(s.x)+s.off, r=s.s*(reduceMotion?1:0.85+0.15*Math.sin(t*11+s.ph));
+      ctx.globalAlpha=a; ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(s.x,y,r+OW*0.7,0,7); ctx.fill();
+      ctx.fillStyle=`rgb(${cs})`; ctx.beginPath(); ctx.arc(s.x,y,r,0,7); ctx.fill(); }
+    ctx.globalAlpha=1;
+    if(f<0.6) glows.push({x:e.x,y:gAt(e.x),r:e.R*1.1,c,a:0.5*(1-f/0.6)});
+  }
+}
+// Warm light from blasts (and a little from fiery smoke) on the ground and on the vehicle sides facing it. It adds the
+// surface's own colour times a light map drawn on black, so the sky gets nothing and dark outlines next to nothing.
+// While no light is live nothing is drawn and no scratch canvas is touched.
+let lightCv=null, albedoCv=null, rimCv=null;
+function scratchCv(cv,w,h){ cv=cv||document.createElement('canvas'); if(cv.width<w||cv.height<h){ cv.width=Math.max(w,cv.width); cv.height=Math.max(h,cv.height); } return cv; }
+const lightK=()=>(0.45+SCENE.time.inkNight*4.3)*(reduceMotion?0.6:1); // weak at noon, strong at night
+function warmOnBlack(c,w,h){ // tints what's drawn on c toward the light's colour, so blue surfaces still read warm-lit, then backs it with black
+  c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-atop'; c.fillStyle='rgba(255,130,40,.4)'; c.fillRect(0,0,w,h);
+  c.globalCompositeOperation='destination-over'; c.fillStyle='#000'; c.fillRect(0,0,w,h); c.globalCompositeOperation='source-over';
+}
+function addOn(cv,dx,dy,dw,dh,k){ // additive, k may exceed 1
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalCompositeOperation='lighter';
+  for(;k>0.01;k--){ ctx.globalAlpha=Math.min(1,k); ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); }
+  ctx.restore();
+}
+// lights the ground (call right after the terrain is drawn); returns the live lights for vehicleLight, or null
+function groundLight(){
+  let L=null;
+  for(const e of effects){ const f=clamp(e.life/e.max,0,1); let r,a,veh=true;
+    if(e.kind==='light'){ r=e.r*(0.8+0.2*f); a=f*(2-f); }
+    else if(e.kind==='flash'&&!e.lit){ r=e.r*2.5; a=f; }
+    else if(e.kind==='smoke'&&e.fire&&FX.post){ const g=1-f; if(g>=0.38) continue; r=e.r*2.2; a=0.12*(1-g/0.38); veh=false; }
+    else continue;
+    if(a>0.005) (L||(L=[])).push({x:e.x,y:e.y,r,a,veh}); }
+  if(!L) return null;
+  const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const l of L){ x0=Math.min(x0,l.x-l.r); y0=Math.min(y0,l.y-l.r); x1=Math.max(x1,l.x+l.r); y1=Math.max(y1,l.y+l.r); }
+  const dx=clamp(Math.floor(M.a*x0+M.e),0,canvas.width), dy=clamp(Math.floor(M.d*y0+M.f),0,canvas.height);
+  const dw=clamp(Math.ceil(M.a*x1+M.e),0,canvas.width)-dx, dh=clamp(Math.ceil(M.d*y1+M.f),0,canvas.height)-dy;
+  if(dw<1||dh<1) return L;
+  lightCv=scratchCv(lightCv,dw,dh); albedoCv=scratchCv(albedoCv,dw,dh);
+  // light map: warm gradients added on black at half strength (so overlapping lights don't saturate to white); the lip catches it hardest
+  const g=lightCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,dw,dh);
+  g.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); g.globalCompositeOperation='lighter'; g.lineWidth=6; g.lineJoin='round';
+  const a0=clamp(Math.floor(x0/2)*2,0,WORLD_W-2), a1=clamp(Math.ceil(x1/2)*2,a0,WORLD_W-2), lip=new Path2D(), body=new Path2D();
+  body.moveTo(a0,worldH+10); for(let x=a0;x<=a1;x+=2){ body.lineTo(x,ground[x]); if(x===a0) lip.moveTo(x,ground[x]+3); else lip.lineTo(x,ground[x]+3); }
+  body.lineTo(a1,worldH+10); body.closePath();
+  for(const l of L){ const rg=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
+    rg.addColorStop(0,`rgba(255,170,70,${l.a*0.5})`); rg.addColorStop(0.35,`rgba(255,130,50,${l.a*0.25})`); rg.addColorStop(1,'rgba(255,110,40,0)');
+    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); g.strokeStyle=rg; g.stroke(lip); }
+  // times the ground's own colour (the cached terrain)
+  const c=albedoCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
+  c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); c.drawImage(terrainCv,0,0,WORLD_W,worldH);
+  warmOnBlack(c,dw,dh); c.globalCompositeOperation='multiply'; c.drawImage(lightCv,0,0,dw,dh,0,0,dw,dh); c.globalCompositeOperation='source-over';
+  // first filter the lit ground warm (adding orange alone turns blue ground pink), then add the light
+  const k=lightK(); ctx.save(); ctx.clip(body); ctx.globalCompositeOperation='multiply';
+  for(const l of L){ if(!l.veh) continue; const m=Math.min(0.8,l.a*k*0.35), rg=ctx.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
+    rg.addColorStop(0,`rgba(255,196,130,${m})`); rg.addColorStop(0.45,`rgba(255,215,160,${m*0.5})`); rg.addColorStop(1,'rgba(255,230,190,0)');
+    ctx.fillStyle=rg; ctx.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); }
+  ctx.restore();
+  addOn(albedoCv,dx,dy,dw,dh,k);
+  return L;
+}
+// the side of each vehicle facing the nearest strong light (call after the vehicles are drawn)
+function vehicleLight(L,t){
+  const k=lightK()*0.75;
+  for(const q of players){ let best=0,bx=0,by=0;
+    for(const l of L){ if(!l.veh) continue; const s=l.a*(1-Math.hypot(q.x-l.x,q.y-8-l.y)/l.r); if(s>best){ best=s; bx=l.x; by=l.y; } }
+    if(best*k>0.02) rimLight(q,bx,by,best*k,t); }
+}
+// the vehicle redrawn on a small scratch canvas, times a warm gradient from the light's side, added on
+function rimLight(q,lx,ly,s,t){
+  const M=ctx.getTransform(), V=VEH[q.type], wx=q.x-V.w-18, wy=q.y-66, ww=2*V.w+36, wh=92;
+  const dx=Math.floor(M.a*wx+M.e), dy=Math.floor(M.d*wy+M.f), dw=Math.ceil(M.a*ww)+2, dh=Math.ceil(M.d*wh)+2;
+  rimCv=scratchCv(rimCv,dw,dh);
+  const c=rimCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
+  c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
+  const keep=ctx; ctx=c; try{ drawVehicle(q,t); } finally{ ctx=keep; }
+  warmOnBlack(c,dw,dh); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
+  const cx=q.x, cy=q.y-10, d=Math.hypot(lx-cx,ly-cy)||1, ux=(lx-cx)/d, uy=(ly-cy)/d, R=V.w*0.9;
+  const g=c.createLinearGradient(cx+ux*R,cy+uy*R,cx-ux*R*0.4,cy-uy*R*0.4);
+  g.addColorStop(0,'rgb(255,190,110)'); g.addColorStop(0.3,'rgb(150,90,40)'); g.addColorStop(1,'rgb(10,5,0)');
+  c.globalCompositeOperation='multiply'; c.fillStyle=g; c.fillRect(wx,wy,ww,wh); c.globalCompositeOperation='source-over';
+  addOn(rimCv,dx,dy,dw,dh,s);
+}

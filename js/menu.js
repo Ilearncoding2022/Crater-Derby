@@ -1,4 +1,4 @@
-// Setup menu: vehicle preview drawings and menu buttons
+// Setup menu: vehicle preview drawings and menu buttons, plus the results screen's winner drawing
 'use strict';
 
 /* ---------- menu previews ---------- */
@@ -25,6 +25,24 @@ function drawPreviews(){
   });
 }
 window.addEventListener('resize',drawPreviews);
+// results screen: the winner (or both wrecks) on a floating chunk of the battlefield's ground, cel-shaded and outlined like the terrain
+function drawResult(){
+  const cv=$('#overVeh'), r=cv.getBoundingClientRect(); if(r.width<1) return; // results hidden
+  const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
+  const c=cv.getContext('2d'), s=r.height/(overWin?88:100); c.setTransform(d*s,0,0,d*s,0,0);
+  const cx=r.width/s/2, gy=overWin?62:70, pw=overWin?36:78, B=SCENE.biome, ink=inkColor();
+  const qs=overWin?[{preview:true,id:overWin.id,type:overWin.type,hp:overWin.hp,x:cx,y:gy-8,facing:overWin.id===0?1:-1,angle:Math.max(45,VEH[overWin.type].minAngle||0),color:COLORS[overWin.id]}]
+    :players.map((p,i)=>({preview:true,id:i,type:p.type,hp:0,dead:true,deathT:9,deathSpin:i?1:-1,x:cx+(i?34:-34),y:gy-8,facing:i?-1:1,angle:45,color:COLORS[i]}));
+  const P=new Path2D(); P.moveTo(cx-pw-2,gy); P.lineTo(cx+pw+2,gy); P.quadraticCurveTo(cx+pw+5,gy+4,cx+pw-5,gy+9); P.lineTo(cx+pw*0.35,gy+16);
+  P.quadraticCurveTo(cx,gy+20,cx-pw*0.35,gy+16); P.lineTo(cx-pw+5,gy+9); P.quadraticCurveTo(cx-pw-5,gy+4,cx-pw-2,gy); P.closePath();
+  c.lineJoin='round'; c.strokeStyle=ink; c.lineWidth=OW*2; c.stroke(P);
+  // cap bands (lit, base, shade), then soil lit on the left and shaded on the right, over a deeper stratum
+  c.save(); c.clip(P); const x0=cx-pw-9, W=pw*2+18, band=(col,x,y,w)=>{ c.fillStyle=fgColor(col); c.fillRect(x,gy+y,w,40); };
+  band(B.cap.hi,x0,-1,W); band(B.cap.mid,x0,1.2,W); band(B.cap.lo,x0,3.6,W); band(B.soil.base,x0,5.2,W); band(B.soil.mid,cx+pw*0.2,5.2,pw); band(B.soil.deep,x0,13,W);
+  c.restore();
+  const main=ctx; ctx=c; try{ for(const q of qs) drawVehicle(q,0); } finally{ ctx=main; }
+}
+window.addEventListener('resize',()=>{ if(!$('#over').classList.contains('hidden')) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{

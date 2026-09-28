@@ -17,6 +17,18 @@ function spawn(p,pw){
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
   return pr;
 }
+// muzzle smoke drifting out along the barrel and a small glow for the bloom (the starburst itself is drawn by drawVehicle).
+// The spread is fixed, not random, so firing doesn't shift the seeded sequence the rest of the match draws from.
+function muzzleBlast(p){
+  const M=MUZ[p.type], m=muzzleTip(p);
+  p.muzT=M.t;
+  // the glow sits just ahead of the starburst and dies fast, so the cel flash still reads through it
+  if(!reduceMotion) effects.push({kind:'flash',x:m.x+m.dx*7,y:m.y+m.dy*7,r:M.glow,life:0.06,max:0.06});
+  // backblast smoke skims back along the ground instead of burrowing into it
+  const dx=m.dx, dy=M.back?-Math.abs(m.dy)*0.3:m.dy;
+  for(let i=0;i<M.smoke;i++){ const j=Math.sin(i*2.4+p.id), sp=0.5+i*0.9/M.smoke, ox=-dy*j*0.35, oy=dx*j*0.35;
+    effects.push({kind:'smoke',fire:i<2,x:m.x+dx*(3+i*3),y:m.y+dy*(3+i*3),r:M.sr*(1-i*0.12),vx:(dx+ox)*sp,vy:(dy+oy)*sp-0.15-M.rise*(1+i*0.3),life:0.5+i*0.1,max:0.8}); }
+}
 // advances one projectile one frame; returns 'fly' | 'out' | 'hit' | 'split'
 // w: the wind to fly in (the AI passes its own misjudged reading)
 function advance(pr,w=wind){
@@ -91,12 +103,15 @@ function impact(pr){
     if(q.hp<=0) continue;
     const d=Math.hypot(pr.x-q.x,pr.y-q.y);
     const raw=pr.dmg*Math.max(0,1-d/splash);
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a'); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
   }
   settle();
 }
-function damage(q,amt,color){
+// bx: blast x, for the knockback shove (fall damage has none)
+function damage(q,amt,color,bx){
   q.hp=Math.max(0,q.hp-amt);
+  q.hitAt=performance.now()/1000; // white hit flash
+  if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
   texts.push({x:q.x,y:q.y-22,t:'-'+amt,life:1.1,c:color||'#ffffff'});
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
