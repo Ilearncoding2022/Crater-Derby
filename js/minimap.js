@@ -1,0 +1,59 @@
+// Minimap across the top of the stage (the whole battlefield: ground, vehicles, shells and the view) and the edge arrow toward an enemy out of view
+'use strict';
+
+let miniCv=null, miniKey='';
+// the panel in css px on the canvas: a strip in the top middle, wide enough to read on a phone, never wider than 320
+function miniRect(){
+  const W=canvas.width/dpr, w=Math.round(clamp(W*0.42,150,320)), h=Math.round(clamp(w*worldH/WORLD_W*1.4,30,50));
+  return {x:Math.round((W-w)/2),y:8,w,h,ix:Math.round((W-w)/2)+4,iy:12,iw:w-8,ih:h-8}; // i*: the map inside its border
+}
+// world x under css point (x,y) on the canvas, or null off the panel (y null: only x counts, for dragging along it)
+function miniAt(x,y){
+  if(!ground) return null; const R=miniRect();
+  if(y!==null&&(x<R.x||x>R.x+R.w||y<R.y||y>R.y+R.h)) return null;
+  return clamp((x-R.ix)/R.iw,0,1)*WORLD_W;
+}
+// the panel with the ground's silhouette on it, painted into its own canvas and only again when the terrain, the size or the scene changes
+function miniBase(R,ink){
+  const key=[terrainVer,R.w,R.h,dpr,worldH.toFixed(1),ink,SCENE.time.label,SCENE.biome.label].join(), P=3;
+  if(miniKey!==key){ miniKey=key; miniCv=miniCv||document.createElement('canvas');
+    miniCv.width=Math.ceil((R.w+2*P)*dpr); miniCv.height=Math.ceil((R.h+2*P)*dpr);
+    const c=miniCv.getContext('2d'), B=SCENE.biome; c.setTransform(dpr,0,0,dpr,(P-R.x)*dpr,(P-R.y)*dpr); c.lineJoin='round';
+    // panel: the HUD's night-sky tone, see-through, dark ink rim and a faint inner highlight
+    c.beginPath(); c.roundRect(R.x,R.y,R.w,R.h,8);
+    c.globalAlpha=0.62; c.fillStyle=SCENE.time.hud[1]; c.fill(); c.globalAlpha=1;
+    c.strokeStyle=ink; c.lineWidth=2.5; c.stroke();
+    c.beginPath(); c.roundRect(R.x+1.5,R.y+1.5,R.w-3,R.h-3,6.5); c.strokeStyle='rgba(255,255,255,.22)'; c.lineWidth=1; c.stroke();
+    // ground in the biome's top-layer colour over its soil, sampled twice per css px
+    c.beginPath(); c.roundRect(R.ix,R.iy,R.iw,R.ih,4); c.clip(); c.translate(R.ix,R.iy);
+    const g=c.createLinearGradient(0,R.ih*0.3,0,R.ih), n=R.iw*2; g.addColorStop(0,fgColor(B.cap.mid)); g.addColorStop(0.35,fgColor(B.soil.base)); g.addColorStop(1,fgColor(B.soil.deep));
+    c.beginPath(); c.moveTo(0,R.ih); for(let i=0;i<=n;i++) c.lineTo(i/n*R.iw,gAt(i/n*(WORLD_W-1))/worldH*R.ih); c.lineTo(R.iw,R.ih); c.closePath();
+    c.globalAlpha=0.9; c.fillStyle=g; c.fill(); }
+  return {cv:miniCv,P};
+}
+function drawMinimap(){
+  if(!ground||phase==='over') return;
+  const R=miniRect(), ink=inkColor(), mx=x=>R.ix+clamp(x/WORLD_W,0,1)*R.iw, my=y=>R.iy+clamp(y/worldH,0,1)*R.ih, M=miniBase(R,ink);
+  ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.drawImage(M.cv,R.x-M.P,R.y-M.P,M.cv.width/dpr,M.cv.height/dpr);
+  // the view: what's on screen now
+  const [v0,v1]=viewSpan(), a=mx(v0), b=mx(v1);
+  ctx.beginPath(); ctx.roundRect(a,R.iy-1,Math.max(4,b-a),R.ih+2,3);
+  ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+  // vehicles in team colours (the one to move a size up), then live shells
+  const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
+  for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.id]:TONES.dead.mid);
+  for(const pr of projectiles) dot(mx(pr.x),my(pr.y),1.7,'#fff');
+  ctx.restore();
+}
+// aiming with the enemy off screen: a team-coloured arrow on that edge, level with it, pointing its way
+function drawEnemyArrow(){
+  if(phase!=='aim'||!players.length) return;
+  const o=players[1-cur], [v0,v1]=viewSpan(); if(o.hp<=0||(o.x>v0+12&&o.x<v1-12)) return;
+  const W=canvas.width/dpr, H=canvas.height/dpr, s=o.x<v0?-1:1, R=miniRect(), z=cam.z*(1+cam.bump);
+  const y=clamp(scale*(worldH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);
+  ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.translate(x,y); ctx.scale(s*k,k);
+  ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-6,-10); ctx.quadraticCurveTo(-9,-11,-8,-7); ctx.lineTo(-3,0); ctx.lineTo(-8,7); ctx.quadraticCurveTo(-9,11,-6,10); ctx.closePath();
+  ctx.lineJoin='round'; ctx.strokeStyle=inkColor(); ctx.lineWidth=3.5; ctx.stroke(); ctx.fillStyle=COLORS[o.id]; ctx.fill();
+  ctx.restore();
+}
