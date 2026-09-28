@@ -5,7 +5,9 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const WORLD_W=960, T_MAX=150, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3;
+// The view shows VIEW_W world units across at zoom 1; the battlefield is MAP_K views wide and the camera scrolls along it
+const VIEW_W=960, MAP_K=4, WORLD_W=VIEW_W*MAP_K;
+const T_MAX=150, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3;
 const VEH={
   tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:60, w:40, h:16},
   buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:110, w:34, h:12, split:true},
@@ -13,7 +15,12 @@ const VEH={
   rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:90, w:36, h:12, thrust:true},
   drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:80, w:32, h:14, chute:true}
 };
-const BURN=42, HIT_R=22;
+const BURN=42;
+// vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact)
+const VEH_S=1.95, VEH_A=7;
+// where shells connect with a vehicle: an ellipse over the drawn body. top = world units from q.y up to the roof (flags float above it)
+const VEH_BOX={tank:{top:52,rx:40,ry:30,cy:18},buggy:{top:44,rx:34,ry:26,cy:14},mortar:{top:48,rx:37,ry:28,cy:16},rocket:{top:46,rx:37,ry:27,cy:15},drifter:{top:76,rx:31,ry:26,cy:14}};
+function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_GRACE=60; // frames (1 s) of flight before the long-flight bonus starts building (a bounce starts it early)
 const COLORS=['#ffb703','#5ad2f4'];
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
