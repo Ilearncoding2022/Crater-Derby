@@ -1,4 +1,4 @@
-// Destructible ground: generation, height lookup, crater carving and the cached terrain painting
+// Destructible ground: generation, height lookup, crater carving, debris heaps and the cached terrain painting (with sunlit slopes)
 'use strict';
 
 let terrainCv=null, terrainDirty=true, terrainSeed=12345;

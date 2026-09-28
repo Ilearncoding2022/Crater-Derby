@@ -1,4 +1,4 @@
-// Vehicle artwork, shared by the battlefield and the menu previews
+// Vehicle artwork and animation (suspension, treads, lamps, antenna, muzzle flash, hit flash), shared by the battlefield, menu previews and results screen
 'use strict';
 
 // Each vehicle is a list of parts. Drawing strokes every part thick in the outline colour first, then fills

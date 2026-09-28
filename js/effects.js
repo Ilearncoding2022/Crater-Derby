@@ -1,4 +1,4 @@
-// Particles, smoke, explosions and the per-frame tick for everything cosmetic
+// Particles, smoke, explosions, wheel dust and the per-frame tick for effects (landing debris also heaps real ground)
 'use strict';
 
 function vehicleSmoke(q,dt){

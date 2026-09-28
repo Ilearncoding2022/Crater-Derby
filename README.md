@@ -16,7 +16,7 @@ Open `Crater Derby.html` in a browser. There's no build step, no server and no i
 
 The green tick on the Fire button marks your last shot's power.
 
-**Rules:** 20 seconds per turn. Long flights hit harder, up to 2×, counting from a second after launch (or from a bounce); time under a parachute counts half. After 3 minutes every hit does double damage.
+**Rules:** 20 seconds per turn. Long flights hit harder, up to 2×, counting from a second after launch (or from a bounce); time under a parachute counts half. After 3 minutes every hit does double damage. Soil thrown out by a blast lands in heaps that are real ground: shells hit them and vehicles ride up onto them.
 
 ## Vehicles
 
