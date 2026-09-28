@@ -23,10 +23,12 @@ function simulate(p,ang,pw,w){
     const r=advance(pr,w);
     if(r==='out') return null;
     if(r==='hit') return {x:pr.x,y:pr.y};
-    if(pr.age>12){ const c=nearOnPath(pr,tgt.x,tgt.y); if(Math.hypot(c.x-tgt.x,c.y-tgt.y)<HIT_R) return c; }
+    if(pr.age>OWN_AGE){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
   }
   return null;
 }
+// distances below are in world units, which grew with the square of the shot speed (core.js)
+const AI_K=SHOT_K*SHOT_K;
 function* planAI(p){
   const V=VEH[p.type], mn=V.minAngle||0, tgt=players[1-p.id];
   const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -35,7 +37,7 @@ function* planAI(p){
   let ang, pw;
   const land=p.lastLand, last=p.lastShot;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
-  const fresh=!last||!land||Math.abs(tgt.x-last.tx)>80||Math.abs(lastMiss)>260;
+  const fresh=!last||!land||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K;
   if(fresh){
     // first look: rough solve, then a wide scatter
     let best=null;
@@ -51,7 +53,7 @@ function* planAI(p){
     // bracket from the last miss like a person would: overcorrect, then undercorrect
     const miss=(land.x-tgt.x)*p.facing; // positive = overshoot
     const l1=simulate(p,last.ang,last.pw,perceived), l2=simulate(p,last.ang,Math.min(100,last.pw+8),perceived);
-    let slope=(l1&&l2)?((l2.x-l1.x)*p.facing)/8:6; if(!(slope>1)) slope=6;
+    let slope=(l1&&l2)?((l2.x-l1.x)*p.facing)/8:6*AI_K; if(!(slope>AI_K)) slope=6*AI_K;
     const gain=rnd(0.7,1.5);
     const corr=clamp(-miss/slope*gain,-30,30);
     pw=last.pw+corr+rnd(-5,5); ang=last.ang+rnd(-2,2);
