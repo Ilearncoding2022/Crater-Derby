@@ -2,10 +2,8 @@
 'use strict';
 
 /* ---------- shooting ---------- */
-function muzzle(p){
-  const a=p.angle*Math.PI/180;
-  return {x:p.x+p.facing*Math.cos(a)*24, y:p.y-6-Math.sin(a)*24};
-}
+// shells leave the tip of the drawn gun (the front of the rocket's launcher)
+function muzzle(p){ const m=muzzleTip(p,true); return {x:m.x,y:m.y}; }
 function spawn(p,pw){
   const V=VEH[p.type]; const a=p.angle*Math.PI/180; const m=muzzle(p);
   let spd=(5+pw/100*13)*V.speed*SHOT_K;
@@ -122,7 +120,7 @@ function killVehicle(q){
   effects.push({kind:'flash',x:q.x,y:q.y-8,r:60,life:0.4,max:0.4});
   const V=VEH[q.type];
   for(let i=0;i<14;i++){ const ang=-Math.PI/2+(Math.random()*2-1)*1.2, sp=3+Math.random()*7;
-    particles.push({x:q.x,y:q.y-6,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:1+Math.random()*1,s:2.5+Math.random()*3.5,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.4,c:i%3===0?q.color:'#3a3a40'}); }
+    particles.push({x:q.x,y:q.y-6,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:1+Math.random()*1,s:2.5+Math.random()*3.5,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.4,c:i%3===0?TONES[PAINT[q.type]].mid:'#3a3a40'}); }
   for(let i=0;i<10;i++) particles.push({x:q.x,y:q.y-6,vx:(Math.random()*2-1)*5,vy:-Math.random()*6,life:0.4+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
   shake=Math.max(shake,reduceMotion?0:9);
 }

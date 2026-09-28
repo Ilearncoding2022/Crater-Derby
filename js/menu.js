@@ -29,8 +29,9 @@ window.addEventListener('resize',drawPreviews);
 function drawResult(){
   const cv=$('#overVeh'), r=cv.getBoundingClientRect(); if(r.width<1) return; // results hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-  const c=cv.getContext('2d'), s=r.height/(overWin?160:128); c.setTransform(d*s,0,0,d*s,0,0);
-  const cx=r.width/s/2, gy=overWin?132:100, pw=overWin?62:118, B=SCENE.biome, ink=inkColor();
+  const H=overWin?Math.max(150,VEH_BOX[overWin.type].top+84):128; // world units tall: the winner and its flag, or the wrecks
+  const c=cv.getContext('2d'), s=r.height/H; c.setTransform(d*s,0,0,d*s,0,0);
+  const cx=r.width/s/2, gy=H-28, pw=overWin?62:118, B=SCENE.biome, ink=inkColor();
   const qs=overWin?[{preview:true,id:overWin.id,type:overWin.type,hp:overWin.hp,x:cx,y:gy-8,facing:overWin.id===0?1:-1,angle:Math.max(45,VEH[overWin.type].minAngle||0),color:COLORS[overWin.id]}]
     :players.map((p,i)=>({preview:true,id:i,type:p.type,hp:0,dead:true,deathT:9,deathSpin:i?1:-1,x:cx+(i?58:-58),y:gy-8,facing:i?-1:1,angle:45,color:COLORS[i]}));
   const P=new Path2D(); P.moveTo(cx-pw-2,gy); P.lineTo(cx+pw+2,gy); P.quadraticCurveTo(cx+pw+5,gy+4,cx+pw-5,gy+9); P.lineTo(cx+pw*0.35,gy+16);

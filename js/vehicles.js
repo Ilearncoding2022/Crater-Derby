@@ -28,6 +28,8 @@ function beltP(C){
   const cum=[0]; for(let i=1;i<=pts.length;i++){ const a=pts[i-1], b=pts[i%pts.length]; cum.push(cum[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1])); }
   return {p,pts,cum};
 }
+// each vehicle's own paint (wreck debris flies off in it)
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -177,9 +179,13 @@ const MUZ={
 // aim angle is in world space; turn it into the vehicle's tilted, mirrored frame
 function localAim(q,a,slope){ const th=Math.atan2(-Math.sin(a),q.facing*Math.cos(a))-slope; return Math.atan2(Math.sin(th),q.facing*Math.cos(th)); }
 // world position and outward direction of the drawn muzzle (or the rocket's rear, unless front is set) for shells, smoke and glow
+// (building a vehicle's parts is costly and the AI asks hundreds of times a turn, so the gun's local geometry is cached per aim)
+const tipCache=new Map();
 function muzzleTip(q,front){
-  const xi=clamp(Math.round(q.x),5,WORLD_W-6), slope=ground?Math.atan2(ground[xi+4]-ground[xi-4],8):0, a=q.angle*Math.PI/180;
-  const g=vehicleParts(q,localAim(q,a,slope),0).gun, back=MUZ[q.type].back&&!front, X=q.facing*(back?g.x:g.tx), Y=back?g.y:g.ty;
+  const xi=clamp(Math.round(q.x),5,WORLD_W-6), slope=ground?Math.atan2(ground[xi+4]-ground[xi-4],8):0, a=q.angle*Math.PI/180, phi=localAim(q,a,slope);
+  const key=q.type+':'+phi.toFixed(4); let g=tipCache.get(key);
+  if(!g){ if(tipCache.size>400) tipCache.clear(); g=vehicleParts({type:q.type,id:0,facing:1,x:0,preview:true},phi,0).gun; tipCache.set(key,g); }
+  const back=MUZ[q.type].back&&!front, X=q.facing*(back?g.x:g.tx), Y=back?g.y:g.ty;
   const rx=Math.cos(slope)*X-Math.sin(slope)*Y, ry=Math.sin(slope)*X+Math.cos(slope)*Y, s=back?-1:1;
   return {x:q.x+VEH_S*rx, y:q.y+VEH_A+VEH_S*(ry-VEH_A), dx:s*q.facing*Math.cos(a), dy:-s*Math.sin(a)};
 }

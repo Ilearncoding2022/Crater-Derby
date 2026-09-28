@@ -25,11 +25,13 @@ The camera frames whoever's turn it is, leaning toward the enemy, then chases th
 
 | Vehicle | Style |
 | --- | --- |
-| Tank | Heavy single shell, big crater, drifts a lot in wind. Tough but slow. |
-| Buggy | Fast shot that splits into three at the top of its arc. Barely affected by wind. Fragile. |
-| Mortar | Always lobs high. The shell bounces once, then explodes, so it can reach behind hills. |
-| Rocket | Engine burns after launch for a flat, fast flight. Hits hard with a small crater. |
-| Drifter | Parachute mine that sails with the wind after its apex. Biggest blast, weakest armor. |
+| Tank | Olive armoured crawler with a banded cannon. Heavy single shell, big crater, drifts a lot in wind. Tough but slow. |
+| Buggy | Yellow dune racer with a triple-barrel gun. Fast shot that splits into three at the top of its arc. Barely affected by wind. Fragile. |
+| Mortar | Teal siege carrier; the elevation gear turns as you aim. Always lobs high. The shell bounces once, then explodes, so it can reach behind hills. |
+| Rocket | Launcher truck; the rocket box tilts up on a ram. Engine burns after launch for a flat, fast flight. Hits hard with a small crater. |
+| Drifter | Balloon cart with a plank gondola and a propeller that spins faster in wind. Parachute mine that sails with the wind after its apex. Biggest blast, weakest armor. |
+
+Each vehicle wears its own paint with steel, brass, wood and glass parts. Your side is shown by the numbered flag floating over it, red for player 1 and blue for player 2, streaming downwind; a marker bounces over the flag whose turn it is. Rivets and panel seams only appear where the vehicle is drawn big enough to show them.
 
 ## Battlefields
 
@@ -47,7 +49,7 @@ The battlefield is `MAP_K` views wide (`js/core.js`) and `viewport.js` scrolls a
 
 Drawing is split by layer: `backdrop.js` paints the sky, sun or moon, clouds and wind streaks into cached layers with parallax, `skyline.js` builds each ground's far skyline, `terrain.js` paints the ground itself (cached in view-wide tiles, and only the tiles a blast touches are repainted), `props.js` places and draws the small ground details, `weather.js` runs the sandstorm and the lightning, `vehicles.js` and `shells.js` draw the vehicles and the shells with their trails, and `fx.js` draws explosions, smoke, debris, confetti, blast light and embers, plus the bloom/grading/grain pass, and `minimap.js` draws the minimap and the edge arrow on top. `render.js` puts it all together in frame order.
 
-Art settings: the outline weight and the vehicle and team colours are in `js/core.js`; the time-of-day and ground palettes are in `js/scene.js`; the skyline shapes are in `js/skyline.js` and the prop colours in `js/props.js`.
+Art settings: the outline weight, the team colours, the vehicle materials (`TONES`), the vehicle draw scale (`VEH_S`) and the hit and flag boxes (`VEH_BOX`) are in `js/core.js`; the vehicle parts are in `vehicleParts()` in `js/vehicles.js`; the time-of-day and ground palettes are in `js/scene.js`; the skyline shapes are in `js/skyline.js` and the prop colours in `js/props.js`.
 
 The scripts are plain `<script>` tags, not ES modules, so the game runs straight from disk (`file://`). They share one global scope, so **load order matters**: code that runs as a file loads can only use what the files above it in `Crater Derby.html` define (inside functions, everything is there once the page has loaded), and a new file needs its own `<script>` tag in the right place. The first line of each file says what it's for.
 
