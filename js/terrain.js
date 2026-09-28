@@ -1,7 +1,10 @@
-// Destructible ground: generation, height lookup, crater carving, debris heaps and the cached terrain painting (with sunlit slopes)
+// Destructible ground: generation, height lookup, crater carving, debris heaps and the tiled terrain cache (with sunlit slopes)
 'use strict';
 
-let terrainCv=null, terrainDirty=true, terrainSeed=12345;
+let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (smaller y) than this
+// Changed ground only repaints the cache tiles it touches: markTerrain(a,b) adds world x a..b to the dirty range, no arguments = all
+let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0; // terrainVer counts changes (the minimap resamples on it)
+function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; terrainVer++; }
 let ground0=null, craters=[]; // the surface as generated (the top layer survives where ground still matches it), and hits so far
 let pile=null, lastDug=0; // loose debris heaped on each column, and the area the latest crater dug out (its chunks share part of it)
 const PILE_MAX=13, SPOIL=0.24; // tallest heap of loose debris, and the share of a crater's area its chunks put back
@@ -13,11 +16,12 @@ function genTerrain(){
   const base=worldH*0.66;
   const waves=[];
   for(let i=0;i<4;i++) waves.push({a:worldH*(0.04+Math.random()*0.07)/(i*0.5+1), k:Math.PI*2/(160+Math.random()*420), p:Math.random()*Math.PI*2});
+  waves.push({a:worldH*(0.05+Math.random()*0.04), k:Math.PI*2/(1400+Math.random()*1000), p:Math.random()*Math.PI*2}); // big hills and valleys across the map
   for(let x=0;x<WORLD_W;x++){
     let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
     ground[x]=clamp(y, worldH*0.34, worldH-24);
   }
-  ground0=ground.slice(); pile=new Float32Array(WORLD_W); craters=[];
+  ground0=ground.slice(); pile=new Float32Array(WORLD_W); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
 }
@@ -29,8 +33,8 @@ function carve(cx,cy,R){
     const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx));
     if(ground[x]<cy+d){ const g=ground[x]; ground[x]=Math.min(worldH-12, cy+d); const dd=Math.max(0,ground[x]-g); lastDug+=dd; pile[x]=Math.max(0,pile[x]-dd); } // loose debris goes first
   }
-  craters.push({x:cx,y:cy,r:R}); if(soilCv&&soilKey) scorch(soilCv.getContext('2d'),cx,cy,R);
-  terrainDirty=true;
+  craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
+  markTerrain(cx-R-TILE_M,cx+R+TILE_M);
 }
 // Shares the latest crater's spoil among its flying chunks, by size and by how near the rim each should land (a ballistic
 // guess on flat ground), so most of it heaps just outside the rim. Far-flung ones get too little to count and fade as before.
@@ -43,49 +47,65 @@ function spreadDebris(list,R){
 // a chunk landed at x: heap about area a on the ground in a smooth mound that levels off at PILE_MAX, and lift any vehicle on it
 function deposit(x,a,s){
   const w=4+s*0.9, h=a/w, top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
-  for(let i=x0;i<=x1;i++){ const add=Math.min((PILE_MAX-pile[i])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; } }
+  for(let i=x0;i<=x1;i++){ const add=Math.min((PILE_MAX-pile[i])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
   for(const q of players){ const ny=gAt(q.x)-8; if(Math.abs(q.x-x)<=w+1 && ny<q.y) q.y=ny; }
-  pileDirty=true;
+  pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
 function debrisAirborne(){ return particles.some(q=>q.dep); }
 // heaps repaint the terrain at most every 4th frame while chunks rain down (the heightmap itself is always current), and at once after the last lands
-let pileDirty=false, pileHold=0;
-function flushPile(){ if(pileHold>0) pileHold--; if(pileDirty&&(!pileHold||!debrisAirborne())){ pileDirty=false; pileHold=4; terrainDirty=true; } }
+let pileDirty=false, pileHold=0, pileA=Infinity, pileB=-Infinity; // pileA..pileB: where heaps grew since the last repaint
+function flushPile(){ if(pileHold>0) pileHold--; if(pileDirty&&(!pileHold||!debrisAirborne())){ pileDirty=false; pileHold=4; markTerrain(pileA-TILE_M,pileB+TILE_M); pileA=Infinity; pileB=-Infinity; } }
+// The cache is MAP_K tiles, one view wide each: a single canvas the width of the world would pass the 16.7 Mpx a canvas
+// may have on iOS, and every hit would repaint all of it. Each tile paints TILE_M past its own edges so strokes, bands
+// and their ends are whole where they cross a seam, then only its own core is drawn (drawTerrain).
+const TILE_M=24;
+let terrainTiles=[], soilTiles=[];
+function terrainTile(list,i,cw,ch,px){
+  const T=list[i]=list[i]||{cv:document.createElement('canvas')};
+  if(T.cv.width!==cw||T.cv.height!==ch){ T.cv.width=cw; T.cv.height=ch; } // resizing reallocates, so only when needed
+  // x0 on a whole pixel of the world at this density, so at zoom 1 a tile lands 1:1 on the canvas
+  T.x0=Math.round((i*VIEW_W-TILE_M)*px)/px; T.w=cw/px; T.h=ch/px; T.px=px; return T;
+}
 // Flat soil strata, speckles (plus pebbles and crystals in Slate crater) and crater scorch marks, painted once per map
 // and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
-let soilCv=null, soilKey='';
-function paintSoil(w,h){
-  if(!soilCv) soilCv=document.createElement('canvas');
-  soilCv.width=w; soilCv.height=h;
-  const c=soilCv.getContext('2d'); c.setTransform(dpr*scale,0,0,dpr*scale,0,0);
+// Every tile runs the whole world's random sequence and draws only what lands on it, so the tiles agree at the seams.
+let soilKey='';
+function paintSoil(cw,ch,px){
   const B=SCENE.biome, P=B.soil, ink=inkColor();
-  let r=terrainSeed;
-  const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
   const g0=x=>ground0[clamp(x|0,0,WORLD_W-1)];
-  c.fillStyle=P.base; c.fillRect(0,0,WORLD_W,worldH);
-  // strata follow the surface as generated, in hard-edged bands
-  [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
-    c.fillStyle=col; c.beginPath(); c.moveTo(0,worldH);
-    for(let x=0;x<=WORLD_W;x+=4) c.lineTo(x,g0(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
-    c.lineTo(WORLD_W,worldH); c.fill();
-  });
-  // speckle clusters, as many as the soil area needs
   let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(worldH-g0(x))*8;
-  const nClusters=Math.round(area/2000);
-  for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(worldH-g0(cx));
-    for(let j=0;j<14;j++){ const x=cx+(rnd()*2-1)*26, y=cy+(rnd()*2-1)*14; if(y<g0(x)+10) continue;
-      c.fillStyle=rnd()<0.28?P.speckLight:P.speck; c.beginPath(); c.ellipse(x,y,0.9+rnd()*1.6,0.7+rnd()*1.1,rnd()*3,0,7); c.fill(); } }
-  if(B.rocks){
-    c.lineJoin='round';
-    for(let i=0;i<Math.round(area/2600);i++){ const x=rnd()*WORLD_W, y=g0(x)+18+rnd()*(worldH-g0(x)-10), rad=2.6+rnd()*4.2, pts=[];
-      for(let k=0;k<6;k++){ const a=k/6*6.283+rnd()*0.5; pts.push([x+Math.cos(a)*rad*(0.8+rnd()*0.35),y+Math.sin(a)*rad*0.72*(0.8+rnd()*0.35)]); }
-      const pp=new Path2D(); pts.forEach((p,k)=>k?pp.lineTo(p[0],p[1]):pp.moveTo(p[0],p[1])); pp.closePath();
-      c.strokeStyle=ink; c.lineWidth=1.4; c.stroke(pp); c.fillStyle=P.mid; c.fill(pp);
-      c.save(); c.clip(pp); c.fillStyle=P.speckLight; c.beginPath(); c.ellipse(x-rad*0.25,y-rad*0.45,rad*0.8,rad*0.45,0,0,7); c.fill(); c.restore(); }
-    for(let i=0;i<Math.max(3,Math.round(area/20000));i++){ const x=60+rnd()*(WORLD_W-120), y=g0(x)+45+rnd()*Math.max(10,worldH-g0(x)-60);
-      for(let k=0;k<4;k++) shard(c,x+(k-1.5)*6,y,8+rnd()*12,3+rnd()*2.4,-1.57+(k-1.5)*0.38+(rnd()-0.5)*0.2,B.crystal,ink); }
+  for(let t=0;t<MAP_K;t++){
+    const T=terrainTile(soilTiles,t,cw,ch,px), c=T.cv.getContext('2d'), lo=T.x0, hi=T.x0+T.w, on=(x,m)=>x>lo-m&&x<hi+m;
+    c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch); c.setTransform(px,0,0,px,-lo*px,0); // kept: carve() scorches straight onto it
+    let r=terrainSeed;
+    const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
+    c.fillStyle=P.base; c.fillRect(lo,0,T.w,worldH);
+    // strata follow the surface as generated, in hard-edged bands (vertices on the same x lattice in every tile)
+    const s0=Math.floor(lo/4)*4-4, s1=Math.ceil(hi/4)*4+4;
+    [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
+      c.fillStyle=col; c.beginPath(); c.moveTo(s0,worldH);
+      for(let x=s0;x<=s1;x+=4) c.lineTo(x,g0(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
+      c.lineTo(s1,worldH); c.fill();
+    });
+    // speckle clusters, as many as the soil area needs
+    const nClusters=Math.round(area/2000);
+    for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(worldH-g0(cx)), show=on(cx,32);
+      for(let j=0;j<14;j++){ const x=cx+(rnd()*2-1)*26, y=cy+(rnd()*2-1)*14; if(y<g0(x)+10) continue;
+        const lt=rnd()<0.28, rx=0.9+rnd()*1.6, ry=0.7+rnd()*1.1, ro=rnd()*3;
+        if(show){ c.fillStyle=lt?P.speckLight:P.speck; c.beginPath(); c.ellipse(x,y,rx,ry,ro,0,7); c.fill(); } } }
+    if(B.rocks){
+      c.lineJoin='round';
+      for(let i=0;i<Math.round(area/2600);i++){ const x=rnd()*WORLD_W, y=g0(x)+18+rnd()*(worldH-g0(x)-10), rad=2.6+rnd()*4.2, pts=[];
+        for(let k=0;k<6;k++){ const a=k/6*6.283+rnd()*0.5; pts.push([x+Math.cos(a)*rad*(0.8+rnd()*0.35),y+Math.sin(a)*rad*0.72*(0.8+rnd()*0.35)]); }
+        if(!on(x,12)) continue;
+        const pp=new Path2D(); pts.forEach((p,k)=>k?pp.lineTo(p[0],p[1]):pp.moveTo(p[0],p[1])); pp.closePath();
+        c.strokeStyle=ink; c.lineWidth=1.4; c.stroke(pp); c.fillStyle=P.mid; c.fill(pp);
+        c.save(); c.clip(pp); c.fillStyle=P.speckLight; c.beginPath(); c.ellipse(x-rad*0.25,y-rad*0.45,rad*0.8,rad*0.45,0,0,7); c.fill(); c.restore(); }
+      for(let i=0;i<Math.max(3,Math.round(area/20000));i++){ const x=60+rnd()*(WORLD_W-120), y=g0(x)+45+rnd()*Math.max(10,worldH-g0(x)-60), show=on(x,40);
+        for(let k=0;k<4;k++){ const len=8+rnd()*12, w=3+rnd()*2.4, a=-1.57+(k-1.5)*0.38+(rnd()-0.5)*0.2; if(show) shard(c,x+(k-1.5)*6,y,len,w,a,B.crystal,ink); } }
+    }
+    for(const cr of craters) if(on(cr.x,cr.r+20)) scorch(c,cr.x,cr.y,cr.r);
   }
-  for(const cr of craters) scorch(c,cr.x,cr.y,cr.r);
 }
 function shard(c,x,y,len,w,a,C,ink){ // one faceted crystal
   const ux=Math.cos(a), uy=Math.sin(a), P=(s,t)=>[x+ux*s-uy*t,y+uy*s+ux*t];
@@ -100,27 +120,40 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
+// Repaints the tiles the dirty range touches (all of them after a resize or a new map), then clears the range
 function paintTerrain(){
-  if(!terrainCv){ terrainCv=document.createElement('canvas'); }
-  const w=Math.round(WORLD_W*dpr*scale), h=Math.round(worldH*dpr*scale);
-  if(terrainCv.width!==w||terrainCv.height!==h){ terrainCv.width=w; terrainCv.height=h; } // resizing reallocates, so only when needed
-  const c=terrainCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(dpr*scale,0,0,dpr*scale,0,0);
-  const key=terrainSeed+':'+w+'x'+h+':'+worldH.toFixed(1);
-  if(key!==soilKey){ paintSoil(w,h); soilKey=key; }
-  const B=SCENE.biome, T=SCENE.time;
-  c.beginPath(); c.moveTo(0,worldH+10);
-  for(let x=0;x<WORLD_W;x+=2) c.lineTo(x,ground[x]); c.lineTo(WORLD_W-1,ground[WORLD_W-1]); c.lineTo(WORLD_W,worldH+10); c.closePath();
+  const px=dpr*scale, cw=Math.round((VIEW_W+2*TILE_M)*px), ch=Math.round(worldH*px);
+  const key=terrainSeed+':'+cw+'x'+ch+':'+worldH.toFixed(1);
+  let a=dirtyA, b=dirtyB; if(!(a<=b)||key!==soilKey){ a=-Infinity; b=Infinity; } // a bare terrainDirty=true means everything
+  if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
+  const L=sunSteps(), runs=[0,1,2].map(surfaceRuns);
+  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px); if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],L,runs); }
+  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
+}
+// points along x at irregular steps, fixed for the whole world so repainting part of it never shifts them
+function xLattice(x0,step){ const a=[]; for(let x=x0;x<WORLD_W;x+=step(x)) a.push(x); return a; }
+const DRIP_X=xLattice(6,x=>17+((x*7)%11)), CLOD_X=xLattice(5,x=>9+(x*13)%9), FLECK_X=xLattice(1,x=>3+(x*7)%4);
+function firstAt(A,v){ let l=0,h=A.length; while(l<h){ const m=(l+h)>>1; if(A[m]<v) l=m+1; else h=m; } return l; } // first index with A[i]>=v
+function paintTile(T,S,L,runs){
+  const c=T.cv.getContext('2d'), px=T.px, lo=Math.max(0,Math.ceil(T.x0/2)*2), hi=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
+  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,T.cv.width,T.cv.height); c.setTransform(px,0,0,px,-T.x0*px,0);
+  const cut=R=>R.filter(([a,b])=>b>=lo&&a<=hi).map(([a,b])=>[Math.max(a,lo),Math.min(b,hi)]); // this tile's share of each run
+  const B=SCENE.biome, T0=SCENE.time;
+  c.beginPath(); c.moveTo(lo,worldH+10);
+  for(let x=lo;x<=hi;x+=2) c.lineTo(x,ground[x]);
+  if(hi>=WORLD_W-2){ c.lineTo(WORLD_W-1,ground[WORLD_W-1]); c.lineTo(WORLD_W,worldH+10); } else c.lineTo(hi,worldH+10);
+  c.closePath();
   c.save(); c.clip();
-  c.drawImage(soilCv,0,0,WORLD_W,worldH);
+  c.drawImage(S.cv,S.x0,0,S.w,S.h);
   c.lineJoin='round'; c.lineCap='round';
   // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
-  const L=sunSteps(), nt=T.moon?0.4:1, P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
+  const nt=T0.moon?0.4:1, P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
   const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,L,-1,22); shadeSteps(c,a,b,L,-2,12); c.globalAlpha=1; };
   // freshly dug ground gets a dark rim; untouched ground keeps its top layer, in flat bands, with drips
-  for(const [a,b] of surfaceRuns(1)){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
+  for(const [a,b] of cut(runs[1])){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
     c.lineCap='butt'; c.globalAlpha=nt; c.strokeStyle=mixHex(P.base,P.speckLight,0.5); c.lineWidth=4; strokeSteps(c,a,b,L,1);
     c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.8),0.2); c.lineWidth=2; strokeSteps(c,a,b,L,2); c.globalAlpha=1; c.lineCap='round'; }
-  for(const [a,b] of surfaceRuns(0)){
+  for(const [a,b] of cut(runs[0])){
     c.globalAlpha=0.45; c.strokeStyle=P.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
     band(a,b);
     c.strokeStyle=B.cap.lo; c.lineWidth=16; strokeSurface(c,a,b);
@@ -133,14 +166,14 @@ function paintTerrain(){
     c.lineWidth=4; c.strokeStyle=lit(B.cap.hi,0.5); strokeSteps(c,a,b,L,2);
     c.globalAlpha=1; c.lineCap='round';
     c.fillStyle=B.cap.lo;
-    for(let x=a+6;x<b-6;x+=17+((x*7)%11)){ const r=2+((x*13)%3); c.beginPath(); c.arc(x,ground[x]+7,r,0,Math.PI); c.fill(); }
+    for(let j=firstAt(DRIP_X,a+6);DRIP_X[j]<b-6;j++){ const x=DRIP_X[j], r=2+((x*13)%3); c.beginPath(); c.arc(x,ground[x]+7,r,0,Math.PI); c.fill(); }
   }
   // loose debris: turned soil down to the old surface it sits on, lit along the top, flecked lighter. The top layer it
   // buried is wiped back to bare soil, deeper where the heap is thicker, so it dives under the heap instead of riding over it.
-  const loose=surfaceRuns(2);
+  const loose=cut(runs[2]);
   for(const [a,b] of loose){
     c.save(); c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]+Math.min(14,pile[x]*4)); c.closePath();
-    c.clip(); c.drawImage(soilCv,0,0,WORLD_W,worldH); c.restore();
+    c.clip(); c.drawImage(S.cv,S.x0,0,S.w,S.h); c.restore();
     c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]); c.closePath();
     c.fillStyle=mixHex(P.base,P.mid,0.4); c.fill();
     c.strokeStyle=P.deep; c.lineWidth=2.2; c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]+pile[x]); c.stroke();
@@ -149,22 +182,30 @@ function paintTerrain(){
     c.lineCap='butt'; c.globalAlpha=nt; c.lineWidth=5; c.strokeStyle=mixHex(P.base,P.mid,0.4); strokeSteps(c,a,b,L,-1);
     c.lineWidth=8; c.strokeStyle=mixHex(P.base,P.speckLight,0.45); strokeSteps(c,a,b,L,1);
     c.lineWidth=4; c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.75),0.2); strokeSteps(c,a,b,L,2); c.globalAlpha=1; c.lineCap='round';
-    for(let x=a+1;x<b;x+=3+(x*7)%4){ const p=pile[x]; if(p<3) continue;
+    for(let j=firstAt(FLECK_X,a+1);FLECK_X[j]<b;j++){ const x=FLECK_X[j], p=pile[x]; if(p<3) continue;
       c.fillStyle=(x*5)%3?P.speckLight:P.deep; c.beginPath(); c.arc(x,ground[x]+2.5+(p-3.5)*(((x*37)%10)/10),0.7+((x*11)%5)*0.2,0,7); c.fill(); }
   }
   // time-of-day wash so the ground sits in the backdrop's light
-  if(T.fg){ c.globalCompositeOperation='multiply'; c.fillStyle=T.fg; c.fillRect(0,0,WORLD_W,worldH); c.globalCompositeOperation='source-over'; }
+  if(T0.fg){ c.globalCompositeOperation='multiply'; c.fillStyle=T0.fg; c.fillRect(T.x0,0,T.w,worldH); c.globalCompositeOperation='source-over'; }
   c.restore();
-  c.strokeStyle=inkColor(); c.lineWidth=OW*2; c.lineJoin='round'; strokeSurface(c,0,WORLD_W-2);
+  c.strokeStyle=inkColor(); c.lineWidth=OW*2; c.lineJoin='round'; strokeSurface(c,lo,hi);
   // clods resting on the loose heaps, placed by x so repaints don't shuffle them
   c.lineWidth=OW*1.2; const cc=B.chunks.map(fgColor);
-  for(const [a,b] of loose) for(let x=a+5;x<b-4;x+=9+(x*13)%9){ if(pile[x]<3||Math.abs(ground[x+3]-ground[x-3])>7) continue; // none on steep walls
+  for(const [a,b] of loose) for(let j=firstAt(CLOD_X,a+5);CLOD_X[j]<b-4;j++){ const x=CLOD_X[j]; if(pile[x]<3||Math.abs(ground[x+3]-ground[x-3])>7) continue; // none on steep walls
     const k=2+((x*11)%5)*0.4, r=x*2.3, ux=Math.cos(r)*k, uy=Math.sin(r)*k, y=ground[x]-k*0.35;
     const A=[x-ux+uy*0.6,y-uy-ux*0.6], Bq=[x+ux*0.8+uy*0.8,y+uy*0.8-ux*0.8];
     c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x+ux-uy*0.5,y+uy+ux*0.5); c.lineTo(x-ux*0.5-uy*0.7,y-uy*0.5+ux*0.7); c.closePath();
     c.fillStyle=cc[(x*7)%3]; c.stroke(); c.fill();
     c.fillStyle='rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x,y); c.fill(); }
-  terrainDirty=false;
+}
+// draws the cached terrain for world x xa..xb onto c (already in world space). Each tile gives only its own core, clipped
+// at seams snapped to whole device pixels so no background shows through a half-covered column. (A clip, not a source
+// rect: some browsers copy the source rect out of the tile every frame.)
+function drawTerrain(c,xa=0,xb=WORLD_W){
+  const M=c.getTransform(), snap=x=>(Math.round(M.a*x+M.e)-M.e)/M.a, n=terrainTiles.length;
+  terrainTiles.forEach((T,i)=>{ const c0=i*VIEW_W, c1=c0+VIEW_W; if(c1<xa||c0>xb) return;
+    const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w; c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
+    c.drawImage(T.cv,T.x0,0,T.w,T.h); c.restore(); });
 }
 // x ranges (even x) of one kind of surface: 0 as generated, 1 dug below it, 2 covered in loose debris
 function surfaceRuns(kind){
