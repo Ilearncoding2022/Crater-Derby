@@ -55,9 +55,11 @@ Every vehicle carries two standard weapons, free to use every turn, and an ultim
 | Oak | **Acorn**: a heavy acorn, hard hit and a big crater, drifts in wind | **Root Snare**: a root tunnels under the ground, ignoring hills and wind, as far as you charge it (up to about 2,400 units along the ground), then bursts up; the vehicle right over it takes a little damage and is **snared**: it can't drive (or leap) on its next turn, though it can still aim and fire | **Uproot**: giant roots burst out where it lands and throw every enemy vehicle in reach about 150 units into the air; it lands with the usual fall damage (a Drifter just sinks back) |
 | Frog | **Belly Flop**: the frog leaps along the arc and stomps where it lands, and stays there. Landing on a vehicle hurts it most and bounces the frog off beside it. The stomp never hurts the frog | **Tongue Lash**: a near-straight lash with no wind; the charge sets its reach, up to about 650 units. A hard hit on the vehicle it touches, no blast | **Frogspawn**: a clutch that hatches four froglets where it lands. They hop along the ground to the enemy and pop on it; ground too steep turns them back, and each pops after eight hops |
 
-The long-flight bonus and double damage apply to every weapon. A shell that strikes a vehicle's body does its full damage, however high on the body it hits.
+The long-flight bonus and double damage apply to every weapon, except that Root Snare travels underground and so never earns the long-flight bonus. A shell that strikes a vehicle's body does its full damage, however high on the body it hits.
 
 Each vehicle wears its own paint with steel, brass, wood and glass parts. Your side is shown by the numbered flag floating over it, red for player 1 and blue for player 2, streaming downwind; a marker bounces over the flag whose turn it is. Rivets and panel seams only appear where the vehicle is drawn big enough to show them.
+
+Three more vehicles are planned, all animals. The options for each, and the rules a new vehicle follows, are in [docs/new-vehicles.md](docs/new-vehicles.md).
 
 ## Battlefields
 
@@ -69,6 +71,7 @@ The setup screen sets the battlefield: the time of day (dawn, noon, dusk or nigh
 Crater Derby.html   page markup; loads everything below
 css/                base (theme), menu, play (HUD and controls), results
 js/                 one file per job: terrain, combat, ai, render, minimap, input…
+docs/               design notes: the plan and options for new vehicles
 ```
 
 The battlefield is `MAP_K` tiles of `TILE_W` wide, and the screen shows `VIEW_ZOOM_OUT` times a tile across (`js/core.js`); `viewport.js` scrolls a camera along it; deeper backdrop layers pan less, so each only builds the stretch its depth can ever show. Shots fly `SHOT_K` times faster than they would on a single screen, with every timing stretched to match, so each arc keeps its shape, only bigger.
