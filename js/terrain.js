@@ -55,14 +55,6 @@ function deposit(x,a,s){
   for(const q of players){ const ny=restY(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
-// a Dirt Clod's mound: a smooth hump h tall and w either side of x, laid as loose debris (so the next blast digs it first),
-// lifting any vehicle it lands under
-function raise(x,h,w){
-  const top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
-  for(let i=x0;i<=x1;i++){ const add=Math.min(h*(0.5+0.5*Math.cos(Math.PI*(i-x)/w)),ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
-  for(const q of players){ const ny=restY(q); if(ny<q.y) q.y=ny; }
-  markTerrain(x0-TILE_M,x1+TILE_M);
-}
 function debrisAirborne(){ return particles.some(q=>q.dep); }
 // heaps repaint the terrain at most every 4th frame while chunks rain down (the heightmap itself is always current), and at once after the last lands
 let pileDirty=false, pileHold=0, pileA=Infinity, pileB=-Infinity; // pileA..pileB: where heaps grew since the last repaint

@@ -36,8 +36,15 @@ function pickArm(p){
   if(ultReady(p)&&R()<0.55) return 2;
   if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
-  if(p.type==='drifter') return R()<0.12?1:0; // the dirt clod, now and then
+  if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target off a ledge
   return R()<0.35?1:0;
+}
+// is there a drop past tgt, within a grapple anchor's drag (the way p shoots), steep enough to fall down and deep enough to hurt?
+function ledgeBeyond(p,tgt){
+  if(VEH[tgt.type].hover) return false;
+  let fall=0;
+  for(let d=0;d<TOW_D;d+=5){ const s=restY(tgt,tgt.x+p.facing*(d+5))-restY(tgt,tgt.x+p.facing*d); if(s>6) fall+=s; }
+  return fall>40;
 }
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;

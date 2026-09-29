@@ -412,20 +412,21 @@ const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE
 // dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them.
 // hover: floats level over the ground instead of riding it (restY), climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
+// reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // minAngle..maxAngle: the aim it can take (0 = level, 90 = straight up, below 0 = down): a turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
 const VEH={
   tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:180, w:40, h:16, minAngle:-10, maxAngle:60, aim0:25},
   buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, minAngle:0, maxAngle:85},
   mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, minAngle:45, maxAngle:90},
-  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, minAngle:0, maxAngle:60},
+  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, minAngle:0, maxAngle:60, reach:0.2},
   drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, minAngle:-35, maxAngle:60}
 };
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
 // fires from a store of charges: its owner earns one every ULT_EVERY-th turn of theirs, holding at most ULT_MAX (one earned
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
 // (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
-// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), mound. Stats not given come from VEH.
+// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -446,8 +447,8 @@ const ARMS={
     {id:'airstrike',name:'Airstrike',tip:'A flare marks the spot; five missiles rain down on it',look:'flare',ult:true,dmg:30,splash:55,crater:22,thrust:1,flare:5}],
   drifter:[
     {id:'chute',name:'Chute Mine',tip:'Sails with the wind after its apex',look:'mine',chute:true},
-    {id:'clod',name:'Dirt Clod',tip:'Barely hurts, but heaps a mound of soil',look:'clod',dmg:10,splash:34,crater:0,mound:true},
-    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes three times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:3}]
+    {id:'anchor',name:'Grapple Anchor',tip:'Hooks a vehicle and drags it along; off a ledge, the fall hurts',look:'anchor',dmg:15,splash:36,crater:0,wind:0.6,anchor:true},
+    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}]
 };
 function aimClamp(type,a){ const V=VEH[type]; return clamp(a,V.minAngle,V.maxAngle); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
@@ -464,8 +465,7 @@ const VEH_S=1.95, VEH_A=7;
 const VEH_BOX={tank:{top:62,fx:7,rx:41,ry:32,cy:21},buggy:{top:52,fx:6,rx:40,ry:28,cy:17},mortar:{top:48,fx:10,rx:42,ry:27,cy:15},
   rocket:{top:44,fx:-6,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
-const AIR_GRACE=60*SHOT_K; // frames (1.9 s) of flight before the long-flight bonus starts building (a bounce starts it early)
-const AIR_RATE=1.5; // how fast that bonus builds: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
+const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
 const COLORS=['#ff5a4f','#4a9bff'];
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
 const OW=1.6; // outline weight, world units
@@ -824,14 +824,6 @@ function deposit(x,a,s){
   for(let i=x0;i<=x1;i++){ const add=Math.min((PILE_MAX-pile[i])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
   for(const q of players){ const ny=restY(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
-}
-// a Dirt Clod's mound: a smooth hump h tall and w either side of x, laid as loose debris (so the next blast digs it first),
-// lifting any vehicle it lands under
-function raise(x,h,w){
-  const top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
-  for(let i=x0;i<=x1;i++){ const add=Math.min(h*(0.5+0.5*Math.cos(Math.PI*(i-x)/w)),ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
-  for(const q of players){ const ny=restY(q); if(ny<q.y) q.y=ny; }
-  markTerrain(x0-TILE_M,x1+TILE_M);
 }
 function debrisAirborne(){ return particles.some(q=>q.dep); }
 // heaps repaint the terrain at most every 4th frame while chunks rain down (the heightmap itself is always current), and at once after the last lands
@@ -1341,7 +1333,7 @@ function tickEffects(dt){
 }
 </script>
 <script>/* js/combat.js */
-// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds), hit detection, blast damage and fall damage
+// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags), hit detection, blast damage and fall damage
 'use strict';
 
 /* ---------- shooting ---------- */
@@ -1351,10 +1343,13 @@ function muzzle(p){ const m=muzzleTip(p,true); return {x:m.x,y:m.y}; }
 // wait = frames it sits in the gun first (a salvo's later shells), wob = a swarm pod's wander phase
 function spawn(p,pw,A=armOf(p),o={}){
   const V=VEH[p.type], a=(p.angle+(o.da||0))*Math.PI/180, m=muzzle(p), P=clamp(pw*(o.pk||1),0,100);
-  let spd=(5+P/100*13)*(A.speed||V.speed)*SHOT_K;
+  // reach shrinks the whole path: launch speed and engine burn by its square root (gravity, thrust and wind stay), so the
+  // shot keeps its shape and lands reach times as far, at every power and angle
+  const k=Math.sqrt(V.reach??1);
+  let spd=(5+P/100*13)*(A.speed||V.speed)*SHOT_K*k;
   const pr={x:m.x,y:m.y,px:m.x,py:m.y,owner:p,arm:A,look:A.look,dmg:A.dmg??V.dmg,splash:A.splash??V.splash,crater:A.crater??V.crater,windF:A.wind??V.wind,
             splits:A.split||0,r:A.split?4:A.pierce?4.5:6,age:0,air:0,trail:[],bounces:A.bounce||0,chute:false,burn:0,pierce:A.pierce||0,wait:o.wait||0,gun:!!o.wait};
-  if(A.thrust){ spd=5*SHOT_K; pr.burn=BURN; pr.thrust=(0.2+P/100*0.36)*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
+  if(A.thrust){ spd=5*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2+P/100*0.36)*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
   return pr;
@@ -1371,10 +1366,10 @@ function volleyOf(p,pw){
 // path is the one drag 0.96 over 55 frames gave, scaled up 2x: launch speed x sqrt 2 (ARMS), drag rate / sqrt 2, life x sqrt 2
 const PELLET_DRAG=Math.pow(0.96,Math.SQRT1_2), PELLET_LIFE=55*Math.SQRT2*SHOT_K, PELLET_FADE=1200;
 const ROLL_MAX=240, BURROW_F=24, BURROW_D=22; // roller: frames it may roll; bunker buster: frames spent digging, and how deep
-const ROLL_DPS=10, GRIND_PAY=3; // roller: damage a second to an enemy it rolls through, paid out GRIND_PAY points at a time
+const ROLL_DPS=20, GRIND_T=0.06; // roller: damage a second to an enemy it rolls through, paid out every GRIND_T seconds of contact
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
-const MOUND_H=58, MOUND_W=75; // dirt clod: the mound's height and half-width
+const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast
 // muzzle smoke drifting out along the barrel and a small glow for the bloom (the starburst itself is drawn by drawVehicle).
 // The spread is fixed, not random, so firing doesn't shift the seeded sequence the rest of the match draws from.
 function muzzleBlast(p){
@@ -1388,17 +1383,18 @@ function muzzleBlast(p){
     effects.push({kind:'smoke',fire:i<2,x:m.x+dx*(3+i*3),y:m.y+dy*(3+i*3),r:M.sr*(1-i*0.12),vx:(dx+ox)*sp,vy:(dy+oy)*sp-0.15-M.rise*(1+i*0.3),life:0.5+i*0.1,max:0.8}); }
 }
 // advances one projectile one frame; returns 'fly' | 'out' | 'hit' | 'split', or for the ultimates 'call' (the airstrike's
-// flare burnt down), 'zap' (a thunderhead strikes the ground under it) and 'gone' (the thunderhead has spent itself).
-// w: the wind to fly in (the AI passes its own misjudged reading)
+// flare burnt down), 'zap' (a thunderhead strikes the ground under it), 'gone' (the thunderhead has spent itself) and
+// 'towed' (a grapple anchor has finished dragging). w: the wind to fly in (the AI passes its own misjudged reading)
 function advance(pr,w=wind){
   pr.age++;
-  // after touching down: rolling, digging in, a planted flare, a storm cloud. None of that counts as flight
+  // after touching down: rolling, digging in, a planted flare, a storm cloud, an anchor dragging. None of that counts as flight
   if(pr.cloud) return stormStep(pr,w);
+  if(pr.tow) return towStep(pr);
   if(pr.rolling) return rollStep(pr);
   if(pr.burrow>0){ pr.px=pr.x; pr.py=pr.y; pr.y+=BURROW_D/BURROW_F; return --pr.burrow>0?'fly':'hit'; }
   if(pr.stuck>0) return --pr.stuck>0?'fly':'call';
-  // long-flight bonus: builds after the first second, or straight away once a shell has bounced; parachute time counts half
-  if(pr.age>AIR_GRACE||pr.hasBounced) pr.air+=pr.chute?0.5:1;
+  // long-flight bonus: builds from launch; parachute time counts half
+  pr.air+=pr.chute?0.5:1;
   let g=G, wf=pr.windF;
   if(pr.burn>0){ pr.burn--; const h=Math.atan2(pr.vy,pr.vx); pr.vx+=Math.cos(h)*pr.thrust; pr.vy+=Math.sin(h)*pr.thrust; g=G*0.3;
     if(pr.wob!==undefined){ const t=Math.sin(pr.age*0.25+pr.wob)*0.006, c=Math.cos(t), s=Math.sin(t), vx=pr.vx; pr.vx=vx*c-pr.vy*s; pr.vy=vx*s+pr.vy*c; } } // a swarm pod wanders
@@ -1432,7 +1428,7 @@ function advance(pr,w=wind){
   if(under){
     if(pr.bounces>0){
       pr.bounces--;
-      const v=reflect(pr,0.5); pr.vx=v.vx; pr.vy=v.vy; pr.y=gAt(pr.x)-2; pr.bounced=true; pr.hasBounced=true;
+      const v=reflect(pr,0.5); pr.vx=v.vx; pr.vy=v.vy; pr.y=gAt(pr.x)-2; pr.bounced=true;
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
@@ -1456,21 +1452,25 @@ function burstOf(pr){
   const y=Math.min(pr.y,gAt(pr.x))-4, out=[];
   for(let i=0;i<pr.arm.burst;i++){ const a=h+(i-(pr.arm.burst-1)/2)*2*BURST_SPREAD/Math.max(1,pr.arm.burst-1);
     out.push({...pr,small:true,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
-      r:3.6,age:OWN_AGE,air:0,hasBounced:false,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
+      r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
 // a Roller rolling through an enemy grinds it: ROLL_DPS a second while they touch (double once double damage is on), paid out
-// GRIND_PAY points at a time with sparks, and whatever is left over once they part
+// in whole points every GRIND_T seconds with sparks, and whatever is left over once they part. The ticks add up in one
+// running total over the target
 function grind(pr){
   const g=pr.grind||(pr.grind={});
   for(const q of players){
     if(q.hp<=0||q===pr.owner) continue;
+    const s=g[q.id]||(g[q.id]={owed:0,t:0,tx:null});
     if(vehHit(q,pr.x,pr.y)){
-      g[q.id]=(g[q.id]||0)+ROLL_DPS/60*(doubleOn?2:1);
+      s.owed+=ROLL_DPS/60*(doubleOn?2:1); s.t+=1/60;
       if(pr.age%3===0) particles.push({x:pr.x,y:pr.y-pr.r*0.5,vx:(Math.random()*2-1)*2.5-pr.rv,vy:-1-Math.random()*2.5,life:0.3,s:1.6,kind:'spark',c:'#ffd166'});
-      if(g[q.id]<GRIND_PAY) continue;
-    } else if(!(g[q.id]>=1)) continue;
-    const n=Math.floor(g[q.id]); g[q.id]-=n; damage(q,n,'#ffb07a');
+      if(s.t<GRIND_T) continue;
+      s.t-=GRIND_T;
+    } else if(!(s.owed>=1)) continue;
+    const n=Math.floor(s.owed); if(!n) continue;
+    s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx);
   }
 }
 // a Roller on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment
@@ -1492,6 +1492,27 @@ function stormStep(pr,w){
   if(c.n<pr.arm.cloud&&c.t>=STORM_T0+c.n*STORM_DT){ c.n++; return 'zap'; }
   return c.t>STORM_T0+(pr.arm.cloud-1)*STORM_DT+40?'gone':'fly';
 }
+// a Grapple Anchor hooked into a vehicle: drags it t.left further the way the anchor flew, up slopes and down gentle ones.
+// Where the ground drops away faster than that, the vehicle falls and lands with the usual fall damage (a balloon just
+// sinks). Ground too steep to be dragged up, or the world's edge, stops the drag early
+function towStep(pr){
+  const t=pr.tow, q=t.q, V=VEH[q.type];
+  pr.px=pr.x; pr.py=pr.y;
+  if(t.left>0&&q.hp>0){
+    const step=Math.min(TOW_V,t.left), nx=clamp(q.x+t.dir*step,20,WORLD_W-20);
+    if(nx===q.x||!V.hover&&restY(q,nx)<q.y-step*1.5) t.left=0;
+    else { q.odo=(q.odo||0)+nx-q.x; q.x=nx; t.left-=step;
+      if(!V.hover&&!t.vy&&pr.age%4===0){ const fx=q.x+t.dir*V.w*0.45*VEH_S; groundPuff(fx,gAt(fx),2); } } // soil ploughed up ahead
+  }
+  const gy=restY(q);
+  if(V.hover) q.y=gy<q.y?gy:q.y+(gy-q.y)*0.25;
+  else if(!t.vy&&gy-q.y<=TOW_V*1.2) q.y=gy;
+  else { if(!t.vy) t.y0=q.y; t.vy+=G; q.y=Math.min(gy,q.y+t.vy); // off a ledge
+    if(q.y>=gy){ t.vy=0; fallHurt(q,gy-t.y0); groundPuff(q.x,gy,8); shake=Math.max(shake,reduceMotion?0:4); } }
+  pr.x=q.x+t.ox; pr.y=q.y+t.oy; pr.vx=t.left>0?t.dir*TOW_V:0; pr.vy=0;
+  const done=q.hp<=0||t.left<=0&&!t.vy&&Math.abs(gy-q.y)<1;
+  return done||++t.n>600?'towed':'fly';
+}
 // closest point on the projectile's last step to (qx,qy)
 function nearOnPath(pr,qx,qy){
   const dx=pr.x-pr.px, dy=pr.y-pr.py, L=dx*dx+dy*dy;
@@ -1505,7 +1526,7 @@ function stepProjectiles(){
       if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
       next.push(pr); continue; }
     const r=advance(pr);
-    if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
+    if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
     if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,gAt(pr.x),5); } // a sabot going into, or out of, a hill
@@ -1529,15 +1550,16 @@ function stepProjectiles(){
     }
     if(r==='zap'){ stormStrike(pr); next.push(pr); continue; }
     if(r==='gone'){ for(let i=0;i<6;i++) effects.push({kind:'smoke',dark:true,x:pr.x+(i-2.5)*9,y:pr.y+(Math.random()*2-1)*6,r:9+Math.random()*6,vx:(i-2.5)*0.15,vy:-0.2,life:0.9,max:1.2}); continue; }
+    if(r==='towed'){ cam.hitX=pr.x; settle(); continue; } // the settle camera holds where the drag ended
     if(r==='out'){ if(pr.owner.isAI&&!pr.owner.lastLand) pr.owner.lastLand={x:pr.x,y:pr.y}; if(pr.arm.pellets) puff(pr.x,pr.y,'#ffe6a0',3); continue; }
     let hit=r==='hit';
     if(pr.safe>0) pr.safe--; // a small bomb clearing the vehicle its parent struck
     if(pr.rolling&&!hit) grind(pr); // a Roller rolls on through vehicles
-    else if(!hit&&!pr.stuck&&!pr.cloud&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&pr.age<OWN_AGE) continue;
+    else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&pr.age<OWN_AGE) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
     if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=gAt(pr.x)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
-    if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); continue; }
+    if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); continue; } // a hooked anchor stays to drag
     next.push(pr);
   }
   projectiles=next;
@@ -1548,7 +1570,7 @@ function impact(pr){
   const dmgM=1+f, radM=BLAST_K*(1+0.5*f);
   const crater=pr.crater*radM, splash=pr.splash*radM;
   cam.hitX=pr.x; // the settle camera holds here
-  if(pr.arm.mound){ raise(pr.x,MOUND_H,MOUND_W); groundPuff(pr.x,gAt(pr.x),14); shake=Math.max(shake,reduceMotion?0:4); } // a dirt clod heaps soil instead of digging
+  if(pr.arm.anchor){ groundPuff(pr.x,gAt(pr.x),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); }
   if(f>0.15) texts.push({x:pr.x,y:pr.y-crater-10,t:'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
   const mult=(doubleOn?2:1)*dmgM;
@@ -1561,7 +1583,18 @@ function impact(pr){
     const raw=base*Math.max(0,1-d/splash);
     if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
   }
+  if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   settle();
+}
+// a grapple anchor catches the enemy it struck, or the nearest one its blast reaches, to drag it k times TOW_D along its flight
+function hook(pr,reach,k){
+  let q=null, qd=reach;
+  for(const o of players){ if(o===pr.owner||o.hp<=0) continue;
+    const d=o===pr.direct?0:Math.max(0,Math.hypot(pr.x-o.x,pr.y-o.y)-12); if(d<qd){ q=o; qd=d; } }
+  if(!q) return;
+  const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
+  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0};
+  pr.x=q.x+ox; pr.y=q.y+oy;
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
 function stormStrike(pr){
@@ -1576,14 +1609,18 @@ function groundPuff(x,y,n){
     particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.5,s:1.5+Math.random()*2.5,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:SCENE.biome.chunks[Math.floor(Math.random()*3)]}); }
   effects.push({kind:'smoke',x,y:y-4,r:4+n*0.5,vx:0,vy:-0.4,life:0.7,max:1});
 }
-// bx: blast x, for the knockback shove (fall damage has none)
-function damage(q,amt,color,bx){
+// bx: blast x, for the knockback shove (fall damage has none). tx: a running total from an earlier call (a Roller's grind
+// ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
+function damage(q,amt,color,bx,tx){
   q.hp=Math.max(0,q.hp-amt);
-  q.hitAt=performance.now()/1000; // white hit flash
+  const y=q.y-VEH_BOX[q.type].top-6;
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
-  texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-6,t:'-'+amt,life:1.1,c:color||'#ffffff'});
+  if(tx&&texts.includes(tx)){ tx.n+=amt; tx.t='-'+tx.n; tx.x=q.x; tx.y=y; if(tx.max) tx.life=Math.max(tx.life,tx.max-0.2); } // past its pop, it stays up
+  else { if(!tx) q.hitAt=performance.now()/1000; // white hit flash
+    tx={x:q.x,y,t:'-'+amt,n:amt,life:1.1,c:color||'#ffffff'}; texts.push(tx); }
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
+  return tx;
 }
 function killVehicle(q){
   q.dead=true; q.deathT=0; q.deathSpin=(Math.random()<0.5?-1:1);
@@ -1594,10 +1631,12 @@ function killVehicle(q){
   for(let i=0;i<10;i++) particles.push({x:q.x,y:q.y-6,vx:(Math.random()*2-1)*5,vy:-Math.random()*6,life:0.4+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
   shake=Math.max(shake,reduceMotion?0:9);
 }
+// a fall of drop world units: the first 25 are free; a balloon just sinks
+function fallHurt(q,drop){ if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); }
 function settle(){
   for(const q of players){
     const ny=restY(q); const drop=ny-q.y;
-    if(drop>0){ q.y=ny; if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); } // a balloon just sinks
+    if(drop>0){ q.y=ny; fallHurt(q,drop); }
   }
 }
 </script>
@@ -1640,8 +1679,15 @@ function pickArm(p){
   if(ultReady(p)&&R()<0.55) return 2;
   if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
-  if(p.type==='drifter') return R()<0.12?1:0; // the dirt clod, now and then
+  if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target off a ledge
   return R()<0.35?1:0;
+}
+// is there a drop past tgt, within a grapple anchor's drag (the way p shoots), steep enough to fall down and deep enough to hurt?
+function ledgeBeyond(p,tgt){
+  if(VEH[tgt.type].hover) return false;
+  let fall=0;
+  for(let d=0;d<TOW_D;d+=5){ const s=restY(tgt,tgt.x+p.facing*(d+5))-restY(tgt,tgt.x+p.facing*d); if(s>6) fall+=s; }
+  return fall>40;
 }
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
@@ -2180,7 +2226,7 @@ function drawWeatherFront(t){
 }
 </script>
 <script>/* js/shells.js */
-// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare and the thunderhead cloud
+// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope and the thunderhead cloud
 'use strict';
 
 // shell tones in the vehicles' cel language (hi = lit, mid = base, lo = shadow)
@@ -2198,7 +2244,6 @@ const TRAILS={
   mortar:{h:1.7,t:0,s:[[0,'rgba(255,140,60,0)'],[0.5,'rgba(255,175,90,.4)'],[1,'rgba(255,225,150,.85)']]},
   sabot:{h:0.35,k:true,t:0,s:[[0,'rgba(255,255,255,0)'],[0.6,'rgba(225,238,255,.4)'],[1,'rgba(245,250,255,.85)']]},
   pellet:{h:1,t:0,s:[[0,'rgba(255,170,70,0)'],[1,'rgba(255,225,150,.75)']]},
-  clod:{h:1.6,t:0.4,s:[[0,'rgba(150,115,80,0)'],[1,'rgba(170,135,95,.4)']]},
   storm:{h:1.4,t:0,s:[[0,'rgba(120,150,220,0)'],[1,'rgba(170,195,255,.6)']]}
 };
 const TR_P=new Float32Array(40), TR_E=new Float32Array(80); // ribbon scratch: kept trail points, then left/right edge points
@@ -2239,7 +2284,7 @@ function celBall(x,y,r,tn,ink,lx,ly){
 
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
-  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',clod:'clod',storm:'storm'};
+  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm'};
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -2249,7 +2294,7 @@ function shellGlow(pr,glows){
   else if(L==='mine') glows.push({x:pr.x,y:pr.y,r:8,c:'255,90,90',a:pr.age%20<10?0.7:0.15});
   else if(L==='fuse'||L==='drill') glows.push({x:pr.x,y:pr.y-6,r:10,c:'255,200,100',a:0.7});
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
-  else if(L==='clod'||L==='roller') {}
+  else if(L==='anchor'||L==='roller') {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
 // a rocket along heading h, k times its usual size: flame while it burns, fins, banded body with its nose.
@@ -2325,10 +2370,33 @@ function drawPlantedFlare(pr,ink){
   ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x0,y0,9,0,7); ctx.fill();
 }
 
+// the grapple anchor, crown first along its flight (or as it hooked, while it drags): ring, stock, shank and two fluked arms in
+// cel iron, trailing a rope back along its path from the ring
+function drawAnchor(pr,ink,lx,ly){
+  const h=pr.tow?pr.tow.h:Math.atan2(pr.vy,pr.vx), c=Math.cos(h), sn=Math.sin(h), s=-sn*lx+c*ly<0?-1:1, T=SHELL_T.iron;
+  const tr=pr.trail, pts=[[pr.x-c*13,pr.y-sn*13]];
+  for(let i=tr.length-2;i>=0&&pts.length<8;i--){ const q=tr[i]; if(Math.hypot(q.x-pr.x,q.y-pr.y)<15) continue;
+    const w=Math.sin(i*1.3+pr.age*0.4)*1.6, l=pts.length; pts.push([q.x-sn*w*l/4,q.y+c*w*l/4]); } // it whips more toward its loose end
+  if(pts.length>1){
+    const rope=()=>{ ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length-1;i++) ctx.quadraticCurveTo(pts[i][0],pts[i][1],(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2); const e=pts[pts.length-1]; ctx.lineTo(e[0],e[1]); };
+    rope(); ctx.strokeStyle=ink; ctx.lineWidth=1.8+OW*1.4; ctx.stroke(); ctx.strokeStyle='#c9a36a'; ctx.lineWidth=1.8; ctx.stroke();
+  }
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
+  const bars=()=>{ ctx.beginPath(); ctx.moveTo(-8.5,0); ctx.lineTo(7,0); ctx.moveTo(-6,-5.5); ctx.lineTo(-6,5.5);
+    for(const k of [-1,1]){ ctx.moveTo(7,0); ctx.quadraticCurveTo(7,k*7.5,0.5,k*7.5); } };
+  const flukes=()=>{ ctx.beginPath(); for(const k of [-1,1]){ ctx.moveTo(-2.5,k*6); ctx.lineTo(1.5,k*9.5); ctx.lineTo(2.8,k*5.2); ctx.closePath(); } };
+  const ring=()=>{ ctx.beginPath(); ctx.arc(-11,0,2.4,0,7); };
+  ctx.strokeStyle=ink; ctx.lineWidth=2.6+OW*2; bars(); ctx.stroke(); ctx.lineWidth=OW*2; flukes(); ctx.stroke(); ctx.lineWidth=1.3+OW*2; ring(); ctx.stroke();
+  ctx.strokeStyle=T.mid; ctx.lineWidth=2.6; bars(); ctx.stroke(); ctx.fillStyle=T.mid; flukes(); ctx.fill(); ctx.lineWidth=1.3; ring(); ctx.stroke();
+  ctx.fillStyle=T.lo; ctx.beginPath(); for(const k of [-1,1]) if(k!==s){ ctx.moveTo(-2.5,k*6); ctx.lineTo(1.5,k*9.5); ctx.lineTo(0.2,k*6.4); } ctx.fill(); // the shaded fluke's inner half
+  ctx.strokeStyle=T.hi; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-8,s*0.6); ctx.lineTo(6,s*0.6); ctx.stroke(); // lit edge along the shank
+  ctx.restore();
+}
+
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=gAt(pr.x), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -2389,10 +2457,8 @@ function drawShells(glows,ink){
       ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1.3; ctx.beginPath();
       for(const d of [0,Math.PI]){ const c=Math.cos(a+d), s=Math.sin(a+d); ctx.moveTo(pr.x-s*pr.r+c*2.2,pr.y+c*pr.r+s*2.2); ctx.lineTo(pr.x+s*pr.r+c*2.2,pr.y-c*pr.r+s*2.2); } ctx.stroke();
       ctx.restore();
-    } else if(L==='clod'){ // a lump of the ground's own soil, with pebbles
-      const B=SCENE.biome.soil; celBall(pr.x,pr.y,pr.r,{hi:B.speckLight,mid:B.mid,lo:B.deep},ink,lx,ly);
-      ctx.fillStyle=B.speck; for(const [dx,dy] of [[-2,1.5],[1.8,-0.5],[0.5,2.8]]){ ctx.beginPath(); ctx.arc(pr.x+dx,pr.y+dy,0.9,0,7); ctx.fill(); }
-    } else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
+    } else if(L==='anchor') drawAnchor(pr,ink,lx,ly);
+    else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }
     } else if(L==='slug'||L==='sabot') drawSlug(pr,ink,lx,ly,L==='sabot'?1.6:1);
