@@ -1,4 +1,4 @@
-// Destructible ground: generation, height lookup, crater carving, debris heaps and the tiled terrain cache (with sunlit slopes)
+// Destructible 2D ground: generation, solid runs per column and the lookups on them, crater carving, debris heaps and the tiled terrain cache (with sunlit slopes)
 'use strict';
 
 let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (smaller y) than this
@@ -6,7 +6,11 @@ let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (
 let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0; // terrainVer counts changes (the minimap resamples on it)
 function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; terrainVer++; }
 let ground0=null, craters=[]; // the surface as generated (the top layer survives where ground still matches it), and hits so far
-let pile=null, lastDug=0; // loose debris heaped on each column, and the area the latest crater dug out (its chunks share part of it)
+let pile=null, lastDug=0; // loose debris heaped on each column's top surface, and the area the latest crater dug out (its chunks share part of it)
+// The ground is two-dimensional: cols[x] lists column x's solid runs from the top down, three numbers each: top, bottom and the
+// loose debris heaped on its top (y grows downward). A grounded map's lowest run reaches down forever (bottom Infinity).
+// ground[x] and pile[x] cache the topmost run's top and debris, the surface seen from the sky, which the painting follows.
+let cols=null;
 const PILE_MAX=13, SPOIL=0.24; // tallest heap of loose debris, and the share of a crater's area its chunks put back
 
 /* ---------- terrain ---------- */
@@ -33,20 +37,38 @@ function genTerrain(){
   setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)]);
   ground=hillProfile(lv,worldH,WORLD_W,Math.random);
   ground0=ground.slice(); pile=new Float32Array(WORLD_W); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
+  cols=Array.from(ground,g=>[g,Infinity,0]);
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
 }
+// the topmost surface at x, as seen from the sky
 function gAt(x){ return ground[clamp(Math.round(x),0,WORLD_W-1)]; }
+// Where in column x something at height y stands: the index in cols of the first run whose bottom is below y (the run y is
+// inside, or the next one under it), or -1 over nothing
+function runAt(x,y){ const c=cols[clamp(Math.round(x),0,WORLD_W-1)]; for(let k=0;k<c.length;k+=3) if(c[k+1]>y) return k; return -1; }
+// the surface under (x,y): the top of the run y is inside, or of the next run below it (Infinity over nothing). With no y, the topmost
+function surfAt(x,y=-Infinity){ const xi=clamp(Math.round(x),0,WORLD_W-1), k=runAt(xi,y); return k<0?Infinity:cols[xi][k]; }
+function solidAt(x,y){ const xi=clamp(Math.round(x),0,WORLD_W-1), k=runAt(xi,y); return k>=0&&cols[xi][k]<=y; }
+// the height difference per unit of x across x-d..x+d, on the surfaces under height y
+function slopeAt(x,y,d=3){ return (surfAt(x+d,y)-surfAt(x-d,y))/(2*d); }
+// after column x's runs change: refresh the top surface cache
+function syncCol(x){ const c=cols[x]; ground[x]=c.length?c[0]:Infinity; pile[x]=c.length?c[2]:0; }
 // a vehicle's y at x: on the ground under it, or for a hovering one (the Drifter), clear of the highest ground under its
-// gondola and propeller (out to HOVER_W either side), so a slope never cuts into it
+// gondola and propeller (out to HOVER_W either side), so a slope never cuts into it. It finds the ground from where its
+// wheels (or gondola) are now, so ground above it never catches it; one not placed yet goes on the topmost
 const HOVER_W=44;
-function restY(q,x=q.x){ let g=gAt(x); if(VEH[q.type].hover) for(let d=11;d<=HOVER_W;d+=11) g=Math.min(g,gAt(x-d),gAt(x+d)); return g-8; }
+function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x,y); if(VEH[q.type].hover) for(let d=11;d<=HOVER_W;d+=11) g=Math.min(g,surfAt(x-d,y),surfAt(x+d,y)); return g-8; }
+// A blast opens its crater to the sky: every run the circle reaches loses everything from its top down to the circle's floor
+// (and a run whose bottom is above the floor goes entirely), but never below the bedrock floor 12 up from the world's bottom
 function carve(cx,cy,R){
-  const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R));
+  const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R)), bed=worldH-12;
   lastDug=0;
   for(let x=x0;x<=x1;x++){
-    const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx));
-    if(ground[x]<cy+d){ const g=ground[x]; ground[x]=Math.min(worldH-12, cy+d); const dd=Math.max(0,ground[x]-g); lastDug+=dd; pile[x]=Math.max(0,pile[x]-dd); } // loose debris goes first
+    const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx)), lo=cy-d, hi=Math.min(bed,cy+d), c=cols[x];
+    for(let k=0;k<c.length;k+=3){ const t=c[k], b=c[k+1]; if(t>=hi||b<=lo) continue;
+      if(b<=hi){ lastDug+=b-t; c.splice(k,3); k-=3; continue; }
+      const dd=hi-t; c[k]=hi; lastDug+=dd; c[k+2]=Math.max(0,c[k+2]-dd); } // loose debris goes first
+    syncCol(x);
   }
   craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
   markTerrain(cx-R-TILE_M,cx+R+TILE_M);
@@ -59,10 +81,16 @@ function spreadDebris(list,R){
   list.forEach((q,i)=>{ const a=lastDug*SPOIL*wt[i]/sum; if(a>=1.5) q.dep=a; });
   lastDug=0;
 }
-// a chunk landed at x: heap about area a on the ground in a smooth mound that levels off at PILE_MAX, and lift any vehicle on it
-function deposit(x,a,s){
+// a chunk landed at (x,y): heap about area a on the ground there in a smooth mound that levels off at PILE_MAX, and lift any
+// vehicle on it. Each column heaps it on the surface at that height (the run y is in, or the next one under it); a heap that grows up to
+// the run above joins the two
+function deposit(x,y,a,s){
   const w=4+s*0.9, h=a/w, top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
-  for(let i=x0;i<=x1;i++){ const add=Math.min((PILE_MAX-pile[i])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
+  for(let i=x0;i<=x1;i++){ const c=cols[i], k=runAt(i,y); if(k<0) continue;
+    const add=Math.min((PILE_MAX-c[k+2])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), c[k]-top); if(add<=0) continue;
+    c[k]-=add; c[k+2]+=add;
+    if(k&&c[k]<=c[k-2]) c.splice(k-2,5,c[k+1],c[k-1]); // up against the run above: one run now, keeping the upper top and debris
+    syncCol(i); if(ground[i]<gTop) gTop=ground[i]; }
   for(const q of players){ const ny=restY(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }

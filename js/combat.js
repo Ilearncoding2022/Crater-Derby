@@ -19,7 +19,7 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
   if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,P/100); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
-  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=gAt(x)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*P/100),dir:p.facing}; }
+  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*P/100),dir:p.facing}; }
   return pr;
 }
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
@@ -92,33 +92,33 @@ function advance(pr,w=wind){
   const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/4));
   if(pr.pierce>0){ // a sabot bores on through the ground it meets, slowing, until its reach runs out
     let dug=0; const step=Math.hypot(pr.x-pr.px,pr.y-pr.py)/n;
-    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(sx>=0&&sx<WORLD_W&&sy>=gAt(sx)) dug+=step; }
+    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)) dug+=step; }
     if(!dug) return 'fly';
-    pr.inGround=pr.x>=0&&pr.x<WORLD_W&&pr.y>=gAt(pr.x); pr.pierce-=dug; pr.vx*=0.97; pr.vy*=0.97;
+    pr.inGround=pr.x>=0&&pr.x<WORLD_W&&solidAt(pr.x,pr.y); pr.pierce-=dug; pr.vx*=0.97; pr.vy*=0.97;
     if(pr.pierce>0) return 'fly';
-    pr.y=Math.min(pr.y,gAt(pr.x)); return 'hit'; // spent inside the hill: it goes off at the surface above
+    pr.y=Math.min(pr.y,surfAt(pr.x,pr.y)); return 'hit'; // spent inside the hill: it goes off at the surface above
   }
   let under=false;
   for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
-    if(sx>=0&&sx<WORLD_W&&sy>=gAt(sx)){ pr.x=sx; pr.y=sy; under=true; break; } }
+    if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)){ pr.x=sx; pr.y=sy; under=true; break; } }
   if(under){
     if(pr.bounces>0){
       pr.bounces--;
-      const v=reflect(pr,0.5); pr.vx=v.vx; pr.vy=v.vy; pr.y=gAt(pr.x)-2; pr.bounced=true;
+      const v=reflect(pr,0.5); pr.vx=v.vx; pr.vy=v.vy; pr.y=surfAt(pr.x,pr.y)-2; pr.bounced=true;
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
-    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=gAt(pr.x)-pr.r; pr.still=0; pr.rollT=0; pr.spin=0; return 'fly'; }
-    if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=gAt(pr.x); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
-    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=gAt(pr.x)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
-    if(pr.arm.spawn&&!pr.froglet){ pr.y=gAt(pr.x)-2; return 'hatch'; }
+    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.spin=0; return 'fly'; }
+    if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
+    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
+    if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
     return 'hit';
   }
   return 'fly';
 }
 // a shell's velocity bounced off the ground under it, keeping k of its speed
 function reflect(pr,k){
-  const xi=clamp(Math.round(pr.x),3,WORLD_W-4); const sl=Math.atan2(ground[xi+3]-ground[xi-3],6);
+  const xi=clamp(Math.round(pr.x),3,WORLD_W-4); const sl=Math.atan2(slopeAt(xi,pr.y)*6,6);
   const nx=Math.sin(sl), ny=-Math.cos(sl); const d=pr.vx*nx+pr.vy*ny;
   return {vx:(pr.vx-2*d*nx)*k, vy:(pr.vy-2*d*ny)*k};
 }
@@ -126,7 +126,7 @@ function reflect(pr,k){
 // Each carries a share of its blast, starts a fresh flight, and blows where it lands
 function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
-  const y=Math.min(pr.y,gAt(pr.x))-4, out=[];
+  const y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, out=[];
   for(let i=0;i<pr.arm.burst;i++){ const a=h+(i-(pr.arm.burst-1)/2)*2*BURST_SPREAD/Math.max(1,pr.arm.burst-1);
     out.push({...pr,small:true,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
@@ -152,11 +152,11 @@ function grind(pr){
 }
 // a Roller on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment
 function rollStep(pr){
-  const s=(gAt(pr.x+3)-gAt(pr.x-3))/6; // dy/dx: positive falls away to the right
+  const cy=pr.y+pr.r, s=slopeAt(pr.x,cy); // dy/dx under where it touches: positive falls away to the right
   pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*0.98;
   pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.spin+=pr.rv/pr.r;
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
-  pr.y=gAt(pr.x)-pr.r;
+  pr.y=surfAt(pr.x,cy)-pr.r;
   if(Math.abs(pr.rv)<0.08){ if(++pr.still>20) return 'hit'; } else pr.still=0;
   return ++pr.rollT>ROLL_MAX?'hit':'fly';
 }
@@ -179,7 +179,7 @@ function towStep(pr){
     const step=Math.min(TOW_V,t.left), nx=clamp(q.x+t.dir*step,20,WORLD_W-20);
     if(nx===q.x||!V.hover&&restY(q,nx)<q.y-step*1.5) t.left=0;
     else { q.odo=(q.odo||0)+nx-q.x; q.x=nx; t.left-=step;
-      if(!V.hover&&!t.vy&&pr.age%4===0){ const fx=q.x+t.dir*V.w*0.45*VEH_S; groundPuff(fx,gAt(fx),2); } } // soil ploughed up ahead
+      if(!V.hover&&!t.vy&&pr.age%4===0){ const fx=q.x+t.dir*V.w*0.45*VEH_S; groundPuff(fx,surfAt(fx,q.y+8),2); } } // soil ploughed up ahead
   }
   const gy=restY(q);
   if(V.hover) q.y=gy<q.y?gy:q.y+(gy-q.y)*0.25;
@@ -195,16 +195,16 @@ function tossStep(pr){
   const t=pr.toss, q=t.q; pr.px=pr.x; pr.py=pr.y;
   t.vy+=G; q.y+=t.vy; t.top=Math.min(t.top,q.y); pr.x=q.x; pr.y=q.y;
   const gy=restY(q);
-  if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; fallHurt(q,gy-t.top); groundPuff(q.x,gAt(q.x),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
+  if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; fallHurt(q,gy-t.top); groundPuff(q.x,surfAt(q.x,q.y+8),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
   return 'fly';
 }
 // Root Snare underground: it follows the surface at TUN_D deep, measuring its reach along the ground, and bursts up where it runs out
 function tunnelStep(pr){
-  const t=pr.tun, s=(gAt(pr.x+3)-gAt(pr.x-3))/6, step=Math.min(TUN_V,t.left);
+  const t=pr.tun, s=slopeAt(pr.x,pr.y), step=Math.min(TUN_V,t.left); // it follows the surface of the ground it's in
   pr.px=pr.x; pr.py=pr.y; pr.x+=t.dir*step/Math.sqrt(1+s*s); t.left-=step;
   if(pr.x<4||pr.x>WORLD_W-4){ pr.x=clamp(pr.x,4,WORLD_W-4); t.left=0; }
-  pr.y=gAt(pr.x)+TUN_D;
-  if(t.left<=0){ pr.y=gAt(pr.x); pr.tun=null; return 'hit'; }
+  const g=surfAt(pr.x,pr.y); pr.y=g+TUN_D;
+  if(t.left<=0){ pr.y=g; pr.tun=null; return 'hit'; }
   return 'fly';
 }
 // a froglet: short hops along the ground toward the enemy, a pause on each landing. Ground too steep to hop onto turns it back.
@@ -217,10 +217,10 @@ function hopStep(pr){
     pr.vx=dir*HOP_VX*(0.9+0.1*(h.left%3)); pr.vy=-HOP_VY; h.air=true; }
   pr.vy+=G; pr.x+=pr.vx; pr.y+=pr.vy;
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
-  const gy=gAt(pr.x)-2;
+  const gy=surfAt(pr.x,pr.y+2)-2;
   if(pr.y>=gy){
     if(pr.vy>0&&pr.y-gy<pr.vy+6){ pr.y=gy; h.air=false; h.rest=HOP_REST; pr.vx=pr.vy=0; } // lands
-    else { h.dir=-Math.sign(pr.vx); pr.x=pr.px; pr.y=Math.min(pr.y,gAt(pr.x)-2); pr.vx*=-0.3; } // into a wall: bounces back off it and turns round
+    else { h.dir=-Math.sign(pr.vx); pr.x=pr.px; pr.y=Math.min(pr.y,surfAt(pr.x,pr.y+2)-2); pr.vx*=-0.3; } // into a wall: bounces back off it and turns round
   }
   return 'fly';
 }
@@ -232,7 +232,8 @@ function hatch(pr){
   for(const q of players){ if(q===pr.owner||q.hp<=0) continue; const clear=VEH_BOX[q.type].rx+14;
     if(Math.abs(cx-q.x)<clear) cx=q.x+(Math.sign(cx-q.x)||-(Math.sign(pr.vx)||pr.owner.facing))*clear; }
   for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(cx+(i-1.5)*7,1,WORLD_W-2);
-    out.push({x,y:gAt(x)-2,px:x,py:gAt(x)-2,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
+    const y=surfAt(x,pr.y+2)-2;
+    out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;
 }
@@ -265,13 +266,13 @@ function stepProjectiles(){
       next.push(pr); continue; }
     const r=advance(pr);
     if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
-    if(pr.tun&&pr.age%3===0) groundPuff(pr.x,gAt(pr.x),2); // soil cracks over the root as it tunnels
+    if(pr.tun&&pr.age%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),2); // soil cracks over the root as it tunnels
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
-    if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,gAt(pr.x),5); } // a sabot going into, or out of, a hill
+    if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,surfAt(pr.x,pr.y),5); } // a sabot going into, or out of, a hill
     if((pr.look==='fuse'||pr.look==='drill')&&!pr.burrow&&pr.age%3===0) particles.push({x:pr.x+Math.cos(pr.age*0.3)*4,y:pr.y-6,vx:(Math.random()*2-1)*1.5,vy:-Math.random()*1.5,life:0.25,s:1.5,kind:'spark',c:'#ffcc66'});
-    if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,gAt(pr.x),3); // the bunker buster spits soil as it digs
+    if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),3); // the bunker buster spits soil as it digs
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
       if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
@@ -301,7 +302,7 @@ function stepProjectiles(){
     else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.tun&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
-    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=gAt(pr.x)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
+    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
     if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); if(pr.heave) next.push(...pr.heave); // a hooked anchor stays to drag
@@ -316,7 +317,7 @@ function impact(pr){
   const dmgM=1+f, radM=BLAST_K*(1+0.5*f);
   const crater=pr.crater*radM, splash=pr.splash*radM;
   cam.hitX=pr.x; // the settle camera holds here
-  if(pr.arm.anchor){ groundPuff(pr.x,gAt(pr.x),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
+  if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else if(pr.arm.tongue){ puff(pr.x,pr.y,pr.direct?'#ff9fb1':'#c9a97a',pr.direct?7:4); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast
   else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); }
   if(f>0.15) texts.push({x:pr.x,y:pr.y-crater-10,t:'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
@@ -332,7 +333,7 @@ function impact(pr){
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   if(pr.arm.tunnel) snare(pr);
-  if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,gAt(pr.x+dx),5); } // soil bursting round the roots
+  if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,surfAt(pr.x+dx,pr.y),5); } // soil bursting round the roots
   settle();
 }
 // Root Snare bursting up: the vehicle right over it can't drive (or leap) on its next turn

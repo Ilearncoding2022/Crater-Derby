@@ -111,13 +111,13 @@ const emberHash=(x,i)=>{ const s=Math.sin(x*12.9898+i*78.233)*43758.5453; return
 function blastLight(x,y,R){
   effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5});
   // columns this crater dug: carve() left them exactly on its circle
-  const dug=px=>{ const dx=px-x; return px>=0&&px<WORLD_W&&Math.abs(dx)<R&&Math.abs(ground[px]-Math.min(worldH-12,y+Math.sqrt(R*R-dx*dx)))<0.6; };
+  const dug=px=>{ const dx=px-x; return px>=0&&px<WORLD_W&&Math.abs(dx)<R&&Math.abs(surfAt(px,y)-Math.min(worldH-12,y+Math.sqrt(R*R-dx*dx)))<0.6; };
   // older embers on ground this crater dug away are gone; its own embers take over
   for(const e of effects) if(e.kind==='embers'){ e.pts=e.pts.filter(px=>!dug(px)); e.specks=e.specks.filter(s=>!dug(s.x)); if(!e.pts.length&&!e.specks.length) e.life=0; }
   const pts=[]; for(let px=Math.ceil(x-R);px<=x+R;px+=2) if(dug(px)) pts.push(px);
   if(pts.length<3) return;
   const specks=[]; for(let i=0;i<Math.min(6,2+Math.round(R/10));i++) specks.push({x:pts[Math.floor(emberHash(x,i)*pts.length)],off:-0.8+emberHash(y,i)*5.5,s:0.9+emberHash(x+y,i)*1.5,ph:emberHash(i,x)*6});
-  effects.push({kind:'embers',x,R,pts,specks,life:2.8,max:2.8});
+  effects.push({kind:'embers',x,y,R,pts,specks,life:2.8,max:2.8});
   let n=0; for(let i=effects.length-1;i>=0;i--) if(effects[i].kind==='embers'&&++n>6) effects[i].life=0; // bounded
 }
 // glowing seam and specks on crater floors, cooling yellow, orange, deep red, gone. Positions follow the ground as it changes.
@@ -125,16 +125,16 @@ function drawEmbers(glows,ink,t){
   const [v0,v1]=viewSpan();
   for(const e of effects){ if(e.kind!=='embers'||e.life<=0||e.x+e.R<v0-10||e.x-e.R>v1+10) continue;
     const f=1-clamp(e.life/e.max,0,1), a=f<0.55?1:(1-f)/0.45, c=emberRGB(f);
-    const seam=new Path2D(); let prev=-9; for(const px of e.pts){ const y=gAt(px)+1.4; if(px-prev>3) seam.moveTo(px,y); else seam.lineTo(px,y); prev=px; }
+    const seam=new Path2D(); let prev=-9; for(const px of e.pts){ const y=surfAt(px,e.y)+1.4; if(px-prev>3) seam.moveTo(px,y); else seam.lineTo(px,y); prev=px; }
     ctx.lineCap='round'; ctx.lineJoin='round';
     ctx.strokeStyle=`rgba(${c},${a*0.3})`; ctx.lineWidth=4.5; ctx.save(); ctx.translate(0,1.2); ctx.stroke(seam); ctx.restore();
     ctx.strokeStyle=`rgba(${c},${a})`; ctx.lineWidth=1.5; ctx.stroke(seam);
     const cs=emberRGB(f*0.85);
-    for(const s of e.specks){ const y=gAt(s.x)+s.off, r=s.s*(reduceMotion?1:0.85+0.15*Math.sin(t*11+s.ph));
+    for(const s of e.specks){ const y=surfAt(s.x,e.y)+s.off, r=s.s*(reduceMotion?1:0.85+0.15*Math.sin(t*11+s.ph));
       ctx.globalAlpha=a; ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(s.x,y,r+OW*0.7,0,7); ctx.fill();
       ctx.fillStyle=`rgb(${cs})`; ctx.beginPath(); ctx.arc(s.x,y,r,0,7); ctx.fill(); }
     ctx.globalAlpha=1;
-    if(f<0.6) glows.push({x:e.x,y:gAt(e.x),r:e.R*1.1,c,a:0.5*(1-f/0.6)});
+    if(f<0.6) glows.push({x:e.x,y:surfAt(e.x,e.y),r:e.R*1.1,c,a:0.5*(1-f/0.6)});
   }
 }
 // Warm light from blasts (and a little from fiery smoke) on the ground and on the vehicle sides facing it. It adds the

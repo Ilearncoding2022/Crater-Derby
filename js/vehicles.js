@@ -272,7 +272,7 @@ const MUZ={
 function hullSlope(q){
   if(!ground||q.preview||q.air) return 0;
   const d=VEH[q.type].hover?HOVER_W:4, xa=clamp(Math.round(q.x-d),0,WORLD_W-1), xb=clamp(Math.round(q.x+d),0,WORLD_W-1);
-  return xb>xa?Math.atan2(ground[xb]-ground[xa],xb-xa):0;
+  return xb>xa?Math.atan2(surfAt(xb,q.y+8)-surfAt(xa,q.y+8),xb-xa):0;
 }
 // q.angle is measured from the hull; these turn it into the world's (0 = level toward the side it faces, 90 = straight up,
 // past 90 = back over itself) and back, in degrees

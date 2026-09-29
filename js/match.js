@@ -120,7 +120,7 @@ function update(dt){
       if((holds.left||holds.right) && p.moves>0 && !charging){
         const dir=holds.left?-1:1; const step=Math.min(MOVE_SPEED*k,p.moves);
         const nx=clamp(p.x+dir*step,20,WORLD_W-20);
-        const uphill=gAt(p.x)-gAt(nx+dir*3); // too steep to drive up, unless it floats
+        const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
         if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; p.y=restY(p); p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
       }
       if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;

@@ -76,6 +76,8 @@ js/                 one file per job: terrain, combat, ai, render, minimap, inpu
 docs/               design notes: the plan and options for new vehicles
 ```
 
+The ground is two-dimensional (`js/terrain.js`): each column holds its solid runs from the top down, so layers of ground can sit over one another with open air between. Physics asks for the surface under a given point (`surfAt`, `solidAt`), never just the column's top, so nothing standing under an overhang is caught by the ground above it. The painting follows the topmost surface for now.
+
 The battlefield is `MAP_K` tiles of `TILE_W` wide, and the screen shows `VIEW_ZOOM_OUT` times a tile across (`js/core.js`); `viewport.js` scrolls a camera along it; deeper backdrop layers pan less, so each only builds the stretch its depth can ever show. Shots fly `SHOT_K` times faster than they would on a single screen, with every timing stretched to match, so each arc keeps its shape, only bigger.
 
 Drawing is split by layer: `backdrop.js` paints the sky, sun or moon, clouds and wind streaks into cached layers with parallax, `skyline.js` builds each ground's far skyline, `terrain.js` paints the ground itself (cached in `TILE_W`-wide tiles, and only the tiles a blast touches are repainted), `props.js` places and draws the small ground details, `weather.js` runs the sandstorm and the lightning, `vehicles.js` and `shells.js` draw the vehicles and the shells with their trails, and `fx.js` draws explosions, smoke, debris, confetti, blast light and embers, plus the bloom/grading/grain pass, and `minimap.js` draws the minimap and the edge arrow on top. `render.js` puts it all together in frame order.

@@ -20,14 +20,15 @@ function resize(){
 // the stage changed shape mid-match (rotation, address bar): stretch the world vertically so it still fills the view
 function remapHeight(h){
   const k=h/worldH; worldH=h;
-  for(let x=0;x<WORLD_W;x++){ ground[x]=Math.min(h-12,ground[x]*k); ground0[x]=Math.min(h-12,ground0[x]*k); pile[x]*=k; }
+  for(let x=0;x<WORLD_W;x++){ const c=cols[x]; for(let j=0;j<c.length;j+=3){ c[j]*=k; c[j+1]*=k; c[j+2]*=k; if(c[j+1]===Infinity) c[j]=Math.min(h-12,c[j]); }
+    syncCol(x); ground0[x]=Math.min(h-12,ground0[x]*k); }
   for(const cr of craters) cr.y*=k;
-  const sy=o=>{ if(o.y!==undefined) o.y*=k; }; // ember groups have no y of their own (they read the ground)
+  const sy=o=>{ if(o.y!==undefined) o.y*=k; };
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
   remapSkyline(k); remapWeather(k);
   SUN.y*=k; cam.y*=k;
-  for(const q of players) q.y=restY(q);
+  for(const q of players){ q.y*=k; q.y=restY(q); }
   gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
 }
 window.addEventListener('resize',resize);
