@@ -6,7 +6,7 @@ function newMatch(){
   unpause(); showScreen('play'); resize(); genTerrain();
   const isAI=setup.mode==='ai', vk=Object.keys(VEH), pick=[setup.pick[0],isAI&&setup.cpuRnd?vk[Math.floor(Math.random()*vk.length)]:setup.pick[1]];
   // each side starts in its own half, 900 to 2600 apart on a medium map (in proportion on others), so even the slow-shelled tank can reach across on flat ground
-  const f=WORLD_W/(TILE_W*4), x0=200*f+Math.random()*(WORLD_W/2-500*f), lo=Math.max(WORLD_W/2+300*f,x0+900*f), hi=Math.min(WORLD_W-200*f,x0+2600*f), xs=[x0,lo+Math.random()*(hi-lo)];
+  const f=WORLD_W/(TILE_W*4), x0=200*f+Math.random()*(WORLD_W/2-500*f), lo=Math.max(WORLD_W/2+300*f,x0+900*f), hi=Math.min(WORLD_W-200*f,x0+2600*f), xs=[x0,lo+Math.random()*(hi-lo)].map(x=>clamp(x,terra.xa+160*f,terra.xb-160*f)); // on floating ground, well in from its tips
   players=[0,1].map(i=>{
     const V=VEH[pick[i]], x=xs[i];
     return {id:i, type:pick[i], hp:V.hp, x, y:restY({type:pick[i]},x), facing:i===0?1:-1, angle:startAim(pick[i]), moves:V.move,
@@ -42,7 +42,7 @@ function faceFoe(q){ const o=players[1-q.id]; if(o) q.facing=Math.sign(o.x-q.x)|
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
 function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); } }
 function playing(){ return !$('#play').classList.contains('hidden'); }
-function canAct(){ return phase==='aim' && !players[cur].isAI && !paused; }
+function canAct(){ return phase==='aim' && !players[cur].isAI && !paused && !players[cur].fall; }
 
 /* ---------- full screen ---------- */
 // Mostly for phones, where the browser's bars eat the battlefield: the button in the stage's top-right corner toggles it,
@@ -98,12 +98,14 @@ function update(dt){
     matchT+=dt;
     if(!doubleOn && matchT>=DOUBLE_AT){ doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Double damage','Every hit now counts twice',1600); }
   }
+  stepFalls(dt); // vehicles falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
     bannerT-=dt;
     if(bannerT<=0){ phase='aim'; turnT=TURN_S; }
   } else if(phase==='aim'){
-    if(p.isAI){
+    if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
+    else if(p.isAI){
       if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
       if(ai.t>0.5){ p.angle+= Math.sign(ai.ang-p.angle)*Math.min(Math.abs(ai.ang-p.angle), 60*dt); }
@@ -117,11 +119,11 @@ function update(dt){
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
-      if((holds.left||holds.right) && p.moves>0 && !charging){
+      if((holds.left||holds.right) && p.moves>0 && !charging && !p.fall){
         const dir=holds.left?-1:1; const step=Math.min(MOVE_SPEED*k,p.moves);
         const nx=clamp(p.x+dir*step,20,WORLD_W-20);
         const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
-        if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; p.y=restY(p); p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
+        if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
       }
       if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
@@ -132,7 +134,8 @@ function update(dt){
     if(projectiles.length===0){ phase='settle'; endT=0.7; }
   } else if(phase==='settle'){
     endT-=dt;
-    if(endT<=0 && (endT<-1.5 || !debrisAirborne())){ // the next shot aims on the final ground
+    const falling=players.some(q=>q.fall); // the next shot aims on the final ground, once everything has landed
+    if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
       const dead=players.filter(q=>q.hp<=0);
       if(dead.length){ gameOver(); } else nextTurn();
     }

@@ -1,4 +1,4 @@
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, vehicles and their blast light, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, vehicles and their blast light, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
 'use strict';
 
 function render(){
@@ -17,7 +17,7 @@ function render(){
   // grass tufts swaying with the wind
   const ink=inkColor(); ctx.lineCap='round';
   for(const tf of tufts){ if(tf.x<v0-20||tf.x>v1+20) continue;
-    const gy=gAt(tf.x); const sway=Math.sin(t*2.2+tf.ph)*(0.6+Math.abs(wind)*0.25)+wind*0.45+tf.lean*3;
+    const gy=gAt(tf.x); if(!(gy<Infinity)) continue; const sway=Math.sin(t*2.2+tf.ph)*(0.6+Math.abs(wind)*0.25)+wind*0.45+tf.lean*3;
     const blades=()=>{ ctx.beginPath(); for(let b=-1;b<=1;b++){ ctx.moveTo(tf.x+b*1.6,gy+1); ctx.quadraticCurveTo(tf.x+b*1.6+sway*0.5, gy-tf.h*0.6, tf.x+b*2.4+sway, gy-tf.h); } ctx.stroke(); };
     ctx.strokeStyle=ink; ctx.lineWidth=1.6+OW; blades();
     ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
@@ -32,6 +32,7 @@ function render(){
   // vehicles, then the blast light on their facing sides
   for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); }
   if(lights) vehicleLight(lights,t);
+  drawHazard(t,glows,ink); // the sea, quicksand, icy water or lava under floating ground (hazard.js)
   for(const q of players) drawTag(q,t); // health tags float over everything on the ground
   // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
   const p=players[cur];

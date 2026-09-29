@@ -21,7 +21,7 @@ function buildProps(){
   const tiles=WORLD_W/TILE_W, n=(6+Math.floor(rnd()*6))*tiles;
   for(let tries=0;props.length<n&&tries<200*tiles;tries++){
     const x=40+rnd()*(WORLD_W-80);
-    if(props.some(p=>Math.abs(p.x-x)<22)||Math.abs(ground0[Math.round(x)+6]-ground0[Math.round(x)-6])>8) continue;
+    if(props.some(p=>Math.abs(p.x-x)<22)||!(Math.abs(ground0[Math.round(x)+6]-ground0[Math.round(x)-6])<=8)||!(ground0[Math.round(x)+14]<Infinity&&ground0[Math.round(x)-14]<Infinity)) continue; // (and clear of a tip)
     let q=rnd()*tot, k=kinds[0]; for(const kk of kinds){ if((q-=kk[1])<0){ k=kk; break; } }
     if(k[2]&&(used[k[0]]||0)>=k[2]*tiles) continue; used[k[0]]=(used[k[0]]||0)+1;
     const p={x, kind:k[0], ph:rnd()*6, flip:rnd()<0.5?-1:1, s:0.85+rnd()*0.3, bits:[]};
@@ -86,7 +86,7 @@ function drawProps(t,ink){
   if(!props.length) return;
   const sz=1.2*clamp(worldH/680,1,1.3), B=PROP_BOUND, [v0,v1]=viewSpan(); // a touch bigger on tall (portrait) worlds, where everything draws small
   for(const p of props){ if(p.x<v0-40||p.x>v1+40) continue;
-    const sl=(gAt(p.x+5)-gAt(p.x-5))/10, g=gAt(p.x); if(Math.abs(sl)>1||gAt(p.x-p.w*0.4)+gAt(p.x+p.w*0.4)-g*2>4) continue; // too steep, or hanging over a crater lip
+    const sl=(gAt(p.x+5)-gAt(p.x-5))/10, g=gAt(p.x); if(!(Math.abs(sl)<=1)||!(gAt(p.x-p.w*0.4)+gAt(p.x+p.w*0.4)-g*2<=4)) continue; // too steep, hanging over a crater lip or open air
     const k=sz*p.s, R=dpr*scale*k, ls=Math.sign(SUN.x-p.x)||1, sw=p.sway?((reduceMotion?0:Math.sin(t*2.2+p.ph)*(0.6+Math.abs(wind)*0.25))+wind*0.45)*p.sway:0;
     if(!p.cv||p.key!==R+ink+ls) paintProp(p,R,k,ink,ls);
     ctx.save(); ctx.translate(p.x,g+Math.abs(sl)*p.w*0.3*(1-(p.tilt||0))+0.8); ctx.scale(k,k);

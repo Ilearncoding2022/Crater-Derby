@@ -77,19 +77,19 @@ function drawWeatherFront(t){
   const K=sandK, q=FX.post?1:0.4, dir=Math.sign(sandW)||1, C=sandCol, [v0,v1]=viewSpan(), h0=Math.floor(v0/12)*12-12, h1=Math.ceil(v1/12)*12+12;
   ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
   ctx.fillStyle=`rgba(${C[2]},${0.06*K})`; // stacked bands from the surface up, so the haze thins with height (fills: far cheaper than wide strokes)
-  for(const dy of [52,34,20,9]){ ctx.beginPath(); for(let x=h0;x<=h1;x+=12) ctx.lineTo(x,gAt(x)-dy); for(let x=h1;x>=h0;x-=12) ctx.lineTo(x,gAt(x)+3); ctx.fill(); }
-  for(let i=0,n=Math.round(sandP.length*K*q);i<n;i++){ const p=sandP[i], r=p.r*(0.7+0.3*K), x=sandCopy(p.x+sandX*p.v,VIEW_W+160,80,v0,v1,r); if(x!==x) continue; const y=gAt(x)-r*0.3;
+  for(const dy of [52,34,20,9]){ ctx.beginPath(); for(let x=h0;x<=h1;x+=12) ctx.lineTo(x,gSky(x)-dy); for(let x=h1;x>=h0;x-=12) ctx.lineTo(x,gSky(x)+3); ctx.fill(); }
+  for(let i=0,n=Math.round(sandP.length*K*q);i<n;i++){ const p=sandP[i], r=p.r*(0.7+0.3*K), x=sandCopy(p.x+sandX*p.v,VIEW_W+160,80,v0,v1,r); if(x!==x) continue; const y=gSky(x)-r*0.3;
     ctx.save(); ctx.translate(x,y); ctx.scale(1,0.45); const g=ctx.createRadialGradient(0,0,0,0,0,r);
     g.addColorStop(0,`rgba(${C[0]},${0.3*K})`); g.addColorStop(1,`rgba(${C[0]},0)`); ctx.fillStyle=g; ctx.fillRect(-r,-r,2*r,2*r); ctx.restore(); }
   const ns=Math.round(SAND_S*K*q), m=VIEW_W+240;
   for(let i=0;i<ns;i++){ const s=sandS[i], L=s.L*(0.6+0.4*K), hx=sandCopy(s.x+sandX*s.v,m,120,v0,v1,L); if(hx!==hx) continue; const tx=hx-dir*L, h=s.h*(0.6+0.4*K), wv=3*(0.5+K);
     const g=ctx.createLinearGradient(tx,0,hx,0); g.addColorStop(0,`rgba(${C[0]},0)`); g.addColorStop(0.75,`rgba(${C[0]},${0.3+0.4*K})`); g.addColorStop(1,`rgba(${C[0]},0)`);
     ctx.strokeStyle=g; ctx.lineWidth=s.w; ctx.beginPath();
-    for(let k=0;k<=L;k+=6){ const x=tx+dir*k, y=gAt(x)-h-(1+Math.sin(x*0.08+t*3+s.ph))*wv; k?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke(); }
+    for(let k=0;k<=L;k+=6){ const x=tx+dir*k, y=gSky(x)-h-(1+Math.sin(x*0.08+t*3+s.ph))*wv; k?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke(); }
   // grains in four batches (two colours x two weights), each a short streak along the wind, hopping as they skim
   const ng=Math.round(SAND_G*K*q), sp=Math.abs(sandW)*0.22;
   for(let c=0;c<4;c++){ ctx.strokeStyle=`rgba(${C[c&1]},${(c&1?0.9:0.8)*(0.75+0.25*K)})`; ctx.lineWidth=c&2?1.7:1.1; ctx.beginPath();
-    for(let j=c;j<ng;j+=4){ const g=sandG[j], x=sandCopy(g.x+sandX*g.v,VIEW_W+40,20,v0,v1,4); if(x!==x) continue; const y=gAt(x)-1-g.h*g.h*(10+22*K)-Math.abs(Math.sin(x*g.f+g.hop*6))*g.hop*(2+5*K);
+    for(let j=c;j<ng;j+=4){ const g=sandG[j], x=sandCopy(g.x+sandX*g.v,VIEW_W+40,20,v0,v1,4); if(x!==x) continue; const y=gSky(x)-1-g.h*g.h*(10+22*K)-Math.abs(Math.sin(x*g.f+g.hop*6))*g.hop*(2+5*K);
       ctx.moveTo(x,y); ctx.lineTo(x-dir*(g.s+sp*g.v),y); }
     ctx.stroke(); }
   ctx.restore();

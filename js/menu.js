@@ -89,11 +89,13 @@ $('#hillsRnd').addEventListener('click',()=>setHills('random'));
 
 /* ---------- map preview ---------- */
 // A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
-// colours, shaped by the game's own hill recipe (hillProfile) on a seeded sequence, so only the hills setting reshapes it.
+// colours, shaped by the game's own hill recipe (hillProfile, and floatShape for floating ground over its hazard) on a seeded
+// sequence, so only the hills and terrain settings reshape it.
 // Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
 const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
-const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i)};
-const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float']};
+const BASE_NAMES={ground:'Grounded', float:'Floating'};
+const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, base:'ground', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
@@ -102,7 +104,7 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
+  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
   drawMapView();
@@ -136,9 +138,13 @@ function drawMapView(){
       for(let x=0;x<=W+8;x+=8) c.lineTo(x,H*(base-amp*(Math.sin(x/260+ph[0])*0.6+Math.sin(x/97+ph[1])*0.3+Math.sin(x/41+ph[2])*0.1)));
       c.lineTo(W+8,H); c.closePath(); c.fill(); }
     // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
-    const g=hillProfile(mapShown.hills,H,Math.max(WW,Math.ceil(W)+8),rnd), top=g.reduce((a,b)=>Math.min(a,b),H), P=B.soil, cap=B.cap;
-    const edge=new Path2D(); edge.moveTo(-4,g[0]); for(let x=0;x<=W+4;x+=4) edge.lineTo(x,g[x]);
-    const body=new Path2D(edge); body.lineTo(W+4,H+4); body.lineTo(-4,H+4); body.closePath();
+    const n=Math.max(WW,Math.ceil(W)+8), g=hillProfile(mapShown.hills,H,n,rnd), fl=mapShown.base==='float', F=fl?floatShape(g,H,n,rnd):null;
+    const top=g.reduce((a,b)=>b<a?b:a,H), P=B.soil, cap=B.cap;
+    // grounded: the surface across the view, filled down past the bottom. Floating: the landmass from its tip, over its underside
+    const xa=fl?F.xa:0, xe=Math.min(fl?F.xb:n-1,Math.ceil(W)+4), edge=new Path2D(); edge.moveTo(fl?xa:-4,g[xa]); for(let x=xa;x<=xe;x+=4) edge.lineTo(x,g[x]); edge.lineTo(xe,g[xe]);
+    const body=new Path2D(edge);
+    if(fl){ for(let x=xe;x>=xa;x-=4) body.lineTo(x,F.b[x]); body.lineTo(xa,F.b[xa]); body.closePath(); }
+    else { body.lineTo(W+4,H+4); body.lineTo(-4,H+4); body.closePath(); }
     c.save(); c.clip(body);
     c.fillStyle=fgColor(P.base); c.fillRect(0,top,W,H-top);
     c.fillStyle=fgColor(P.mid); c.fillRect(0,top+(H-top)*0.38,W,H);
@@ -147,15 +153,21 @@ function drawMapView(){
     c.lineJoin='round'; c.lineCap='round';
     for(const [col,w] of [[cap.lo,34],[cap.mid,24],[cap.hi,7]]){ c.strokeStyle=fgColor(col); c.lineWidth=w; c.stroke(edge); } // clipped: only the half below the surface shows
     c.restore();
-    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(edge);
+    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(fl?body:edge);
+    if(fl){ const Z=HAZARDS[mapShown.biome], hy=H-HAZ_D, sea=new Path2D(); sea.moveTo(-4,hy); for(let x=0;x<=W+8;x+=8) sea.lineTo(x,hy+Math.sin(x*0.021)*2.4+Math.sin(x*0.047)*1.3); // the hazard below
+      const hg=c.createLinearGradient(0,hy,0,H); hg.addColorStop(0,fgColor(Z.top)); hg.addColorStop(0.4,fgColor(Z.mid)); hg.addColorStop(1,fgColor(Z.deep));
+      const hb=new Path2D(sea); hb.lineTo(W+8,H+4); hb.lineTo(-4,H+4); hb.closePath(); c.fillStyle=hg; c.fill(hb); c.stroke(sea); }
     // the time of day's grade over it all
     const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
     // the size: a minimap like the game's, as wide against the preview as this map is against a large one, with the part shown above boxed
     c.setTransform(d,0,0,d,0,0);
-    const mw=r.width*0.4*MAP_SIZES[mapShown.size]/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8, n=Math.ceil(mw);
+    const mw=r.width*0.4*MAP_SIZES[mapShown.size]/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
     c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
-    c.beginPath(); c.moveTo(mx,my+mh); for(let i=0;i<=n;i++) c.lineTo(mx+i/n*mw,my+g[Math.min(WW-1,Math.round(i/n*(WW-1)))]/H*mh); c.lineTo(mx+mw,my+mh); c.closePath();
+    const m=Math.ceil(mw), gi=i=>Math.min(WW-1,Math.round(i/m*(WW-1)));
+    c.beginPath(); if(fl) for(let i=0;i<m;i++){ const k=gi(i); if(g[k]===g[k]) c.rect(mx+i/m*mw,my+g[k]/H*mh,mw/m+0.4,(F.b[k]-g[k])/H*mh); }
+    else { c.moveTo(mx,my+mh); for(let i=0;i<=m;i++) c.lineTo(mx+i/m*mw,my+g[gi(i)]/H*mh); c.lineTo(mx+mw,my+mh); c.closePath(); }
     c.fillStyle=fgColor(cap.mid); c.fill();
+    if(fl){ c.fillStyle=fgColor(HAZARDS[mapShown.biome].mid); c.fillRect(mx,my+(H-HAZ_D)/H*mh,mw,HAZ_D/H*mh); }
     c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=1.5; c.strokeRect(mx+0.75,my+0.75,Math.min(1,W/WW)*mw-1.5,mh-1.5);
   } finally{ SCENE=keep; }
 }

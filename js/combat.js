@@ -85,7 +85,7 @@ function advance(pr,w=wind){
   const apex=pr.vy>0&&(pr.rose||pr.age>=15*SHOT_K); // flat shots never rise, so their apex is a little way out
   if(pr.splits && apex && pr.age>=(pr.splitAge||0)) return 'split';
   if(pr.arm.cloud && apex){ pr.cloud={t:0,n:0,flash:0}; pr.vx*=0.3; pr.vy=0; return 'fly'; }
-  if(pr.x<-60||pr.x>WORLD_W+60||pr.y>worldH+40) return 'out';
+  if(pr.x<-60||pr.x>WORLD_W+60||pr.y>worldH+40||hazardOn()&&pr.y>hazardY()) return 'out';
   // sample the path so fast shells can't skip through thin ridges (no need while the whole step is above the highest ground)
   pr.inGround=false;
   if(pr.y<gTop&&pr.py<gTop) return 'fly';
@@ -156,7 +156,8 @@ function rollStep(pr){
   pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*0.98;
   pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.spin+=pr.rv/pr.r;
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
-  pr.y=surfAt(pr.x,cy)-pr.r;
+  const g=surfAt(pr.x,cy); if(g-cy>pr.r*3){ pr.rolling=false; pr.vx=pr.rv; pr.vy=0; return 'fly'; } // off an edge: it drops until it lands again
+  pr.y=g-pr.r;
   if(Math.abs(pr.rv)<0.08){ if(++pr.still>20) return 'hit'; } else pr.still=0;
   return ++pr.rollT>ROLL_MAX?'hit':'fly';
 }
@@ -165,7 +166,7 @@ function stormStep(pr,w){
   const c=pr.cloud; c.t++;
   pr.px=pr.x; pr.py=pr.y;
   pr.vx+=(w*STORM_W-pr.vx)*0.03; pr.x=clamp(pr.x+pr.vx,20,WORLD_W-20);
-  pr.y+=(gAt(pr.x)-STORM_H-pr.y)*0.04;
+  pr.y+=(gSky(pr.x)-STORM_H-pr.y)*0.04;
   if(c.n<pr.arm.cloud&&c.t>=STORM_T0+c.n*STORM_DT){ c.n++; return 'zap'; }
   return c.t>STORM_T0+(pr.arm.cloud-1)*STORM_DT+40?'gone':'fly';
 }
@@ -185,10 +186,12 @@ function towStep(pr){
   if(V.hover) q.y=gy<q.y?gy:q.y+(gy-q.y)*0.25;
   else if(!t.vy&&gy-q.y<=TOW_V*1.2) q.y=gy;
   else { if(!t.vy) t.y0=q.y; t.vy+=G; q.y=Math.min(gy,q.y+t.vy); // off a ledge
-    if(q.y>=gy){ t.vy=0; fallHurt(q,gy-t.y0); groundPuff(q.x,gy,8); shake=Math.max(shake,reduceMotion?0:4); } }
+    if(q.y>=gy){ t.vy=0; fallHurt(q,gy-t.y0); groundPuff(q.x,gy,8); shake=Math.max(shake,reduceMotion?0:4); }
+    else if(hazardOn()&&q.y+8>=hazardY()){ sinkVehicle(q); return 'towed'; } }
   pr.x=q.x+t.ox; pr.y=q.y+t.oy; pr.vx=t.left>0?t.dir*TOW_V:0; pr.vy=0;
-  const done=q.hp<=0||t.left<=0&&!t.vy&&Math.abs(gy-q.y)<1;
-  return done||++t.n>600?'towed':'fly';
+  const done=q.hp<=0||t.left<=0&&!t.vy&&Math.abs(gy-q.y)<1||++t.n>600;
+  if(done) q.towed=false;
+  return done?'towed':'fly';
 }
 // Uproot's throw: the vehicle flies straight up and drops back where it stood, with the usual fall damage (a balloon just sinks)
 function tossStep(pr){
@@ -196,6 +199,7 @@ function tossStep(pr){
   t.vy+=G; q.y+=t.vy; t.top=Math.min(t.top,q.y); pr.x=q.x; pr.y=q.y;
   const gy=restY(q);
   if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; fallHurt(q,gy-t.top); groundPuff(q.x,surfAt(q.x,q.y+8),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
+  if(hazardOn()&&q.y+8>=hazardY()){ sinkVehicle(q); return 'towed'; } // its ground was blasted away under it
   return 'fly';
 }
 // Root Snare underground: it follows the surface at TUN_D deep, measuring its reach along the ground, and bursts up where it runs out
@@ -203,7 +207,8 @@ function tunnelStep(pr){
   const t=pr.tun, s=slopeAt(pr.x,pr.y), step=Math.min(TUN_V,t.left); // it follows the surface of the ground it's in
   pr.px=pr.x; pr.py=pr.y; pr.x+=t.dir*step/Math.sqrt(1+s*s); t.left-=step;
   if(pr.x<4||pr.x>WORLD_W-4){ pr.x=clamp(pr.x,4,WORLD_W-4); t.left=0; }
-  const g=surfAt(pr.x,pr.y); pr.y=g+TUN_D;
+  const g=surfAt(pr.x,pr.y); if(!(g<Infinity)){ pr.x=pr.px; pr.y=pr.py-TUN_D; pr.tun=null; return 'hit'; } // the ground ends: it bursts at the edge
+  pr.y=g+TUN_D;
   if(t.left<=0){ pr.y=g; pr.tun=null; return 'hit'; }
   return 'fly';
 }
@@ -216,7 +221,7 @@ function hopStep(pr){
     const tg=players.find(o=>o!==pr.owner&&o.hp>0), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // once turned back, it keeps going
     pr.vx=dir*HOP_VX*(0.9+0.1*(h.left%3)); pr.vy=-HOP_VY; h.air=true; }
   pr.vy+=G; pr.x+=pr.vx; pr.y+=pr.vy;
-  if(pr.x<0||pr.x>=WORLD_W) return 'out';
+  if(pr.x<0||pr.x>=WORLD_W||hazardOn()&&pr.y>hazardY()) return 'out';
   const gy=surfAt(pr.x,pr.y+2)-2;
   if(pr.y>=gy){
     if(pr.vy>0&&pr.y-gy<pr.vy+6){ pr.y=gy; h.air=false; h.rest=HOP_REST; pr.vx=pr.vy=0; } // lands
@@ -232,7 +237,7 @@ function hatch(pr){
   for(const q of players){ if(q===pr.owner||q.hp<=0) continue; const clear=VEH_BOX[q.type].rx+14;
     if(Math.abs(cx-q.x)<clear) cx=q.x+(Math.sign(cx-q.x)||-(Math.sign(pr.vx)||pr.owner.facing))*clear; }
   for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(cx+(i-1.5)*7,1,WORLD_W-2);
-    const y=surfAt(x,pr.y+2)-2;
+    const g=surfAt(x,pr.y+2), y=g<Infinity?g-2:pr.y; // (one hatched over open air just drops)
     out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;
@@ -250,7 +255,7 @@ function heave(pr,reach,k){
 function land(pr){
   const o=pr.owner, q=pr.direct; let x=pr.x;
   if(q){ const dir=Math.sign(pr.vx)||o.facing; x=q.x-dir*(VEH_BOX[q.type].rx+VEH_BOX[o.type].rx*0.6); }
-  o.x=clamp(x,20,WORLD_W-20); o.y=restY(o); o.air=false; o.softLand=true;
+  o.x=clamp(x,20,WORLD_W-20); const gy=restY(o); if(gy<Infinity) o.y=gy; o.air=false; o.softLand=true; // over open air it falls from where it is (settle)
 }
 // closest point on the projectile's last step to (qx,qy)
 function nearOnPath(pr,qx,qy){
@@ -284,7 +289,7 @@ function stepProjectiles(){
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
       const top=cam.y-worldH/(2*cam.z), A=pr.arm;
-      for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gAt(x)-400)-60-i*25;
+      for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
         next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
           bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(Math.random()*2-1)*0.6,vy:7*SHOT_K}); }
       continue;
@@ -294,7 +299,9 @@ function stepProjectiles(){
     if(r==='towed'){ cam.hitX=pr.x; settle(); continue; } // the settle camera holds where the drag ended
     if(r==='out'){ if(pr.owner.isAI&&!pr.owner.lastLand) pr.owner.lastLand={x:pr.x,y:pr.y};
       if(pr.arm.pellets) puff(pr.x,pr.y,'#ffe6a0',3);
-      if(pr.arm.leap){ land(pr); pr.owner.softLand=false; cam.hitX=pr.owner.x; settle(); } // leapt off the map: it stops at the edge
+      const wet=hazardOn()&&pr.y>=hazardY()-6; if(wet) hazardSplash(pr.x,pr.froglet?0.5:1); // into the hazard
+      if(pr.arm.leap&&wet){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=hazardY()-8; o.air=false; sinkVehicle(o); cam.hitX=o.x; }
+      else if(pr.arm.leap){ land(pr); pr.owner.softLand=false; cam.hitX=pr.owner.x; settle(); } // leapt off the map: it stops at the edge
       continue; }
     let hit=r==='hit';
     if(pr.safe>0) pr.safe--; // a small bomb clearing the vehicle its parent struck
@@ -306,7 +313,7 @@ function stepProjectiles(){
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
     if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); if(pr.heave) next.push(...pr.heave); // a hooked anchor stays to drag
-      if(pr.arm.leap){ const o=pr.owner; o.y=restY(o); o.softLand=false; } continue; }
+      if(pr.arm.leap){ const o=pr.owner; if(!o.fall){ const gy=restY(o); if(gy<Infinity) o.y=gy; } o.softLand=false; } continue; }
     next.push(pr);
   }
   projectiles=next;
@@ -351,17 +358,19 @@ function hook(pr,reach,k){
   if(VEH[q.type].rooted){ texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
   pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0};
-  pr.x=q.x+ox; pr.y=q.y+oy;
+  pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
 function stormStrike(pr){
-  const gx=clamp(pr.x+(Math.random()*2-1)*10,0,WORLD_W-1), gy=gAt(gx), y0=pr.y+12, pts=[[pr.x,y0]];
+  const gx=clamp(pr.x+(Math.random()*2-1)*10,0,WORLD_W-1), gy=gSky(gx), y0=pr.y+12, pts=[[pr.x,y0]];
   for(let y=y0;;){ y=Math.min(gy,y+10+Math.random()*12); const u=(y-y0)/Math.max(1,gy-y0); pts.push([pr.x+(gx-pr.x)*u+(y<gy?(Math.random()*2-1)*9:0),y]); if(y>=gy) break; }
   effects.push({kind:'zap',pts,life:0.28,max:0.28}); pr.cloud.flash=1;
+  if(!(gAt(gx)<Infinity)) hazardSplash(gx,1.5); // it strikes the hazard
   impact({...pr,x:gx,y:gy});
 }
 // soil kicked up where something digs into, bores out of, or heaps onto the ground
 function groundPuff(x,y,n){
+  if(!(y<Infinity)) return; // over open air
   for(let i=0;i<n;i++){ const a=-Math.PI/2+(Math.random()*2-1)*0.9, sp=1.5+Math.random()*3.5;
     particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.5,s:1.5+Math.random()*2.5,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:SCENE.biome.chunks[Math.floor(Math.random()*3)]}); }
   effects.push({kind:'smoke',x,y:y-4,r:4+n*0.5,vx:0,vy:-0.4,life:0.7,max:1});
@@ -395,10 +404,38 @@ function heal(q,amt){
 }
 // a fall of drop world units: the first 25 are free; a balloon just sinks
 function fallHurt(q,drop){ if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); }
+// After a hit: a vehicle whose ground dropped a little settles straight down onto it; one with a long way to go (or nothing
+// under it at all) falls (stepFalls)
 function settle(){
   for(const q of players){
-    if(q.air) continue; // mid-leap or mid-throw: it comes down on its own
+    if(q.air||q.fall||q.sunk||q.towed) continue; // mid-leap, mid-throw or mid-drag: it comes down on its own
     const ny=restY(q); const drop=ny-q.y;
-    if(drop>0){ q.y=ny; if(!q.softLand) fallHurt(q,drop); }
+    if(drop>FALL_SNAP) startFall(q);
+    else if(drop>0){ q.y=ny; if(!q.softLand) fallHurt(q,drop); }
   }
+}
+// Falling: under gravity (a balloon sinks slowly), then it lands with the usual fall damage (none after the frog's own leap),
+// or reaches the hazard under floating ground and is lost. It runs every frame, so a vehicle left over nothing drops at once
+const FALL_SNAP=30, FALL_STEP=10; // drops longer than these fall instead of settling: after a hit, and while driving
+function startFall(q){ if(!q.fall&&!q.sunk&&!q.air) q.fall={vy:0,y0:q.y,soft:!!q.softLand}; }
+function stepFalls(dt){
+  const k=Math.min(3,dt*60);
+  for(const q of players){
+    if(q.sunk){ q.sinkT+=dt; if(q.sinkT<4) q.y+=0.3*k; continue; }
+    if(q.air||q.towed) continue;
+    const gy=restY(q);
+    if(!q.fall){ if(gy-q.y>FALL_SNAP) startFall(q); else continue; }
+    const f=q.fall, hv=VEH[q.type].hover; f.vy=Math.min(f.vy+G*k*(hv?0.35:1),hv?3:16);
+    if(q.y+f.vy*k>=gy){ q.y=gy; q.fall=null; if(!f.soft) fallHurt(q,gy-f.y0); groundPuff(q.x,gy+8,8); shake=Math.max(shake,reduceMotion?0:4); continue; }
+    q.y+=f.vy*k;
+    if(hazardOn()&&q.y+8>=hazardY()) sinkVehicle(q);
+  }
+}
+// into the hazard: a splash, and it's lost whatever its health
+function sinkVehicle(q){
+  if(q.sunk) return;
+  q.sunk=true; q.sinkT=0; q.fall=null; q.air=false; q.towed=false;
+  hazardSplash(q.x,3); shake=Math.max(shake,reduceMotion?0:6);
+  texts.push({x:q.x,y:hazardY()-46,t:'Lost to '+hazardKind().name,life:1.8,c:'#ffffff'});
+  if(q.hp>0){ q.hp=0; killVehicle(q); updateHud(); }
 }

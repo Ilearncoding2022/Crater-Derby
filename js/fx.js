@@ -1,4 +1,4 @@
-// Explosion, smoke, debris, confetti and thunderhead-lightning drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
+// Explosion, smoke, debris, splash drops, confetti and thunderhead-lightning drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
 'use strict';
 
 const FX={post:true}; // menu toggle for the post-processing pass
@@ -38,6 +38,7 @@ function drawEffects(glows,ink){
       if(q.rib){ const b=Math.sin(q.ph*2)*k; ctx.moveTo(-k*1.9,-k*0.35); ctx.quadraticCurveTo(0,b-k*0.35,k*1.9,-k*0.35); ctx.lineTo(k*1.9,k*0.35); ctx.quadraticCurveTo(0,b+k*0.35,-k*1.9,k*0.35); ctx.closePath(); }
       else ctx.rect(-k,-k*0.65,k*2,k*1.3);
       ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
+    } else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
     } else { const g2=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s); g2.addColorStop(0,'#fff6d0'); g2.addColorStop(0.5,q.c); g2.addColorStop(1,'rgba(255,150,60,0)');
       ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.fill(); }
   }
@@ -64,7 +65,7 @@ function postFX(glows,W,H){
   const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
   if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
   const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
-  for(const g of glows){ camTransform(b,0.25,g.d||1); const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
+  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */ const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
     b.fillStyle=rg; b.beginPath(); b.arc(g.x,g.y,g.r,0,7); b.fill(); }
   // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
   let src=bloomCv;
@@ -125,16 +126,16 @@ function drawEmbers(glows,ink,t){
   const [v0,v1]=viewSpan();
   for(const e of effects){ if(e.kind!=='embers'||e.life<=0||e.x+e.R<v0-10||e.x-e.R>v1+10) continue;
     const f=1-clamp(e.life/e.max,0,1), a=f<0.55?1:(1-f)/0.45, c=emberRGB(f);
-    const seam=new Path2D(); let prev=-9; for(const px of e.pts){ const y=surfAt(px,e.y)+1.4; if(px-prev>3) seam.moveTo(px,y); else seam.lineTo(px,y); prev=px; }
+    const seam=new Path2D(); let prev=-9; for(const px of e.pts){ const y=surfAt(px,e.y)+1.4; if(!(y<Infinity)){ prev=-9; continue; } if(px-prev>3) seam.moveTo(px,y); else seam.lineTo(px,y); prev=px; }
     ctx.lineCap='round'; ctx.lineJoin='round';
     ctx.strokeStyle=`rgba(${c},${a*0.3})`; ctx.lineWidth=4.5; ctx.save(); ctx.translate(0,1.2); ctx.stroke(seam); ctx.restore();
     ctx.strokeStyle=`rgba(${c},${a})`; ctx.lineWidth=1.5; ctx.stroke(seam);
     const cs=emberRGB(f*0.85);
-    for(const s of e.specks){ const y=surfAt(s.x,e.y)+s.off, r=s.s*(reduceMotion?1:0.85+0.15*Math.sin(t*11+s.ph));
+    for(const s of e.specks){ const y=surfAt(s.x,e.y)+s.off; if(!(y<Infinity)) continue; const r=s.s*(reduceMotion?1:0.85+0.15*Math.sin(t*11+s.ph));
       ctx.globalAlpha=a; ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(s.x,y,r+OW*0.7,0,7); ctx.fill();
       ctx.fillStyle=`rgb(${cs})`; ctx.beginPath(); ctx.arc(s.x,y,r,0,7); ctx.fill(); }
     ctx.globalAlpha=1;
-    if(f<0.6) glows.push({x:e.x,y:surfAt(e.x,e.y),r:e.R*1.1,c,a:0.5*(1-f/0.6)});
+    const gy=surfAt(e.x,e.y); if(f<0.6&&gy<Infinity) glows.push({x:e.x,y:gy,r:e.R*1.1,c,a:0.5*(1-f/0.6)});
   }
 }
 // Warm light from blasts (and a little from fiery smoke) on the ground and on the vehicle sides facing it. It adds the
@@ -171,9 +172,7 @@ function groundLight(){
   // light map: warm gradients added on black at half strength (so overlapping lights don't saturate to white); the lip catches it hardest
   const g=lightCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,dw,dh);
   g.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); g.globalCompositeOperation='lighter'; g.lineWidth=6; g.lineJoin='round';
-  const a0=clamp(Math.floor(x0/2)*2,0,WORLD_W-2), a1=clamp(Math.ceil(x1/2)*2,a0,WORLD_W-2), lip=new Path2D(), body=new Path2D();
-  body.moveTo(a0,worldH+10); for(let x=a0;x<=a1;x+=2){ body.lineTo(x,ground[x]); if(x===a0) lip.moveTo(x,ground[x]+3); else lip.lineTo(x,ground[x]+3); }
-  body.lineTo(a1,worldH+10); body.closePath();
+  const a0=clamp(Math.floor(x0),0,WORLD_W-1), a1=clamp(Math.ceil(x1),a0,WORLD_W-1), lip=topsPath(a0,a1,3), body=fillPath(a0,a1); // the ground's shape and its surfaces (terrain.js)
   for(const l of L){ const rg=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
     rg.addColorStop(0,`rgba(255,170,70,${l.a*0.5})`); rg.addColorStop(0.35,`rgba(255,130,50,${l.a*0.25})`); rg.addColorStop(1,'rgba(255,110,40,0)');
     g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); g.strokeStyle=rg; g.stroke(lip); }

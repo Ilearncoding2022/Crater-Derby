@@ -25,7 +25,7 @@ function simulate(p,ang,pw,w){
     const r=advance(pr,w);
     if(r==='out'||r==='gone') return null;
     if(r==='hit'||r==='call'||r==='hatch') return {x:pr.x,y:pr.y};
-    if(r==='zap') return {x:pr.x,y:gAt(pr.x)};
+    if(r==='zap') return {x:pr.x,y:gSky(pr.x)};
     if(pr.age>OWN_AGE&&!pr.cloud&&!pr.tun){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
   }
   return null;
