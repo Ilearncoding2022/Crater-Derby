@@ -32,12 +32,12 @@ function render(){
   // vehicles, then the blast light on their facing sides
   for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); }
   if(lights) vehicleLight(lights,t);
-  for(const q of players) drawFlag(q,t); // team flags float over everything on the ground
+  for(const q of players) drawTag(q,t); // health tags float over everything on the ground
   // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
   const p=players[cur];
   if(phase==='aim' && p.hp>0){
     const D=aimDial(p); drawDialArc(p,D,ink);
-    const m=muzzle(p); const a=p.angle*Math.PI/180; const len=84+(charging?power:0)*1.8;
+    const m=muzzle(p); const a=worldAim(p)*Math.PI/180; const len=84+(charging?power:0)*1.8;
     for(let i=1;i<=12;i++){ const d=i/12*len; const r=3-i*0.15;
       const x=m.x+p.facing*Math.cos(a)*d, y=m.y-Math.sin(a)*d;
       ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW*0.8,0,7); ctx.fill();
@@ -64,27 +64,37 @@ function render(){
 // than a finger needs (px = world units per css pixel).
 function aimDial(p){
   const g=gunPivot(p), px=1/(scale*cam.z);
-  return {x:g.x, y:g.y, R:g.len+Math.max(30,26*px), mn:VEH[p.type].minAngle, mx:VEH[p.type].maxAngle, band:Math.max(7,6*px), knob:Math.max(8,9*px), font:Math.max(16,13*px), px};
+  const [mn,mx]=aimRange(p.type);
+  return {x:g.x, y:g.y, R:g.len+Math.max(30,26*px), mn, mx, band:Math.max(7,6*px), knob:Math.max(8,9*px), font:Math.max(16,13*px), px};
 }
-// canvas angle of aim angle deg (0 = level toward the side it faces, 90 = straight up, below 0 = down)
-function dialTh(p,deg){ const a=deg*Math.PI/180; return Math.atan2(-Math.sin(a),p.facing*Math.cos(a)); }
+// canvas angle of aim angle deg, measured from the hull (0 = along it toward the side it faces, 90 = square up off it, below 0 = down),
+// so the whole dial turns with the hull
+function dialTh(p,deg){ const a=worldAim(p,deg)*Math.PI/180; return Math.atan2(-Math.sin(a),p.facing*Math.cos(a)); }
+// The band is thin (DIAL_W of D.band) and see-through (DIAL_A). It is filled as a shape (the ring's stretch with round ends) and its
+// ink rim stroked just outside it, rather than a wide ink stroke under a narrower one, so the two never overlap and double up.
+const DIAL_W=0.5, DIAL_A=0.5;
 function drawDialArc(p,D,ink){
-  const t0=dialTh(p,D.mn), t1=dialTh(p,D.mx), ccw=p.facing>0, band=()=>{ ctx.beginPath(); ctx.arc(D.x,D.y,D.R,t0,t1,ccw); ctx.stroke(); };
-  ctx.lineCap='round';
-  ctx.strokeStyle=ink; ctx.lineWidth=D.band+2*OW; band();
-  ctx.globalAlpha=0.85; ctx.strokeStyle=COLORS[p.id]; ctx.lineWidth=D.band; band(); ctx.globalAlpha=1;
-  ctx.strokeStyle=ink; ctx.lineWidth=OW*0.8; ctx.lineCap='butt'; // a tick every 15°
-  for(let d=Math.ceil(D.mn/15)*15;d<=D.mx;d+=15){ const th=dialTh(p,d), c=Math.cos(th), s=Math.sin(th), r0=D.R-D.band*0.5, r1=D.R+D.band*0.5;
-    ctx.beginPath(); ctx.moveTo(D.x+c*r0,D.y+s*r0); ctx.lineTo(D.x+c*r1,D.y+s*r1); ctx.stroke(); }
-  ctx.lineCap='round';
+  const t0=dialTh(p,D.mn), t1=dialTh(p,D.mx), ccw=p.facing>0, h=D.band*DIAL_W/2, ow=OW*0.8, PI=Math.PI;
+  const e0=[D.x+Math.cos(t0)*D.R,D.y+Math.sin(t0)*D.R], e1=[D.x+Math.cos(t1)*D.R,D.y+Math.sin(t1)*D.R];
+  // outer edge to the far end, round it (bulging away from the band), inner edge back, round the near end
+  const shape=(ri,ro,rc)=>{ ctx.beginPath(); ctx.arc(D.x,D.y,ro,t0,t1,ccw); ctx.arc(e1[0],e1[1],rc,t1,t1+(ccw?-PI:PI),ccw);
+    ctx.arc(D.x,D.y,ri,t1,t0,!ccw); ctx.arc(e0[0],e0[1],rc,t0+(ccw?PI:-PI),t0,ccw); ctx.closePath(); };
+  ctx.save(); ctx.globalAlpha=DIAL_A;
+  shape(D.R-h,D.R+h,h); ctx.fillStyle=COLORS[p.id]; ctx.fill();
+  shape(D.R-h-ow/2,D.R+h+ow/2,h+ow/2); ctx.strokeStyle=ink; ctx.lineWidth=ow; ctx.stroke();
+  ctx.lineWidth=OW*0.6; ctx.lineCap='butt'; // a tick every 15°
+  for(let d=Math.ceil(D.mn/15)*15;d<=D.mx;d+=15){ const th=dialTh(p,d), c=Math.cos(th), s=Math.sin(th);
+    ctx.beginPath(); ctx.moveTo(D.x+c*(D.R-h),D.y+s*(D.R-h)); ctx.lineTo(D.x+c*(D.R+h),D.y+s*(D.R+h)); ctx.stroke(); }
+  ctx.restore(); ctx.lineCap='round';
 }
 function drawDialKnob(p,D,ink){
   const th=dialTh(p,p.angle), c=Math.cos(th), s=Math.sin(th), x=D.x+c*D.R, y=D.y+s*D.R, tc=COLORS[p.id];
   ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,D.knob+OW,0,7); ctx.fill();
   ctx.fillStyle=mixHex(tc,'#ffffff',0.7); ctx.beginPath(); ctx.arc(x,y,D.knob,0,7); ctx.fill();
   ctx.fillStyle=tc; ctx.beginPath(); ctx.arc(x,y,D.knob*0.45,0,7); ctx.fill();
-  // the angle rides just outside the knob, two-tone like the floating text
-  const r=D.R+D.knob+D.font*0.95, tx=D.x+c*r, ty=D.y+s*r, t=Math.round(p.angle)+'°';
+  // the angle rides just outside the knob, two-tone like the floating text. It reads the real launch angle (from level ground),
+  // not the one from the hull, so a number means the same shot on any slope
+  const r=D.R+D.knob+D.font*0.95, tx=D.x+c*r, ty=D.y+s*r, t=Math.round(worldAim(p))+'°';
   ctx.save(); ctx.font='700 '+D.font+'px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
   ctx.strokeStyle=ink; ctx.lineWidth=D.font*0.3; ctx.strokeText(t,tx,ty);
   const tg=ctx.createLinearGradient(0,ty-D.font*0.45,0,ty+D.font*0.45); tg.addColorStop(0,'#ffffff'); tg.addColorStop(0.5,'#ffffff'); tg.addColorStop(0.5,mixHex(tc,'#ffffff',0.7)); tg.addColorStop(1,mixHex(tc,'#ffffff',0.7));

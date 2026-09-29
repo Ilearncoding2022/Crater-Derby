@@ -51,7 +51,7 @@ function ledgeBeyond(p,tgt){
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 function* planAI(p){
-  const V=VEH[p.type], mn=V.minAngle, mx=V.maxAngle, tgt=players[1-p.id];
+  const [mn,mx]=aimRange(p.type), tgt=players[1-p.id]; // aims from the hull, like the player's
   const rnd=(a,b)=>a+Math.random()*(b-a);
   p.wpn=pickArm(p); updateArms();
   // the computer misreads the wind, sometimes badly

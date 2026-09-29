@@ -17,21 +17,23 @@ function setMapSize(k){ WORLD_W=Math.round(TILE_W*4*MAP_SIZES[k]); MAP_K=Math.ce
 const SHOT_K=1.9;
 const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3*1.5;
 // dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them.
-// hover: floats level over the ground instead of riding it (restY), climbs any slope and takes no fall damage.
+// hover: floats over the ground instead of riding it (restY), tilting with it like the rest, climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
-// minAngle..maxAngle: the aim it can take (0 = level, 90 = straight up, below 0 = down): a turret dips a little but can't point
+// aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
+// the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
 const VEH={
-  tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:180, w:40, h:16, minAngle:-10, maxAngle:60, aim0:25},
-  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, minAngle:0, maxAngle:85},
-  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, minAngle:45, maxAngle:90},
-  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, minAngle:0, maxAngle:60, reach:0.2},
-  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, minAngle:-35, maxAngle:60},
-  oak:{name:'Oak', hp:125, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, minAngle:30, maxAngle:80, regrow:5, rooted:true},
-  frog:{name:'Frog', hp:90, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, minAngle:10, maxAngle:80}
+  tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:180, w:40, h:16, aimC:25, aimS:35, aim0:25},
+  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, aimC:43, aimS:43},
+  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, aimC:67, aimS:23},
+  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
+  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:12, aimS:48},
+  oak:{name:'Oak', hp:125, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
+  frog:{name:'Frog', hp:90, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35}
 };
+function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; } // lowest and highest aim, from the hull
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
 // fires from a store of charges: its owner earns one every ULT_EVERY-th turn of theirs, holding at most ULT_MAX (one earned
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
@@ -70,7 +72,7 @@ const ARMS={
     {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
     {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}]
 };
-function aimClamp(type,a){ const V=VEH[type]; return clamp(a,V.minAngle,V.maxAngle); } // an aim held to what the vehicle can take
+function aimClamp(type,a){ const [mn,mx]=aimRange(type); return clamp(a,mn,mx); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
 function armOf(p){ return ARMS[p.type][p.wpn||0]; } // the weapon a player has picked
 function ultReady(p){ return p.ults>0; }
@@ -81,9 +83,9 @@ const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired
 // vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact)
 const VEH_S=1.95, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
-// top = world units from q.y up to the roof (the team flag floats over it), fx = the flag's offset toward the vehicle's rear, near the centre line
-const VEH_BOX={tank:{top:62,fx:7,rx:41,ry:32,cy:21},buggy:{top:52,fx:6,rx:40,ry:28,cy:17},mortar:{top:48,fx:10,rx:42,ry:27,cy:15},
-  rocket:{top:44,fx:-6,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9},oak:{top:98,fx:6,rx:40,ry:46,cy:40},frog:{top:60,fx:4,rx:40,ry:30,cy:22}};
+// top = world units from q.y up to the roof (the health tag floats over it)
+const VEH_BOX={tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
+  rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
 const COLORS=['#ff5a4f','#4a9bff'];
