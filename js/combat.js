@@ -31,7 +31,7 @@ function volleyOf(p,pw){
 // path is the one drag 0.96 over 55 frames gave, scaled up 2x: launch speed x sqrt 2 (ARMS), drag rate / sqrt 2, life x sqrt 2
 const PELLET_DRAG=Math.pow(0.96,Math.SQRT1_2), PELLET_LIFE=55*Math.SQRT2*SHOT_K, PELLET_FADE=1200;
 const ROLL_MAX=240, BURROW_F=24, BURROW_D=22; // roller: frames it may roll; bunker buster: frames spent digging, and how deep
-const ROLL_DPS=20, GRIND_T=0.06; // roller: damage a second to an enemy it rolls through, paid out every GRIND_T seconds of contact
+const ROLL_DPS=14, GRIND_T=0.06; // roller: damage a second to an enemy it rolls through, paid out every GRIND_T seconds of contact
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
 const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast

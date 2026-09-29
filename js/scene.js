@@ -33,7 +33,9 @@ const BIOMES={
 let SCENE={time:TIMES.dusk, biome:BIOMES.grass, stars:[]};
 
 function buildScene(){
-  const tk=Object.keys(TIMES)[Math.floor(Math.random()*4)], bks=Object.keys(BIOMES), bk=bks[Math.floor(Math.random()*bks.length)];
+  // the menu's picks, or 'random' (both draws happen either way, so the rest of the scene keeps its random sequence)
+  const pick=(o,sel)=>{ const ks=Object.keys(o), k=ks[Math.floor(Math.random()*ks.length)]; return sel in o?sel:k; };
+  const tk=pick(TIMES,setup.map.time), bk=pick(BIOMES,setup.map.biome);
   SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]};
   // the sky and the clouds pan less than the ground (backdrop.js), so each only needs its own span, at the old density per view
   const [s0,s1]=layerSpan(SKY_D), [c0,c1]=layerSpan(CLOUD_D);

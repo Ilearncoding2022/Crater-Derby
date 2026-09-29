@@ -10,17 +10,28 @@ let pile=null, lastDug=0; // loose debris heaped on each column, and the area th
 const PILE_MAX=13, SPOIL=0.24; // tallest heap of loose debris, and the share of a crater's area its chunks put back
 
 /* ---------- terrain ---------- */
+// the menu's hills slider, very mountainous (0) to very flat (4): how tall the waves are, against the middle setting
+const HILLS=[1.9,1.4,1,0.6,0.3], HILL_NAMES=['Very mountainous','Mountainous','Hilly','Flat','Very flat'];
+// the ground's surface at hills level lv for a world H tall, n columns wide, drawing its shape from rnd (the map preview passes a seeded one)
+function hillProfile(lv,H,n,rnd){
+  const h=HILLS[lv], base=H*0.66, waves=[], g=new Float32Array(n);
+  const wide=1+0.5*Math.max(0,h-1); // mountainous hills are wider as well as taller, so fewer slopes get too steep to drive up
+  for(let i=0;i<4;i++) waves.push({a:h*H*(0.04+rnd()*0.07)/(i*0.5+1), k:Math.PI*2/(160+rnd()*420)/wide, p:rnd()*Math.PI*2});
+  waves.push({a:h*H*(0.05+rnd()*0.04), k:Math.PI*2/(1400+rnd()*1000), p:rnd()*Math.PI*2}); // big hills and valleys across the map
+  // peaks level off softly towards the top limit (higher when mountainous) and valleys towards the bottom, instead of being cut flat
+  const top=H*(0.34-0.1*Math.max(0,h-1)), bot=H-24, m=H*0.06;
+  for(let x=0;x<n;x++){
+    let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
+    if(y<top+m) y=top+m*Math.exp((y-top-m)/m); else if(y>bot-m) y=bot-m*Math.exp((bot-m-y)/m);
+    g[x]=y;
+  }
+  return g;
+}
 function genTerrain(){
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
-  ground=new Float32Array(WORLD_W);
-  const base=worldH*0.66;
-  const waves=[];
-  for(let i=0;i<4;i++) waves.push({a:worldH*(0.04+Math.random()*0.07)/(i*0.5+1), k:Math.PI*2/(160+Math.random()*420), p:Math.random()*Math.PI*2});
-  waves.push({a:worldH*(0.05+Math.random()*0.04), k:Math.PI*2/(1400+Math.random()*1000), p:Math.random()*Math.PI*2}); // big hills and valleys across the map
-  for(let x=0;x<WORLD_W;x++){
-    let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
-    ground[x]=clamp(y, worldH*0.34, worldH-24);
-  }
+  const lv=setup.map.hills==='random'?Math.floor(Math.random()*HILLS.length):setup.map.hills, sk=Object.keys(MAP_SIZES);
+  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)]);
+  ground=hillProfile(lv,worldH,WORLD_W,Math.random);
   ground0=ground.slice(); pile=new Float32Array(WORLD_W); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
@@ -59,7 +70,7 @@ function debrisAirborne(){ return particles.some(q=>q.dep); }
 // heaps repaint the terrain at most every 4th frame while chunks rain down (the heightmap itself is always current), and at once after the last lands
 let pileDirty=false, pileHold=0, pileA=Infinity, pileB=-Infinity; // pileA..pileB: where heaps grew since the last repaint
 function flushPile(){ if(pileHold>0) pileHold--; if(pileDirty&&(!pileHold||!debrisAirborne())){ pileDirty=false; pileHold=4; markTerrain(pileA-TILE_M,pileB+TILE_M); pileA=Infinity; pileB=-Infinity; } }
-// The cache is MAP_K tiles, TILE_W wide each: a single canvas the width of the world would pass the 16.7 Mpx a canvas
+// The cache is MAP_K tiles, TILE_W wide each (the last may run past the world's end): a single canvas the width of the world would pass the 16.7 Mpx a canvas
 // may have on iOS, and every hit would repaint all of it. Each tile paints TILE_M past its own edges so strokes, bands
 // and their ends are whole where they cross a seam, then only its own core is drawn (drawTerrain).
 const TILE_M=24;
@@ -129,6 +140,7 @@ function paintTerrain(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
   const key=terrainSeed+':'+cw+'x'+ch+':'+worldH.toFixed(1);
   let a=dirtyA, b=dirtyB; if(!(a<=b)||key!==soilKey){ a=-Infinity; b=Infinity; } // a bare terrainDirty=true means everything
+  terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
   if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
   const L=sunSteps(), runs=[0,1,2].map(surfaceRuns);
   for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px); if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],L,runs); }
