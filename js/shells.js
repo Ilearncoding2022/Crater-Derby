@@ -1,4 +1,4 @@
-// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope and the thunderhead cloud
+// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope, the thunderhead cloud, the frog's tongue and froglets
 'use strict';
 
 // shell tones in the vehicles' cel language (hi = lit, mid = base, lo = shadow)
@@ -56,7 +56,9 @@ function celBall(x,y,r,tn,ink,lx,ly){
 
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
-  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm'};
+  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet'};
+// looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
+const NO_SHELL={frog:1,root:1,throw:1};
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -66,7 +68,7 @@ function shellGlow(pr,glows){
   else if(L==='mine') glows.push({x:pr.x,y:pr.y,r:8,c:'255,90,90',a:pr.age%20<10?0.7:0.15});
   else if(L==='fuse'||L==='drill') glows.push({x:pr.x,y:pr.y-6,r:10,c:'255,200,100',a:0.7});
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
-  else if(L==='anchor'||L==='roller') {}
+  else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||NO_SHELL[L]) {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
 // a rocket along heading h, k times its usual size: flame while it burns, fins, banded body with its nose.
@@ -165,10 +167,39 @@ function drawAnchor(pr,ink,lx,ly){
   ctx.restore();
 }
 
+// an acorn tumbling nose first along its flight, its cap behind; Uproot's seed is a darker nut with a green sprout
+function drawNut(pr,ink,lx,ly,sprout){
+  const h=Math.atan2(pr.vy,pr.vx), r=pr.r, N=sprout?TONES.seed:TONES.acorn;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
+  if(sprout){ ctx.strokeStyle=ink; ctx.lineWidth=1.4+OW*2; ctx.beginPath(); ctx.moveTo(-r*0.9,0); ctx.quadraticCurveTo(-r*1.6,-r*0.8,-r*2,-r*0.3); ctx.stroke();
+    ctx.strokeStyle=TONES.leaf.mid; ctx.lineWidth=1.4; ctx.stroke(); }
+  ctx.beginPath(); ctx.ellipse(r*0.15,0,r*1.05,r*0.85,0,0,7); ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=N.mid; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle=N.hi; ctx.fillRect(-r,-r,r*2.4,r*0.6); ctx.fillStyle=N.lo; ctx.fillRect(-r,r*0.35,r*2.4,r); ctx.restore();
+  ctx.beginPath(); ctx.ellipse(-r*0.55,0,r*0.55,r*0.95,0,0,7); ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=TONES.bark.mid; ctx.fill(); // cap
+  ctx.restore();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(pr.x+lx*r*0.4,pr.y+ly*r*0.4,Math.max(0.7,r*0.16),0,7); ctx.fill();
+}
+// the tongue: a pink lash from the frog's mouth to its sticky tip
+function drawTongue(pr,ink){
+  const m=muzzleTip(pr.owner,true), lash=()=>{ ctx.beginPath(); ctx.moveTo(m.x,m.y); ctx.quadraticCurveTo((m.x+pr.x)/2,(m.y+pr.y)/2+4,pr.x,pr.y); };
+  ctx.lineCap='round'; lash(); ctx.strokeStyle=ink; ctx.lineWidth=3.2+OW*2; ctx.stroke(); ctx.strokeStyle='#ef7d98'; ctx.lineWidth=3.2; ctx.stroke();
+  ctx.strokeStyle='#ffc2cf'; ctx.lineWidth=1; lash(); ctx.stroke();
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(pr.x,pr.y,3.6+OW,0,7); ctx.fill(); ctx.fillStyle='#e0587a'; ctx.beginPath(); ctx.arc(pr.x,pr.y,3.6,0,7); ctx.fill();
+  ctx.fillStyle='#ffd0da'; ctx.beginPath(); ctx.arc(pr.x-1,pr.y-1.2,1.1,0,7); ctx.fill();
+}
+// a froglet: a small green blob with two eyes on top, squashed on the ground and stretched mid-hop
+function drawFroglet(pr,ink,lx,ly){
+  const air=pr.hop&&pr.hop.air, dir=Math.sign(pr.vx)||pr.owner.facing, sx=air?0.9:1.15, sy=air?1.12:0.85;
+  ctx.save(); ctx.translate(pr.x,pr.y-2); ctx.scale(sx*dir,sy);
+  celBall(0,0,3.6,TONES.frog,ink,lx*dir,ly);
+  for(const ex of [-0.6,1.8]){ ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(ex,-3,1.5,0,7); ctx.fill(); ctx.fillStyle='#fff3b0'; ctx.beginPath(); ctx.arc(ex,-3,1,0,7); ctx.fill();
+    ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(ex+0.3,-3,0.45,0,7); ctx.fill(); }
+  ctx.restore();
+}
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.arm.tongue) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=gAt(pr.x), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -176,15 +207,16 @@ function drawShells(glows,ink){
   // projectiles by look
   ctx.lineJoin='round'; ctx.lineCap='round';
   for(const pr of projectiles){
-    if(pr.wait>0||pr.burrow>0) continue; // still in the gun, or underground
+    if(pr.wait>0||pr.burrow>0||pr.tun||pr.toss) continue; // still in the gun, underground, or a thrown vehicle (drawn as itself)
     shellGlow(pr,glows);
     const L=pr.look;
     // light from above, on the sun's side (the moon's at night)
     const lx=(Math.sign(SUN.x-pr.x)||1)*0.6, ly=-0.8;
     const rocketish=L==='rocket'||L==='pod'||L==='flare'||L==='missile';
     if(rocketish&&pr.burn<=0) ctx.globalAlpha=0.6; // coasting: the smoke thins out
-    trailRibbon(pr.trail,TRAILS[TRAIL_OF[L]],pr.r);
+    if(TRAIL_OF[L]) trailRibbon(pr.trail,TRAILS[TRAIL_OF[L]],pr.r);
     ctx.globalAlpha=1;
+    if(NO_SHELL[L]) continue;
     if(pr.cloud){ drawStormCloud(pr,ink); continue; }
     if(pr.stuck>0){ drawPlantedFlare(pr,ink); continue; }
     if(rocketish){
@@ -230,6 +262,12 @@ function drawShells(glows,ink){
       for(const d of [0,Math.PI]){ const c=Math.cos(a+d), s=Math.sin(a+d); ctx.moveTo(pr.x-s*pr.r+c*2.2,pr.y+c*pr.r+s*2.2); ctx.lineTo(pr.x+s*pr.r+c*2.2,pr.y-c*pr.r+s*2.2); } ctx.stroke();
       ctx.restore();
     } else if(L==='anchor') drawAnchor(pr,ink,lx,ly);
+    else if(L==='tongue') drawTongue(pr,ink);
+    else if(L==='froglet') drawFroglet(pr,ink,lx,ly);
+    else if(L==='spawn'){ // frogspawn: a pale jelly clutch, dark eggs showing through
+      celBall(pr.x,pr.y,6,{hi:'#ffffff',mid:'#dff2d0',lo:'#a9cf9a'},ink,lx,ly);
+      ctx.fillStyle='#2b3a2a'; for(const [a,d] of [[0.4,2.6],[2.4,2.8],[4.3,2.4],[1.4,0.6]]){ ctx.beginPath(); ctx.arc(pr.x+Math.cos(a+pr.age*0.05)*d,pr.y+Math.sin(a+pr.age*0.05)*d,1.1,0,7); ctx.fill(); } }
+    else if(L==='acorn'||L==='seed') drawNut(pr,ink,lx,ly,L==='seed');
     else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }

@@ -23,13 +23,15 @@ function nextTurn(){
   cur=1-cur; const p=players[cur];
   wind=Math.round((Math.random()*2-1)*10);
   p.moves=VEH[p.type].move; p.turns++;
+  p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
+  if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
   const earned=p.turns%ULT_EVERY===0&&p.ults<ULT_MAX; if(earned) p.ults++;
-  if(!armOK(p,p.wpn)) p.wpn=0;
+  if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
   charging=false; power=0; ai=null; clearHolds();
   for(const q of players) faceFoe(q);
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
-  const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':VEH[p.type].name+' · aim and fire';
+  const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':VEH[p.type].name+' · aim and fire';
   banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
@@ -85,7 +87,7 @@ window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears 
 function fire(p,pw){
   p.lastPower=pw; p.shots++;
   projectiles.push(...volleyOf(p,pw));
-  if(armOf(p).ult){ p.ults--; p.wpn=0; } // back to the classic shot, so the next ultimate is always a choice
+  if(armOf(p).ult){ p.ults--; p.wpn=Math.max(0,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); } // back to the classic shot, so the next ultimate is always a choice
   muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds(); updateArms();
 }

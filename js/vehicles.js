@@ -29,7 +29,7 @@ function beltP(C){
   return {p,pts,cum};
 }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -55,6 +55,14 @@ function vehicleParts(q,phi,t){
   const gun=(x,y,segs,tip)=>{ for(const [s0,s1,w,tone,o,r] of segs) P.push({p:segP(x,y,phi,s0,s1,w,o,r),tone,flat:true,ang:phi});
     P.gun={x,y,tx:x+Math.cos(phi)*tip,ty:y+Math.sin(phi)*tip,phi}; };
   const blink=(k,ph)=>{ const f=(t*k+q.id*0.37+ph)%1; return 0.12+0.88*clamp((0.55-f)*14,0,1)*clamp(f*14,0,1); };
+  const aimAt=(x,y,tip)=>{ P.gun={x,y,tx:x+Math.cos(phi)*tip,ty:y+Math.sin(phi)*tip,phi}; }; // a gun with no tube of its own
+  // idle life, still in previews: leaves sway, jaws twitch, the throat breathes
+  const live=!q.preview&&!reduceMotion&&!q.dead, sway=(k,ph,a)=>live?Math.sin(t*k+q.id*1.3+ph)*a:0;
+  const yb=pts=>pts.reduce((m,p)=>[Math.min(m[0],p[1]),Math.max(m[1],p[1])],[Infinity,-Infinity]); // top and bottom, for the lit and shaded bands
+  const shape=(pts,tone,o)=>{ const [a,b]=yb(pts); part(polyP(pts),tone,a,b,o); };
+  const ellR=(x,y,a,b,r)=>{ const p=new Path2D(); p.ellipse(x,y,a,b,r,0,7); return p; }; // an ellipse turned by r
+  const moved=(p,m)=>{ const o=new Path2D(); o.addPath(p,m); return o; }; // a path drawn in another frame
+  const at=(x,y,a)=>new DOMMatrix().translate(x,y).rotate(a*180/Math.PI); // the frame turned by a about (x,y)
 
   if(q.type==='tank'){
     // armoured crawler: riveted hull and skirt, big toothed sprocket, turret with a stowage crate, cupola and open hatch, banded cannon with a muzzle brake
@@ -168,6 +176,81 @@ function vehicleParts(q,phi,t){
     part(rrP(10.4,-13.4,5,2.6,0.8),'gun',-13.4,-10.8); // launcher mount
     gun(12.9,-12.2,[[-1.6,7,4.2,'gun'],[3,4.2,5,'brass'],[6.6,10.6,6.4,'brass']],10.6);
     line([[-11.4,-8.6],[-11.4,-6.4]],0.6,'wood',{ow:1.2}); part(polyP([[-12.4,-6.6],[-10.4,-6.6],[-9.3,-3.6],[-10,-1.8],[-12.8,-1.8],[-13.5,-3.6]]),'canvas',-6.6,-1.8); // sandbag
+  } else if(q.type==='oak'){
+    // an old oak growing out of an iron-banded barrel on a plank cart: a bough lashed with rope is the catapult arm, with a
+    // carved bucket at its tip; acorns hang under the crown and a lantern swings off a side branch
+    const cartWheel=(x,y,r)=>{ P.push({p:circP(x,y,r),tone:'gun',y0:y-r,y1:y+r,gnd:true}); // iron tyre, wooden felloe and spokes, brass hub
+      P.push({p:circP(x,y,r*0.8),tone:'wood',y0:y-r*0.8,y1:y+r*0.8,gnd:true,det:true,rim:{x,y,r:r*0.8,n:8,rot:roll/r}});
+      P.push({p:circP(x,y,r*0.24),tone:'brass',y0:y-r*0.24,y1:y+r*0.24,gnd:true,det:true}); };
+    // a leafy mass: n round bumps set round an ellipse, each bulging out about b, so it keeps one outline
+    const scallop=(cx,cy,rx,ry,n,b,ph=0)=>{ const p=new Path2D();
+      for(let i=0;i<=n;i++){ const a=ph+i/n*2*Math.PI, x=cx+Math.cos(a)*rx, y=cy+Math.sin(a)*ry;
+        if(!i){ p.moveTo(x,y); continue; }
+        const m=ph+(i-0.5)/n*2*Math.PI, k=b*(1+0.35*Math.sin(i*2.7+ph*5)); p.quadraticCurveTo(cx+Math.cos(m)*(rx+2*k),cy+Math.sin(m)*(ry+2*k),x,y); }
+      p.closePath(); return p; };
+    const lw=sway(1.1,0,0.5), bx=-16+sway(1.7,1,0.5); // the crown sways, the lantern swings
+    part(scallop(-5+lw*0.6,-37,16.6,8.2,11,1.5,0.3),'leafdk',-47.4,-27); // back of the crown, in shade
+    // gnarled trunk forking into two limbs, a side branch that holds the lantern, a knot hole
+    part(polyP([[-10,-16.5],[-8.6,-20.6],[-9.4,-24.6],[-12.8,-29.6],[-10.4,-30.8],[-6.8,-27.4],[-5,-32.2],[-2.2,-31.8],[-2.6,-27],[0.4,-24.2],[2.2,-21.6],[2.2,-16.5]]),'bark',-32.2,-16.5,{side:true});
+    seam([-6.2,-17],[-5.6,-21.6],[-6.6,-25.6]); seam([-2.4,-17],[-1.8,-21],[-0.4,-23.4]);
+    line([[-8.8,-23.4],[-12.8,-24.8],[-16.4,-24.2]],1.3,'bark');
+    part(ellP(-4.4,-20.4,0.9,1.3),'ink',-21.7,-19.1,{det:true});
+    // the barrel planter: bulging staves, two iron hoops, roots spilling over the rim
+    const bar=new Path2D(); bar.moveTo(-13.4,-4); bar.quadraticCurveTo(-16,-10.6,-13.4,-17.2); bar.lineTo(5.4,-17.2); bar.quadraticCurveTo(8,-10.6,5.4,-4); bar.closePath();
+    part(bar,'wood',-17.2,-4,{side:true,gl:[-12.4,-15.6]});
+    for(const x of [-9,-4,1]) seam([x,-16.9],[x-0.6,-10.6],[x,-4.3]);
+    part(rrP(-17,-15.8,26,1.8,0.6),'gun',-15.8,-14,{det:true,clip:bar}); part(rrP(-17,-7.4,26,1.8,0.6),'gun',-7.4,-5.6,{det:true,clip:bar});
+    bolts([[-12.2,-14.9],[4.2,-14.9],[-12.2,-6.5],[4.2,-6.5]]);
+    line([[-9,-17],[-12.2,-16.6],[-14.4,-13.8],[-14.9,-10.4]],1.3,'bark'); line([[1.6,-17],[4.6,-16.8],[6.8,-13.6]],1.1,'bark'); line([[-3.4,-17.1],[-4.2,-15.4],[-3.2,-13.6]],0.8,'bark');
+    // plank cart on iron-shod wheels
+    part(rrP(-21.5,-4.4,43,4.6,1.2),'wood',-4.4,0.2,{side:true}); seam([-7,-4.2],[-7,0]); seam([7,-4.2],[7,0]); bolts([-19,-9,-5,5,9,19].map(x=>[x,-1.8]));
+    cartWheel(-12.5,3.2,5.8); cartWheel(12.5,3.2,5.8);
+    // front of the crown, lit, with lighter leaf clumps
+    const F=scallop(-6.4+lw,-35.2,13.6,7.6,10,1.4,0.9); part(F,'leaf',-44.6,-26,{side:true,gl:[-12.6,-41.4]});
+    for(const [x,y,r] of [[-13,-37.6,3.4],[-4.4,-40,3.8],[3.2,-36,3]]) part(scallop(x+lw,y,r,r*0.62,5,0.55,0.4),'leaflt',y-r,y+r*0.7,{det:true,clip:F});
+    for(const [x,y] of [[-11.6,-27.6],[-1,-26.4],[5,-28]]){ const ax=x+lw; part(ellP(ax,y+2,1.5,2),'acorn',y,y+4,{det:true}); part(ellP(ax,y+0.5,1.9,1.1),'bark',y-0.6,y+1.6,{det:true}); } // acorns
+    line([[-15.8,-24.3],[bx,-21.8]],0.5,'gun',{ow:1.1}); // the lantern on its chain
+    part(rrP(bx-1.2,-22,2.4,1,0.3),'brass',-22,-21); lamp(bx,-19.5,1.5,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id))); part(rrP(bx-1.1,-18.2,2.2,1,0.3),'brass',-18.2,-17.2);
+    // the catapult bough, lashed near the pivot, and a carved wooden bucket at its tip, hollow side up, bound with iron
+    gun(2,-23.4,[[-2,13.6,3.4,'bark',0,1.5],[0.6,3.4,3.9,'canvas',0,0.5]],15.2);
+    const R=at(2,-23.4,phi), bk=new Path2D(); bk.moveTo(10.2,-2.2); bk.bezierCurveTo(10.2,3,12.8,4.2,15,4.2); bk.bezierCurveTo(17.2,4.2,19.8,3,19.8,-2.2); bk.closePath();
+    const bkT=moved(bk,R); P.push({p:bkT,tone:'wood',flat:true,ang:phi});
+    P.push({p:moved(rrP(9,0.6,12,1.6,0.4),R),tone:'gun',flat:true,ang:phi,det:true,clip:bkT});
+    P.push({p:moved(ellP(15,-2.2,4.9,1.4),R),tone:'wood',flat:true,ang:phi}); P.push({p:moved(ellP(15,-2.3,3.8,0.8),R),tone:'seed',flat:true,ang:phi,det:true});
+  } else if(q.type==='frog'){
+    // a chunky bullfrog sitting on its haunches, in brass flying goggles and a leather girth strap. It has no gun (it leaps
+    // itself), so its eyes follow the aim. Sketched small, drawn K times bigger about the ground
+    const K=1.22, F=([x,y])=>[x*K,9+(y-9)*K], fy=y=>9+(y-9)*K, S=p=>moved(p,new DOMMatrix([K,0,0,K,0,9-9*K]));
+    const fpart=(p,tone,y0,y1,o={})=>part(S(p),tone,fy(y0),fy(y1),o.gl?Object.assign({},o,{gl:F(o.gl)}):o);
+    const fshape=(pts,tone,o)=>shape(pts.map(F),tone,o), fline=(pts,w,tone,o)=>line(pts.map(F),w*K,tone,o);
+    const th=1+sway(2.4,0,0.08); // the throat breathes
+    fshape([[3.2,1.4],[6.4,1.4],[7.6,7.2],[10.6,8.6],[11.2,9.3],[4,9.3],[3.4,7]],'spot',{gnd:true}); // far arm, in shade
+    const B=new Path2D(); B.moveTo(-15,5.5); B.bezierCurveTo(-20.5,-3,-14.4,-12.6,-4.4,-13.8); B.bezierCurveTo(1.4,-14.4,9,-14,13.6,-10.6);
+    B.bezierCurveTo(16.4,-8.6,17,-5.4,14.6,-3); B.bezierCurveTo(13.2,0.6,10.8,3.4,6.4,5.2); B.bezierCurveTo(2,6.6,-9,6.8,-15,5.5); B.closePath();
+    const Bs=S(B); part(Bs,'frog',fy(-14.2),fy(6.4),{side:true,gl:F([-10.4,-10.8])});
+    fpart(ellP(4.6,4.4,11.4,6.2),'canvas',-1.8,10.6,{det:true,clip:Bs}); // pale belly
+    for(const [x,y,a,b] of [[-9.6,-7.4,2.6,1.8],[-3.6,-11.2,2.2,1.4],[-13.4,-1.6,1.8,1.3],[1.8,-11.6,1.5,1],[-5.4,-4.6,1.5,1.1],[-11.8,-11,1.2,0.9]])
+      fpart(ellP(x,y,a,b),'spot',y-b,y+b,{det:true,clip:Bs});
+    fpart(polyP([[-8.2,-16],[-4.8,-16],[-2.6,8],[-6,8]]),'leather',-15,6.4,{det:true,clip:Bs}); // girth strap
+    fpart(rrP(-7.8,-10.4,3.8,3.6,0.8),'brass',-10.4,-6.8,{det:true}); fpart(rrP(-6.8,-9.4,1.8,1.6,0.4),'leather',-9.4,-7.8,{det:true}); // buckle
+    // near hind leg: the big folded thigh and a long webbed foot flat on the ground
+    fpart(ellR(-9,0.2,8.8,6.1,-0.32),'frog',-6.4,6.8,{side:true});
+    P.push({seam:[[-13.6,3.6],[-9.4,5.6],[-4,5.2]].map(F)});
+    fshape([[-14.6,5.2],[-6,5.8],[-0.6,7],[2.8,8.4],[3.6,9.3],[0.6,8.9],[-0.4,9.6],[-3.2,9],[-4.6,9.6],[-6.6,9.1],[-14.6,9.3]],'frog',{gnd:true});
+    // near arm and webbed hand
+    fshape([[4.4,-0.6],[8,-0.2],[9.2,6.4],[7.6,7.2],[5.4,2.6]],'frog');
+    fshape([[6.6,6.4],[9.6,6.6],[12.6,8.4],[13.4,9.3],[10.8,9.1],[9.8,9.6],[8,9],[6.2,9.4],[6.2,7.6]],'frog',{gnd:true});
+    fpart(ellP(10.4,0.7,3.3*th,2.4*th),'throat',0.7-2.4*th,0.7+2.4*th); // puffed throat under the jaw
+    fline([[16.2,-4.4],[12.8,-4.7],[9.2,-5.3],[6,-7]],0.6,'ink',{ow:0}); // the wide mouth
+    fpart(circP(14.6,-8.6,0.45),'ink',-9.1,-8.1,{det:true}); // nostril
+    // goggles over the bulging eyes: strap round the head, brass rims, gold eyes whose slot pupils look along the aim, a glint on the glass
+    fline([[2,-16.2],[-2,-15.2],[-5.8,-12.6]],1.5,'leather');
+    const eye=(x,y,r,far)=>{ fpart(circP(x-0.3,y+0.6,r+1),far?'spot':'frog',y+0.6-r-1,y+0.6+r+1);
+      fpart(circP(x,y,r),'brass',y-r,y+r); fpart(circP(x,y,r*0.74),'sun',y-r*0.74,y+r*0.74,{det:true});
+      const px=x+Math.cos(phi)*r*0.24, py=y+Math.sin(phi)*r*0.24; fpart(ellP(px,py,r*0.4,r*0.22),'ink',py-1,py+1,{det:true});
+      fpart(circP(x-r*0.32,y-r*0.34,r*0.17),'ivory',y-r*0.5,y-r*0.2,{det:true}); };
+    eye(4.6,-16.4,3.1,true); fline([[6.9,-16.1],[7.8,-15.9]],0.8,'brass',{ow:0.9}); eye(10,-15.2,3.5,false);
+    aimAt(5*K,fy(-7),12*K);
   }
   return P;
 }
@@ -179,7 +262,9 @@ const MUZ={
   buggy:{t:0.04,L:8,W:5,n:5,smoke:2,sr:3,rise:0,glow:10},
   mortar:{t:0.06,L:17,W:6.5,n:6,smoke:5,sr:4.5,rise:0.6,glow:15},
   rocket:{t:0.07,L:13,W:7,n:6,smoke:5,sr:4.5,rise:0.3,glow:16,back:true},
-  drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9}
+  drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9},
+  oak:{t:0.06,L:12,W:8,n:6,smoke:3,sr:4,rise:0.2,glow:12},
+  frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8}
 };
 // aim angle is in world space; turn it into the vehicle's tilted, mirrored frame
 function localAim(q,a,slope){ const th=Math.atan2(-Math.sin(a),q.facing*Math.cos(a))-slope; return Math.atan2(Math.sin(th),q.facing*Math.cos(th)); }
@@ -216,7 +301,7 @@ function hurtTone(tn,k){ const key=tn.mid+k; return hurtT[key]||(hurtT[key]={hi:
 function drawVehicle(q,t){
   const V=VEH[q.type]; const xi=clamp(Math.round(q.x),5,WORLD_W-6);
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
-  const slope=ground&&!q.preview&&!V.hover?Math.atan2(ground[xi+4]-ground[xi-4],8):0; // a hovering vehicle stays level
+  const slope=ground&&!q.preview&&!V.hover&&!q.air?Math.atan2(ground[xi+4]-ground[xi-4],8):0; // a hovering vehicle stays level, and so does one in the air
   const recoil=q.recoil||0, live=!q.preview&&!reduceMotion;
   // squash on firing: squat then overshoot into a little stretch as the recoil dies away
   const rk=recoil/6, sq=live?0.09*rk*Math.cos((1-rk)*Math.PI*1.5):0;
@@ -227,11 +312,13 @@ function drawVehicle(q,t){
   const ls=Math.sign(SUN.x-q.x)||1;
   ctx.save(); ctx.translate(q.x,q.y+VEH_A); ctx.scale(VEH_S,VEH_S); ctx.translate(-q.x,-q.y-VEH_A);
   // contact shadow and a long cast shadow away from the sun, soft to match the backdrop lighting
-  const sh=ctx.createRadialGradient(q.x,q.y+7,2,q.x,q.y+7,V.w*0.7);
-  sh.addColorStop(0,'rgba(16,14,40,.45)'); sh.addColorStop(1,'rgba(16,14,40,0)');
-  ctx.fillStyle=sh; ctx.save(); ctx.translate(q.x,q.y+7); ctx.scale(1,0.35); ctx.beginPath(); ctx.arc(0,0,V.w*0.7,0,7); ctx.fill(); ctx.restore();
-  { const cs=ctx.createRadialGradient(0,0,2,0,0,V.w*0.9); cs.addColorStop(0,'rgba(16,14,40,.3)'); cs.addColorStop(1,'rgba(16,14,40,0)');
-    ctx.save(); ctx.translate(q.x-ls*V.w*0.5,q.y+6); ctx.scale(1,0.2); ctx.fillStyle=cs; ctx.beginPath(); ctx.arc(0,0,V.w*0.9,0,7); ctx.fill(); ctx.restore(); }
+  if(!q.air){ // (off the ground, the leap or the throw draws its own shadow)
+    const sh=ctx.createRadialGradient(q.x,q.y+7,2,q.x,q.y+7,V.w*0.7);
+    sh.addColorStop(0,'rgba(16,14,40,.45)'); sh.addColorStop(1,'rgba(16,14,40,0)');
+    ctx.fillStyle=sh; ctx.save(); ctx.translate(q.x,q.y+7); ctx.scale(1,0.35); ctx.beginPath(); ctx.arc(0,0,V.w*0.7,0,7); ctx.fill(); ctx.restore();
+    { const cs=ctx.createRadialGradient(0,0,2,0,0,V.w*0.9); cs.addColorStop(0,'rgba(16,14,40,.3)'); cs.addColorStop(1,'rgba(16,14,40,0)');
+      ctx.save(); ctx.translate(q.x-ls*V.w*0.5,q.y+6); ctx.scale(1,0.2); ctx.fillStyle=cs; ctx.beginPath(); ctx.arc(0,0,V.w*0.9,0,7); ctx.fill(); ctx.restore(); }
+  }
   // body frame: tilt with the slope (plus the death spin), then mirror so parts always face right
   const rot=slope+(dead?ease*q.deathSpin*1.25:0);
   // the body bobs over planted wheels: a slow idle float, plus suspension bounce tied to distance driven (q.drv fades it in and out)
@@ -316,6 +403,14 @@ function drawVehicle(q,t){
   ctx.restore();
   ctx.restore();
 }
+// roots curling up round a snared vehicle's base (Root Snare): it can't drive on its next turn
+function drawSnare(q,t,ink){
+  const b=VEH_BOX[q.type], gy=restY(q)+8, w=b.rx*0.9, sw=reduceMotion?0:Math.sin(t*2+q.id)*0.6;
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  for(const pass of [0,1]) for(let k=0;k<5;k++){ const x=q.x+(k-2)*w*0.45, h=12+((k*7)%3)*5, s=k%2?1:-1;
+    ctx.strokeStyle=pass?TONES.bark.mid:ink; ctx.lineWidth=pass?2.2:2.2+OW*2; ctx.beginPath(); ctx.moveTo(x,gy+2);
+    ctx.quadraticCurveTo(x+s*6,gy-h*0.5,x+s*(2+sw),gy-h); ctx.stroke(); }
+}
 const roll=q=>(q.odo||0)*q.facing;
 // track cleats: ticks set round the belt's outline (see beltP), scrolled by the distance rolled
 function treadCleats(B,s,c){
@@ -329,7 +424,7 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1};
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback
 function driveTick(q,d,dt){

@@ -30,7 +30,7 @@ function render(){
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
   // vehicles, then the blast light on their facing sides
-  for(const q of players) drawVehicle(q,t);
+  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); }
   if(lights) vehicleLight(lights,t);
   for(const q of players) drawFlag(q,t); // team flags float over everything on the ground
   // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
