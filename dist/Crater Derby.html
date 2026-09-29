@@ -1029,8 +1029,38 @@ function carve(cx,cy,R){
     for(let k=out.length-RS;k>=0;k-=RS) if(out[k+1]-out[k]<1.5) out.splice(k,RS);
     cols[x]=out; syncCol(x);
   }
+  collapse(x0,x1);
   craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
   markTerrain(cx-R-TILE_M,cx+R+TILE_M);
+}
+// Grounded maps: ground a blast has cut off from everything holding it up (ground reaching down forever, or a floating island
+// the map was made with) falls, crumbling into chunks that carry its soil down to heap where they land. Each run near the blast
+// floods out to the piece it belongs to, stopping as soon as that piece turns out to be held up. Floating maps leave every
+// piece where it is
+function floatingAt(x,y){ for(const p of terra.pieces){ if(x<p.xa||x>p.xb) continue; const i=x-p.xa; if(p.bot[i]<Infinity&&y>=p.top[i]-PILE_MAX&&y<=p.bot[i]) return true; } return false; }
+function collapse(a,b){
+  if(terra.float) return;
+  const seen=new Map(), held=new Set(); let id=0; // each run looked at, and which flood reached it; the floods found held up
+  for(let x=Math.max(0,a-1);x<=Math.min(WORLD_W-1,b+1);x++) for(let k=0;k<cols[x].length;k+=RS){
+    if(seen.has(x+':'+cols[x][k])) continue;
+    const me=++id, q=[[x,cols[x][k],cols[x][k+1]]], got=[]; let ok=false; seen.set(x+':'+cols[x][k],me);
+    while(q.length&&!ok){ const n=q.pop(); got.push(n); const [cx,ct,cb]=n;
+      if(cb===Infinity||floatingAt(cx,(ct+cb)/2)||got.length>6000){ ok=true; break; }
+      for(const nx of [cx-1,cx+1]){ if(nx<0||nx>=WORLD_W) continue; const c=cols[nx];
+        for(let j=0;j<c.length;j+=RS) if(c[j]<cb&&ct<c[j+1]){ const s=nx+':'+c[j], o=seen.get(s);
+          if(o===undefined){ seen.set(s,me); q.push([nx,c[j],c[j+1]]); } else if(o!==me&&held.has(o)) ok=true; } } } // joined to a piece already found held up
+    if(ok) held.add(me); else { crumble(got); k-=RS; } // (this column lost a run: look at the same index again)
+  }
+}
+function crumble(runs){
+  let x0=Infinity, x1=-Infinity;
+  for(const [x,t] of runs){ const c=cols[x]; for(let k=0;k<c.length;k+=RS) if(c[k]===t){ c.splice(k,RS); break; } syncCol(x); x0=Math.min(x0,x); x1=Math.max(x1,x); }
+  const ch=SCENE.biome.chunks;
+  for(let i=0;i<runs.length;i+=4){ const [x,t,b]=runs[i];
+    particles.push({x,y:t+Math.random()*(b-t),vx:(Math.random()*2-1)*0.8,vy:Math.random()*0.6,life:1.2,s:2+Math.random()*3,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(b-t)*2});
+    if(i%12===0) effects.push({kind:'smoke',x,y:t,r:5+Math.random()*4,vx:0,vy:-0.3,life:0.9,max:1.1}); }
+  scrubProps((x0+x1)/2,(x1-x0)/2+6); shake=Math.max(shake,reduceMotion?0:3);
+  markTerrain(x0-TILE_M,x1+TILE_M);
 }
 // Shares the latest crater's spoil among its flying chunks, by size and by how near the rim each should land (a ballistic
 // guess on flat ground), so most of it heaps just outside the rim. Far-flung ones get too little to count and fade as before.
@@ -1966,7 +1996,7 @@ function heave(pr,reach,k){
   const out=[];
   for(const q of players){ if(q===pr.owner||q.hp<=0||q.air) continue;
     if(Math.max(0,Math.abs(q.x-pr.x)-12)>reach) continue;
-    q.air=true; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
+    q.air=true; q.shove=null; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
       bounces:0,chute:false,burn:0,pierce:0,wait:4,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*pr.arm.uproot*k),top:q.y}}); }
   return out;
 }
@@ -2056,6 +2086,7 @@ function impact(pr){
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const raw=base*Math.max(0,1-d/splash);
     if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(!pr.arm.anchor&&!pr.arm.tongue&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   if(pr.arm.tunnel) snare(pr);
@@ -2076,7 +2107,7 @@ function hook(pr,reach,k){
   if(!q) return;
   if(VEH[q.type].rooted){ texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
-  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0};
+  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null;
   pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
@@ -2150,10 +2181,29 @@ function stepFalls(dt){
     if(hazardOn()&&q.y+8>=hazardY()) sinkVehicle(q);
   }
 }
+// Blast knockback: a shove away from the blast, f of the way from 10 to 30 world units (f: 1 for a direct hit, falling off to 0 at
+// the edge of the splash), scaled by the blast's size and never past 45. It slides the vehicle along the ground at SHOVE_V a
+// frame, stopped by the world's edge or ground too steep to be pushed up, and carries it on over any edge it reaches (it falls,
+// drifting on as it goes). Deep Roots holds the Oak where it stands
+const SHOVE_V=2.4;
+function shove(q,f,R,dir){
+  if(f<=0.05||q.sunk||q.air||VEH[q.type].rooted) return;
+  q.shove={left:Math.min(45,(10+20*f)*clamp(R/34,0.5,1.6)),dir};
+}
+function stepShoves(dt){
+  const k=Math.min(3,dt*60);
+  for(const q of players){ const s=q.shove; if(!s) continue;
+    if(q.air||q.towed||q.sunk){ q.shove=null; continue; }
+    const step=Math.min(SHOVE_V*k,s.left), nx=clamp(q.x+s.dir*step,20,WORLD_W-20); s.left-=step;
+    if(nx===q.x||!q.fall&&restY(q,nx)<q.y-step*1.5-2){ q.shove=null; continue; } // against the world's edge, or a slope too steep
+    q.odo=(q.odo||0)+nx-q.x; q.x=nx;
+    if(!q.fall){ const gy=restY(q); if(gy-q.y<=FALL_STEP) q.y=gy; else startFall(q); }
+    if(s.left<=0) q.shove=null; }
+}
 // into the hazard: a splash, and it's lost whatever its health
 function sinkVehicle(q){
   if(q.sunk) return;
-  q.sunk=true; q.sinkT=0; q.fall=null; q.air=false; q.towed=false;
+  q.sunk=true; q.sinkT=0; q.fall=null; q.air=false; q.towed=false; q.shove=null;
   hazardSplash(q.x,3); shake=Math.max(shake,reduceMotion?0:6);
   texts.push({x:q.x,y:hazardY()-46,t:'Lost to '+hazardKind().name,life:1.8,c:'#ffffff'});
   if(q.hp>0){ q.hp=0; killVehicle(q); updateHud(); }
@@ -2210,6 +2260,12 @@ function ledgeBeyond(p,tgt){
   for(let d=0;d<TOW_D;d+=5){ const s=restY(tgt,tgt.x+p.facing*(d+5))-restY(tgt,tgt.x+p.facing*d); if(s>6) fall+=s; }
   return fall>40;
 }
+// would the frog be safe landing at l: ground under it, clear of the hazard, and no drop of more than 70 within 40 either side
+function safeLand(l){
+  const g=surfAt(l.x,l.y-6); if(!(g<Infinity)||hazardOn()&&g>hazardY()-30) return false;
+  for(const d of [-40,-20,20,40]){ const s=surfAt(l.x+d,g-10); if(!(s<Infinity)||s-g>70) return false; }
+  return true;
+}
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 function* planAI(p){
@@ -2219,20 +2275,19 @@ function* planAI(p){
   // the computer misreads the wind, sometimes badly
   let perceived=wind+rnd(-4,4); if(Math.random()<0.1) perceived=-wind;
   let ang, pw;
-  const land=p.lastLand, last=p.lastShot;
+  const land=p.lastLand, last=p.lastShot, leap=()=>!!ARMS[p.type][p.wpn].leap;
+  const angs=[]; for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=5) angs.push(a); // its whole range, downward shots included
+  // the shot landing closest to the target (of those ok() accepts): a rough solve over the whole range
+  function* solve(ok){ let best=null;
+    for(const a of angs) for(let w=15;w<=100;w+=5){ const l=simulate(p,a,w,perceived); yield;
+      if(!l||!ok(l)) continue; const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4); if(!best||e<best.e) best={a,w,e}; }
+    return best; }
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon flies differently: start over rather than correct from the last one's miss
   const fresh=!last||!land||last.wpn!==p.wpn||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
-    let best=null;
-    const angs=[]; for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=5) angs.push(a); // its whole range, downward shots included
-    for(const a of angs) for(let w=15;w<=100;w+=5){
-      const l=simulate(p,a,w,perceived); yield;
-      if(!l) continue;
-      const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4);
-      if(!best||e<best.e) best={a,w,e};
-    }
+    let best=yield* solve(l=>!leap()||safeLand(l)); // a leap only where it can land safely
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14);
   } else {
@@ -2250,6 +2305,12 @@ function* planAI(p){
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=rnd(10,20)*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
   ang=clamp(Math.round(ang),mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(pw,5,96);
+  // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
+  // none, the tongue
+  if(leap()){ const l=simulate(p,ang,pw,perceived); yield;
+    if(!l||!safeLand(l)){ let b=yield* solve(safeLand);
+      if(!b){ p.wpn=ARMS[p.type].findIndex((A,i)=>!A.leap&&armOK(p,i)); if(p.wpn<0) p.wpn=0; updateArms(); b=yield* solve(()=>true); }
+      if(b){ ang=clamp(b.a,mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(b.w,5,96); } } }
   p.lastShot={ang,pw,tx:tgt.x,px:p.x,wpn:p.wpn}; p.lastLand=null;
   return {ang,pw,t:0,charging:false};
 }
@@ -2416,7 +2477,7 @@ function update(dt){
     matchT+=dt;
     if(!doubleOn && matchT>=DOUBLE_AT){ doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Double damage','Every hit now counts twice',1600); }
   }
-  stepFalls(dt); // vehicles falling or sinking (combat.js)
+  stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
     bannerT-=dt;
@@ -2437,7 +2498,7 @@ function update(dt){
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
-      if((holds.left||holds.right) && p.moves>0 && !charging && !p.fall){
+      if((holds.left||holds.right) && p.moves>0 && !charging && !p.fall && !p.shove){
         const dir=holds.left?-1:1; const step=Math.min(MOVE_SPEED*k,p.moves);
         const nx=clamp(p.x+dir*step,20,WORLD_W-20);
         const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
@@ -2452,7 +2513,7 @@ function update(dt){
     if(projectiles.length===0){ phase='settle'; endT=0.7; }
   } else if(phase==='settle'){
     endT-=dt;
-    const falling=players.some(q=>q.fall); // the next shot aims on the final ground, once everything has landed
+    const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
       const dead=players.filter(q=>q.hp<=0);
       if(dead.length){ gameOver(); } else nextTurn();

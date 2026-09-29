@@ -173,8 +173,38 @@ function carve(cx,cy,R){
     for(let k=out.length-RS;k>=0;k-=RS) if(out[k+1]-out[k]<1.5) out.splice(k,RS);
     cols[x]=out; syncCol(x);
   }
+  collapse(x0,x1);
   craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
   markTerrain(cx-R-TILE_M,cx+R+TILE_M);
+}
+// Grounded maps: ground a blast has cut off from everything holding it up (ground reaching down forever, or a floating island
+// the map was made with) falls, crumbling into chunks that carry its soil down to heap where they land. Each run near the blast
+// floods out to the piece it belongs to, stopping as soon as that piece turns out to be held up. Floating maps leave every
+// piece where it is
+function floatingAt(x,y){ for(const p of terra.pieces){ if(x<p.xa||x>p.xb) continue; const i=x-p.xa; if(p.bot[i]<Infinity&&y>=p.top[i]-PILE_MAX&&y<=p.bot[i]) return true; } return false; }
+function collapse(a,b){
+  if(terra.float) return;
+  const seen=new Map(), held=new Set(); let id=0; // each run looked at, and which flood reached it; the floods found held up
+  for(let x=Math.max(0,a-1);x<=Math.min(WORLD_W-1,b+1);x++) for(let k=0;k<cols[x].length;k+=RS){
+    if(seen.has(x+':'+cols[x][k])) continue;
+    const me=++id, q=[[x,cols[x][k],cols[x][k+1]]], got=[]; let ok=false; seen.set(x+':'+cols[x][k],me);
+    while(q.length&&!ok){ const n=q.pop(); got.push(n); const [cx,ct,cb]=n;
+      if(cb===Infinity||floatingAt(cx,(ct+cb)/2)||got.length>6000){ ok=true; break; }
+      for(const nx of [cx-1,cx+1]){ if(nx<0||nx>=WORLD_W) continue; const c=cols[nx];
+        for(let j=0;j<c.length;j+=RS) if(c[j]<cb&&ct<c[j+1]){ const s=nx+':'+c[j], o=seen.get(s);
+          if(o===undefined){ seen.set(s,me); q.push([nx,c[j],c[j+1]]); } else if(o!==me&&held.has(o)) ok=true; } } } // joined to a piece already found held up
+    if(ok) held.add(me); else { crumble(got); k-=RS; } // (this column lost a run: look at the same index again)
+  }
+}
+function crumble(runs){
+  let x0=Infinity, x1=-Infinity;
+  for(const [x,t] of runs){ const c=cols[x]; for(let k=0;k<c.length;k+=RS) if(c[k]===t){ c.splice(k,RS); break; } syncCol(x); x0=Math.min(x0,x); x1=Math.max(x1,x); }
+  const ch=SCENE.biome.chunks;
+  for(let i=0;i<runs.length;i+=4){ const [x,t,b]=runs[i];
+    particles.push({x,y:t+Math.random()*(b-t),vx:(Math.random()*2-1)*0.8,vy:Math.random()*0.6,life:1.2,s:2+Math.random()*3,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(b-t)*2});
+    if(i%12===0) effects.push({kind:'smoke',x,y:t,r:5+Math.random()*4,vx:0,vy:-0.3,life:0.9,max:1.1}); }
+  scrubProps((x0+x1)/2,(x1-x0)/2+6); shake=Math.max(shake,reduceMotion?0:3);
+  markTerrain(x0-TILE_M,x1+TILE_M);
 }
 // Shares the latest crater's spoil among its flying chunks, by size and by how near the rim each should land (a ballistic
 // guess on flat ground), so most of it heaps just outside the rim. Far-flung ones get too little to count and fade as before.

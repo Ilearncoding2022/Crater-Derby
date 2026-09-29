@@ -247,7 +247,7 @@ function heave(pr,reach,k){
   const out=[];
   for(const q of players){ if(q===pr.owner||q.hp<=0||q.air) continue;
     if(Math.max(0,Math.abs(q.x-pr.x)-12)>reach) continue;
-    q.air=true; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
+    q.air=true; q.shove=null; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
       bounces:0,chute:false,burn:0,pierce:0,wait:4,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*pr.arm.uproot*k),top:q.y}}); }
   return out;
 }
@@ -337,6 +337,7 @@ function impact(pr){
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const raw=base*Math.max(0,1-d/splash);
     if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(!pr.arm.anchor&&!pr.arm.tongue&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   if(pr.arm.tunnel) snare(pr);
@@ -357,7 +358,7 @@ function hook(pr,reach,k){
   if(!q) return;
   if(VEH[q.type].rooted){ texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
-  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0};
+  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null;
   pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
@@ -431,10 +432,29 @@ function stepFalls(dt){
     if(hazardOn()&&q.y+8>=hazardY()) sinkVehicle(q);
   }
 }
+// Blast knockback: a shove away from the blast, f of the way from 10 to 30 world units (f: 1 for a direct hit, falling off to 0 at
+// the edge of the splash), scaled by the blast's size and never past 45. It slides the vehicle along the ground at SHOVE_V a
+// frame, stopped by the world's edge or ground too steep to be pushed up, and carries it on over any edge it reaches (it falls,
+// drifting on as it goes). Deep Roots holds the Oak where it stands
+const SHOVE_V=2.4;
+function shove(q,f,R,dir){
+  if(f<=0.05||q.sunk||q.air||VEH[q.type].rooted) return;
+  q.shove={left:Math.min(45,(10+20*f)*clamp(R/34,0.5,1.6)),dir};
+}
+function stepShoves(dt){
+  const k=Math.min(3,dt*60);
+  for(const q of players){ const s=q.shove; if(!s) continue;
+    if(q.air||q.towed||q.sunk){ q.shove=null; continue; }
+    const step=Math.min(SHOVE_V*k,s.left), nx=clamp(q.x+s.dir*step,20,WORLD_W-20); s.left-=step;
+    if(nx===q.x||!q.fall&&restY(q,nx)<q.y-step*1.5-2){ q.shove=null; continue; } // against the world's edge, or a slope too steep
+    q.odo=(q.odo||0)+nx-q.x; q.x=nx;
+    if(!q.fall){ const gy=restY(q); if(gy-q.y<=FALL_STEP) q.y=gy; else startFall(q); }
+    if(s.left<=0) q.shove=null; }
+}
 // into the hazard: a splash, and it's lost whatever its health
 function sinkVehicle(q){
   if(q.sunk) return;
-  q.sunk=true; q.sinkT=0; q.fall=null; q.air=false; q.towed=false;
+  q.sunk=true; q.sinkT=0; q.fall=null; q.air=false; q.towed=false; q.shove=null;
   hazardSplash(q.x,3); shake=Math.max(shake,reduceMotion?0:6);
   texts.push({x:q.x,y:hazardY()-46,t:'Lost to '+hazardKind().name,life:1.8,c:'#ffffff'});
   if(q.hp>0){ q.hp=0; killVehicle(q); updateHud(); }

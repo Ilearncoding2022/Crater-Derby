@@ -97,7 +97,7 @@ function update(dt){
     matchT+=dt;
     if(!doubleOn && matchT>=DOUBLE_AT){ doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Double damage','Every hit now counts twice',1600); }
   }
-  stepFalls(dt); // vehicles falling or sinking (combat.js)
+  stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
     bannerT-=dt;
@@ -118,7 +118,7 @@ function update(dt){
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
-      if((holds.left||holds.right) && p.moves>0 && !charging && !p.fall){
+      if((holds.left||holds.right) && p.moves>0 && !charging && !p.fall && !p.shove){
         const dir=holds.left?-1:1; const step=Math.min(MOVE_SPEED*k,p.moves);
         const nx=clamp(p.x+dir*step,20,WORLD_W-20);
         const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
@@ -133,7 +133,7 @@ function update(dt){
     if(projectiles.length===0){ phase='settle'; endT=0.7; }
   } else if(phase==='settle'){
     endT-=dt;
-    const falling=players.some(q=>q.fall); // the next shot aims on the final ground, once everything has landed
+    const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
       const dead=players.filter(q=>q.hp<=0);
       if(dead.length){ gameOver(); } else nextTurn();
