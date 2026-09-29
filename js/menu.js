@@ -38,7 +38,7 @@ function drawResult(){
   c.save(); c.clip(P); const x0=cx-pw-9, W=pw*2+18, band=(col,x,y,w)=>{ c.fillStyle=fgColor(col); c.fillRect(x,gy+y,w,40); };
   band(B.cap.hi,x0,-1,W); band(B.cap.mid,x0,1.2,W); band(B.cap.lo,x0,3.6,W); band(B.soil.base,x0,5.2,W); band(B.soil.mid,cx+pw*0.2,5.2,pw); band(B.soil.deep,x0,13,W);
   c.restore();
-  const main=ctx; ctx=c; try{ for(const q of qs){ drawVehicle(q,0); if(overWin) drawFlag(q,0); } } finally{ ctx=main; }
+  const main=ctx; ctx=c; try{ for(const q of qs){ drawVehicle(q,0); if(overWin) drawTag(q,0); } } finally{ ctx=main; }
 }
 window.addEventListener('resize',()=>{ if(!$('#over').classList.contains('hidden')) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
@@ -70,7 +70,7 @@ $$('.card').forEach(c=>c.addEventListener('click',()=>{
 }));
 // each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per side
 $$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], V=VEH[c.dataset.veh], d=document.createElement('span'); d.className='arms';
-  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${String(V.minAngle).replace('-','−')}° to ${V.maxAngle}°</b>`; c.appendChild(d);
+  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${V.aimC}° ± ${V.aimS}°</b> off the hull`; c.appendChild(d);
   const g=document.createElement('span'); g.className='tags'; g.innerHTML='<i class="t0"></i><i class="t1"></i>'; c.appendChild(g); });
 showPicks();
 

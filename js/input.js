@@ -46,13 +46,13 @@ window.addEventListener('keyup',e=>{
 const PAN_SLOP=6; let panPtr=null, pinch=null, aimPtr=null;
 const touches=new Map(); // pointers down on the canvas: id -> {x,y}
 const canPan=()=>playing()&&phase!=='over'&&!paused&&!!ground; // the ending: any press skips it instead (match.js)
-// the aim angle toward world point w from the gun, or null when w is off the dial (a band round the arc, a little past its ends)
+// the aim angle (from the hull) toward world point w from the gun, or null when w is off the dial (a band round the arc, a little past its ends)
 function dialAim(w){
-  const p=players[cur], D=aimDial(p), dx=w.x-D.x, dy=w.y-D.y, d=Math.hypot(dx,dy), deg=Math.atan2(-dy,p.facing*dx)*180/Math.PI;
+  const p=players[cur], D=aimDial(p), dx=w.x-D.x, dy=w.y-D.y, d=Math.hypot(dx,dy), deg=hullAim(p,Math.atan2(-dy,p.facing*dx)*180/Math.PI);
   if(d<D.R*0.4||d>D.R+Math.max(D.knob*1.6,22*D.px)||deg<D.mn-25||deg>D.mx+25) return null;
   return deg;
 }
-const aimTo=w=>{ const p=players[cur], D=aimDial(p); p.angle=clamp(Math.atan2(-(w.y-D.y),p.facing*(w.x-D.x))*180/Math.PI,D.mn,D.mx); };
+const aimTo=w=>{ const p=players[cur], D=aimDial(p); p.angle=clamp(hullAim(p,Math.atan2(-(w.y-D.y),p.facing*(w.x-D.x))*180/Math.PI),D.mn,D.mx); };
 canvas.addEventListener('pointerdown',e=>{
   if(!canPan()) return;
   const r=canvas.getBoundingClientRect(), mx=miniAt(e.clientX-r.left,e.clientY-r.top);

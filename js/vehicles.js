@@ -243,13 +243,13 @@ function vehicleParts(q,phi,t){
     fpart(ellP(10.4,0.7,3.3*th,2.4*th),'throat',0.7-2.4*th,0.7+2.4*th); // puffed throat under the jaw
     fline([[16.2,-4.4],[12.8,-4.7],[9.2,-5.3],[6,-7]],0.6,'ink',{ow:0}); // the wide mouth
     fpart(circP(14.6,-8.6,0.45),'ink',-9.1,-8.1,{det:true}); // nostril
-    // goggles over the bulging eyes: strap round the head, brass rims, gold eyes whose slot pupils look along the aim, a glint on the glass
-    fline([[2,-16.2],[-2,-15.2],[-5.8,-12.6]],1.5,'leather');
-    const eye=(x,y,r,far)=>{ fpart(circP(x-0.3,y+0.6,r+1),far?'spot':'frog',y+0.6-r-1,y+0.6+r+1);
-      fpart(circP(x,y,r),'brass',y-r,y+r); fpart(circP(x,y,r*0.74),'sun',y-r*0.74,y+r*0.74,{det:true});
-      const px=x+Math.cos(phi)*r*0.24, py=y+Math.sin(phi)*r*0.24; fpart(ellP(px,py,r*0.4,r*0.22),'ink',py-1,py+1,{det:true});
-      fpart(circP(x-r*0.32,y-r*0.34,r*0.17),'ivory',y-r*0.5,y-r*0.2,{det:true}); };
-    eye(4.6,-16.4,3.1,true); fline([[6.9,-16.1],[7.8,-15.9]],0.8,'brass',{ow:0.9}); eye(10,-15.2,3.5,false);
+    // a goggle over the bulging eye: strap round the head, brass rim, a gold eye whose slot pupil looks along the aim, a glint on the glass
+    fline([[7,-14.6],[2,-14.6],[-2,-14.2],[-5.8,-12.4]],1.5,'leather');
+    const ex=10, ey=-15.2, er=3.5, px=ex+Math.cos(phi)*er*0.24, py=ey+Math.sin(phi)*er*0.24;
+    fpart(circP(ex-0.3,ey+0.6,er+1),'frog',ey+0.6-er-1,ey+0.6+er+1);
+    fpart(circP(ex,ey,er),'brass',ey-er,ey+er); fpart(circP(ex,ey,er*0.74),'sun',ey-er*0.74,ey+er*0.74,{det:true});
+    fpart(ellP(px,py,er*0.4,er*0.22),'ink',py-1,py+1,{det:true});
+    fpart(circP(ex-er*0.32,ey-er*0.34,er*0.17),'ivory',ey-er*0.5,ey-er*0.2,{det:true});
     aimAt(5*K,fy(-7),12*K);
   }
   return P;
@@ -266,13 +266,23 @@ const MUZ={
   oak:{t:0.06,L:12,W:8,n:6,smoke:3,sr:4,rise:0.2,glow:12},
   frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8}
 };
-// aim angle is in world space; turn it into the vehicle's tilted, mirrored frame
-function localAim(q,a,slope){ const th=Math.atan2(-Math.sin(a),q.facing*Math.cos(a))-slope; return Math.atan2(Math.sin(th),q.facing*Math.cos(th)); }
+// the hull's tilt on the canvas (radians, + = nose down when facing right), following the ground under it; a hovering Drifter
+// follows it across the whole stretch it floats over (restY), so a crest or a gully doesn't tip it over. One in the air or a
+// menu preview stays level
+function hullSlope(q){
+  if(!ground||q.preview||q.air) return 0;
+  const d=VEH[q.type].hover?HOVER_W:4, xa=clamp(Math.round(q.x-d),0,WORLD_W-1), xb=clamp(Math.round(q.x+d),0,WORLD_W-1);
+  return xb>xa?Math.atan2(ground[xb]-ground[xa],xb-xa):0;
+}
+// q.angle is measured from the hull; these turn it into the world's (0 = level toward the side it faces, 90 = straight up,
+// past 90 = back over itself) and back, in degrees
+function worldAim(q,deg=q.angle){ return deg-q.facing*hullSlope(q)*180/Math.PI; }
+function hullAim(q,deg){ const r=deg+q.facing*hullSlope(q)*180/Math.PI; return r>180?r-360:r<=-180?r+360:r; }
 // world position and outward direction of the drawn muzzle (or the rocket's rear, unless front is set) for shells, smoke and glow
 // (building a vehicle's parts is costly and the AI asks hundreds of times a turn, so the gun's local geometry is cached per aim)
 const tipCache=new Map();
 function gunAt(q){
-  const xi=clamp(Math.round(q.x),5,WORLD_W-6), slope=ground&&!VEH[q.type].hover?Math.atan2(ground[xi+4]-ground[xi-4],8):0, a=q.angle*Math.PI/180, phi=localAim(q,a,slope);
+  const slope=hullSlope(q), a=worldAim(q)*Math.PI/180, phi=-q.angle*Math.PI/180;
   const key=q.type+':'+phi.toFixed(4); let g=tipCache.get(key);
   if(!g){ if(tipCache.size>400) tipCache.clear(); g=vehicleParts({type:q.type,id:0,facing:1,x:0,preview:true},phi,0).gun; tipCache.set(key,g); }
   // a point (X,Y) of the gun's local frame in the world
@@ -299,9 +309,9 @@ const hurtT={};
 function hurtTone(tn,k){ const key=tn.mid+k; return hurtT[key]||(hurtT[key]={hi:mixHex(tn.hi,'#2a2230',k),mid:mixHex(tn.mid,'#2a2230',k),lo:mixHex(tn.lo,'#2a2230',k)}); }
 
 function drawVehicle(q,t){
-  const V=VEH[q.type]; const xi=clamp(Math.round(q.x),5,WORLD_W-6);
+  const V=VEH[q.type];
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
-  const slope=ground&&!q.preview&&!V.hover&&!q.air?Math.atan2(ground[xi+4]-ground[xi-4],8):0; // a hovering vehicle stays level, and so does one in the air
+  const slope=hullSlope(q);
   const recoil=q.recoil||0, live=!q.preview&&!reduceMotion;
   // squash on firing: squat then overshoot into a little stretch as the recoil dies away
   const rk=recoil/6, sq=live?0.09*rk*Math.cos((1-rk)*Math.PI*1.5):0;
@@ -330,7 +340,7 @@ function drawVehicle(q,t){
   ctx.scale(q.facing,1);
   // a wreck's barrel drops
   const a=dead?(q.angle*Math.PI/180)*(1-ease)+ease*0.1:q.angle*Math.PI/180;
-  const phi=localAim(q,a,slope);
+  const phi=-a; // the aim is already the hull's
   const P=vehicleParts(q,phi,t);
   const ink=dead?'#1c1c24':VEH_INK;
   const hurt=dead?0:(frac<0.3?0.3:(frac<0.6?0.12:0)); // damaged hulls darken
@@ -439,35 +449,45 @@ function driveTick(q,d,dt){
 }
 function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke(); }
 
-// Team flag floating over a vehicle: a short pole with a brass knob and a cloth in the team's red or blue, numbered,
-// streaming downwind. The side whose turn it is gets a bouncing marker over it; a wreck's flag hangs limp and faded.
-// Drawn FLAG_S times its local units about the foot of the pole, which stands FLAG_UP above the roof; outlines keep their world weight.
-const FLAG_S=1.3, FLAG_UP=22;
-function drawFlag(q,t){
-  const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead;
+// Health tag floating over a vehicle: the player's number on a disc in the side's red or blue, then a bar of TAG_N segments
+// (each an equal share of its health) in the same colour. A hit leaves the lost part pale for TAG_HOLD s, then it drains away.
+// The side whose turn it is gets a bouncing marker over it; a wreck's tag fades.
+// Drawn TAG_S times its local units about its centre, TAG_UP above the roof; outlines keep their world weight. The turn marker
+// keeps its own size (MARK_S), whatever the tag's.
+const TAG_S=1.8, TAG_UP=16, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2; // drain: shares of full health per second
+function drawTag(q,t){
+  const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
   const hot=!dead&&q===players[cur]&&(phase==='aim'||phase==='banner');
-  ctx.save(); ctx.translate(q.x-q.facing*VEH_BOX[q.type].fx,q.y-VEH_BOX[q.type].top-FLAG_UP+(still?0:Math.sin(t*2+q.id*1.7)*1.6)); ctx.scale(FLAG_S,FLAG_S);
-  const ow=OW/FLAG_S, x=0, base=0, top=base-20, dir=wind?Math.sign(wind):-q.facing;
-  const W=15, H=10, wave=u=>still?u*u*4:Math.sin(t*7-u*4.5+q.id)*u*2.2, droop=dead?0.75:0;
-  const pts=[]; for(let k=0;k<=6;k++){ const u=k/6; pts.push([x+dir*u*W*(1-droop*0.5),top+wave(u)+u*u*droop*H*1.2]); }
-  const tail=[x+dir*W*0.78*(1-droop*0.5),top+H*0.5+wave(0.8)+droop*H*0.6];
-  const cloth=new Path2D(); pts.forEach((p,k)=>k?cloth.lineTo(p[0],p[1]):cloth.moveTo(p[0],p[1])); cloth.lineTo(...tail);
-  for(let k=6;k>=0;k--){ const p=pts[k]; cloth.lineTo(p[0],p[1]+H*(1-droop*0.4)); } cloth.closePath();
-  ctx.save(); if(dead) ctx.globalAlpha=0.5;
-  ctx.lineJoin='round'; ctx.lineCap='round'; ctx.strokeStyle=ink;
-  ctx.lineWidth=1.2+ow*1.4; ctx.beginPath(); ctx.moveTo(x,base); ctx.lineTo(x,top-1); ctx.stroke();
-  ctx.lineWidth=ow*1.6; ctx.stroke(cloth); ctx.beginPath(); ctx.arc(x,top-2,2,0,7); ctx.stroke();
-  ctx.lineWidth=1.2; ctx.strokeStyle=TONES.steel.mid; ctx.beginPath(); ctx.moveTo(x,base); ctx.lineTo(x,top-1); ctx.stroke();
+  // the pale ghost of health just lost: snaps on a new vehicle or a heal, holds after a hit, then drains to the bar
+  const f=clamp(q.hp/V.hp,0,1), dt=clamp(t-(q.tagT??t),0,0.1); q.tagT=t;
+  if(q.tagHp===undefined||q.hp>q.tagHp||reduceMotion){ q.tagG=f; q.tagHold=0; }
+  else if(q.hp<q.tagHp) q.tagHold=TAG_HOLD;
+  q.tagHp=q.hp;
+  if(q.tagHold>0) q.tagHold-=dt; else q.tagG=Math.max(f,q.tagG-TAG_DRAIN*dt);
+  const sw=6, gap=1.2, sh=4.4, br=4.8, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
+  // while it aims, the tag rises clear of the aim dial and the angle riding on it (render.js), easing up and back down
+  let y=q.y-VEH_BOX[q.type].top-TAG_UP, lift=0;
+  if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(br+2)*TAG_S; lift=Math.max(0,y-top); }
+  q.tagLift=reduceMotion?lift:(q.tagLift||0)+(lift-(q.tagLift||0))*Math.min(1,dt*10); y-=q.tagLift;
+  ctx.save(); ctx.translate(q.x,y+(still?0:Math.sin(t*2+q.id*1.7)*1.2)); ctx.scale(TAG_S,TAG_S);
+  const ow=OW/TAG_S; if(dead) ctx.globalAlpha=0.5;
+  ctx.lineJoin='round'; ctx.lineCap='round';
   const tn=dead?TONES.dead:T;
-  ctx.fillStyle=tn.mid; ctx.fill(cloth); ctx.save(); ctx.clip(cloth);
-  ctx.fillStyle=tn.hi; ctx.fillRect(x-W-2,top-6,2*W+4,H*0.3+5); ctx.fillStyle=tn.lo; ctx.fillRect(x-W-2,top+H*0.68,2*W+4,H+6); ctx.restore();
-  ctx.fillStyle=TONES.brass.mid; ctx.beginPath(); ctx.arc(x,top-2,2,0,7); ctx.fill(); ctx.fillStyle=TONES.brass.hi; ctx.beginPath(); ctx.arc(x-0.6,top-2.6,0.8,0,7); ctx.fill();
-  // the player's number on a white disc, so the sides read without colour too
-  const cx=x+dir*W*0.4, cy=top+H*0.5+wave(0.4);
-  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx,cy,3.3,0,7); ctx.fill();
-  ctx.fillStyle=ink; ctx.font='700 5.6px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(q.id+1),cx,cy+0.3);
-  ctx.restore();
-  if(hot){ const y=top-9-(reduceMotion?0:Math.abs(Math.sin(t*4))*4); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-5.5,y-8); ctx.lineTo(x+5.5,y-8); ctx.closePath();
-    ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=ow*1.4; ctx.stroke(); ctx.fillStyle=T.mid; ctx.fill(); ctx.fillStyle=T.hi; ctx.beginPath(); ctx.moveTo(x-3.6,y-6.8); ctx.lineTo(x+3.6,y-6.8); ctx.lineTo(x+2.4,y-5.2); ctx.lineTo(x-2.4,y-5.2); ctx.fill(); }
+  // the bar: an ink frame, then each segment empty, pale where just lost, and filled in the side's colour
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.roundRect(bx-1-ow,-sh/2-1-ow,bw+2+2*ow,sh+2+2*ow,2+ow); ctx.fill();
+  for(let i=0;i<TAG_N;i++){ const x=bx+i*(sw+gap), k=clamp(f*TAG_N-i,0,1), g=clamp(q.tagG*TAG_N-i,0,1);
+    ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fillRect(x,-sh/2,sw,sh);
+    if(g>k){ ctx.fillStyle='#fff4e6'; ctx.fillRect(x,-sh/2,sw*g,sh); }
+    if(k>0){ ctx.fillStyle=tn.mid; ctx.fillRect(x,-sh/2,sw*k,sh); ctx.fillStyle=tn.hi; ctx.fillRect(x,-sh/2,sw*k,sh*0.38); ctx.fillStyle=tn.lo; ctx.fillRect(x,sh*0.2,sw*k,sh*0.3); } }
+  // the player's number in front, on a disc in the side's colour
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,0,br+ow*1.2,0,7); ctx.fill();
+  ctx.fillStyle=tn.mid; ctx.beginPath(); ctx.arc(cx,0,br,0,7); ctx.fill();
+  ctx.fillStyle=tn.hi; ctx.beginPath(); ctx.arc(cx,0,br,Math.PI*1.05,Math.PI*1.95); ctx.fill();
+  ctx.font='700 7px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.strokeStyle=ink; ctx.lineWidth=1.6; ctx.strokeText(String(q.id+1),cx,0.4); ctx.fillStyle='#fff'; ctx.fillText(String(q.id+1),cx,0.4);
+  ctx.globalAlpha=1;
+  if(hot){ ctx.translate(0,-sh/2-1); ctx.scale(MARK_S/TAG_S,MARK_S/TAG_S); // from the frame's top edge, at the marker's own size
+    const x=0, y=-4-(reduceMotion?0:Math.abs(Math.sin(t*4))*4); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-5.5,y-8); ctx.lineTo(x+5.5,y-8); ctx.closePath();
+    ctx.strokeStyle=ink; ctx.lineWidth=OW/MARK_S*1.4; ctx.stroke(); ctx.fillStyle=T.mid; ctx.fill(); ctx.fillStyle=T.hi; ctx.beginPath(); ctx.moveTo(x-3.6,y-6.8); ctx.lineTo(x+3.6,y-6.8); ctx.lineTo(x+2.4,y-5.2); ctx.lineTo(x-2.4,y-5.2); ctx.fill(); }
   ctx.restore();
 }

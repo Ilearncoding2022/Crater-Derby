@@ -7,7 +7,7 @@ function muzzle(p){ const m=muzzleTip(p,true); return {x:m.x,y:m.y}; }
 // one shell of weapon A leaving p's gun at power pw. o: da = extra angle (degrees), pk = power factor,
 // wait = frames it sits in the gun first (a salvo's later shells), wob = a swarm pod's wander phase
 function spawn(p,pw,A=armOf(p),o={}){
-  const V=VEH[p.type], a=(p.angle+(o.da||0))*Math.PI/180, m=muzzle(p), P=clamp(pw*(o.pk||1),0,100);
+  const V=VEH[p.type], a=(worldAim(p)+(o.da||0))*Math.PI/180, m=muzzle(p), P=clamp(pw*(o.pk||1),0,100);
   // reach shrinks the whole path: launch speed and engine burn by its square root (gravity, thrust and wind stay), so the
   // shot keeps its shape and lands reach times as far, at every power and angle
   const k=Math.sqrt(V.reach??1);
@@ -213,21 +213,25 @@ function hopStep(pr){
   const h=pr.hop; pr.px=pr.x; pr.py=pr.y;
   if(h.rest>0){ h.rest--; return 'fly'; }
   if(!h.air){ if(h.left--<=0) return 'hit';
-    const tg=players.find(o=>o!==pr.owner&&o.hp>0), dir=Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing;
+    const tg=players.find(o=>o!==pr.owner&&o.hp>0), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // once turned back, it keeps going
     pr.vx=dir*HOP_VX*(0.9+0.1*(h.left%3)); pr.vy=-HOP_VY; h.air=true; }
   pr.vy+=G; pr.x+=pr.vx; pr.y+=pr.vy;
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
   const gy=gAt(pr.x)-2;
   if(pr.y>=gy){
     if(pr.vy>0&&pr.y-gy<pr.vy+6){ pr.y=gy; h.air=false; h.rest=HOP_REST; pr.vx=pr.vy=0; } // lands
-    else { pr.x=pr.px; pr.y=Math.min(pr.y,gAt(pr.x)-2); pr.vx*=-0.3; } // into a wall: bounces back off it
+    else { h.dir=-Math.sign(pr.vx); pr.x=pr.px; pr.y=Math.min(pr.y,gAt(pr.x)-2); pr.vx*=-0.3; } // into a wall: bounces back off it and turns round
   }
   return 'fly';
 }
-// the clutch's froglets, hatching one after another where it landed
+// the clutch's froglets, hatching one after another where it landed. On or against a vehicle they hatch just clear of it,
+// on the side the clutch came down, so they hop into it one by one instead of all popping at once
 function hatch(pr){
   puff(pr.x,pr.y,'#e8f7c8',8); const out=[];
-  for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(pr.x+(i-1.5)*7,1,WORLD_W-2);
+  let cx=pr.x;
+  for(const q of players){ if(q===pr.owner||q.hp<=0) continue; const clear=VEH_BOX[q.type].rx+14;
+    if(Math.abs(cx-q.x)<clear) cx=q.x+(Math.sign(cx-q.x)||-(Math.sign(pr.vx)||pr.owner.facing))*clear; }
+  for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(cx+(i-1.5)*7,1,WORLD_W-2);
     out.push({x,y:gAt(x)-2,px:x,py:gAt(x)-2,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;

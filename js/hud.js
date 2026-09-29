@@ -25,31 +25,33 @@ function updateArms(){
 function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
+// the player panels (names and HP; the health bars float over the vehicles: drawTag in vehicles.js) and the wind gauge
 function updateHud(){
   players.forEach((q,i)=>{
-    const h=$('#hud'+i), V=VEH[q.type], f=q.hp/V.hp, bar=h.querySelector('.bar'), fill=bar.querySelector('i'), ghost=bar.querySelector('b');
+    const h=$('#hud'+i), V=VEH[q.type];
     h.querySelector('.who').textContent=q.name; h.style.setProperty('--tc',COLORS[i]);
     h.querySelector('.hpv').textContent=V.name+' '+q.hp+' HP';
-    if(h._q!==q||q.hp>h._hp){ // new match (or a heal): snap both, no ghost from the old value
-      bar.classList.add('snap'); fill.style.width=ghost.style.width=(f*100)+'%'; void bar.offsetWidth; bar.classList.remove('snap');
-      h.classList.remove('hit','bighit');
-    } else if(q.hp<h._hp){ // the ghost keeps the lost chunk, then drains (transition-delay in play.css)
-      fill.style.width=ghost.style.width=(f*100)+'%';
-      h.classList.remove('hit','bighit'); void h.offsetWidth; h.classList.add((h._hp-q.hp)/V.hp>0.2?'bighit':'hit');
-    }
-    h._q=q; h._hp=q.hp;
-    fill.classList.toggle('low',f<0.3);
     h.classList.toggle('hot',i===cur); h.classList.toggle('dead',q.hp<=0);
   });
-  const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), col=mixHex('#ffffff','#ff8a2a',clamp(a/10,0,1)); // calm white -> gale orange
-  const len=6+a*1.1, dir=wind<0?-1:1, x0=17-dir*len, x1=17+dir*(len-4);
-  const arrow=a===0?`<circle cx="17" cy="17" r="3.4" fill="#fff" stroke="${ink}" stroke-width="1.8"/>`
-    :`<line x1="${x0}" y1="17" x2="${x1}" y2="17" stroke="${ink}" stroke-width="6.4" stroke-linecap="round"/><polygon points="${17+dir*(len+1)},17 ${17+dir*(len-6)},11.5 ${17+dir*(len-6)},22.5" fill="${col}" stroke="${ink}" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="17" x2="${x1}" y2="17" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`;
-  w.innerHTML=`<svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="rgba(0,0,0,.28)" stroke="rgba(255,255,255,.35)"/><line x1="17" y1="5" x2="17" y2="8" stroke="rgba(255,255,255,.5)"/><line x1="17" y1="26" x2="17" y2="29" stroke="rgba(255,255,255,.5)"/>${arrow}</svg><span style="color:${col}">${a}<small>wind${a===0?' calm':''}</small></span>`;
+  // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
+  // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
+  const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), k=clamp(a/10,0,1), col=k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1);
+  const dir=wind<0?-1:1, len=10+a*4.4, x0=40-dir*len/2, x1=40+dir*len/2, hx=x1-dir*9;
+  const arrow=a===0?`<circle cx="40" cy="16" r="5" fill="#fff" stroke="${ink}" stroke-width="2.4"/>`
+    :`<line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${ink}" stroke-width="9" stroke-linecap="round"/><polygon points="${x1+dir*2},16 ${hx},7 ${hx},25" fill="${col}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${col}" stroke-width="4.6" stroke-linecap="round"/>`;
+  let pips=''; for(let i=0;i<10;i++){ const x=dir>0?13+i*6:67-i*6; pips+=`<rect x="${x-2}" y="30" width="4" height="5" rx="1.2" fill="${i<a?col:'rgba(255,255,255,.18)'}"/>`; }
+  w.style.setProperty('--wc',col);
+  w.innerHTML=`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`;
+  const prev=w._wind, same=w._m===players[0]; // (a new match starts quietly)
+  if(same&&prev!==undefined&&prev!==wind&&(Math.sign(prev)*Math.sign(wind)<0||Math.abs(wind-prev)>=WIND_ALERT)){
+    w.classList.remove('alert'); void w.offsetWidth; w.classList.add('alert'); } // reflow restarts the animation
+  w._wind=wind; w._m=players[0];
 }
+const WIND_ALERT=3;
+$('#wind').addEventListener('animationend',e=>{ if(e.animationName===(reduceMotion?'windBlink':'windZoom')) $('#wind').classList.remove('alert'); });
 
 function tickHud(p){
-  $('#angle').textContent=Math.round(p.angle)+'°';
+  $('#angle').textContent=Math.round(worldAim(p))+'°'; // the real launch angle, as on the dial
   $('#moves').textContent=Math.round(p.moves);
   const ti=$('#timer i'); const frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
   ti.style.width=(frac*100)+'%'; ti.classList.toggle('low',frac<0.34);
