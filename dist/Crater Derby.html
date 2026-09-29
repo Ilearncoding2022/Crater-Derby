@@ -107,8 +107,8 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
-@media (min-width:600px){ .cards{grid-template-columns:repeat(3,minmax(0,1fr))} }
-/* landscape: all five cards in a row, the map preview beside its options */
+@media (min-width:600px){ .cards{grid-template-columns:repeat(4,minmax(0,1fr))} }
+/* landscape: the map preview beside its options */
 @media (min-width:760px){
   #menu{padding:24px 28px;gap:22px}
   .top{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:auto} /* auto margins centre it but still scroll when tall */
@@ -119,7 +119,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
-@media (min-width:960px){ .cards{grid-template-columns:repeat(5,minmax(0,1fr))} }
+@media (min-width:1200px){ .cards{grid-template-columns:repeat(7,minmax(0,1fr))} } /* all seven cards in a row */
 @media (min-width:1500px){ .card canvas.veh{height:120px} }
 </style>
 <style>/* css/play.css */
@@ -367,6 +367,8 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
       <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></button>
       <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
       <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></button>
+      <button class="card" data-veh="oak"><strong>Oak</strong><small>Old oak on a cart. Slowest of all, but regrows 5 HP a turn and can't be dragged. Lobs heavy acorns.</small></button>
+      <button class="card" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></button>
     </div>
   </div>
   <div id="mapOpts">
@@ -475,6 +477,7 @@ const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE
 // hover: floats level over the ground instead of riding it (restY), climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
+// regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
 // minAngle..maxAngle: the aim it can take (0 = level, 90 = straight up, below 0 = down): a turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
 const VEH={
@@ -482,13 +485,17 @@ const VEH={
   buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, minAngle:0, maxAngle:85},
   mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, minAngle:45, maxAngle:90},
   rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, minAngle:0, maxAngle:60, reach:0.2},
-  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, minAngle:-35, maxAngle:60}
+  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, minAngle:-35, maxAngle:60},
+  oak:{name:'Oak', hp:125, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, minAngle:30, maxAngle:80, regrow:5, rooted:true},
+  frog:{name:'Frog', hp:90, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, minAngle:10, maxAngle:80}
 };
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
 // fires from a store of charges: its owner earns one every ULT_EVERY-th turn of theirs, holding at most ULT_MAX (one earned
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
 // (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
-// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks). Stats not given come from VEH.
+// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks), leap (the vehicle itself
+// is the shell), tongue (a near-straight lash, reach in world units at full charge), spawn (froglets hatched), tunnel (a root's reach under
+// the ground at full charge; it snares), uproot (throws vehicles up). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -510,13 +517,21 @@ const ARMS={
   drifter:[
     {id:'chute',name:'Chute Mine',tip:'Sails with the wind after its apex',look:'mine',chute:true},
     {id:'anchor',name:'Grapple Anchor',tip:'Hooks a vehicle and drags it along; off a ledge, the fall hurts',look:'anchor',dmg:15,splash:36,crater:0,wind:0.6,anchor:true},
-    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}]
+    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}],
+  oak:[
+    {id:'acorn',name:'Acorn',tip:'A heavy acorn: hard hit, big crater, drifts in wind',look:'acorn'},
+    {id:'snare',name:'Root Snare',tip:'Tunnels under the ground as far as you charge; the vehicle it bursts under can\'t drive next turn',look:'root',dmg:16,splash:40,crater:8,tunnel:2400},
+    {id:'uproot',name:'Uproot',tip:'Giant roots throw anything in reach into the air',look:'seed',ult:true,dmg:30,splash:55,crater:10,uproot:150}],
+  frog:[
+    {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true},
+    {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
+    {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}]
 };
 function aimClamp(type,a){ const V=VEH[type]; return clamp(a,V.minAngle,V.maxAngle); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
 function armOf(p){ return ARMS[p.type][p.wpn||0]; } // the weapon a player has picked
 function ultReady(p){ return p.ults>0; }
-function armOK(p,i){ return !ARMS[p.type][i].ult||ultReady(p); }
+function armOK(p,i){ const A=ARMS[p.type][i]; return (!A.ult||ultReady(p))&&!(A.leap&&p.snaredNow); } // a snared frog can't leap
 const BLAST_K=1.3; // every blast's reach (damage splash, crater and the explosion drawn over it) is the VEH value times this
 const BURN=42*SHOT_K;
 const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired it
@@ -525,7 +540,7 @@ const VEH_S=1.95, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
 // top = world units from q.y up to the roof (the team flag floats over it), fx = the flag's offset toward the vehicle's rear, near the centre line
 const VEH_BOX={tank:{top:62,fx:7,rx:41,ry:32,cy:21},buggy:{top:52,fx:6,rx:40,ry:28,cy:17},mortar:{top:48,fx:10,rx:42,ry:27,cy:15},
-  rocket:{top:44,fx:-6,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9}};
+  rocket:{top:44,fx:-6,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9},oak:{top:98,fx:6,rx:40,ry:46,cy:40},frog:{top:60,fx:4,rx:40,ry:30,cy:22}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
 const COLORS=['#ff5a4f','#4a9bff'];
@@ -542,7 +557,12 @@ const TONES={
   gun:{hi:'#9aa3b8',mid:'#5b6378',lo:'#373d50'}, brass:{hi:'#ffe9a6',mid:'#dca645',lo:'#9a6720'}, wood:{hi:'#e6ad6e',mid:'#ae713d',lo:'#704325'},
   canvas:{hi:'#fff6df',mid:'#efd6a6',lo:'#c49c66'},
   olive:{hi:'#c3cc74',mid:'#86923f',lo:'#566029'}, sun:{hi:'#ffec8f',mid:'#f6c12d',lo:'#c98912'}, teal:{hi:'#a8e6d2',mid:'#4fa890',lo:'#2c6a61'},
-  ivory:{hi:'#ffffff',mid:'#e1e5ec',lo:'#9ba4b7'}, plum:{hi:'#dcb0ee',mid:'#9d63bb',lo:'#62387f'}
+  ivory:{hi:'#ffffff',mid:'#e1e5ec',lo:'#9ba4b7'}, plum:{hi:'#dcb0ee',mid:'#9d63bb',lo:'#62387f'},
+  // living things: foliage (back, base, lit clumps), bark, acorns, frog skin and its spots, throat, leather, and flat ink for mouths and knots
+  leaf:{hi:'#b9e27e',mid:'#63a843',lo:'#37703a'}, leafdk:{hi:'#86bd5e',mid:'#4a8a3e',lo:'#2d5a33'}, leaflt:{hi:'#e4f8b4',mid:'#a4d86a',lo:'#7ab552'},
+  bark:{hi:'#b89676',mid:'#7c5c43',lo:'#4b3728'}, acorn:{hi:'#f3cd8c',mid:'#c98f4c',lo:'#8a5a2c'}, seed:{hi:'#9a7150',mid:'#5f412e',lo:'#3b281c'},
+  frog:{hi:'#d4f08a',mid:'#86c341',lo:'#4a852f'}, spot:{hi:'#6aa23a',mid:'#4d8530',lo:'#386427'}, throat:{hi:'#fffbe0',mid:'#f3e2a0',lo:'#c9ad62'},
+  leather:{hi:'#b48154',mid:'#7a5133',lo:'#4a3020'}, ink:{hi:'#2b2233',mid:'#2b2233',lo:'#2b2233'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
   const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);
@@ -1410,7 +1430,7 @@ function tickEffects(dt){
 }
 </script>
 <script>/* js/combat.js */
-// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags), hit detection, blast damage and fall damage
+// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags, the frog's leap, tongue and froglets, the oak's roots), hit detection, blast damage, healing and fall damage
 'use strict';
 
 /* ---------- shooting ---------- */
@@ -1428,7 +1448,10 @@ function spawn(p,pw,A=armOf(p),o={}){
             splits:A.split||0,r:A.split?4:A.pierce?4.5:6,age:0,air:0,trail:[],bounces:A.bounce||0,chute:false,burn:0,pierce:A.pierce||0,wait:o.wait||0,gun:!!o.wait};
   if(A.thrust){ spd=5*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2+P/100*0.36)*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
+  if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
+  if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,P/100); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
+  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=gAt(x)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*P/100),dir:p.facing}; }
   return pr;
 }
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
@@ -1447,6 +1470,10 @@ const ROLL_DPS=14, GRIND_T=0.06; // roller: damage a second to an enemy it rolls
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
 const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast
+const TONGUE_V=9*SHOT_K; // tongue lash: its speed, whatever the charge
+const HOP_VX=1.9, HOP_VY=5.2, HOP_REST=6, HOPS=8; // froglets: each hop's speed out and up (about 60 along, 40 high), the pause between hops, hops before they pop
+const TUN_V=11, TUN_D=14; // root snare: how fast it tunnels along the ground, and how deep under it
+const SNARE_W=0.8; // root snare: it snares a vehicle whose hull (VEH_BOX rx) is within this share of the burst
 // muzzle smoke drifting out along the barrel and a small glow for the bloom (the starburst itself is drawn by drawVehicle).
 // The spread is fixed, not random, so firing doesn't shift the seeded sequence the rest of the match draws from.
 function muzzleBlast(p){
@@ -1467,6 +1494,9 @@ function advance(pr,w=wind){
   // after touching down: rolling, digging in, a planted flare, a storm cloud, an anchor dragging. None of that counts as flight
   if(pr.cloud) return stormStep(pr,w);
   if(pr.tow) return towStep(pr);
+  if(pr.toss) return tossStep(pr);
+  if(pr.tun) return tunnelStep(pr);
+  if(pr.hop) return hopStep(pr);
   if(pr.rolling) return rollStep(pr);
   if(pr.burrow>0){ pr.px=pr.x; pr.py=pr.y; pr.y+=BURROW_D/BURROW_F; return --pr.burrow>0?'fly':'hit'; }
   if(pr.stuck>0) return --pr.stuck>0?'fly':'call';
@@ -1476,6 +1506,7 @@ function advance(pr,w=wind){
   if(pr.burn>0){ pr.burn--; const h=Math.atan2(pr.vy,pr.vx); pr.vx+=Math.cos(h)*pr.thrust; pr.vy+=Math.sin(h)*pr.thrust; g=G*0.3;
     if(pr.wob!==undefined){ const t=Math.sin(pr.age*0.25+pr.wob)*0.006, c=Math.cos(t), s=Math.sin(t), vx=pr.vx; pr.vx=vx*c-pr.vy*s; pr.vy=vx*s+pr.vy*c; } } // a swarm pod wanders
   if(pr.chute){ g=G*0.3; wf=3.0; }
+  if(pr.arm.tongue){ g=G*0.05; wf=0; pr.dist+=Math.hypot(pr.vx,pr.vy); if(pr.dist>pr.reach) return 'out'; } // near-straight, then it snaps back
   pr.px=pr.x; pr.py=pr.y;
   pr.vy+=g; pr.vx+=w*WIND_K*wf;
   if(pr.arm.pellets){ pr.vx*=PELLET_DRAG; pr.vy*=PELLET_DRAG; if(pr.age>PELLET_LIFE) return 'out'; }
@@ -1512,6 +1543,7 @@ function advance(pr,w=wind){
     if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=gAt(pr.x)-pr.r; pr.still=0; pr.rollT=0; pr.spin=0; return 'fly'; }
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=gAt(pr.x); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
     if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=gAt(pr.x)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
+    if(pr.arm.spawn&&!pr.froglet){ pr.y=gAt(pr.x)-2; return 'hatch'; }
     return 'hit';
   }
   return 'fly';
@@ -1590,6 +1622,63 @@ function towStep(pr){
   const done=q.hp<=0||t.left<=0&&!t.vy&&Math.abs(gy-q.y)<1;
   return done||++t.n>600?'towed':'fly';
 }
+// Uproot's throw: the vehicle flies straight up and drops back where it stood, with the usual fall damage (a balloon just sinks)
+function tossStep(pr){
+  const t=pr.toss, q=t.q; pr.px=pr.x; pr.py=pr.y;
+  t.vy+=G; q.y+=t.vy; t.top=Math.min(t.top,q.y); pr.x=q.x; pr.y=q.y;
+  const gy=restY(q);
+  if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; fallHurt(q,gy-t.top); groundPuff(q.x,gAt(q.x),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
+  return 'fly';
+}
+// Root Snare underground: it follows the surface at TUN_D deep, measuring its reach along the ground, and bursts up where it runs out
+function tunnelStep(pr){
+  const t=pr.tun, s=(gAt(pr.x+3)-gAt(pr.x-3))/6, step=Math.min(TUN_V,t.left);
+  pr.px=pr.x; pr.py=pr.y; pr.x+=t.dir*step/Math.sqrt(1+s*s); t.left-=step;
+  if(pr.x<4||pr.x>WORLD_W-4){ pr.x=clamp(pr.x,4,WORLD_W-4); t.left=0; }
+  pr.y=gAt(pr.x)+TUN_D;
+  if(t.left<=0){ pr.y=gAt(pr.x); pr.tun=null; return 'hit'; }
+  return 'fly';
+}
+// a froglet: short hops along the ground toward the enemy, a pause on each landing. Ground too steep to hop onto turns it back.
+// It pops on the enemy (the hit test in stepProjectiles), or where its last hop lands
+function hopStep(pr){
+  const h=pr.hop; pr.px=pr.x; pr.py=pr.y;
+  if(h.rest>0){ h.rest--; return 'fly'; }
+  if(!h.air){ if(h.left--<=0) return 'hit';
+    const tg=players.find(o=>o!==pr.owner&&o.hp>0), dir=Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing;
+    pr.vx=dir*HOP_VX*(0.9+0.1*(h.left%3)); pr.vy=-HOP_VY; h.air=true; }
+  pr.vy+=G; pr.x+=pr.vx; pr.y+=pr.vy;
+  if(pr.x<0||pr.x>=WORLD_W) return 'out';
+  const gy=gAt(pr.x)-2;
+  if(pr.y>=gy){
+    if(pr.vy>0&&pr.y-gy<pr.vy+6){ pr.y=gy; h.air=false; h.rest=HOP_REST; pr.vx=pr.vy=0; } // lands
+    else { pr.x=pr.px; pr.y=Math.min(pr.y,gAt(pr.x)-2); pr.vx*=-0.3; } // into a wall: bounces back off it
+  }
+  return 'fly';
+}
+// the clutch's froglets, hatching one after another where it landed
+function hatch(pr){
+  puff(pr.x,pr.y,'#e8f7c8',8); const out=[];
+  for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(pr.x+(i-1.5)*7,1,WORLD_W-2);
+    out.push({x,y:gAt(x)-2,px:x,py:gAt(x)-2,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
+      air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
+  return out;
+}
+// Uproot: roots throw every other vehicle within reach up k times UPROOT high (rooted or not)
+function heave(pr,reach,k){
+  const out=[];
+  for(const q of players){ if(q===pr.owner||q.hp<=0||q.air) continue;
+    if(Math.max(0,Math.abs(q.x-pr.x)-12)>reach) continue;
+    q.air=true; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
+      bounces:0,chute:false,burn:0,pierce:0,wait:4,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*pr.arm.uproot*k),top:q.y}}); }
+  return out;
+}
+// the frog comes down from its leap: where the shell landed, or beside the vehicle it flopped onto. Its own landing never hurts it
+function land(pr){
+  const o=pr.owner, q=pr.direct; let x=pr.x;
+  if(q){ const dir=Math.sign(pr.vx)||o.facing; x=q.x-dir*(VEH_BOX[q.type].rx+VEH_BOX[o.type].rx*0.6); }
+  o.x=clamp(x,20,WORLD_W-20); o.y=restY(o); o.air=false; o.softLand=true;
+}
 // closest point on the projectile's last step to (qx,qy)
 function nearOnPath(pr,qx,qy){
   const dx=pr.x-pr.px, dy=pr.y-pr.py, L=dx*dx+dy*dy;
@@ -1603,7 +1692,9 @@ function stepProjectiles(){
       if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
       next.push(pr); continue; }
     const r=advance(pr);
-    if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
+    if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
+    if(pr.tun&&pr.age%3===0) groundPuff(pr.x,gAt(pr.x),2); // soil cracks over the root as it tunnels
+    if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
     if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,gAt(pr.x),5); } // a sabot going into, or out of, a hill
@@ -1628,15 +1719,21 @@ function stepProjectiles(){
     if(r==='zap'){ stormStrike(pr); next.push(pr); continue; }
     if(r==='gone'){ for(let i=0;i<6;i++) effects.push({kind:'smoke',dark:true,x:pr.x+(i-2.5)*9,y:pr.y+(Math.random()*2-1)*6,r:9+Math.random()*6,vx:(i-2.5)*0.15,vy:-0.2,life:0.9,max:1.2}); continue; }
     if(r==='towed'){ cam.hitX=pr.x; settle(); continue; } // the settle camera holds where the drag ended
-    if(r==='out'){ if(pr.owner.isAI&&!pr.owner.lastLand) pr.owner.lastLand={x:pr.x,y:pr.y}; if(pr.arm.pellets) puff(pr.x,pr.y,'#ffe6a0',3); continue; }
+    if(r==='out'){ if(pr.owner.isAI&&!pr.owner.lastLand) pr.owner.lastLand={x:pr.x,y:pr.y};
+      if(pr.arm.pellets) puff(pr.x,pr.y,'#ffe6a0',3);
+      if(pr.arm.leap){ land(pr); pr.owner.softLand=false; cam.hitX=pr.owner.x; settle(); } // leapt off the map: it stops at the edge
+      continue; }
     let hit=r==='hit';
     if(pr.safe>0) pr.safe--; // a small bomb clearing the vehicle its parent struck
     if(pr.rolling&&!hit) grind(pr); // a Roller rolls on through vehicles
-    else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&pr.age<OWN_AGE) continue;
+    else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.tun&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
     if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=gAt(pr.x)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
-    if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); continue; } // a hooked anchor stays to drag
+    if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
+    if(hit&&pr.arm.leap) land(pr);
+    if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); if(pr.heave) next.push(...pr.heave); // a hooked anchor stays to drag
+      if(pr.arm.leap){ const o=pr.owner; o.y=restY(o); o.softLand=false; } continue; }
     next.push(pr);
   }
   projectiles=next;
@@ -1648,20 +1745,29 @@ function impact(pr){
   const crater=pr.crater*radM, splash=pr.splash*radM;
   cam.hitX=pr.x; // the settle camera holds here
   if(pr.arm.anchor){ groundPuff(pr.x,gAt(pr.x),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
+  else if(pr.arm.tongue){ puff(pr.x,pr.y,pr.direct?'#ff9fb1':'#c9a97a',pr.direct?7:4); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast
   else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); }
   if(f>0.15) texts.push({x:pr.x,y:pr.y-crater-10,t:'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
   const mult=(doubleOn?2:1)*dmgM;
   // a scattergun pellet hits hardest close to the gun, down to 30% far off
   const base=pr.arm.pellets&&!pr.missile?pr.dmg*clamp(1.25-Math.hypot(pr.x-pr.x0,pr.y-pr.y0)/PELLET_FADE,0.3,1):pr.dmg;
   for(const q of players){
-    if(q.hp<=0) continue;
+    if(q.hp<=0||pr.arm.leap&&q===pr.owner) continue; // the frog's stomp never hurts the frog
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const raw=base*Math.max(0,1-d/splash);
     if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
+  if(pr.arm.tunnel) snare(pr);
+  if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,gAt(pr.x+dx),5); } // soil bursting round the roots
   settle();
+}
+// Root Snare bursting up: the vehicle right over it can't drive (or leap) on its next turn
+function snare(pr){
+  for(const q of players){ if(q===pr.owner||q.hp<=0) continue;
+    if(Math.abs(q.x-pr.x)>VEH_BOX[q.type].rx*SNARE_W) continue;
+    q.snared=true; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Snared',life:1.4,c:'#c8ffb0'}); }
 }
 // a grapple anchor catches the enemy it struck, or the nearest one its blast reaches, to drag it k times TOW_D along its flight
 function hook(pr,reach,k){
@@ -1669,6 +1775,7 @@ function hook(pr,reach,k){
   for(const o of players){ if(o===pr.owner||o.hp<=0) continue;
     const d=o===pr.direct?0:Math.max(0,Math.hypot(pr.x-o.x,pr.y-o.y)-12); if(d<qd){ q=o; qd=d; } }
   if(!q) return;
+  if(VEH[q.type].rooted){ texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
   pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0};
   pr.x=q.x+ox; pr.y=q.y+oy;
@@ -1708,12 +1815,18 @@ function killVehicle(q){
   for(let i=0;i<10;i++) particles.push({x:q.x,y:q.y-6,vx:(Math.random()*2-1)*5,vy:-Math.random()*6,life:0.4+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
   shake=Math.max(shake,reduceMotion?0:9);
 }
+// the Oak's Regrowth, at the start of its turn
+function heal(q,amt){
+  const n=Math.min(amt,VEH[q.type].hp-q.hp); if(n<=0||q.hp<=0) return;
+  q.hp+=n; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-6,t:'+'+n,life:1.1,c:'#9dffb0'}); updateHud();
+}
 // a fall of drop world units: the first 25 are free; a balloon just sinks
 function fallHurt(q,drop){ if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); }
 function settle(){
   for(const q of players){
+    if(q.air) continue; // mid-leap or mid-throw: it comes down on its own
     const ny=restY(q); const drop=ny-q.y;
-    if(drop>0){ q.y=ny; fallHurt(q,drop); }
+    if(drop>0){ q.y=ny; if(!q.softLand) fallHurt(q,drop); }
   }
 }
 </script>
@@ -1744,9 +1857,9 @@ function simulate(p,ang,pw,w){
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
     if(r==='out'||r==='gone') return null;
-    if(r==='hit'||r==='call') return {x:pr.x,y:pr.y};
+    if(r==='hit'||r==='call'||r==='hatch') return {x:pr.x,y:pr.y};
     if(r==='zap') return {x:pr.x,y:gAt(pr.x)};
-    if(pr.age>OWN_AGE&&!pr.cloud){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
+    if(pr.age>OWN_AGE&&!pr.cloud&&!pr.tun){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
   }
   return null;
 }
@@ -1757,6 +1870,8 @@ function pickArm(p){
   if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
   if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target off a ledge
+  if(p.type==='frog') return p.snaredNow||Math.abs(tgt.x-p.x)<560&&R()<0.75?1:0; // the tongue when it can reach (or can't leap), else flop at it
+  if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;
 }
 // is there a drop past tgt, within a grapple anchor's drag (the way p shoots), steep enough to fall down and deep enough to hurt?
@@ -1778,7 +1893,7 @@ function* planAI(p){
   const land=p.lastLand, last=p.lastShot;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon flies differently: start over rather than correct from the last one's miss
-  const fresh=!last||!land||last.wpn!==p.wpn||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K;
+  const fresh=!last||!land||last.wpn!==p.wpn||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
     let best=null;
@@ -1806,7 +1921,7 @@ function* planAI(p){
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=rnd(10,20)*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
   ang=clamp(Math.round(ang),mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(pw,5,96);
-  p.lastShot={ang,pw,tx:tgt.x,wpn:p.wpn}; p.lastLand=null;
+  p.lastShot={ang,pw,tx:tgt.x,px:p.x,wpn:p.wpn}; p.lastLand=null;
   return {ang,pw,t:0,charging:false};
 }
 </script>
@@ -1830,7 +1945,7 @@ function updateArms(){
   $$('#arms button').forEach((b,i)=>{
     const A=ARMS[p.type][i], ok=armOK(p,i), left=ULT_EVERY-p.turns%ULT_EVERY;
     b.querySelector('b').textContent=A.name; b.title=A.tip;
-    b.querySelector('small').innerHTML=!A.ult?'Standard':'<span class="k">Ultimate · </span>'+(ok?'●'.repeat(p.ults)+'○'.repeat(ULT_MAX-p.ults)
+    b.querySelector('small').innerHTML=!A.ult?(ok?'Standard':'Snared'):'<span class="k">Ultimate · </span>'+(ok?'●'.repeat(p.ults)+'○'.repeat(ULT_MAX-p.ults)
       :'in '+left+(left===1?' turn':' turns')); // the prefix drops on a phone on its side, where the gold rim says it
     b.classList.toggle('on',i===(p.wpn||0)); b.setAttribute('aria-checked',i===(p.wpn||0)); b.classList.toggle('locked',!ok);
   });
@@ -1896,13 +2011,15 @@ function nextTurn(){
   cur=1-cur; const p=players[cur];
   wind=Math.round((Math.random()*2-1)*10);
   p.moves=VEH[p.type].move; p.turns++;
+  p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
+  if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
   const earned=p.turns%ULT_EVERY===0&&p.ults<ULT_MAX; if(earned) p.ults++;
-  if(!armOK(p,p.wpn)) p.wpn=0;
+  if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
   charging=false; power=0; ai=null; clearHolds();
   for(const q of players) faceFoe(q);
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
-  const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':VEH[p.type].name+' · aim and fire';
+  const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':VEH[p.type].name+' · aim and fire';
   banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
@@ -1958,7 +2075,7 @@ window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears 
 function fire(p,pw){
   p.lastPower=pw; p.shots++;
   projectiles.push(...volleyOf(p,pw));
-  if(armOf(p).ult){ p.ults--; p.wpn=0; } // back to the classic shot, so the next ultimate is always a choice
+  if(armOf(p).ult){ p.ults--; p.wpn=Math.max(0,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); } // back to the classic shot, so the next ultimate is always a choice
   muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds(); updateArms();
 }
@@ -2303,7 +2420,7 @@ function drawWeatherFront(t){
 }
 </script>
 <script>/* js/shells.js */
-// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope and the thunderhead cloud
+// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope, the thunderhead cloud, the frog's tongue and froglets
 'use strict';
 
 // shell tones in the vehicles' cel language (hi = lit, mid = base, lo = shadow)
@@ -2361,7 +2478,9 @@ function celBall(x,y,r,tn,ink,lx,ly){
 
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
-  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm'};
+  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet'};
+// looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
+const NO_SHELL={frog:1,root:1,throw:1};
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -2371,7 +2490,7 @@ function shellGlow(pr,glows){
   else if(L==='mine') glows.push({x:pr.x,y:pr.y,r:8,c:'255,90,90',a:pr.age%20<10?0.7:0.15});
   else if(L==='fuse'||L==='drill') glows.push({x:pr.x,y:pr.y-6,r:10,c:'255,200,100',a:0.7});
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
-  else if(L==='anchor'||L==='roller') {}
+  else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||NO_SHELL[L]) {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
 // a rocket along heading h, k times its usual size: flame while it burns, fins, banded body with its nose.
@@ -2470,10 +2589,39 @@ function drawAnchor(pr,ink,lx,ly){
   ctx.restore();
 }
 
+// an acorn tumbling nose first along its flight, its cap behind; Uproot's seed is a darker nut with a green sprout
+function drawNut(pr,ink,lx,ly,sprout){
+  const h=Math.atan2(pr.vy,pr.vx), r=pr.r, N=sprout?TONES.seed:TONES.acorn;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
+  if(sprout){ ctx.strokeStyle=ink; ctx.lineWidth=1.4+OW*2; ctx.beginPath(); ctx.moveTo(-r*0.9,0); ctx.quadraticCurveTo(-r*1.6,-r*0.8,-r*2,-r*0.3); ctx.stroke();
+    ctx.strokeStyle=TONES.leaf.mid; ctx.lineWidth=1.4; ctx.stroke(); }
+  ctx.beginPath(); ctx.ellipse(r*0.15,0,r*1.05,r*0.85,0,0,7); ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=N.mid; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle=N.hi; ctx.fillRect(-r,-r,r*2.4,r*0.6); ctx.fillStyle=N.lo; ctx.fillRect(-r,r*0.35,r*2.4,r); ctx.restore();
+  ctx.beginPath(); ctx.ellipse(-r*0.55,0,r*0.55,r*0.95,0,0,7); ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=TONES.bark.mid; ctx.fill(); // cap
+  ctx.restore();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(pr.x+lx*r*0.4,pr.y+ly*r*0.4,Math.max(0.7,r*0.16),0,7); ctx.fill();
+}
+// the tongue: a pink lash from the frog's mouth to its sticky tip
+function drawTongue(pr,ink){
+  const m=muzzleTip(pr.owner,true), lash=()=>{ ctx.beginPath(); ctx.moveTo(m.x,m.y); ctx.quadraticCurveTo((m.x+pr.x)/2,(m.y+pr.y)/2+4,pr.x,pr.y); };
+  ctx.lineCap='round'; lash(); ctx.strokeStyle=ink; ctx.lineWidth=3.2+OW*2; ctx.stroke(); ctx.strokeStyle='#ef7d98'; ctx.lineWidth=3.2; ctx.stroke();
+  ctx.strokeStyle='#ffc2cf'; ctx.lineWidth=1; lash(); ctx.stroke();
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(pr.x,pr.y,3.6+OW,0,7); ctx.fill(); ctx.fillStyle='#e0587a'; ctx.beginPath(); ctx.arc(pr.x,pr.y,3.6,0,7); ctx.fill();
+  ctx.fillStyle='#ffd0da'; ctx.beginPath(); ctx.arc(pr.x-1,pr.y-1.2,1.1,0,7); ctx.fill();
+}
+// a froglet: a small green blob with two eyes on top, squashed on the ground and stretched mid-hop
+function drawFroglet(pr,ink,lx,ly){
+  const air=pr.hop&&pr.hop.air, dir=Math.sign(pr.vx)||pr.owner.facing, sx=air?0.9:1.15, sy=air?1.12:0.85;
+  ctx.save(); ctx.translate(pr.x,pr.y-2); ctx.scale(sx*dir,sy);
+  celBall(0,0,3.6,TONES.frog,ink,lx*dir,ly);
+  for(const ex of [-0.6,1.8]){ ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(ex,-3,1.5,0,7); ctx.fill(); ctx.fillStyle='#fff3b0'; ctx.beginPath(); ctx.arc(ex,-3,1,0,7); ctx.fill();
+    ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(ex+0.3,-3,0.45,0,7); ctx.fill(); }
+  ctx.restore();
+}
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.arm.tongue) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=gAt(pr.x), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -2481,15 +2629,16 @@ function drawShells(glows,ink){
   // projectiles by look
   ctx.lineJoin='round'; ctx.lineCap='round';
   for(const pr of projectiles){
-    if(pr.wait>0||pr.burrow>0) continue; // still in the gun, or underground
+    if(pr.wait>0||pr.burrow>0||pr.tun||pr.toss) continue; // still in the gun, underground, or a thrown vehicle (drawn as itself)
     shellGlow(pr,glows);
     const L=pr.look;
     // light from above, on the sun's side (the moon's at night)
     const lx=(Math.sign(SUN.x-pr.x)||1)*0.6, ly=-0.8;
     const rocketish=L==='rocket'||L==='pod'||L==='flare'||L==='missile';
     if(rocketish&&pr.burn<=0) ctx.globalAlpha=0.6; // coasting: the smoke thins out
-    trailRibbon(pr.trail,TRAILS[TRAIL_OF[L]],pr.r);
+    if(TRAIL_OF[L]) trailRibbon(pr.trail,TRAILS[TRAIL_OF[L]],pr.r);
     ctx.globalAlpha=1;
+    if(NO_SHELL[L]) continue;
     if(pr.cloud){ drawStormCloud(pr,ink); continue; }
     if(pr.stuck>0){ drawPlantedFlare(pr,ink); continue; }
     if(rocketish){
@@ -2535,6 +2684,12 @@ function drawShells(glows,ink){
       for(const d of [0,Math.PI]){ const c=Math.cos(a+d), s=Math.sin(a+d); ctx.moveTo(pr.x-s*pr.r+c*2.2,pr.y+c*pr.r+s*2.2); ctx.lineTo(pr.x+s*pr.r+c*2.2,pr.y-c*pr.r+s*2.2); } ctx.stroke();
       ctx.restore();
     } else if(L==='anchor') drawAnchor(pr,ink,lx,ly);
+    else if(L==='tongue') drawTongue(pr,ink);
+    else if(L==='froglet') drawFroglet(pr,ink,lx,ly);
+    else if(L==='spawn'){ // frogspawn: a pale jelly clutch, dark eggs showing through
+      celBall(pr.x,pr.y,6,{hi:'#ffffff',mid:'#dff2d0',lo:'#a9cf9a'},ink,lx,ly);
+      ctx.fillStyle='#2b3a2a'; for(const [a,d] of [[0.4,2.6],[2.4,2.8],[4.3,2.4],[1.4,0.6]]){ ctx.beginPath(); ctx.arc(pr.x+Math.cos(a+pr.age*0.05)*d,pr.y+Math.sin(a+pr.age*0.05)*d,1.1,0,7); ctx.fill(); } }
+    else if(L==='acorn'||L==='seed') drawNut(pr,ink,lx,ly,L==='seed');
     else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }
@@ -2804,7 +2959,7 @@ function render(){
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
   // vehicles, then the blast light on their facing sides
-  for(const q of players) drawVehicle(q,t);
+  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); }
   if(lights) vehicleLight(lights,t);
   for(const q of players) drawFlag(q,t); // team flags float over everything on the ground
   // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
@@ -2958,7 +3113,7 @@ function beltP(C){
   return {p,pts,cum};
 }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -2984,6 +3139,14 @@ function vehicleParts(q,phi,t){
   const gun=(x,y,segs,tip)=>{ for(const [s0,s1,w,tone,o,r] of segs) P.push({p:segP(x,y,phi,s0,s1,w,o,r),tone,flat:true,ang:phi});
     P.gun={x,y,tx:x+Math.cos(phi)*tip,ty:y+Math.sin(phi)*tip,phi}; };
   const blink=(k,ph)=>{ const f=(t*k+q.id*0.37+ph)%1; return 0.12+0.88*clamp((0.55-f)*14,0,1)*clamp(f*14,0,1); };
+  const aimAt=(x,y,tip)=>{ P.gun={x,y,tx:x+Math.cos(phi)*tip,ty:y+Math.sin(phi)*tip,phi}; }; // a gun with no tube of its own
+  // idle life, still in previews: leaves sway, jaws twitch, the throat breathes
+  const live=!q.preview&&!reduceMotion&&!q.dead, sway=(k,ph,a)=>live?Math.sin(t*k+q.id*1.3+ph)*a:0;
+  const yb=pts=>pts.reduce((m,p)=>[Math.min(m[0],p[1]),Math.max(m[1],p[1])],[Infinity,-Infinity]); // top and bottom, for the lit and shaded bands
+  const shape=(pts,tone,o)=>{ const [a,b]=yb(pts); part(polyP(pts),tone,a,b,o); };
+  const ellR=(x,y,a,b,r)=>{ const p=new Path2D(); p.ellipse(x,y,a,b,r,0,7); return p; }; // an ellipse turned by r
+  const moved=(p,m)=>{ const o=new Path2D(); o.addPath(p,m); return o; }; // a path drawn in another frame
+  const at=(x,y,a)=>new DOMMatrix().translate(x,y).rotate(a*180/Math.PI); // the frame turned by a about (x,y)
 
   if(q.type==='tank'){
     // armoured crawler: riveted hull and skirt, big toothed sprocket, turret with a stowage crate, cupola and open hatch, banded cannon with a muzzle brake
@@ -3097,6 +3260,81 @@ function vehicleParts(q,phi,t){
     part(rrP(10.4,-13.4,5,2.6,0.8),'gun',-13.4,-10.8); // launcher mount
     gun(12.9,-12.2,[[-1.6,7,4.2,'gun'],[3,4.2,5,'brass'],[6.6,10.6,6.4,'brass']],10.6);
     line([[-11.4,-8.6],[-11.4,-6.4]],0.6,'wood',{ow:1.2}); part(polyP([[-12.4,-6.6],[-10.4,-6.6],[-9.3,-3.6],[-10,-1.8],[-12.8,-1.8],[-13.5,-3.6]]),'canvas',-6.6,-1.8); // sandbag
+  } else if(q.type==='oak'){
+    // an old oak growing out of an iron-banded barrel on a plank cart: a bough lashed with rope is the catapult arm, with a
+    // carved bucket at its tip; acorns hang under the crown and a lantern swings off a side branch
+    const cartWheel=(x,y,r)=>{ P.push({p:circP(x,y,r),tone:'gun',y0:y-r,y1:y+r,gnd:true}); // iron tyre, wooden felloe and spokes, brass hub
+      P.push({p:circP(x,y,r*0.8),tone:'wood',y0:y-r*0.8,y1:y+r*0.8,gnd:true,det:true,rim:{x,y,r:r*0.8,n:8,rot:roll/r}});
+      P.push({p:circP(x,y,r*0.24),tone:'brass',y0:y-r*0.24,y1:y+r*0.24,gnd:true,det:true}); };
+    // a leafy mass: n round bumps set round an ellipse, each bulging out about b, so it keeps one outline
+    const scallop=(cx,cy,rx,ry,n,b,ph=0)=>{ const p=new Path2D();
+      for(let i=0;i<=n;i++){ const a=ph+i/n*2*Math.PI, x=cx+Math.cos(a)*rx, y=cy+Math.sin(a)*ry;
+        if(!i){ p.moveTo(x,y); continue; }
+        const m=ph+(i-0.5)/n*2*Math.PI, k=b*(1+0.35*Math.sin(i*2.7+ph*5)); p.quadraticCurveTo(cx+Math.cos(m)*(rx+2*k),cy+Math.sin(m)*(ry+2*k),x,y); }
+      p.closePath(); return p; };
+    const lw=sway(1.1,0,0.5), bx=-16+sway(1.7,1,0.5); // the crown sways, the lantern swings
+    part(scallop(-5+lw*0.6,-37,16.6,8.2,11,1.5,0.3),'leafdk',-47.4,-27); // back of the crown, in shade
+    // gnarled trunk forking into two limbs, a side branch that holds the lantern, a knot hole
+    part(polyP([[-10,-16.5],[-8.6,-20.6],[-9.4,-24.6],[-12.8,-29.6],[-10.4,-30.8],[-6.8,-27.4],[-5,-32.2],[-2.2,-31.8],[-2.6,-27],[0.4,-24.2],[2.2,-21.6],[2.2,-16.5]]),'bark',-32.2,-16.5,{side:true});
+    seam([-6.2,-17],[-5.6,-21.6],[-6.6,-25.6]); seam([-2.4,-17],[-1.8,-21],[-0.4,-23.4]);
+    line([[-8.8,-23.4],[-12.8,-24.8],[-16.4,-24.2]],1.3,'bark');
+    part(ellP(-4.4,-20.4,0.9,1.3),'ink',-21.7,-19.1,{det:true});
+    // the barrel planter: bulging staves, two iron hoops, roots spilling over the rim
+    const bar=new Path2D(); bar.moveTo(-13.4,-4); bar.quadraticCurveTo(-16,-10.6,-13.4,-17.2); bar.lineTo(5.4,-17.2); bar.quadraticCurveTo(8,-10.6,5.4,-4); bar.closePath();
+    part(bar,'wood',-17.2,-4,{side:true,gl:[-12.4,-15.6]});
+    for(const x of [-9,-4,1]) seam([x,-16.9],[x-0.6,-10.6],[x,-4.3]);
+    part(rrP(-17,-15.8,26,1.8,0.6),'gun',-15.8,-14,{det:true,clip:bar}); part(rrP(-17,-7.4,26,1.8,0.6),'gun',-7.4,-5.6,{det:true,clip:bar});
+    bolts([[-12.2,-14.9],[4.2,-14.9],[-12.2,-6.5],[4.2,-6.5]]);
+    line([[-9,-17],[-12.2,-16.6],[-14.4,-13.8],[-14.9,-10.4]],1.3,'bark'); line([[1.6,-17],[4.6,-16.8],[6.8,-13.6]],1.1,'bark'); line([[-3.4,-17.1],[-4.2,-15.4],[-3.2,-13.6]],0.8,'bark');
+    // plank cart on iron-shod wheels
+    part(rrP(-21.5,-4.4,43,4.6,1.2),'wood',-4.4,0.2,{side:true}); seam([-7,-4.2],[-7,0]); seam([7,-4.2],[7,0]); bolts([-19,-9,-5,5,9,19].map(x=>[x,-1.8]));
+    cartWheel(-12.5,3.2,5.8); cartWheel(12.5,3.2,5.8);
+    // front of the crown, lit, with lighter leaf clumps
+    const F=scallop(-6.4+lw,-35.2,13.6,7.6,10,1.4,0.9); part(F,'leaf',-44.6,-26,{side:true,gl:[-12.6,-41.4]});
+    for(const [x,y,r] of [[-13,-37.6,3.4],[-4.4,-40,3.8],[3.2,-36,3]]) part(scallop(x+lw,y,r,r*0.62,5,0.55,0.4),'leaflt',y-r,y+r*0.7,{det:true,clip:F});
+    for(const [x,y] of [[-11.6,-27.6],[-1,-26.4],[5,-28]]){ const ax=x+lw; part(ellP(ax,y+2,1.5,2),'acorn',y,y+4,{det:true}); part(ellP(ax,y+0.5,1.9,1.1),'bark',y-0.6,y+1.6,{det:true}); } // acorns
+    line([[-15.8,-24.3],[bx,-21.8]],0.5,'gun',{ow:1.1}); // the lantern on its chain
+    part(rrP(bx-1.2,-22,2.4,1,0.3),'brass',-22,-21); lamp(bx,-19.5,1.5,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id))); part(rrP(bx-1.1,-18.2,2.2,1,0.3),'brass',-18.2,-17.2);
+    // the catapult bough, lashed near the pivot, and a carved wooden bucket at its tip, hollow side up, bound with iron
+    gun(2,-23.4,[[-2,13.6,3.4,'bark',0,1.5],[0.6,3.4,3.9,'canvas',0,0.5]],15.2);
+    const R=at(2,-23.4,phi), bk=new Path2D(); bk.moveTo(10.2,-2.2); bk.bezierCurveTo(10.2,3,12.8,4.2,15,4.2); bk.bezierCurveTo(17.2,4.2,19.8,3,19.8,-2.2); bk.closePath();
+    const bkT=moved(bk,R); P.push({p:bkT,tone:'wood',flat:true,ang:phi});
+    P.push({p:moved(rrP(9,0.6,12,1.6,0.4),R),tone:'gun',flat:true,ang:phi,det:true,clip:bkT});
+    P.push({p:moved(ellP(15,-2.2,4.9,1.4),R),tone:'wood',flat:true,ang:phi}); P.push({p:moved(ellP(15,-2.3,3.8,0.8),R),tone:'seed',flat:true,ang:phi,det:true});
+  } else if(q.type==='frog'){
+    // a chunky bullfrog sitting on its haunches, in brass flying goggles and a leather girth strap. It has no gun (it leaps
+    // itself), so its eyes follow the aim. Sketched small, drawn K times bigger about the ground
+    const K=1.22, F=([x,y])=>[x*K,9+(y-9)*K], fy=y=>9+(y-9)*K, S=p=>moved(p,new DOMMatrix([K,0,0,K,0,9-9*K]));
+    const fpart=(p,tone,y0,y1,o={})=>part(S(p),tone,fy(y0),fy(y1),o.gl?Object.assign({},o,{gl:F(o.gl)}):o);
+    const fshape=(pts,tone,o)=>shape(pts.map(F),tone,o), fline=(pts,w,tone,o)=>line(pts.map(F),w*K,tone,o);
+    const th=1+sway(2.4,0,0.08); // the throat breathes
+    fshape([[3.2,1.4],[6.4,1.4],[7.6,7.2],[10.6,8.6],[11.2,9.3],[4,9.3],[3.4,7]],'spot',{gnd:true}); // far arm, in shade
+    const B=new Path2D(); B.moveTo(-15,5.5); B.bezierCurveTo(-20.5,-3,-14.4,-12.6,-4.4,-13.8); B.bezierCurveTo(1.4,-14.4,9,-14,13.6,-10.6);
+    B.bezierCurveTo(16.4,-8.6,17,-5.4,14.6,-3); B.bezierCurveTo(13.2,0.6,10.8,3.4,6.4,5.2); B.bezierCurveTo(2,6.6,-9,6.8,-15,5.5); B.closePath();
+    const Bs=S(B); part(Bs,'frog',fy(-14.2),fy(6.4),{side:true,gl:F([-10.4,-10.8])});
+    fpart(ellP(4.6,4.4,11.4,6.2),'canvas',-1.8,10.6,{det:true,clip:Bs}); // pale belly
+    for(const [x,y,a,b] of [[-9.6,-7.4,2.6,1.8],[-3.6,-11.2,2.2,1.4],[-13.4,-1.6,1.8,1.3],[1.8,-11.6,1.5,1],[-5.4,-4.6,1.5,1.1],[-11.8,-11,1.2,0.9]])
+      fpart(ellP(x,y,a,b),'spot',y-b,y+b,{det:true,clip:Bs});
+    fpart(polyP([[-8.2,-16],[-4.8,-16],[-2.6,8],[-6,8]]),'leather',-15,6.4,{det:true,clip:Bs}); // girth strap
+    fpart(rrP(-7.8,-10.4,3.8,3.6,0.8),'brass',-10.4,-6.8,{det:true}); fpart(rrP(-6.8,-9.4,1.8,1.6,0.4),'leather',-9.4,-7.8,{det:true}); // buckle
+    // near hind leg: the big folded thigh and a long webbed foot flat on the ground
+    fpart(ellR(-9,0.2,8.8,6.1,-0.32),'frog',-6.4,6.8,{side:true});
+    P.push({seam:[[-13.6,3.6],[-9.4,5.6],[-4,5.2]].map(F)});
+    fshape([[-14.6,5.2],[-6,5.8],[-0.6,7],[2.8,8.4],[3.6,9.3],[0.6,8.9],[-0.4,9.6],[-3.2,9],[-4.6,9.6],[-6.6,9.1],[-14.6,9.3]],'frog',{gnd:true});
+    // near arm and webbed hand
+    fshape([[4.4,-0.6],[8,-0.2],[9.2,6.4],[7.6,7.2],[5.4,2.6]],'frog');
+    fshape([[6.6,6.4],[9.6,6.6],[12.6,8.4],[13.4,9.3],[10.8,9.1],[9.8,9.6],[8,9],[6.2,9.4],[6.2,7.6]],'frog',{gnd:true});
+    fpart(ellP(10.4,0.7,3.3*th,2.4*th),'throat',0.7-2.4*th,0.7+2.4*th); // puffed throat under the jaw
+    fline([[16.2,-4.4],[12.8,-4.7],[9.2,-5.3],[6,-7]],0.6,'ink',{ow:0}); // the wide mouth
+    fpart(circP(14.6,-8.6,0.45),'ink',-9.1,-8.1,{det:true}); // nostril
+    // goggles over the bulging eyes: strap round the head, brass rims, gold eyes whose slot pupils look along the aim, a glint on the glass
+    fline([[2,-16.2],[-2,-15.2],[-5.8,-12.6]],1.5,'leather');
+    const eye=(x,y,r,far)=>{ fpart(circP(x-0.3,y+0.6,r+1),far?'spot':'frog',y+0.6-r-1,y+0.6+r+1);
+      fpart(circP(x,y,r),'brass',y-r,y+r); fpart(circP(x,y,r*0.74),'sun',y-r*0.74,y+r*0.74,{det:true});
+      const px=x+Math.cos(phi)*r*0.24, py=y+Math.sin(phi)*r*0.24; fpart(ellP(px,py,r*0.4,r*0.22),'ink',py-1,py+1,{det:true});
+      fpart(circP(x-r*0.32,y-r*0.34,r*0.17),'ivory',y-r*0.5,y-r*0.2,{det:true}); };
+    eye(4.6,-16.4,3.1,true); fline([[6.9,-16.1],[7.8,-15.9]],0.8,'brass',{ow:0.9}); eye(10,-15.2,3.5,false);
+    aimAt(5*K,fy(-7),12*K);
   }
   return P;
 }
@@ -3108,7 +3346,9 @@ const MUZ={
   buggy:{t:0.04,L:8,W:5,n:5,smoke:2,sr:3,rise:0,glow:10},
   mortar:{t:0.06,L:17,W:6.5,n:6,smoke:5,sr:4.5,rise:0.6,glow:15},
   rocket:{t:0.07,L:13,W:7,n:6,smoke:5,sr:4.5,rise:0.3,glow:16,back:true},
-  drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9}
+  drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9},
+  oak:{t:0.06,L:12,W:8,n:6,smoke:3,sr:4,rise:0.2,glow:12},
+  frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8}
 };
 // aim angle is in world space; turn it into the vehicle's tilted, mirrored frame
 function localAim(q,a,slope){ const th=Math.atan2(-Math.sin(a),q.facing*Math.cos(a))-slope; return Math.atan2(Math.sin(th),q.facing*Math.cos(th)); }
@@ -3145,7 +3385,7 @@ function hurtTone(tn,k){ const key=tn.mid+k; return hurtT[key]||(hurtT[key]={hi:
 function drawVehicle(q,t){
   const V=VEH[q.type]; const xi=clamp(Math.round(q.x),5,WORLD_W-6);
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
-  const slope=ground&&!q.preview&&!V.hover?Math.atan2(ground[xi+4]-ground[xi-4],8):0; // a hovering vehicle stays level
+  const slope=ground&&!q.preview&&!V.hover&&!q.air?Math.atan2(ground[xi+4]-ground[xi-4],8):0; // a hovering vehicle stays level, and so does one in the air
   const recoil=q.recoil||0, live=!q.preview&&!reduceMotion;
   // squash on firing: squat then overshoot into a little stretch as the recoil dies away
   const rk=recoil/6, sq=live?0.09*rk*Math.cos((1-rk)*Math.PI*1.5):0;
@@ -3156,11 +3396,13 @@ function drawVehicle(q,t){
   const ls=Math.sign(SUN.x-q.x)||1;
   ctx.save(); ctx.translate(q.x,q.y+VEH_A); ctx.scale(VEH_S,VEH_S); ctx.translate(-q.x,-q.y-VEH_A);
   // contact shadow and a long cast shadow away from the sun, soft to match the backdrop lighting
-  const sh=ctx.createRadialGradient(q.x,q.y+7,2,q.x,q.y+7,V.w*0.7);
-  sh.addColorStop(0,'rgba(16,14,40,.45)'); sh.addColorStop(1,'rgba(16,14,40,0)');
-  ctx.fillStyle=sh; ctx.save(); ctx.translate(q.x,q.y+7); ctx.scale(1,0.35); ctx.beginPath(); ctx.arc(0,0,V.w*0.7,0,7); ctx.fill(); ctx.restore();
-  { const cs=ctx.createRadialGradient(0,0,2,0,0,V.w*0.9); cs.addColorStop(0,'rgba(16,14,40,.3)'); cs.addColorStop(1,'rgba(16,14,40,0)');
-    ctx.save(); ctx.translate(q.x-ls*V.w*0.5,q.y+6); ctx.scale(1,0.2); ctx.fillStyle=cs; ctx.beginPath(); ctx.arc(0,0,V.w*0.9,0,7); ctx.fill(); ctx.restore(); }
+  if(!q.air){ // (off the ground, the leap or the throw draws its own shadow)
+    const sh=ctx.createRadialGradient(q.x,q.y+7,2,q.x,q.y+7,V.w*0.7);
+    sh.addColorStop(0,'rgba(16,14,40,.45)'); sh.addColorStop(1,'rgba(16,14,40,0)');
+    ctx.fillStyle=sh; ctx.save(); ctx.translate(q.x,q.y+7); ctx.scale(1,0.35); ctx.beginPath(); ctx.arc(0,0,V.w*0.7,0,7); ctx.fill(); ctx.restore();
+    { const cs=ctx.createRadialGradient(0,0,2,0,0,V.w*0.9); cs.addColorStop(0,'rgba(16,14,40,.3)'); cs.addColorStop(1,'rgba(16,14,40,0)');
+      ctx.save(); ctx.translate(q.x-ls*V.w*0.5,q.y+6); ctx.scale(1,0.2); ctx.fillStyle=cs; ctx.beginPath(); ctx.arc(0,0,V.w*0.9,0,7); ctx.fill(); ctx.restore(); }
+  }
   // body frame: tilt with the slope (plus the death spin), then mirror so parts always face right
   const rot=slope+(dead?ease*q.deathSpin*1.25:0);
   // the body bobs over planted wheels: a slow idle float, plus suspension bounce tied to distance driven (q.drv fades it in and out)
@@ -3245,6 +3487,14 @@ function drawVehicle(q,t){
   ctx.restore();
   ctx.restore();
 }
+// roots curling up round a snared vehicle's base (Root Snare): it can't drive on its next turn
+function drawSnare(q,t,ink){
+  const b=VEH_BOX[q.type], gy=restY(q)+8, w=b.rx*0.9, sw=reduceMotion?0:Math.sin(t*2+q.id)*0.6;
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  for(const pass of [0,1]) for(let k=0;k<5;k++){ const x=q.x+(k-2)*w*0.45, h=12+((k*7)%3)*5, s=k%2?1:-1;
+    ctx.strokeStyle=pass?TONES.bark.mid:ink; ctx.lineWidth=pass?2.2:2.2+OW*2; ctx.beginPath(); ctx.moveTo(x,gy+2);
+    ctx.quadraticCurveTo(x+s*6,gy-h*0.5,x+s*(2+sw),gy-h); ctx.stroke(); }
+}
 const roll=q=>(q.odo||0)*q.facing;
 // track cleats: ticks set round the belt's outline (see beltP), scrolled by the distance rolled
 function treadCleats(B,s,c){
@@ -3258,7 +3508,7 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1};
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback
 function driveTick(q,d,dt){

@@ -20,6 +20,7 @@ const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE
 // hover: floats level over the ground instead of riding it (restY), climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
+// regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
 // minAngle..maxAngle: the aim it can take (0 = level, 90 = straight up, below 0 = down): a turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
 const VEH={
@@ -27,13 +28,17 @@ const VEH={
   buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, minAngle:0, maxAngle:85},
   mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, minAngle:45, maxAngle:90},
   rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, minAngle:0, maxAngle:60, reach:0.2},
-  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, minAngle:-35, maxAngle:60}
+  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, minAngle:-35, maxAngle:60},
+  oak:{name:'Oak', hp:125, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, minAngle:30, maxAngle:80, regrow:5, rooted:true},
+  frog:{name:'Frog', hp:90, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, minAngle:10, maxAngle:80}
 };
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
 // fires from a store of charges: its owner earns one every ULT_EVERY-th turn of theirs, holding at most ULT_MAX (one earned
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
 // (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
-// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks). Stats not given come from VEH.
+// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks), leap (the vehicle itself
+// is the shell), tongue (a near-straight lash, reach in world units at full charge), spawn (froglets hatched), tunnel (a root's reach under
+// the ground at full charge; it snares), uproot (throws vehicles up). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -55,13 +60,21 @@ const ARMS={
   drifter:[
     {id:'chute',name:'Chute Mine',tip:'Sails with the wind after its apex',look:'mine',chute:true},
     {id:'anchor',name:'Grapple Anchor',tip:'Hooks a vehicle and drags it along; off a ledge, the fall hurts',look:'anchor',dmg:15,splash:36,crater:0,wind:0.6,anchor:true},
-    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}]
+    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}],
+  oak:[
+    {id:'acorn',name:'Acorn',tip:'A heavy acorn: hard hit, big crater, drifts in wind',look:'acorn'},
+    {id:'snare',name:'Root Snare',tip:'Tunnels under the ground as far as you charge; the vehicle it bursts under can\'t drive next turn',look:'root',dmg:16,splash:40,crater:8,tunnel:2400},
+    {id:'uproot',name:'Uproot',tip:'Giant roots throw anything in reach into the air',look:'seed',ult:true,dmg:30,splash:55,crater:10,uproot:150}],
+  frog:[
+    {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true},
+    {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
+    {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}]
 };
 function aimClamp(type,a){ const V=VEH[type]; return clamp(a,V.minAngle,V.maxAngle); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
 function armOf(p){ return ARMS[p.type][p.wpn||0]; } // the weapon a player has picked
 function ultReady(p){ return p.ults>0; }
-function armOK(p,i){ return !ARMS[p.type][i].ult||ultReady(p); }
+function armOK(p,i){ const A=ARMS[p.type][i]; return (!A.ult||ultReady(p))&&!(A.leap&&p.snaredNow); } // a snared frog can't leap
 const BLAST_K=1.3; // every blast's reach (damage splash, crater and the explosion drawn over it) is the VEH value times this
 const BURN=42*SHOT_K;
 const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired it
@@ -70,7 +83,7 @@ const VEH_S=1.95, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
 // top = world units from q.y up to the roof (the team flag floats over it), fx = the flag's offset toward the vehicle's rear, near the centre line
 const VEH_BOX={tank:{top:62,fx:7,rx:41,ry:32,cy:21},buggy:{top:52,fx:6,rx:40,ry:28,cy:17},mortar:{top:48,fx:10,rx:42,ry:27,cy:15},
-  rocket:{top:44,fx:-6,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9}};
+  rocket:{top:44,fx:-6,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9},oak:{top:98,fx:6,rx:40,ry:46,cy:40},frog:{top:60,fx:4,rx:40,ry:30,cy:22}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
 const COLORS=['#ff5a4f','#4a9bff'];
@@ -87,7 +100,12 @@ const TONES={
   gun:{hi:'#9aa3b8',mid:'#5b6378',lo:'#373d50'}, brass:{hi:'#ffe9a6',mid:'#dca645',lo:'#9a6720'}, wood:{hi:'#e6ad6e',mid:'#ae713d',lo:'#704325'},
   canvas:{hi:'#fff6df',mid:'#efd6a6',lo:'#c49c66'},
   olive:{hi:'#c3cc74',mid:'#86923f',lo:'#566029'}, sun:{hi:'#ffec8f',mid:'#f6c12d',lo:'#c98912'}, teal:{hi:'#a8e6d2',mid:'#4fa890',lo:'#2c6a61'},
-  ivory:{hi:'#ffffff',mid:'#e1e5ec',lo:'#9ba4b7'}, plum:{hi:'#dcb0ee',mid:'#9d63bb',lo:'#62387f'}
+  ivory:{hi:'#ffffff',mid:'#e1e5ec',lo:'#9ba4b7'}, plum:{hi:'#dcb0ee',mid:'#9d63bb',lo:'#62387f'},
+  // living things: foliage (back, base, lit clumps), bark, acorns, frog skin and its spots, throat, leather, and flat ink for mouths and knots
+  leaf:{hi:'#b9e27e',mid:'#63a843',lo:'#37703a'}, leafdk:{hi:'#86bd5e',mid:'#4a8a3e',lo:'#2d5a33'}, leaflt:{hi:'#e4f8b4',mid:'#a4d86a',lo:'#7ab552'},
+  bark:{hi:'#b89676',mid:'#7c5c43',lo:'#4b3728'}, acorn:{hi:'#f3cd8c',mid:'#c98f4c',lo:'#8a5a2c'}, seed:{hi:'#9a7150',mid:'#5f412e',lo:'#3b281c'},
+  frog:{hi:'#d4f08a',mid:'#86c341',lo:'#4a852f'}, spot:{hi:'#6aa23a',mid:'#4d8530',lo:'#386427'}, throat:{hi:'#fffbe0',mid:'#f3e2a0',lo:'#c9ad62'},
+  leather:{hi:'#b48154',mid:'#7a5133',lo:'#4a3020'}, ink:{hi:'#2b2233',mid:'#2b2233',lo:'#2b2233'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
   const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);

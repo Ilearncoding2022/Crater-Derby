@@ -29,7 +29,7 @@ The camera frames whoever's turn it is, leaning toward the enemy, then chases th
 
 ## Vehicles
 
-Both sides pick from the same five cards on the setup screen. Tap a player's chip above them (Player 1 in red, Player 2 in blue), then a card; in two-player mode Player 1's pick hands over to Player 2. Each card shows a ring and a tag in the colour of whoever picked it, and both when both did. Against the computer, **Computer picks at random** (on by default) gives it a random vehicle each match; tap the Computer chip and then a card to choose for it instead.
+Both sides pick from the same seven cards on the setup screen. Tap a player's chip above them (Player 1 in red, Player 2 in blue), then a card; in two-player mode Player 1's pick hands over to Player 2. Each card shows a ring and a tag in the colour of whoever picked it, and both when both did. Against the computer, **Computer picks at random** (on by default) gives it a random vehicle each match; tap the Computer chip and then a card to choose for it instead.
 
 | Vehicle | Style | Aims |
 | --- | --- | --- |
@@ -38,6 +38,8 @@ Both sides pick from the same five cards on the setup screen. Tap a player's chi
 | Mortar | Teal siege carrier; the elevation gear turns as you aim. Always lobs high. The shell blows up and throws two small bombs, so it can reach behind hills. | 45° to 90°: lobs only |
 | Rocket | Launcher truck; the rocket box tilts up on a ram. Engine burns after launch for a flat, fast flight. Short range: even a full-power lob lands only a little over halfway across the field. Hits hard with a small crater. | 0° to 60°: the ram only lifts the rocket box so far |
 | Drifter | Airship: a plank gondola floating level under a long striped envelope, with no wheels, and a propeller that spins faster in wind. It drives up any slope and takes no fall damage. Parachute mine that sails with the wind after its apex. Biggest blast, weakest armor. | −35° to 60°: fires down over the gondola's side; the balloon blocks steep shots |
+| Oak | An old oak growing out of an iron-hooped barrel on a plank cart; a rope-lashed bough with a carved bucket is its catapult arm, and a lantern hangs from a side branch. The slowest vehicle and the toughest. **Regrowth**: gets 5 HP back at the start of each of its turns. **Deep Roots**: a grapple anchor hurts it but can't drag it. | 30° to 80°: a catapult arm flings upward, never flat |
+| Frog | A chunky bullfrog in brass flying goggles and a leather girth strap. It has no gun: its main shot is the frog itself, so its eyes follow the aim. Its own leaps never cause fall damage. | 10° to 80° |
 
 ### Weapons
 
@@ -50,10 +52,14 @@ Every vehicle carries two standard weapons, free to use every turn, and an ultim
 | Mortar | **Bouncer**: blows up, then throws two small bombs in a fan that blow where they land (each with half the damage and a smaller blast) | **Roller**: lands and rolls downhill, grinding any enemy it rolls through (14 damage a second while touching, ticking about 17 times a second), and goes off where it stops, so a target in a dip takes a beating | **Bunker Buster**: burrows in and blows a huge pit, so the target drops in and takes fall damage too |
 | Rocket | **Booster**: engine burn for a flat, fast flight | **Swarm Pods**: three mini rockets that wander apart | **Airstrike**: a flare plants where the shot lands and five missiles rain down around it |
 | Drifter | **Chute Mine**: sails with the wind after its apex | **Grapple Anchor**: barely hurts, but hooks the vehicle it hits (or lands next to) and drags it about two vehicle lengths the way the anchor flew; dragged off a ledge, it takes fall damage | **Thunderhead**: a storm cloud that drifts on the wind and strikes the ground below it five times |
+| Oak | **Acorn**: a heavy acorn, hard hit and a big crater, drifts in wind | **Root Snare**: a root tunnels under the ground, ignoring hills and wind, as far as you charge it (up to about 2,400 units along the ground), then bursts up; the vehicle right over it takes a little damage and is **snared**: it can't drive (or leap) on its next turn, though it can still aim and fire | **Uproot**: giant roots burst out where it lands and throw every enemy vehicle in reach about 150 units into the air; it lands with the usual fall damage (a Drifter just sinks back) |
+| Frog | **Belly Flop**: the frog leaps along the arc and stomps where it lands, and stays there. Landing on a vehicle hurts it most and bounces the frog off beside it. The stomp never hurts the frog | **Tongue Lash**: a near-straight lash with no wind; the charge sets its reach, up to about 650 units. A hard hit on the vehicle it touches, no blast | **Frogspawn**: a clutch that hatches four froglets where it lands. They hop along the ground to the enemy and pop on it; ground too steep turns them back, and each pops after eight hops |
 
-The long-flight bonus and double damage apply to every weapon. A shell that strikes a vehicle's body does its full damage, however high on the body it hits.
+The long-flight bonus and double damage apply to every weapon, except that Root Snare travels underground and so never earns the long-flight bonus. A shell that strikes a vehicle's body does its full damage, however high on the body it hits.
 
 Each vehicle wears its own paint with steel, brass, wood and glass parts. Your side is shown by the numbered flag floating over it, red for player 1 and blue for player 2, streaming downwind; a marker bounces over the flag whose turn it is. Rivets and panel seams only appear where the vehicle is drawn big enough to show them.
+
+Three more vehicles are planned, all animals. The options for each, and the rules a new vehicle follows, are in [docs/new-vehicles.md](docs/new-vehicles.md).
 
 ## Battlefields
 
@@ -65,6 +71,7 @@ The setup screen sets the battlefield: the time of day (dawn, noon, dusk or nigh
 Crater Derby.html   page markup; loads everything below
 css/                base (theme), menu, play (HUD and controls), results
 js/                 one file per job: terrain, combat, ai, render, minimap, input…
+docs/               design notes: the plan and options for new vehicles
 ```
 
 The battlefield is `MAP_K` tiles of `TILE_W` wide, and the screen shows `VIEW_ZOOM_OUT` times a tile across (`js/core.js`); `viewport.js` scrolls a camera along it; deeper backdrop layers pan less, so each only builds the stretch its depth can ever show. Shots fly `SHOT_K` times faster than they would on a single screen, with every timing stretched to match, so each arc keeps its shape, only bigger.

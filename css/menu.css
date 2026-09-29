@@ -62,8 +62,8 @@
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
-@media (min-width:600px){ .cards{grid-template-columns:repeat(3,minmax(0,1fr))} }
-/* landscape: all five cards in a row, the map preview beside its options */
+@media (min-width:600px){ .cards{grid-template-columns:repeat(4,minmax(0,1fr))} }
+/* landscape: the map preview beside its options */
 @media (min-width:760px){
   #menu{padding:24px 28px;gap:22px}
   .top{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:auto} /* auto margins centre it but still scroll when tall */
@@ -74,5 +74,5 @@
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
-@media (min-width:960px){ .cards{grid-template-columns:repeat(5,minmax(0,1fr))} }
+@media (min-width:1200px){ .cards{grid-template-columns:repeat(7,minmax(0,1fr))} } /* all seven cards in a row */
 @media (min-width:1500px){ .card canvas.veh{height:120px} }
