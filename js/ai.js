@@ -18,15 +18,16 @@ function thinkAI(){
 
 // where the picked weapon's main shell does its work: where it lands (after rolling or digging in), where the airstrike's flare
 // plants, or where the thunderhead's first bolt comes down. Splits are ignored: the middle bomblet falls where the shell would.
+// Weather events fly in it too (advance); charged: the shell crossed lightning on the way, and brings a bolt down where it lands
 function simulate(p,ang,pw,w){
   const save=p.angle; p.angle=ang; const pr=spawn(p,pw); p.angle=save; pr.splits=0;
   const tgt=players[1-p.id];
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
     if(r==='out'||r==='gone') return null;
-    if(r==='hit'||r==='call'||r==='hatch') return {x:pr.x,y:pr.y};
+    if(r==='hit'||r==='call'||r==='hatch') return {x:pr.x,y:pr.y,charged:!!pr.charged};
     if(r==='zap') return {x:pr.x,y:gSky(pr.x)};
-    if(pr.age>OWN_AGE&&!pr.cloud&&!pr.tun){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
+    if(pr.age>OWN_AGE&&!pr.cloud&&!pr.tun){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return {...c,charged:!!pr.charged}; }
   }
   return null;
 }
@@ -68,7 +69,7 @@ function* planAI(p){
   // the shot landing closest to the target (of those ok() accepts): a rough solve over the whole range
   function* solve(ok){ let best=null;
     for(const a of angs) for(let w=15;w<=100;w+=5){ const l=simulate(p,a,w,perceived); yield;
-      if(!l||!ok(l)) continue; const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4); if(!best||e<best.e) best={a,w,e}; }
+      if(!l||!ok(l)) continue; const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4)-(l.charged?30:0); if(!best||e<best.e) best={a,w,e}; }
     return best; }
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon flies differently: start over rather than correct from the last one's miss

@@ -1,4 +1,4 @@
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, vehicles and their blast light, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, weather events, vehicles and their blast light, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
 'use strict';
 
 function render(){
@@ -29,6 +29,7 @@ function render(){
   for(const m of motes) for(let x=m.x+Math.ceil((v0-5-m.x)/MOTE_W)*MOTE_W;x<=v1+5;x+=MOTE_W) for(let y=m.y;y>=mTop-5;y-=mH){ ctx.globalAlpha=m.a; ctx.beginPath(); ctx.arc(x,y,m.s,0,7); ctx.fill(); if(!SCENE.biome.mote.fall) break; }
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
+  drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
   // vehicles, then the blast light on their facing sides
   for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); }
   if(lights) vehicleLight(lights,t);

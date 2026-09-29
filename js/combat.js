@@ -24,10 +24,10 @@ function spawn(p,pw,A=armOf(p),o={}){
 }
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
 function volleyOf(p,pw){
-  const A=armOf(p);
-  if(A.pellets) return [-8,-4,0,4,8].map(da=>spawn(p,pw,A,{da}));
-  if(A.salvo) return [0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16}));
-  if(A.swarm) return [0,1,2].map(i=>spawn(p,pw,A,{da:(1-i)*0.8,wait:i*5,wob:i?i*2.1:undefined}));
+  const A=armOf(p), piece=v=>{ for(const pr of v) pr.piece=true; return v; }; // pieces: a charged one's bolt is smaller (storms.js)
+  if(A.pellets) return piece([-8,-4,0,4,8].map(da=>spawn(p,pw,A,{da})));
+  if(A.salvo) return piece([0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16})));
+  if(A.swarm) return piece([0,1,2].map(i=>spawn(p,pw,A,{da:(1-i)*0.8,wait:i*5,wob:i?i*2.1:undefined})));
   return [spawn(p,pw,A)];
 }
 // scattergun: air drag per frame, frames before a pellet fizzles out, and the distance over which its damage fades. Every pellet
@@ -68,6 +68,7 @@ function advance(pr,w=wind){
   if(pr.rolling) return rollStep(pr);
   if(pr.burrow>0){ pr.px=pr.x; pr.py=pr.y; pr.y+=BURROW_D/BURROW_F; return --pr.burrow>0?'fly':'hit'; }
   if(pr.stuck>0) return --pr.stuck>0?'fly':'call';
+  if(pr.spin) return spinStep(pr); // caught in a cyclone (storms.js)
   // long-flight bonus: builds from launch; parachute time counts half
   pr.air+=pr.chute?0.5:1;
   let g=G, wf=pr.windF;
@@ -79,6 +80,7 @@ function advance(pr,w=wind){
   pr.vy+=g; pr.vx+=w*WIND_K*wf;
   if(pr.arm.pellets){ pr.vx*=PELLET_DRAG; pr.vy*=PELLET_DRAG; if(pr.age>PELLET_LIFE) return 'out'; }
   pr.x+=pr.vx; pr.y+=pr.vy;
+  if(storms.length&&stormFlight(pr)) return 'fly'; // lightning charges it, a cyclone catches it (storms.js)
   if(pr.vy<0) pr.rose=true;
   if(pr.chute && pr.vy>2.6*SHOT_K) pr.vy=2.6*SHOT_K;
   if(pr.arm.chute && !pr.chute && pr.vy>0){ pr.chute=true; pr.vy*=0.4; }
@@ -128,7 +130,7 @@ function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
   const y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, out=[];
   for(let i=0;i<pr.arm.burst;i++){ const a=h+(i-(pr.arm.burst-1)/2)*2*BURST_SPREAD/Math.max(1,pr.arm.burst-1);
-    out.push({...pr,small:true,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
+    out.push({...pr,small:true,piece:true,bolted:false,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
@@ -165,7 +167,7 @@ function rollStep(pr){
 function stormStep(pr,w){
   const c=pr.cloud; c.t++;
   pr.px=pr.x; pr.py=pr.y;
-  pr.vx+=(w*STORM_W-pr.vx)*0.03; pr.x=clamp(pr.x+pr.vx,20,WORLD_W-20);
+  pr.vx+=(w*STORM_W-pr.vx)*0.03; if(storms.length) stormCloud(pr,w); pr.x=clamp(pr.x+pr.vx,20,WORLD_W-20);
   pr.y+=(gSky(pr.x)-STORM_H-pr.y)*0.04;
   if(c.n<pr.arm.cloud&&c.t>=STORM_T0+c.n*STORM_DT){ c.n++; return 'zap'; }
   return c.t>STORM_T0+(pr.arm.cloud-1)*STORM_DT+40?'gone':'fly';
@@ -238,7 +240,7 @@ function hatch(pr){
     if(Math.abs(cx-q.x)<clear) cx=q.x+(Math.sign(cx-q.x)||-(Math.sign(pr.vx)||pr.owner.facing))*clear; }
   for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(cx+(i-1.5)*7,1,WORLD_W-2);
     const g=surfAt(x,pr.y+2), y=g<Infinity?g-2:pr.y; // (one hatched over open air just drops)
-    out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
+    out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;
 }
@@ -266,10 +268,14 @@ function nearOnPath(pr,qx,qy){
 function stepProjectiles(){
   const next=[];
   for(const pr of projectiles){
+    if(pr.skyBolt&&pr.wait<=0){ skyStrike(pr); continue; } // a charged shell's bolt comes down (storms.js)
     if(pr.wait>0){ // a salvo's or swarm's later shell, still in the gun (it leaves from wherever the gun is now), or a missile not yet called in
       if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
       next.push(pr); continue; }
     const r=advance(pr);
+    if(pr.chargedNow){ pr.chargedNow=false; puff(pr.x,pr.y,'#dfe8ff',6); } // lightning charges it: it crackles blue from now on
+    if(pr.charged&&pr.age%3===0) particles.push({x:pr.x+(Math.random()*2-1)*5,y:pr.y+(Math.random()*2-1)*5,vx:(Math.random()*2-1)*1.5,vy:(Math.random()*2-1)*1.5,life:0.2,s:1.6,kind:'spark',c:'#a9c4ff'});
+    if(pr.charged&&!pr.bolted&&pr.stuck>0){ pr.bolted=true; next.push(chargeBolt(pr)); } // a charged flare brings its bolt down where it plants
     if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
     if(pr.tun&&pr.age%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),2); // soil cracks over the root as it tunnels
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
@@ -283,14 +289,14 @@ function stepProjectiles(){
       if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
     if(r==='split'){ // each split three ways; a Cluster Storm's bomblets split once more a moment later, a little tighter
       const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
-      for(const d of [-dv,0,dv]) next.push({...pr,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]});
+      for(const d of [-dv,0,dv]) next.push({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]});
       puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
       const top=cam.y-worldH/(2*cam.z), A=pr.arm;
       for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
-        next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
+        next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
           bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(Math.random()*2-1)*0.6,vy:7*SHOT_K}); }
       continue;
     }
@@ -310,6 +316,7 @@ function stepProjectiles(){
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
     if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
+    if(pr.charged&&!pr.bolted&&(hit||r==='hatch')){ pr.bolted=true; next.push(chargeBolt(pr)); } // it lands charged: its bolt follows
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
     if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); if(pr.heave) next.push(...pr.heave); // a hooked anchor stays to drag

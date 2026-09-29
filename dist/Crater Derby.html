@@ -127,15 +127,11 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 /* play */
 #play{--hud1:#3b2f5e;--hud2:#27214a;touch-action:none}
 #hud{overflow:visible;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:10px 12px 8px;background:linear-gradient(180deg,var(--hud1),var(--hud2));color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);position:relative;z-index:1}
-#hud .nm small{color:rgba(255,255,255,.7)}
-.pl .nm{font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:6px;white-space:nowrap;min-width:0}
-.pl .nm span,.pl .nm small{overflow:hidden;text-overflow:ellipsis}
+.pl .nm{font-weight:600;font-size:14px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#hud1 .nm{text-align:right}
 .pl{min-width:0;position:relative;padding:4px 8px 7px;margin:-4px -8px -7px;border-radius:10px}
-.pl .nm small{color:var(--muted);font-weight:400}
 .pl.dead{opacity:.4;filter:grayscale(1)}
-/* active player: team-tinted panel, glow and underline (--tc set by updateHud) */
-.pl.hot{background:color-mix(in srgb,var(--tc) 17%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--tc) 30%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--tc) 40%,transparent)}
-.pl.hot::after{content:"";position:absolute;left:10px;right:10px;bottom:1px;height:3px;border-radius:2px;background:var(--tc);box-shadow:0 0 8px var(--tc)}
+/* active player: team-coloured name and dot (--tc set by updateHud) */
 .pl.hot .who{color:color-mix(in srgb,var(--tc) 55%,#fff)}
 .pl.hot .who::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 1.5px rgba(10,8,24,.6),0 0 6px var(--tc);vertical-align:1px}
 .mid{text-align:center;min-width:88px}
@@ -147,7 +143,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 #wind span{min-width:1.1em}
 #wind small{display:block;font-weight:600;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.75);text-shadow:none;margin-top:1px}
 #wind.alert{animation:windZoom 1.6s cubic-bezier(.3,.7,.4,1),windBlink .32s step-end 5}
-@keyframes windZoom{0%{transform:scale(1)}14%{transform:translateY(6px) scale(1.9)}70%{transform:translateY(6px) scale(1.75)}100%{transform:scale(1)}}
+@keyframes windZoom{0%{transform:scale(1)}14%{transform:translateY(4px) scale(1.54)}70%{transform:translateY(4px) scale(1.45)}100%{transform:scale(1)}}
 /* the blink swaps between a lit pill glowing in the wind's colour and a dark one, staying opaque over the battlefield */
 @keyframes windBlink{0%{background:color-mix(in srgb,var(--wc) 55%,#141028);box-shadow:0 0 0 3px var(--wc),0 0 24px 8px var(--wc)}
   50%{background:#141028;box-shadow:0 0 0 2px color-mix(in srgb,var(--wc) 60%,transparent),0 4px 14px rgba(0,0,0,.5)}}
@@ -180,6 +176,10 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 #zoomBtns button+button{border-top:1px solid rgba(255,255,255,.2)}
 #zoomBtns button.off{opacity:.35}
 /* full screen: the stage's top-right corner, where the device can do it (match.js); corners out to enter, in to leave */
+/* weather events up and the turns each has left (storms.js), under the minimap */
+#storms{position:absolute;left:50%;top:64px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none;z-index:1}
+#storms span{white-space:nowrap;font-size:13px;font-weight:600;color:#fff;padding:3px 10px;border-radius:999px;background:rgba(10,12,30,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+#storms .bolt{box-shadow:inset 0 0 0 1px rgba(170,195,255,.7),0 0 10px rgba(150,180,255,.35)}
 #fsBtn{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;background:rgba(10,12,30,.45);border:1px solid rgba(255,255,255,.25);box-shadow:0 2px 6px rgba(0,0,0,.25)}
 #fsBtn svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #fsBtn .exit,#fsBtn.on .enter{display:none}
@@ -228,11 +228,6 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 }
 @keyframes bannerFade{0%{opacity:0}100%{opacity:1}}
 
-/* phone portrait: name over the HP readout so neither gets cut */
-@media (max-width:520px){
-  .pl .nm{flex-direction:column;gap:0;line-height:1.15}
-  .pl .nm small{font-size:12px}
-}
 /* landscape: Fire sits beside the aim controls */
 @media (min-width:760px){
   #controls{display:grid;grid-template-columns:1fr minmax(220px,34%);column-gap:12px;row-gap:8px}
@@ -263,7 +258,6 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
   #hud{padding:4px 12px 3px;gap:10px}
   .pl{padding:2px 8px 4px;margin:-2px -8px -4px}
   .pl .nm{font-size:12px}
-  .pl .nm small{font-size:11px}
   .mid{display:flex;align-items:center;gap:8px}
   #wind{font-size:18px;gap:4px;padding:1px 9px 1px 5px}
   #wind svg{width:48px;height:22px}
@@ -402,12 +396,13 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="pl" id="hud0"><div class="nm"><span class="who"></span><small class="hpv"></small></div></div>
+    <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div></div>
     <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Double damage</div></div>
-    <div class="pl" id="hud1"><div class="nm"><span class="who"></span><small class="hpv"></small></div></div>
+    <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
+    <div id="storms" aria-live="polite"></div>
     <div id="banner" class="hidden"><b></b><span></span></div>
     <button id="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)"></button>
     <button id="fsBtn" class="hidden" aria-label="Full screen" title="Full screen"><svg class="enter" viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><svg class="exit" viewBox="0 0 20 20"><path d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg></button>
@@ -482,13 +477,13 @@ const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE
 // the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
 const VEH={
-  tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:180, w:40, h:16, aimC:25, aimS:35, aim0:25},
-  buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, aimC:43, aimS:43},
-  mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, aimC:67, aimS:23},
-  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
-  drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:12, aimS:48},
-  oak:{name:'Oak', hp:125, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
-  frog:{name:'Frog', hp:90, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35}
+  tank:{name:'Tank', hp:240, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:180, w:40, h:16, aimC:25, aimS:35, aim0:25},
+  buggy:{name:'Buggy', hp:180, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, aimC:43, aimS:43},
+  mortar:{name:'Mortar', hp:220, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, aimC:67, aimS:23},
+  rocket:{name:'Rocket', hp:200, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
+  drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:12, aimS:48},
+  oak:{name:'Oak', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
+  frog:{name:'Frog', hp:180, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35}
 };
 function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; } // lowest and highest aim, from the hull
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
@@ -1584,11 +1579,11 @@ window.addEventListener('resize',resize);
 /* ---------- camera ---------- */
 // x,y,z: where it looks and its zoom. man, manY: a spot the player dragged or scrolled to (each axis on its own), which overrides
 // the automatic framing until the phase changes (firing included). hitX: the latest impact, held on while the dust settles.
-// zu: the player's own zoom (the − + buttons, keys, pinch, ctrl+wheel), 1 down to zoomMin(), kept until they change it.
+// zu: the player's own zoom (the − + buttons, keys, pinch, wheel), 1 down to zoomMin(), kept until they change it.
 const cam={x:VIEW_W/2,y:260,z:1,zu:1,bump:0,sx:0,sy:0,man:null,manY:null,ph:'',hitX:null};
 // how far above the ground's own framing a drag can look, in world units: past the top of the highest arc any shell can fly
 const LOOK_UP=2400;
-const ZOOM_MIN=0.5, ZOOM_STEP=Math.cbrt(2); // zoomed all the way out the view is twice as wide and tall; the buttons get there in 3 steps
+const ZOOM_MIN=0.25, ZOOM_STEP=Math.SQRT2; // zoomed all the way out the view is four times as wide and tall; the buttons get there in 4 steps
 const zoomMin=()=>Math.max(ZOOM_MIN,VIEW_W/WORLD_W); // but never wider than the world (a tiny map)
 // the y range the camera's centre can take at zoom z. The world's bottom never lifts off the screen's bottom, so zoomed out past
 // the world's height the ground sits on the bottom edge and the extra is sky. look: a drag can go LOOK_UP higher
@@ -1773,10 +1768,10 @@ function spawn(p,pw,A=armOf(p),o={}){
 }
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
 function volleyOf(p,pw){
-  const A=armOf(p);
-  if(A.pellets) return [-8,-4,0,4,8].map(da=>spawn(p,pw,A,{da}));
-  if(A.salvo) return [0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16}));
-  if(A.swarm) return [0,1,2].map(i=>spawn(p,pw,A,{da:(1-i)*0.8,wait:i*5,wob:i?i*2.1:undefined}));
+  const A=armOf(p), piece=v=>{ for(const pr of v) pr.piece=true; return v; }; // pieces: a charged one's bolt is smaller (storms.js)
+  if(A.pellets) return piece([-8,-4,0,4,8].map(da=>spawn(p,pw,A,{da})));
+  if(A.salvo) return piece([0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16})));
+  if(A.swarm) return piece([0,1,2].map(i=>spawn(p,pw,A,{da:(1-i)*0.8,wait:i*5,wob:i?i*2.1:undefined})));
   return [spawn(p,pw,A)];
 }
 // scattergun: air drag per frame, frames before a pellet fizzles out, and the distance over which its damage fades. Every pellet
@@ -1817,6 +1812,7 @@ function advance(pr,w=wind){
   if(pr.rolling) return rollStep(pr);
   if(pr.burrow>0){ pr.px=pr.x; pr.py=pr.y; pr.y+=BURROW_D/BURROW_F; return --pr.burrow>0?'fly':'hit'; }
   if(pr.stuck>0) return --pr.stuck>0?'fly':'call';
+  if(pr.spin) return spinStep(pr); // caught in a cyclone (storms.js)
   // long-flight bonus: builds from launch; parachute time counts half
   pr.air+=pr.chute?0.5:1;
   let g=G, wf=pr.windF;
@@ -1828,6 +1824,7 @@ function advance(pr,w=wind){
   pr.vy+=g; pr.vx+=w*WIND_K*wf;
   if(pr.arm.pellets){ pr.vx*=PELLET_DRAG; pr.vy*=PELLET_DRAG; if(pr.age>PELLET_LIFE) return 'out'; }
   pr.x+=pr.vx; pr.y+=pr.vy;
+  if(storms.length&&stormFlight(pr)) return 'fly'; // lightning charges it, a cyclone catches it (storms.js)
   if(pr.vy<0) pr.rose=true;
   if(pr.chute && pr.vy>2.6*SHOT_K) pr.vy=2.6*SHOT_K;
   if(pr.arm.chute && !pr.chute && pr.vy>0){ pr.chute=true; pr.vy*=0.4; }
@@ -1877,7 +1874,7 @@ function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
   const y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, out=[];
   for(let i=0;i<pr.arm.burst;i++){ const a=h+(i-(pr.arm.burst-1)/2)*2*BURST_SPREAD/Math.max(1,pr.arm.burst-1);
-    out.push({...pr,small:true,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
+    out.push({...pr,small:true,piece:true,bolted:false,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
@@ -1914,7 +1911,7 @@ function rollStep(pr){
 function stormStep(pr,w){
   const c=pr.cloud; c.t++;
   pr.px=pr.x; pr.py=pr.y;
-  pr.vx+=(w*STORM_W-pr.vx)*0.03; pr.x=clamp(pr.x+pr.vx,20,WORLD_W-20);
+  pr.vx+=(w*STORM_W-pr.vx)*0.03; if(storms.length) stormCloud(pr,w); pr.x=clamp(pr.x+pr.vx,20,WORLD_W-20);
   pr.y+=(gSky(pr.x)-STORM_H-pr.y)*0.04;
   if(c.n<pr.arm.cloud&&c.t>=STORM_T0+c.n*STORM_DT){ c.n++; return 'zap'; }
   return c.t>STORM_T0+(pr.arm.cloud-1)*STORM_DT+40?'gone':'fly';
@@ -1987,7 +1984,7 @@ function hatch(pr){
     if(Math.abs(cx-q.x)<clear) cx=q.x+(Math.sign(cx-q.x)||-(Math.sign(pr.vx)||pr.owner.facing))*clear; }
   for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(cx+(i-1.5)*7,1,WORLD_W-2);
     const g=surfAt(x,pr.y+2), y=g<Infinity?g-2:pr.y; // (one hatched over open air just drops)
-    out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
+    out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;
 }
@@ -2015,10 +2012,14 @@ function nearOnPath(pr,qx,qy){
 function stepProjectiles(){
   const next=[];
   for(const pr of projectiles){
+    if(pr.skyBolt&&pr.wait<=0){ skyStrike(pr); continue; } // a charged shell's bolt comes down (storms.js)
     if(pr.wait>0){ // a salvo's or swarm's later shell, still in the gun (it leaves from wherever the gun is now), or a missile not yet called in
       if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
       next.push(pr); continue; }
     const r=advance(pr);
+    if(pr.chargedNow){ pr.chargedNow=false; puff(pr.x,pr.y,'#dfe8ff',6); } // lightning charges it: it crackles blue from now on
+    if(pr.charged&&pr.age%3===0) particles.push({x:pr.x+(Math.random()*2-1)*5,y:pr.y+(Math.random()*2-1)*5,vx:(Math.random()*2-1)*1.5,vy:(Math.random()*2-1)*1.5,life:0.2,s:1.6,kind:'spark',c:'#a9c4ff'});
+    if(pr.charged&&!pr.bolted&&pr.stuck>0){ pr.bolted=true; next.push(chargeBolt(pr)); } // a charged flare brings its bolt down where it plants
     if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
     if(pr.tun&&pr.age%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),2); // soil cracks over the root as it tunnels
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
@@ -2032,14 +2033,14 @@ function stepProjectiles(){
       if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
     if(r==='split'){ // each split three ways; a Cluster Storm's bomblets split once more a moment later, a little tighter
       const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
-      for(const d of [-dv,0,dv]) next.push({...pr,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]});
+      for(const d of [-dv,0,dv]) next.push({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]});
       puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
       const top=cam.y-worldH/(2*cam.z), A=pr.arm;
       for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
-        next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
+        next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
           bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(Math.random()*2-1)*0.6,vy:7*SHOT_K}); }
       continue;
     }
@@ -2059,6 +2060,7 @@ function stepProjectiles(){
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
     if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
+    if(pr.charged&&!pr.bolted&&(hit||r==='hatch')){ pr.bolted=true; next.push(chargeBolt(pr)); } // it lands charged: its bolt follows
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
     if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); if(pr.heave) next.push(...pr.heave); // a hooked anchor stays to drag
@@ -2209,6 +2211,184 @@ function sinkVehicle(q){
   if(q.hp>0){ q.hp=0; killVehicle(q); updateHud(); }
 }
 </script>
+<script>/* js/storms.js */
+// Weather events: a lightning column that charges shells flying through it (a charged shell brings a bolt down where it lands)
+// and a cyclone that catches shells, spins them and flings them on faster. Both reach from the sky to the bottom of the world.
+'use strict';
+
+// Each kind forms on its own: at the start of a turn (after the first WX_T0 turns), one not already up forms with WX_P,
+// at least WX_CLEAR from either vehicle (past its own half-width). It stays WX_LIFE turns (each player's turn counts),
+// sliding WX_DRIFT world units downwind per unit of wind at every turn change, and fades once spent or off the map.
+const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
+// lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
+// lands; HP a vehicle standing in the column loses, once a turn
+const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=8;
+// cyclone: width range; frames a caught shell spins; its fling speed against its entry speed, narrowest to widest; the fling's
+// climb (its entry angle folded upward, held to this range)
+const CYC_W=[40,120], SPIN_F=24, FLING_K=[1.25,1.6], FLING_A=[15,60];
+let storms=[], stormN=0; // live columns: {id,kind:'bolt'|'cyclone',x,w,left,dx,a,dying,sp,ph}. x is where it acts; dx eases after it on screen
+
+function resetStorms(){ storms=[]; updateStormHud(); }
+const stormTurn=()=>players.reduce((s,q)=>s+q.turns,0); // turns played so far, both sides
+const liveStorms=()=>storms.filter(c=>!c.dying);
+function newStorm(kind,x,w){
+  const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(Math.random()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:Math.random()<0.5?-1:1,ph:Math.random()*100};
+  storms.push(c); return c;
+}
+// somewhere on the map clear of both vehicles, or null if nowhere is (a tiny map)
+function stormSpot(w){
+  for(let i=0;i<30;i++){ const x=w/2+20+Math.random()*(WORLD_W-w-40);
+    if(players.every(q=>Math.abs(q.x-x)>=WX_CLEAR+w/2)) return x; }
+  return null;
+}
+// at each turn change (nextTurn, after the new wind): age and drift what's up, maybe form new ones, then act on the vehicle
+// about to move. Returns the banner's news ('' for none)
+function stormsTurn(p){
+  const news=[];
+  for(const c of storms){ if(c.dying) continue;
+    if(--c.left<=0){ c.dying=true; continue; }
+    c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
+  if(stormTurn()>WX_T0) for(const kind of ['bolt','cyclone']){
+    if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
+    const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
+    if(x!==null){ newStorm(kind,x,w); news.push(kind==='bolt'?'Lightning storm rolls in':'A cyclone forms'); } }
+  stormVehicle(p); updateStormHud();
+  return news.join(' · ');
+}
+// test hook for screenshot scripts: a column of that kind at x (default: between the vehicles)
+function stormForce(kind,x,w){
+  storms=storms.filter(c=>c.kind!==kind);
+  const c=newStorm(kind,x??(players[0].x+players[1].x)/2,kind==='bolt'?BOLT_W:w||80); c.a=1; updateStormHud(); return c;
+}
+function tickStorms(dt){
+  const e=1-Math.exp(-dt*3);
+  for(const c of storms){ c.dx+=(c.x-c.dx)*e; c.a=clamp(c.a+(c.dying?-dt:dt)*1.5,0,1); }
+  if(storms.some(c=>c.dying&&c.a<=0)){ storms=storms.filter(c=>!(c.dying&&c.a<=0)); updateStormHud(); }
+}
+
+/* ---------- shells ---------- */
+// called by advance (combat.js) once a shell in flight has moved; the AI's simulations run it too, so it must stay free of effects
+// and randomness. Crossing lightning charges the shell; entering a cyclone (once per cyclone) catches it: returns true
+function stormFlight(pr){
+  if(pr.arm.tongue) return false; // a lash, not a shell
+  const a=Math.min(pr.px,pr.x), b=Math.max(pr.px,pr.x);
+  for(const c of storms){ if(c.dying) continue; const hw=c.w/2; if(b<c.x-hw||a>c.x+hw) continue;
+    if(c.kind==='bolt'){ if(!pr.charged){ pr.charged=true; pr.chargedNow=true; } }
+    else if(pr.spunId!==c.id){ pr.spunId=c.id;
+      pr.spin={c,t:0,th:pr.x<c.x?Math.PI:0,y:pr.y,dir:Math.sign(pr.vx)||pr.owner.facing,v:Math.hypot(pr.vx,pr.vy),e:Math.atan2(-pr.vy,Math.abs(pr.vx))};
+      return true; } }
+  return false;
+}
+// a caught shell circles the column, rising, then leaves by the far side on its way, faster and climbing. Spinning counts half as
+// flight for the long-flight bonus, as a parachute does
+function spinStep(pr){
+  const s=pr.spin, c=s.c, hw=c.w/2;
+  s.t++; pr.air+=0.5; pr.px=pr.x; pr.py=pr.y;
+  const th=s.th+s.t*0.38*c.sp; pr.x=c.x+Math.cos(th)*hw*0.6; pr.y=s.y-s.t*1.4+Math.sin(th)*hw*0.18;
+  pr.vx=pr.x-pr.px; pr.vy=pr.y-pr.py; // (a rocket points along its swirl)
+  if(s.t>=SPIN_F){
+    const k=FLING_K[0]+(FLING_K[1]-FLING_K[0])*clamp((c.w-CYC_W[0])/(CYC_W[1]-CYC_W[0]),0,1), e=clamp(Math.abs(s.e),FLING_A[0]*Math.PI/180,FLING_A[1]*Math.PI/180);
+    pr.x=pr.px=c.x+s.dir*(hw+pr.r+2); pr.vx=s.dir*Math.cos(e)*s.v*k; pr.vy=-Math.sin(e)*s.v*k; pr.spin=null;
+  }
+  return 'fly';
+}
+// a thunderhead drifting into a cyclone is pushed on through it
+function stormCloud(pr,w){
+  for(const c of storms) if(!c.dying&&c.kind==='cyclone'&&Math.abs(pr.x-c.x)<c.w/2){ const d=Math.sign(pr.vx)||Math.sign(w)||c.sp; pr.vx=d*Math.max(Math.abs(pr.vx),2.5); }
+}
+// a charged shell has come down: its bolt, BOLT_WAIT frames later where it landed (stepProjectiles strikes it)
+function chargeBolt(pr){
+  const B=pr.piece?BOLT_PIECE:BOLT_FULL;
+  return {x:pr.x,y:pr.y,px:pr.x,py:pr.y,owner:pr.owner,arm:pr.arm.leap?{leap:true}:{},look:'skybolt',skyBolt:true,dmg:B.dmg,splash:B.splash,crater:B.crater,windF:0,splits:0,r:1,
+    age:OWN_AGE,air:0,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:BOLT_WAIT,gun:false,vx:0,vy:0}; // (a leaping frog's own bolt spares it, as its stomp does)
+}
+// a jagged channel from (x0,y0) down to (x1,y1), zig-zagging up to j either side; r: a random source
+function boltPath(x0,y0,x1,y1,j,r){
+  const pts=[[x0,y0]];
+  for(let y=y0;;){ y=Math.min(y1,y+10+r()*14); const u=(y-y0)/Math.max(1,y1-y0); pts.push([x0+(x1-x0)*u+(y<y1?(r()*2-1)*j:0),y]); if(y>=y1) break; }
+  return pts;
+}
+const viewTop=()=>cam.y-worldH/(2*cam.z)-60;
+// the bolt: from above the view down to the ground where the shell went off (the crater floor it left), then a blast there
+function skyStrike(pr){
+  const s=surfAt(pr.x,pr.y-2), gy=s-pr.y<60?s:pr.y; // (a shell that went off on a vehicle over open air: there)
+  effects.push({kind:'zap',pts:boltPath(pr.x+(Math.random()*2-1)*20,Math.min(gy-500,viewTop()),pr.x,gy,9,Math.random),life:0.28,max:0.28});
+  if(!(gAt(pr.x)<Infinity)&&hazardOn()&&gy>=hazardY()-4) hazardSplash(pr.x,1.5);
+  impact({...pr,y:gy});
+}
+
+/* ---------- vehicles ---------- */
+// the vehicle whose turn it is: at the start of its turn, and while it drives. Standing in lightning costs BOLT_ZAP HP once a
+// turn; a cyclone shoves it out by the nearer side (Deep Roots holds the Oak)
+function stormVehicle(q){
+  if(q.hp<=0||q.sunk||q.air||q.towed) return;
+  for(const c of storms){ if(c.dying) continue;
+    const reach=c.w/2+VEH_BOX[q.type].rx*0.5, d=Math.abs(q.x-c.x); if(d>=reach) continue;
+    if(c.kind==='bolt'){ const n=stormTurn(); if(q.zapTurn===n) continue; q.zapTurn=n;
+      const y=q.y-VEH_BOX[q.type].top;
+      effects.push({kind:'zap',pts:boltPath(c.x,Math.min(y-500,viewTop()),q.x,y,8,Math.random),life:0.28,max:0.28});
+      damage(q,BOLT_ZAP*(doubleOn?2:1),'#bcd0ff',c.x); shake=Math.max(shake,reduceMotion?0:4); }
+    else if(!q.shove&&!q.fall&&!VEH[q.type].rooted){ q.shove={left:reach+6-d,dir:Math.sign(q.x-c.x)||-q.facing}; puff(q.x,q.y+4,SCENE.biome.chunks[0],6); } }
+}
+
+/* ---------- hud ---------- */
+function updateStormHud(){
+  const el=$('#storms'); if(!el) return;
+  el.innerHTML=liveStorms().map(c=>`<span class="${c.kind}">${c.kind==='bolt'?'⚡':'🌀'} ${c.left} turn${c.left===1?'':'s'} left</span>`).join('');
+}
+
+/* ---------- drawing ---------- */
+const hexRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join();
+const sHash=(i,k)=>{ const s=Math.sin(i*127.1+k*311.7)*43758.5453; return s-Math.floor(s); };
+const WX_LOBES=[[-46,4,22],[-20,-8,28],[12,-4,26],[40,4,20],[-2,12,24]];
+// both kinds, from above the view to below it, in front of the ground and behind the vehicles
+function drawStorms(t,glows,ink){
+  if(!storms.length) return;
+  const hh=worldH/(2*cam.z*(1+cam.bump))+40, top=cam.y-hh, bot=cam.y+hh, [v0,v1]=viewSpan();
+  for(const c of storms){ if(c.a<=0.01||c.dx+c.w<v0-60||c.dx-c.w>v1+60) continue;
+    ctx.save(); ctx.globalAlpha=c.a;
+    if(c.kind==='bolt') drawBoltColumn(c,t,glows,ink,top,bot); else drawCyclone(c,t,top,bot);
+    ctx.restore(); }
+}
+// lightning: a blue haze down the column under a dark cloud bank, and a bolt flickering down it every so often
+function drawBoltColumn(c,t,glows,ink,top,bot){
+  const x=c.dx, g=ctx.createLinearGradient(x-50,0,x+50,0);
+  g.addColorStop(0,'rgba(140,170,255,0)'); g.addColorStop(0.5,'rgba(160,190,255,.2)'); g.addColorStop(1,'rgba(140,170,255,0)');
+  ctx.fillStyle=g; ctx.fillRect(x-50,top,100,bot-top);
+  ctx.fillStyle='rgba(215,228,255,.12)'; ctx.fillRect(x-c.w/2,top,c.w,bot-top);
+  // the bolt: a new channel each slot, lit for part of it (steady and dim with reduced motion)
+  // the cloud bank hangs 130 css px below the view's top edge, clear of the minimap and the weather chips
+  const rate=reduceMotion?1.5:7, slot=Math.floor(t*rate+c.ph), f=t*rate+c.ph-slot, cy=top+40+130/(scale*cam.z);
+  const on=reduceMotion?0.45:f<0.5?(0.6+0.4*Math.sin(f*60))*(1-f*1.4):0;
+  if(on>0.02){ let i=0; const r=()=>sHash(slot,++i), gy=Math.min(gSky(x),bot);
+    const P=boltPath(x+(r()*2-1)*c.w*0.3,cy,x+(r()*2-1)*c.w*0.4,gy,c.w*0.35,r), line=(w,s)=>{ ctx.strokeStyle=s; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py)); ctx.stroke(); };
+    ctx.save(); ctx.globalAlpha*=on; ctx.lineJoin='round'; ctx.lineCap='round';
+    line(8,'rgba(140,170,255,.45)'); line(3+OW,ink); line(3,'#dfe8ff'); line(1.2,'#ffffff'); ctx.restore();
+    const [ex,ey]=P[P.length-1]; glows.push({x:ex,y:ey-20,r:60,c:'190,205,255',a:0.8*on*c.a}); glows.push({x,y:cy,r:90,c:'170,190,255',a:0.5*on*c.a}); }
+  // the cloud bank the bolts come out of
+  const lobes=(gw,dy)=>{ ctx.beginPath(); for(const [lx,ly,r] of WX_LOBES){ ctx.moveTo(x+lx+r+gw,cy+ly+dy-24); ctx.arc(x+lx,cy+ly+dy-24,r+gw,0,7); } };
+  lobes(OW*1.5,0); ctx.fillStyle=ink; ctx.fill();
+  lobes(0,0); ctx.fillStyle=on>0.3?'#6a7598':'#434b69'; ctx.fill();
+  lobes(-6,-6); ctx.fillStyle=on>0.3?'#8a94b8':'#565f80'; ctx.fill();
+}
+// cyclone: a swaying funnel of streaks in the ground's colour, spinning, with bits of debris riding up it
+function drawCyclone(c,t,top,bot){
+  const hw=c.w/2, col=hexRGB(SCENE.biome.chunks[0]), dk=hexRGB(SCENE.biome.chunks[1]), sp=(reduceMotion?1:4)*c.sp;
+  const sway=y=>Math.sin(y*0.004+t*0.8+c.ph)*c.w*0.08;
+  const g=ctx.createLinearGradient(c.dx-hw*1.2,0,c.dx+hw*1.2,0);
+  g.addColorStop(0,`rgba(${col},0)`); g.addColorStop(0.5,`rgba(${col},.32)`); g.addColorStop(1,`rgba(${col},0)`);
+  ctx.fillStyle=g; ctx.fillRect(c.dx-hw*1.2,top,c.w*1.2*2,bot-top);
+  ctx.lineCap='round';
+  for(let y=Math.floor(top/14)*14;y<=bot;y+=14){
+    const x=c.dx+sway(y), r=hw*(0.8+0.2*Math.sin(y*0.05+t*2)), a0=t*sp+y*0.03;
+    ctx.strokeStyle=`rgba(${dk},.35)`; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(x,y,r,r*0.16,0,a0+Math.PI,a0+Math.PI+2); ctx.stroke(); // the far side
+    const near=()=>{ ctx.beginPath(); ctx.ellipse(x,y,r,r*0.16,0,a0,a0+2.2); ctx.stroke(); }; // the near side, a light streak on a dark one
+    ctx.strokeStyle=`rgba(${dk},.7)`; ctx.lineWidth=4.2; near(); ctx.strokeStyle=`rgba(${col},.9)`; ctx.lineWidth=2; near(); }
+  const H=bot-top; ctx.fillStyle=`rgba(${dk},.8)`;
+  for(let i=0;i<18;i++){ const y=bot-((t*(30+sHash(i,1)*50)+sHash(i,2)*H)%H), th=t*sp*0.8+i*2.1, x=c.dx+sway(y)+Math.cos(th)*hw*(0.5+0.4*sHash(i,3)), s=1.5+sHash(i,4)*2;
+    ctx.save(); ctx.translate(x,y); ctx.rotate(th); ctx.fillRect(-s,-s*0.6,s*2,s*1.2); ctx.restore(); }
+}
+</script>
 <script>/* js/ai.js */
 // Computer opponent: picks a weapon, simulates shots and brackets its aim like a person would
 'use strict';
@@ -2230,15 +2410,16 @@ function thinkAI(){
 
 // where the picked weapon's main shell does its work: where it lands (after rolling or digging in), where the airstrike's flare
 // plants, or where the thunderhead's first bolt comes down. Splits are ignored: the middle bomblet falls where the shell would.
+// Weather events fly in it too (advance); charged: the shell crossed lightning on the way, and brings a bolt down where it lands
 function simulate(p,ang,pw,w){
   const save=p.angle; p.angle=ang; const pr=spawn(p,pw); p.angle=save; pr.splits=0;
   const tgt=players[1-p.id];
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
     if(r==='out'||r==='gone') return null;
-    if(r==='hit'||r==='call'||r==='hatch') return {x:pr.x,y:pr.y};
+    if(r==='hit'||r==='call'||r==='hatch') return {x:pr.x,y:pr.y,charged:!!pr.charged};
     if(r==='zap') return {x:pr.x,y:gSky(pr.x)};
-    if(pr.age>OWN_AGE&&!pr.cloud&&!pr.tun){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
+    if(pr.age>OWN_AGE&&!pr.cloud&&!pr.tun){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return {...c,charged:!!pr.charged}; }
   }
   return null;
 }
@@ -2280,7 +2461,7 @@ function* planAI(p){
   // the shot landing closest to the target (of those ok() accepts): a rough solve over the whole range
   function* solve(ok){ let best=null;
     for(const a of angs) for(let w=15;w<=100;w+=5){ const l=simulate(p,a,w,perceived); yield;
-      if(!l||!ok(l)) continue; const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4); if(!best||e<best.e) best={a,w,e}; }
+      if(!l||!ok(l)) continue; const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4)-(l.charged?30:0); if(!best||e<best.e) best={a,w,e}; }
     return best; }
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon flies differently: start over rather than correct from the last one's miss
@@ -2343,12 +2524,11 @@ function updateArms(){
 function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the player panels (names and HP; the health bars float over the vehicles: drawTag in vehicles.js) and the wind gauge
+// the player panels (names; health, vehicle and HP float over the vehicles: drawTag in vehicles.js) and the wind gauge
 function updateHud(){
   players.forEach((q,i)=>{
-    const h=$('#hud'+i), V=VEH[q.type];
+    const h=$('#hud'+i);
     h.querySelector('.who').textContent=q.name; h.style.setProperty('--tc',COLORS[i]);
-    h.querySelector('.hpv').textContent=V.name+' '+q.hp+' HP';
     h.classList.toggle('hot',i===cur); h.classList.toggle('dead',q.hp<=0);
   });
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
@@ -2392,7 +2572,7 @@ function newMatch(){
             isAI:isAI&&i===1, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
-  clearHolds(); resetPerfWatch(); clearProps(players); // no prop stands where a vehicle starts
+  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); // no prop stands where a vehicle starts
   cur=Math.random()<0.5?0:1; nextTurn(); // nextTurn flips cur, so either side may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
@@ -2408,10 +2588,11 @@ function nextTurn(){
   if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
   charging=false; power=0; ai=null; clearHolds();
   for(const q of players) faceFoe(q);
+  const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
   const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':VEH[p.type].name+' · aim and fire';
-  banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+news);
+  banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
   const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
@@ -2505,6 +2686,7 @@ function update(dt){
         if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
       }
       if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
+      stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
     }
   } else if(phase==='flight'){
@@ -2519,7 +2701,7 @@ function update(dt){
       if(dead.length){ gameOver(); } else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
-  tickEffects(dt);
+  tickEffects(dt); tickStorms(dt);
   tickHud(p);
 }
 function gameOver(){
@@ -2878,6 +3060,7 @@ const NO_SHELL={frog:1,root:1,throw:1};
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
+  if(pr.charged) glows.push({x:pr.x,y:pr.y,r:18,c:'150,185,255',a:0.5+0.3*Math.sin(pr.age*0.9)}); // charged by lightning (storms.js)
   if(pr.cloud){ if(pr.cloud.flash>0.05) glows.push({x:pr.x,y:pr.y,r:70,c:'190,205,255',a:0.8*pr.cloud.flash}); }
   else if(pr.stuck>0) glows.push({x:pr.x,y:pr.y-4,r:22,c:'255,70,50',a:0.6+0.3*Math.sin(pr.age*0.8)});
   else if((L==='rocket'||L==='pod'||L==='flare'||L==='missile')&&pr.burn>0) glows.push({x:pr.x,y:pr.y,r:L==='pod'?10:16,c:'255,170,80',a:0.8});
@@ -3320,7 +3503,7 @@ function rimLight(q,lx,ly,s,t){
 }
 </script>
 <script>/* js/render.js */
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, vehicles and their blast light, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, weather events, vehicles and their blast light, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
 'use strict';
 
 function render(){
@@ -3351,6 +3534,7 @@ function render(){
   for(const m of motes) for(let x=m.x+Math.ceil((v0-5-m.x)/MOTE_W)*MOTE_W;x<=v1+5;x+=MOTE_W) for(let y=m.y;y>=mTop-5;y-=mH){ ctx.globalAlpha=m.a; ctx.beginPath(); ctx.arc(x,y,m.s,0,7); ctx.fill(); if(!SCENE.biome.mote.fall) break; }
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
+  drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
   // vehicles, then the blast light on their facing sides
   for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); }
   if(lights) vehicleLight(lights,t);
@@ -3469,10 +3653,14 @@ function drawMinimap(){
   const [v0,v1]=viewSpan(), a=mx(v0), b=mx(v1);
   ctx.beginPath(); ctx.roundRect(a,R.iy-1,Math.max(4,b-a),R.ih+2,3);
   ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+  // weather events: a bar down the map where each stands
+  for(const c of storms){ ctx.globalAlpha=c.a*0.75; ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]);
+    const w=Math.max(2,c.w/WORLD_W*R.iw); ctx.fillRect(mx(c.dx)-w/2,R.iy,w,R.ih); }
+  ctx.globalAlpha=1;
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
   for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.id]:TONES.dead.mid);
-  for(const pr of projectiles) dot(mx(pr.x),my(pr.y),1.7,'#fff');
+  for(const pr of projectiles) if(!pr.skyBolt) dot(mx(pr.x),my(pr.y),1.7,'#fff');
   ctx.restore();
 }
 // aiming with the enemy off screen: a team-coloured arrow on that edge, level with it, pointing its way
@@ -3943,10 +4131,12 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 
 // Health tag floating over a vehicle: the player's number on a disc in the side's red or blue, then a bar of TAG_N segments
 // (each an equal share of its health) in the same colour. A hit leaves the lost part pale for TAG_HOLD s, then it drains away.
+// Under the bar, the vehicle's name and HP (not on the results screen, which lists HP left).
 // The side whose turn it is gets a bouncing marker over it; a wreck's tag fades.
-// Drawn TAG_S times its local units about its centre, TAG_UP above the roof; outlines keep their world weight. The turn marker
+// Drawn TAG_S times its local units about its centre, its bottom TAG_UP above the roof; outlines keep their world weight. The turn marker
 // keeps its own size (MARK_S), whatever the tag's.
-const TAG_S=1.8, TAG_UP=16, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2; // drain: shares of full health per second
+const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2, TAG_LF=6; // drain: shares of full health per second; LF: label font
+const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the bar and extra gap between name and HP: 5 and 3 world units
 function drawTag(q,t){
   if(q.sunk&&q.sinkT>0.6) return; // gone under
   const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
@@ -3957,10 +4147,11 @@ function drawTag(q,t){
   else if(q.hp<q.tagHp) q.tagHold=TAG_HOLD;
   q.tagHp=q.hp;
   if(q.tagHold>0) q.tagHold-=dt; else q.tagG=Math.max(f,q.tagG-TAG_DRAIN*dt);
-  const sw=6, gap=1.2, sh=4.4, br=4.8, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
+  const sw=6, gap=1.2, sh=8.8, br=9.6, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
+  const lab=!q.preview, ly=sh/2+2+TAG_LF*0.55+TAG_LDROP, bot=lab?Math.max(br,ly+TAG_LF*0.6):br; // label's middle; the tag's lowest reach
   // while it aims, the tag rises clear of the aim dial and the angle riding on it (render.js), easing up and back down
-  let y=q.y-VEH_BOX[q.type].top-TAG_UP, lift=0;
-  if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(br+2)*TAG_S; lift=Math.max(0,y-top); }
+  let y=q.y-VEH_BOX[q.type].top-TAG_UP-bot*TAG_S, lift=0;
+  if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(bot+2)*TAG_S; lift=Math.max(0,y-top); }
   q.tagLift=reduceMotion?lift:(q.tagLift||0)+(lift-(q.tagLift||0))*Math.min(1,dt*10); y-=q.tagLift;
   ctx.save(); ctx.translate(q.x,y+(still?0:Math.sin(t*2+q.id*1.7)*1.2)); ctx.scale(TAG_S,TAG_S);
   const ow=OW/TAG_S; if(dead) ctx.globalAlpha=0.5;
@@ -3976,8 +4167,13 @@ function drawTag(q,t){
   ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,0,br+ow*1.2,0,7); ctx.fill();
   ctx.fillStyle=tn.mid; ctx.beginPath(); ctx.arc(cx,0,br,0,7); ctx.fill();
   ctx.fillStyle=tn.hi; ctx.beginPath(); ctx.arc(cx,0,br,Math.PI*1.05,Math.PI*1.95); ctx.fill();
-  ctx.font='700 7px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.strokeStyle=ink; ctx.lineWidth=1.6; ctx.strokeText(String(q.id+1),cx,0.4); ctx.fillStyle='#fff'; ctx.fillText(String(q.id+1),cx,0.4);
+  ctx.font='700 14px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.strokeStyle=ink; ctx.lineWidth=3.2; ctx.strokeText(String(q.id+1),cx,0.8); ctx.fillStyle='#fff'; ctx.fillText(String(q.id+1),cx,0.8);
+  // the vehicle's name and HP, centred under the bar
+  if(lab){ ctx.font='600 '+TAG_LF+'px Fredoka, sans-serif'; ctx.textAlign='left'; ctx.lineWidth=1.8;
+    const a=V.name, b=Math.max(0,Math.ceil(q.hp))+' HP', wa=ctx.measureText(a).width, g=ctx.measureText(' ').width+TAG_LGAP;
+    let x=bx+bw/2-(wa+g+ctx.measureText(b).width)/2;
+    ctx.strokeText(a,x,ly); ctx.fillText(a,x,ly); x+=wa+g; ctx.strokeText(b,x,ly); ctx.fillText(b,x,ly); }
   ctx.globalAlpha=1;
   if(hot){ ctx.translate(0,-sh/2-1); ctx.scale(MARK_S/TAG_S,MARK_S/TAG_S); // from the frame's top edge, at the marker's own size
     const x=0, y=-4-(reduceMotion?0:Math.abs(Math.sin(t*4))*4); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-5.5,y-8); ctx.lineTo(x+5.5,y-8); ctx.closePath();
@@ -4219,10 +4415,10 @@ window.addEventListener('keyup',e=>{
   if(e.key===' ') release();
 });
 
-// Looking around: drag the battlefield or scroll (wheel, trackpad) to pan, tap or drag along the minimap to go there.
+// Looking around: drag the battlefield or swipe sideways (trackpad) to pan, tap or drag along the minimap to go there.
 // Dragging down looks up into the sky, to follow a high lob. Each axis takes over once the finger has moved PAN_SLOP along it,
 // so a straight vertical drag leaves the shell follow running sideways. A manual pan holds until the phase changes or a shot is fired (viewport.js).
-// Zooming: two fingers pinch; ctrl+wheel (a trackpad pinch arrives as one) zooms too; so do the − + buttons and keys.
+// Zooming: two fingers pinch; the wheel (and a trackpad's up-down scroll or pinch) zooms too; so do the − + buttons and keys.
 // Aiming by hand: press on the aim dial's arc (render.js) and drag, and the knob follows the finger around the gun.
 const PAN_SLOP=6; let panPtr=null, pinch=null, aimPtr=null;
 const touches=new Map(); // pointers down on the canvas: id -> {x,y}
@@ -4264,9 +4460,8 @@ canvas.addEventListener('pointerup',endPan); canvas.addEventListener('pointercan
 canvas.addEventListener('wheel',e=>{
   if(!canPan()) return; e.preventDefault();
   const u=e.deltaMode===1?16:e.deltaMode===2?VIEW_W*scale:1;
-  if(e.ctrlKey){ setZoom(cam.zu*Math.exp(-e.deltaY*u*0.002),true); return; }
-  const d=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*u; // a plain wheel or shift-wheel scrolls sideways too
-  panTo((cam.man===null?cam.x:cam.man)+d/(scale*cam.z));
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){ panTo((cam.man===null?cam.x:cam.man)+e.deltaX*u/(scale*cam.z)); return; } // a sideways swipe pans
+  setZoom(cam.zu*Math.exp(-e.deltaY*u*0.002),true);
 },{passive:false});
 $('#zoomIn').addEventListener('click',()=>setZoom(cam.zu*ZOOM_STEP));
 $('#zoomOut').addEventListener('click',()=>setZoom(cam.zu/ZOOM_STEP));

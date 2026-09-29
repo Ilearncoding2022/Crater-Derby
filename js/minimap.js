@@ -42,10 +42,14 @@ function drawMinimap(){
   const [v0,v1]=viewSpan(), a=mx(v0), b=mx(v1);
   ctx.beginPath(); ctx.roundRect(a,R.iy-1,Math.max(4,b-a),R.ih+2,3);
   ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+  // weather events: a bar down the map where each stands
+  for(const c of storms){ ctx.globalAlpha=c.a*0.75; ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]);
+    const w=Math.max(2,c.w/WORLD_W*R.iw); ctx.fillRect(mx(c.dx)-w/2,R.iy,w,R.ih); }
+  ctx.globalAlpha=1;
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
   for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.id]:TONES.dead.mid);
-  for(const pr of projectiles) dot(mx(pr.x),my(pr.y),1.7,'#fff');
+  for(const pr of projectiles) if(!pr.skyBolt) dot(mx(pr.x),my(pr.y),1.7,'#fff');
   ctx.restore();
 }
 // aiming with the enemy off screen: a team-coloured arrow on that edge, level with it, pointing its way

@@ -25,12 +25,11 @@ function updateArms(){
 function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the player panels (names and HP; the health bars float over the vehicles: drawTag in vehicles.js) and the wind gauge
+// the player panels (names; health, vehicle and HP float over the vehicles: drawTag in vehicles.js) and the wind gauge
 function updateHud(){
   players.forEach((q,i)=>{
-    const h=$('#hud'+i), V=VEH[q.type];
+    const h=$('#hud'+i);
     h.querySelector('.who').textContent=q.name; h.style.setProperty('--tc',COLORS[i]);
-    h.querySelector('.hpv').textContent=V.name+' '+q.hp+' HP';
     h.classList.toggle('hot',i===cur); h.classList.toggle('dead',q.hp<=0);
   });
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm

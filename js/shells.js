@@ -62,6 +62,7 @@ const NO_SHELL={frog:1,root:1,throw:1};
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
+  if(pr.charged) glows.push({x:pr.x,y:pr.y,r:18,c:'150,185,255',a:0.5+0.3*Math.sin(pr.age*0.9)}); // charged by lightning (storms.js)
   if(pr.cloud){ if(pr.cloud.flash>0.05) glows.push({x:pr.x,y:pr.y,r:70,c:'190,205,255',a:0.8*pr.cloud.flash}); }
   else if(pr.stuck>0) glows.push({x:pr.x,y:pr.y-4,r:22,c:'255,70,50',a:0.6+0.3*Math.sin(pr.age*0.8)});
   else if((L==='rocket'||L==='pod'||L==='flare'||L==='missile')&&pr.burn>0) glows.push({x:pr.x,y:pr.y,r:L==='pod'?10:16,c:'255,170,80',a:0.8});

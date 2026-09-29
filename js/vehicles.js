@@ -453,10 +453,12 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 
 // Health tag floating over a vehicle: the player's number on a disc in the side's red or blue, then a bar of TAG_N segments
 // (each an equal share of its health) in the same colour. A hit leaves the lost part pale for TAG_HOLD s, then it drains away.
+// Under the bar, the vehicle's name and HP (not on the results screen, which lists HP left).
 // The side whose turn it is gets a bouncing marker over it; a wreck's tag fades.
-// Drawn TAG_S times its local units about its centre, TAG_UP above the roof; outlines keep their world weight. The turn marker
+// Drawn TAG_S times its local units about its centre, its bottom TAG_UP above the roof; outlines keep their world weight. The turn marker
 // keeps its own size (MARK_S), whatever the tag's.
-const TAG_S=1.8, TAG_UP=16, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2; // drain: shares of full health per second
+const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2, TAG_LF=6; // drain: shares of full health per second; LF: label font
+const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the bar and extra gap between name and HP: 5 and 3 world units
 function drawTag(q,t){
   if(q.sunk&&q.sinkT>0.6) return; // gone under
   const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
@@ -467,10 +469,11 @@ function drawTag(q,t){
   else if(q.hp<q.tagHp) q.tagHold=TAG_HOLD;
   q.tagHp=q.hp;
   if(q.tagHold>0) q.tagHold-=dt; else q.tagG=Math.max(f,q.tagG-TAG_DRAIN*dt);
-  const sw=6, gap=1.2, sh=4.4, br=4.8, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
+  const sw=6, gap=1.2, sh=8.8, br=9.6, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
+  const lab=!q.preview, ly=sh/2+2+TAG_LF*0.55+TAG_LDROP, bot=lab?Math.max(br,ly+TAG_LF*0.6):br; // label's middle; the tag's lowest reach
   // while it aims, the tag rises clear of the aim dial and the angle riding on it (render.js), easing up and back down
-  let y=q.y-VEH_BOX[q.type].top-TAG_UP, lift=0;
-  if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(br+2)*TAG_S; lift=Math.max(0,y-top); }
+  let y=q.y-VEH_BOX[q.type].top-TAG_UP-bot*TAG_S, lift=0;
+  if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(bot+2)*TAG_S; lift=Math.max(0,y-top); }
   q.tagLift=reduceMotion?lift:(q.tagLift||0)+(lift-(q.tagLift||0))*Math.min(1,dt*10); y-=q.tagLift;
   ctx.save(); ctx.translate(q.x,y+(still?0:Math.sin(t*2+q.id*1.7)*1.2)); ctx.scale(TAG_S,TAG_S);
   const ow=OW/TAG_S; if(dead) ctx.globalAlpha=0.5;
@@ -486,8 +489,13 @@ function drawTag(q,t){
   ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,0,br+ow*1.2,0,7); ctx.fill();
   ctx.fillStyle=tn.mid; ctx.beginPath(); ctx.arc(cx,0,br,0,7); ctx.fill();
   ctx.fillStyle=tn.hi; ctx.beginPath(); ctx.arc(cx,0,br,Math.PI*1.05,Math.PI*1.95); ctx.fill();
-  ctx.font='700 7px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.strokeStyle=ink; ctx.lineWidth=1.6; ctx.strokeText(String(q.id+1),cx,0.4); ctx.fillStyle='#fff'; ctx.fillText(String(q.id+1),cx,0.4);
+  ctx.font='700 14px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.strokeStyle=ink; ctx.lineWidth=3.2; ctx.strokeText(String(q.id+1),cx,0.8); ctx.fillStyle='#fff'; ctx.fillText(String(q.id+1),cx,0.8);
+  // the vehicle's name and HP, centred under the bar
+  if(lab){ ctx.font='600 '+TAG_LF+'px Fredoka, sans-serif'; ctx.textAlign='left'; ctx.lineWidth=1.8;
+    const a=V.name, b=Math.max(0,Math.ceil(q.hp))+' HP', wa=ctx.measureText(a).width, g=ctx.measureText(' ').width+TAG_LGAP;
+    let x=bx+bw/2-(wa+g+ctx.measureText(b).width)/2;
+    ctx.strokeText(a,x,ly); ctx.fillText(a,x,ly); x+=wa+g; ctx.strokeText(b,x,ly); ctx.fillText(b,x,ly); }
   ctx.globalAlpha=1;
   if(hot){ ctx.translate(0,-sh/2-1); ctx.scale(MARK_S/TAG_S,MARK_S/TAG_S); // from the frame's top edge, at the marker's own size
     const x=0, y=-4-(reduceMotion?0:Math.abs(Math.sin(t*4))*4); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-5.5,y-8); ctx.lineTo(x+5.5,y-8); ctx.closePath();
