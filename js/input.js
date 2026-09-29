@@ -38,10 +38,10 @@ window.addEventListener('keyup',e=>{
   if(e.key===' ') release();
 });
 
-// Looking around: drag the battlefield or scroll (wheel, trackpad) to pan, tap or drag along the minimap to go there.
+// Looking around: drag the battlefield or swipe sideways (trackpad) to pan, tap or drag along the minimap to go there.
 // Dragging down looks up into the sky, to follow a high lob. Each axis takes over once the finger has moved PAN_SLOP along it,
 // so a straight vertical drag leaves the shell follow running sideways. A manual pan holds until the phase changes or a shot is fired (viewport.js).
-// Zooming: two fingers pinch; ctrl+wheel (a trackpad pinch arrives as one) zooms too; so do the − + buttons and keys.
+// Zooming: two fingers pinch; the wheel (and a trackpad's up-down scroll or pinch) zooms too; so do the − + buttons and keys.
 // Aiming by hand: press on the aim dial's arc (render.js) and drag, and the knob follows the finger around the gun.
 const PAN_SLOP=6; let panPtr=null, pinch=null, aimPtr=null;
 const touches=new Map(); // pointers down on the canvas: id -> {x,y}
@@ -83,9 +83,8 @@ canvas.addEventListener('pointerup',endPan); canvas.addEventListener('pointercan
 canvas.addEventListener('wheel',e=>{
   if(!canPan()) return; e.preventDefault();
   const u=e.deltaMode===1?16:e.deltaMode===2?VIEW_W*scale:1;
-  if(e.ctrlKey){ setZoom(cam.zu*Math.exp(-e.deltaY*u*0.002),true); return; }
-  const d=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*u; // a plain wheel or shift-wheel scrolls sideways too
-  panTo((cam.man===null?cam.x:cam.man)+d/(scale*cam.z));
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){ panTo((cam.man===null?cam.x:cam.man)+e.deltaX*u/(scale*cam.z)); return; } // a sideways swipe pans
+  setZoom(cam.zu*Math.exp(-e.deltaY*u*0.002),true);
 },{passive:false});
 $('#zoomIn').addEventListener('click',()=>setZoom(cam.zu*ZOOM_STEP));
 $('#zoomOut').addEventListener('click',()=>setZoom(cam.zu/ZOOM_STEP));

@@ -76,12 +76,13 @@
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="pl" id="hud0"><div class="nm"><span class="who"></span><small class="hpv"></small></div></div>
+    <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div></div>
     <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Double damage</div></div>
-    <div class="pl" id="hud1"><div class="nm"><span class="who"></span><small class="hpv"></small></div></div>
+    <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
+    <div id="storms" aria-live="polite"></div>
     <div id="banner" class="hidden"><b></b><span></span></div>
     <button id="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)"></button>
     <button id="fsBtn" class="hidden" aria-label="Full screen" title="Full screen"><svg class="enter" viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><svg class="exit" viewBox="0 0 20 20"><path d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg></button>
@@ -137,6 +138,7 @@
 <script src="js/viewport.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/combat.js"></script>
+<script src="js/storms.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/match.js"></script>

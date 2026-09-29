@@ -12,7 +12,7 @@ function newMatch(){
             isAI:isAI&&i===1, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
-  clearHolds(); resetPerfWatch(); clearProps(players); // no prop stands where a vehicle starts
+  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); // no prop stands where a vehicle starts
   cur=Math.random()<0.5?0:1; nextTurn(); // nextTurn flips cur, so either side may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
@@ -28,10 +28,11 @@ function nextTurn(){
   if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
   charging=false; power=0; ai=null; clearHolds();
   for(const q of players) faceFoe(q);
+  const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
   const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':VEH[p.type].name+' · aim and fire';
-  banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+news);
+  banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
   const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
@@ -125,6 +126,7 @@ function update(dt){
         if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
       }
       if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
+      stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
     }
   } else if(phase==='flight'){
@@ -139,7 +141,7 @@ function update(dt){
       if(dead.length){ gameOver(); } else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
-  tickEffects(dt);
+  tickEffects(dt); tickStorms(dt);
   tickHud(p);
 }
 function gameOver(){
