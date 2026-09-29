@@ -22,6 +22,7 @@ function remapHeight(h){
   const k=h/worldH; worldH=h;
   for(let x=0;x<WORLD_W;x++){ const c=cols[x]; for(let j=0;j<c.length;j+=RS){ c[j]*=k; c[j+1]*=k; c[j+2]*=k; c[j+3]*=k; if(c[j+1]===Infinity) c[j]=Math.min(h-12,c[j]); }
     syncCol(x); base0[x]*=k; if(base0[x]===Infinity) ground0[x]=Math.min(h-12,ground0[x]*k); else ground0[x]*=k; }
+  for(const p of terra.pieces){ for(let i=0;i<p.top.length;i++){ p.top[i]*=k; p.bot[i]*=k; } if(p.bot[0]===Infinity) for(let i=0;i<p.top.length;i++) p.top[i]=Math.min(h-12,p.top[i]); }
   for(const cr of craters) cr.y*=k;
   const sy=o=>{ if(o.y!==undefined) o.y*=k; };
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }

@@ -377,6 +377,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
     <div class="opt"><h2>Terrain</h2>
       <div class="seg" data-key="base"><button data-v="random" class="on">Random</button><button data-v="ground">Grounded</button><button data-v="float">Floating</button></div>
     </div>
+    <div class="opt"><h2>Layout</h2>
+      <div class="seg" data-key="layout"><button data-v="random" class="on">Random</button><button data-v="one">One piece</button><button data-v="islands">Islands</button><button data-v="tiers">Tiers</button></div>
+    </div>
     <div class="opt"><h2>Map size</h2>
       <div class="seg" data-key="size"><button data-v="random" class="on">Random</button><button data-v="tiny">Tiny</button><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
     </div>
@@ -576,7 +579,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, map:{time:'random', biome:'random', hills:'random', size:'random', base:'random'}}; // cpuRnd: the computer picks its vehicle at random. map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' (terrain.js) or 'random'
+const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // cpuRnd: the computer picks its vehicle at random. map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
@@ -858,7 +861,7 @@ let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (
 // Changed ground only repaints the cache tiles it touches: markTerrain(a,b) adds world x a..b to the dirty range, no arguments = all
 let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0; // terrainVer counts changes (the minimap resamples on it)
 function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; terrainVer++; }
-let ground0=null, base0=null, craters=[]; // the top and bottom of the ground as generated (the top layer survives where ground still matches it), and hits so far
+let ground0=null, base0=null, craters=[]; // the top of the ground as generated and the bottom of its lowest run (the top layer survives where ground still matches it), and hits so far
 let pile=null, lastDug=0; // loose debris heaped on each column's top surface, and the area the latest crater dug out (its chunks share part of it)
 // The ground is two-dimensional: cols[x] lists column x's solid runs from the top down, RS numbers each: top, bottom, the loose
 // debris heaped on its top, and its top as generated (NaN for a surface a blast opened up) (y grows downward). A grounded
@@ -866,8 +869,10 @@ let pile=null, lastDug=0; // loose debris heaped on each column's top surface, a
 // surface seen from the sky
 let cols=null;
 const RS=4, PILE_MAX=13, SPOIL=0.24; // numbers per run; tallest heap of loose debris, and the share of a crater's area its chunks put back
-// terra.float: the ground floats over a hazard (hazard.js) instead of reaching down to the world's bottom. xa..xb: where land starts and ends
-const terra={float:false, xa:0, xb:0};
+// How this map is built (genTerrain): float, its lowest ground floats instead of reaching down to the world's bottom; layout,
+// 'one', 'islands' or 'tiers' (makeLayout); hazard, the hazard (hazard.js) lies under its gaps and floating ground; spawns, where
+// the two vehicles start
+const terra={float:false, layout:'one', hazard:false, spawns:null, pieces:[]}; // pieces: makeLayout's, as generated (for the soil's strata)
 
 /* ---------- terrain ---------- */
 // the menu's hills slider, very mountainous (0) to very flat (4): how tall the waves are, against the middle setting
@@ -887,34 +892,101 @@ function hillProfile(lv,H,n,rnd){
   }
   return g;
 }
-// Floating ground: lifts and squashes the surface g (from hillProfile, a world H tall) in place into one landmass, and returns its
-// bottom (NaN where there's no land) and where it starts and ends. It is thick in the middle and thinner toward its tips, where
-// a heavy shell or two breaks through (a hole through the middle takes three or four), with a rough, rocky underside, and it
-// stays clear of the hazard below
-const FLOAT_EDGE=40, FLOAT_MID=118, FLOAT_TIP=70; // thickness near the tips and in the middle; how far in from a tip it rounds off
-function floatShape(g,H,n,rnd){
-  const xa=Math.round(n*(0.03+rnd()*0.03)), xb=n-1-Math.round(n*(0.03+rnd()*0.03)), span=xb-xa, b=new Float32Array(n).fill(NaN);
-  const low=H-HAZ_D-28, ph=[rnd()*6,rnd()*6,rnd()*6];
-  for(let x=0;x<n;x++){
-    if(x<xa||x>xb){ g[x]=NaN; continue; }
-    const u=Math.min(x-xa,xb-x), m=Math.min(1,u/(span*0.3)), e=Math.min(1,u/FLOAT_TIP);
-    let t=H*0.5+(g[x]-H*0.66)*0.7+(1-e)*(1-e)*14; // the tips round down a little
-    const th=(FLOAT_EDGE+(FLOAT_MID-FLOAT_EDGE)*m*m*(3-2*m)+Math.sin(x/37+ph[0])*7+Math.sin(x/13+ph[1])*4+Math.max(0,Math.sin(x/61+ph[2]))*10)*Math.sqrt(e);
-    const bt=Math.min(t+Math.max(2,th),low); if(bt-t<16&&e>=1) t=bt-16;
-    g[x]=t; b[x]=bt;
+// A piece of ground over columns xa..xb: its top follows the hill profile g, lifted to the height base and squashed by amp.
+// Floating (o.float), it has a bottom: thick in the middle (o.mid) and thinner toward its tips (o.edge), where it rounds off, with
+// a rough, rocky underside kept clear of the hazard. Grounded, it reaches down forever, and toward a free end (one not against
+// the world's edge, o.wallL / o.wallR) its surface slopes down into the hazard as a shore
+const FLOAT_TIP=70, CLEAR=56; // how far in from a tip floating ground rounds off; the headroom kept between one level and the next
+function shapePiece(g,H,xa,xb,rnd,o){
+  const n=xb-xa+1, top=new Float32Array(n), bot=new Float32Array(n), span=xb-xa, ph=[rnd()*6,rnd()*6,rnd()*6];
+  const low=H-HAZ_D-28, shore=H-HAZ_D-10, tip=Math.min(FLOAT_TIP,span*0.25);
+  for(let i=0;i<n;i++){ const x=xa+i;
+    const u=Math.min(o.wallL?Infinity:i,o.wallR?Infinity:span-i), m=Math.min(1,u/(span*0.3)), e=Math.min(1,u/tip);
+    let t=o.base+(g[x]-H*0.66)*o.amp;
+    if(o.float){ t+=(1-e)*(1-e)*14; // the tips round down a little
+      const th=(o.edge+(o.mid-o.edge)*m*m*(3-2*m)+Math.sin(x/37+ph[0])*7+Math.sin(x/13+ph[1])*4+Math.max(0,Math.sin(x/61+ph[2]))*10)*Math.sqrt(e);
+      const b=Math.min(t+Math.max(2,th),low); if(b-t<16&&e>=1) t=b-16;
+      top[i]=t; bot[i]=b; }
+    else { const s=Math.min(1,u/110), c=Math.min(t,shore); top[i]=c+(shore-c)*(1-s)*(1-s); bot[i]=Infinity; }
   }
-  return {b,xa,xb};
+  return {xa,xb,top,bot,wallL:!!o.wallL,wallR:!!o.wallR};
+}
+// Adds a floating level: count islands wmin..wmax wide, spaced apart, each kept CLEAR above whatever ground is already under it
+// (a thin spot gets its top raised to stay 22 thick)
+function addLevel(P,g,H,W,rnd,count,wmin,wmax,o){
+  const R=(a,b)=>a+rnd()*(b-a), placed=[];
+  for(let tries=0;placed.length<count&&tries<60;tries++){
+    const w=Math.round(R(wmin,wmax)), xa=Math.round(R(W*0.04,W*0.96-w)), xb=xa+w;
+    if(placed.some(p=>xa<p.xb+160&&xb>p.xa-160)) continue;
+    placed.push({xa,xb});
+    const p=shapePiece(g,H,xa,xb,rnd,{float:true,...o});
+    for(let i=0;i<=w;i++){ const x=xa+i; let lt=Infinity; for(const q of P) if(x>=q.xa&&x<=q.xb) lt=Math.min(lt,q.top[x-q.xa]);
+      if(p.bot[i]>lt-CLEAR){ p.bot[i]=lt-CLEAR; if(p.bot[i]-p.top[i]<22) p.top[i]=p.bot[i]-22; } }
+    P.push(p);
+  }
+}
+// The whole map's ground as pieces, for a world H tall and W wide, floating or grounded, in one of the layouts. hazard: whether
+// the hazard lies under it (anywhere there are gaps or floating ground)
+//   one: a single piece (grounded, it's the classic map: the hill profile as it is, wall to wall)
+//   islands: two to five pieces about as high as each other, with channels 110-230 wide between them
+//   tiers: one to three lower pieces, floating islands above them, and sometimes a third level of small ones on top
+const LAYOUT_NAMES={one:'One piece', islands:'Islands', tiers:'Tiers'};
+function makeLayout(lv,H,W,rnd,float,layout){
+  const g=hillProfile(lv,H,W,rnd), P=[], R=(a,b)=>a+rnd()*(b-a);
+  if(layout==='one'){
+    if(!float) P.push({xa:0,xb:W-1,top:g,bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true});
+    else P.push(shapePiece(g,H,Math.round(W*R(0.03,0.06)),W-1-Math.round(W*R(0.03,0.06)),rnd,{float:true,base:H*0.5,amp:0.7,edge:40,mid:118}));
+    return {pieces:P,hazard:float};
+  }
+  const tiers=layout==='tiers', n=tiers?1+Math.floor(rnd()*3):Math.max(2,Math.min(5,Math.round(W/1300+rnd())));
+  const m0=float?Math.round(W*R(0.03,0.05)):0, m1=float?Math.round(W*R(0.03,0.05)):0, gaps=[];
+  for(let i=0;i<n-1;i++) gaps.push(Math.round(R(110,230)));
+  const land=W-m0-m1-gaps.reduce((a,b)=>a+b,0), wt=Array.from({length:n},()=>R(0.7,1.3)), ws=wt.reduce((a,b)=>a+b,0);
+  const lo=tiers?(float?{base:H*0.7,amp:0.32,edge:36,mid:72}:{base:H*0.72,amp:0.32}):(float?{base:H*0.52,amp:0.55,edge:40,mid:104}:{base:H*0.6,amp:0.5});
+  let x=m0;
+  for(let i=0;i<n;i++){ const w=i<n-1?Math.round(land*wt[i]/ws):W-m1-x, xb=Math.min(W-1,x+w-1);
+    P.push(shapePiece(g,H,x,xb,rnd,{float,...lo,wallL:!float&&i===0,wallR:!float&&i===n-1})); x=xb+1+(gaps[i]||0); }
+  if(tiers){
+    addLevel(P,g,H,W,rnd,Math.max(2,Math.round(W/1400+rnd())),260,600,{base:H*0.43,amp:0.2,edge:32,mid:60});
+    if(rnd()<0.5) addLevel(P,g,H,W,rnd,W>3000&&rnd()<0.5?2:1,200,380,{base:H*0.25,amp:0.12,edge:28,mid:44});
+  }
+  return {pieces:P,hazard:true};
+}
+// Where the two vehicles start, as [left, right], or null: on ground open to the sky, one in each half, 900-2600 apart on a
+// medium map (in proportion on others), each at least 160 in from any drop and 150 from the world's edge, on ground gentle
+// enough to sit on. Fair, unless loose: about as high as each other, with about as much room to move and about as far from a drop
+function pickSpawns(L,H,W,rnd,loose){
+  const sky=new Float32Array(W).fill(Infinity), own=new Int16Array(W).fill(-1), f=W/(TILE_W*4);
+  L.pieces.forEach((p,k)=>{ for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; if(t<sky[x]){ sky[x]=t; own[x]=k; } } });
+  const C=[[],[]];
+  for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||own[x-10]!==k||own[x+10]!==k||Math.abs(sky[x+10]-sky[x-10])>16) continue;
+    const p=L.pieces[k], edge=Math.min(p.wallL?Infinity:x-p.xa,p.wallR?Infinity:p.xb-x);
+    if(edge<(loose?120:160)) continue;
+    const c={x,y:sky[x],edge:Math.min(edge,600),room:Math.min(p.xb-p.xa,1400)};
+    if(x<W/2-150*f) C[0].push(c); else if(x>W/2+150*f) C[1].push(c); }
+  const fair=(a,b)=>loose||Math.abs(a.y-b.y)<=H*0.12&&Math.min(a.room,b.room)/Math.max(a.room,b.room)>=0.55&&Math.min(a.edge,b.edge)/Math.max(a.edge,b.edge)>=0.5;
+  for(let t=0;t<30&&C[0].length;t++){ const a=C[0][Math.floor(rnd()*C[0].length)];
+    const ok=C[1].filter(b=>b.x-a.x>=(loose?600:900)*f&&b.x-a.x<=2600*f&&fair(a,b));
+    if(ok.length) return [a.x,ok[Math.floor(rnd()*ok.length)].x]; }
+  return null;
 }
 function genTerrain(){
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
-  const lv=setup.map.hills==='random'?Math.floor(Math.random()*HILLS.length):setup.map.hills, sk=Object.keys(MAP_SIZES);
+  const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)]);
-  terra.float=setup.map.base==='random'?Math.random()<0.5:setup.map.base==='float';
-  ground=hillProfile(lv,worldH,WORLD_W,Math.random);
-  if(terra.float){ const F=floatShape(ground,worldH,WORLD_W,Math.random); base0=F.b; terra.xa=F.xa; terra.xb=F.xb;
-    cols=Array.from(ground,(g,x)=>g===g?[g,base0[x],0,g]:[]); }
-  else { base0=new Float32Array(WORLD_W).fill(Infinity); terra.xa=0; terra.xb=WORLD_W-1; cols=Array.from(ground,g=>[g,Infinity,0,g]); }
-  pile=new Float32Array(WORLD_W); for(let x=0;x<WORLD_W;x++) syncCol(x);
+  const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
+  terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
+  // balanced random: a new layout until one gives a fair pair of start points (then any pair at all will do)
+  let L=null, xs=null;
+  for(let i=0;i<12&&!xs;i++){ L=makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false); }
+  if(!xs) xs=pickSpawns(L,worldH,WORLD_W,Math.random,true)||[WORLD_W*0.25,WORLD_W*0.75];
+  terra.hazard=L.hazard; terra.spawns=xs;
+  // the pieces into columns of runs, top down
+  cols=Array.from({length:WORLD_W},()=>[]);
+  for(const p of L.pieces) for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; cols[x].push(t,p.bot[x-p.xa],0,t); }
+  for(const c of cols) if(c.length>RS){ const rs=[]; for(let k=0;k<c.length;k+=RS) rs.push(c.slice(k,k+RS)); rs.sort((a,b)=>a[0]-b[0]); c.length=0; for(const r of rs) c.push(...r); }
+  ground=new Float32Array(WORLD_W); pile=new Float32Array(WORLD_W); for(let x=0;x<WORLD_W;x++) syncCol(x);
+  base0=Float32Array.from(cols,c=>c.length?c[c.length-RS+1]:NaN); terra.pieces=L.pieces;
   ground0=ground.slice(); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
@@ -972,9 +1044,9 @@ function spreadDebris(list,R){
 // vehicle on it. Each column heaps it on the surface at that height (the run y is in, or the next one under it); a heap that
 // grows up to the run above joins the two
 function deposit(x,y,a,s){
-  const w=4+s*0.9, h=a/w, top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
+  const w=4+s*0.9, h=a/w, top=worldH*0.06, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
   for(let i=x0;i<=x1;i++){ const c=cols[i], k=runAt(i,y); if(k<0) continue;
-    const add=Math.min((PILE_MAX-c[k+2])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), c[k]-top); if(add<=0) continue;
+    const add=Math.min((PILE_MAX-c[k+2])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), c[k]-top, k?c[k]-c[k-RS+1]:Infinity); if(add<=0) continue;
     c[k]-=add; c[k+2]+=add;
     if(k&&c[k]<=c[k-RS+1]) c.splice(k-RS,2*RS,c[k-RS],c[k+1],c[k-RS+2],c[k-RS+3]); // up against the run above: one run now, keeping the upper top
     syncCol(i); if(ground[i]<gTop) gTop=ground[i]; }
@@ -1011,13 +1083,17 @@ function paintSoil(cw,ch,px){
     let r=terrainSeed;
     const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
     c.fillStyle=P.base; c.fillRect(lo,0,T.w,worldH);
-    // strata follow the surface as generated, in hard-edged bands (vertices on the same x lattice in every tile)
-    const s0=Math.floor(lo/4)*4-4, s1=Math.ceil(hi/4)*4+4;
-    [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
-      c.fillStyle=col; c.beginPath(); c.moveTo(s0,worldH);
-      for(let x=s0;x<=s1;x+=4) c.lineTo(x,g0(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
-      c.lineTo(s1,worldH); c.fill();
-    });
+    // strata follow each piece's surface as generated, in hard-edged bands (vertices on the same x lattice in every tile), kept
+    // to that piece, so ground under a floating island keeps its own
+    for(const p of terra.pieces){ if(p.xb<lo-4||p.xa>hi+4) continue;
+      const s0=Math.max(Math.floor(lo/4)*4-4,Math.floor(p.xa/4)*4), s1=Math.min(Math.ceil(hi/4)*4+4,Math.ceil(p.xb/4)*4), pt=x=>p.top[clamp(x,p.xa,p.xb)-p.xa], pb=x=>Math.min(worldH+10,p.bot[clamp(x,p.xa,p.xb)-p.xa]);
+      c.save(); c.beginPath(); c.moveTo(p.xa,pt(p.xa)); for(let x=p.xa;x<=p.xb;x+=4) c.lineTo(x,pt(x)); c.lineTo(p.xb+1,pt(p.xb)); c.lineTo(p.xb+1,pb(p.xb)); for(let x=p.xb;x>=p.xa;x-=4) c.lineTo(x,pb(x)); c.lineTo(p.xa,pb(p.xa)); c.clip();
+      [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
+        c.fillStyle=col; c.beginPath(); c.moveTo(s0,worldH);
+        for(let x=s0;x<=s1;x+=4) c.lineTo(x,pt(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
+        c.lineTo(s1,worldH); c.fill();
+      });
+      c.restore(); }
     // speckle clusters, as many as the soil area needs
     const nClusters=Math.round(area/2000);
     for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(b0(cx)-g0(cx)), show=on(cx,32);
@@ -1256,7 +1332,7 @@ function shadeSteps(c,a,b,k,d){
 function strokeSurface(c,a,b,whole){ c.beginPath(); const st=whole?1:2; for(let x=a;x<=b;x+=st){ if(x===a) c.moveTo(x,cy(x)); else c.lineTo(x,cy(x)); } if(whole&&(b-a)%st) c.lineTo(b,cy(b)); c.stroke(); }
 </script>
 <script>/* js/hazard.js */
-// The hazard under floating ground: the biome's sea, quicksand, icy water or lava along the bottom of the world, its animated
+// The hazard under floating ground and in the channels between islands: the biome's sea, quicksand, icy water or lava along the bottom of the world, its animated
 // surface, and the splash when something falls in. Whatever reaches it is lost
 'use strict';
 
@@ -1268,7 +1344,7 @@ const HAZARDS={
   snow:{name:'the icy water', top:'#9ad6ef', mid:'#3d84bd', deep:'#223d78', foam:'#ffffff', drop:'#dff3fb', wave:1.8, speed:0.9, ice:true},
   slate:{name:'the lava', top:'#ffd45e', mid:'#ff6d2b', deep:'#b0241c', foam:'#fff3b0', drop:'#ffb347', wave:1.6, speed:0.5, glow:true}
 };
-function hazardOn(){ return terra.float; }
+function hazardOn(){ return terra.hazard; }
 function hazardY(){ return worldH-HAZ_D; }
 function hazardKind(){ return HAZARDS[Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome)]||HAZARDS.grass; }
 // the surface's height at x, time t (seconds)
@@ -1463,6 +1539,7 @@ function remapHeight(h){
   const k=h/worldH; worldH=h;
   for(let x=0;x<WORLD_W;x++){ const c=cols[x]; for(let j=0;j<c.length;j+=RS){ c[j]*=k; c[j+1]*=k; c[j+2]*=k; c[j+3]*=k; if(c[j+1]===Infinity) c[j]=Math.min(h-12,c[j]); }
     syncCol(x); base0[x]*=k; if(base0[x]===Infinity) ground0[x]=Math.min(h-12,ground0[x]*k); else ground0[x]*=k; }
+  for(const p of terra.pieces){ for(let i=0;i<p.top.length;i++){ p.top[i]*=k; p.bot[i]*=k; } if(p.bot[0]===Infinity) for(let i=0;i<p.top.length;i++) p.top[i]=Math.min(h-12,p.top[i]); }
   for(const cr of craters) cr.y*=k;
   const sy=o=>{ if(o.y!==undefined) o.y*=k; };
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
@@ -2247,8 +2324,7 @@ function tickHud(p){
 function newMatch(){
   unpause(); showScreen('play'); resize(); genTerrain();
   const isAI=setup.mode==='ai', vk=Object.keys(VEH), pick=[setup.pick[0],isAI&&setup.cpuRnd?vk[Math.floor(Math.random()*vk.length)]:setup.pick[1]];
-  // each side starts in its own half, 900 to 2600 apart on a medium map (in proportion on others), so even the slow-shelled tank can reach across on flat ground
-  const f=WORLD_W/(TILE_W*4), x0=200*f+Math.random()*(WORLD_W/2-500*f), lo=Math.max(WORLD_W/2+300*f,x0+900*f), hi=Math.min(WORLD_W-200*f,x0+2600*f), xs=[x0,lo+Math.random()*(hi-lo)].map(x=>clamp(x,terra.xa+160*f,terra.xb-160*f)); // on floating ground, well in from its tips
+  const xs=terra.spawns; // one in each half, fairly placed (pickSpawns in terrain.js)
   players=[0,1].map(i=>{
     const V=VEH[pick[i]], x=xs[i];
     return {id:i, type:pick[i], hp:V.hp, x, y:restY({type:pick[i]},x), facing:i===0?1:-1, angle:startAim(pick[i]), moves:V.move,
@@ -3940,13 +4016,13 @@ $('#hillsRnd').addEventListener('click',()=>setHills('random'));
 
 /* ---------- map preview ---------- */
 // A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
-// colours, shaped by the game's own hill recipe (hillProfile, and floatShape for floating ground over its hazard) on a seeded
-// sequence, so only the hills and terrain settings reshape it.
+// colours, shaped by the game's own recipe (makeLayout: the hills, grounded or floating, one piece, islands or tiers, over its
+// hazard) on a seeded sequence, so only those settings reshape it.
 // Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
 const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
-const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float']};
+const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float'], layout:Object.keys(LAYOUT_NAMES)};
 const BASE_NAMES={ground:'Grounded', float:'Floating'};
-const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, base:'ground', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
@@ -3955,7 +4031,7 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
+  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
   drawMapView();
@@ -3989,25 +4065,36 @@ function drawMapView(){
       for(let x=0;x<=W+8;x+=8) c.lineTo(x,H*(base-amp*(Math.sin(x/260+ph[0])*0.6+Math.sin(x/97+ph[1])*0.3+Math.sin(x/41+ph[2])*0.1)));
       c.lineTo(W+8,H); c.closePath(); c.fill(); }
     // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
-    const n=Math.max(WW,Math.ceil(W)+8), g=hillProfile(mapShown.hills,H,n,rnd), fl=mapShown.base==='float', F=fl?floatShape(g,H,n,rnd):null;
-    const top=g.reduce((a,b)=>b<a?b:a,H), P=B.soil, cap=B.cap;
-    // grounded: the surface across the view, filled down past the bottom. Floating: the landmass from its tip, over its underside
-    const xa=fl?F.xa:0, xe=Math.min(fl?F.xb:n-1,Math.ceil(W)+4), edge=new Path2D(); edge.moveTo(fl?xa:-4,g[xa]); for(let x=xa;x<=xe;x+=4) edge.lineTo(x,g[x]); edge.lineTo(xe,g[xe]);
-    const body=new Path2D(edge);
-    if(fl){ for(let x=xe;x>=xa;x-=4) body.lineTo(x,F.b[x]); body.lineTo(xa,F.b[xa]); body.closePath(); }
-    else { body.lineTo(W+4,H+4); body.lineTo(-4,H+4); body.closePath(); }
+    const L=makeLayout(mapShown.hills,H,WW,rnd,mapShown.base==='float',mapShown.layout), P=B.soil, cap=B.cap, Ps=L.pieces;
+    // islands and tiers: the view slides along the map to the first channel, or to the highest island, so it shows what the layout is
+    let ox=0;
+    if(mapShown.layout!=='one'&&WW>W){ let cx=W/2;
+      if(mapShown.layout==='tiers'){ let best=H; for(const p of Ps){ const t=p.top[(p.xb-p.xa)>>1]; if(p.bot[0]<Infinity&&t<best){ best=t; cx=(p.xa+p.xb)/2; } } }
+      else { const i=Ps.findIndex((p,i)=>i<Ps.length-1&&Ps[i+1].xa>p.xb+1); if(i>=0) cx=(Ps[i].xb+Ps[i+1].xa)/2; }
+      ox=clamp(Math.round(cx-W/2),0,WW-Math.ceil(W)); }
+    const xv=ox+Math.ceil(W)+4;
+    let top=H; for(const p of Ps) for(const t of p.top) if(t<top) top=t;
+    c.save(); c.translate(-ox,0);
+    // each piece in view: its surface (the edge), and its body, over its underside or down past the bottom
+    const edge=new Path2D(), body=new Path2D();
+    for(const p of Ps){ const a=Math.max(p.xa,Math.floor((ox-8)/4)*4), e=Math.min(p.xb,xv); if(a>e) continue; const y=i=>p.top[i-p.xa];
+      edge.moveTo(p.wallL&&a===p.xa?-4:a,y(a)); body.moveTo(p.wallL&&a===p.xa?-4:a,y(a)); for(let x=a;x<=e;x+=4){ edge.lineTo(x,y(x)); body.lineTo(x,y(x)); } edge.lineTo(e,y(e)); body.lineTo(e,y(e));
+      if(p.bot[0]===Infinity){ body.lineTo(e,H+4); body.lineTo(p.wallL&&a===p.xa?-4:a,H+4); }
+      else { for(let x=e;x>=a;x-=4) body.lineTo(x,p.bot[x-p.xa]); body.lineTo(a,p.bot[a-p.xa]); }
+      body.closePath(); }
     c.save(); c.clip(body);
-    c.fillStyle=fgColor(P.base); c.fillRect(0,top,W,H-top);
-    c.fillStyle=fgColor(P.mid); c.fillRect(0,top+(H-top)*0.38,W,H);
-    c.fillStyle=fgColor(P.deep); c.fillRect(0,top+(H-top)*0.72,W,H);
-    for(let i=0;i<W/6;i++){ c.fillStyle=fgColor(rnd()<0.5?P.speck:P.speckLight); c.fillRect(rnd()*W,top+rnd()*(H-top),4,4); }
+    c.fillStyle=fgColor(P.base); c.fillRect(ox,top,W,H-top);
+    c.fillStyle=fgColor(P.mid); c.fillRect(ox,top+(H-top)*0.38,W,H);
+    c.fillStyle=fgColor(P.deep); c.fillRect(ox,top+(H-top)*0.72,W,H);
+    for(let i=0;i<W/6;i++){ c.fillStyle=fgColor(rnd()<0.5?P.speck:P.speckLight); c.fillRect(ox+rnd()*W,top+rnd()*(H-top),4,4); }
     c.lineJoin='round'; c.lineCap='round';
     for(const [col,w] of [[cap.lo,34],[cap.mid,24],[cap.hi,7]]){ c.strokeStyle=fgColor(col); c.lineWidth=w; c.stroke(edge); } // clipped: only the half below the surface shows
     c.restore();
-    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(fl?body:edge);
-    if(fl){ const Z=HAZARDS[mapShown.biome], hy=H-HAZ_D, sea=new Path2D(); sea.moveTo(-4,hy); for(let x=0;x<=W+8;x+=8) sea.lineTo(x,hy+Math.sin(x*0.021)*2.4+Math.sin(x*0.047)*1.3); // the hazard below
+    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(body);
+    if(L.hazard){ const Z=HAZARDS[mapShown.biome], hy=H-HAZ_D, sea=new Path2D(); sea.moveTo(ox-4,hy); for(let x=ox;x<=ox+W+8;x+=8) sea.lineTo(x,hy+Math.sin(x*0.021)*2.4+Math.sin(x*0.047)*1.3); // the hazard below
       const hg=c.createLinearGradient(0,hy,0,H); hg.addColorStop(0,fgColor(Z.top)); hg.addColorStop(0.4,fgColor(Z.mid)); hg.addColorStop(1,fgColor(Z.deep));
-      const hb=new Path2D(sea); hb.lineTo(W+8,H+4); hb.lineTo(-4,H+4); hb.closePath(); c.fillStyle=hg; c.fill(hb); c.stroke(sea); }
+      const hb=new Path2D(sea); hb.lineTo(ox+W+8,H+4); hb.lineTo(ox-4,H+4); hb.closePath(); c.fillStyle=hg; c.fill(hb); c.stroke(sea); }
+    c.restore();
     // the time of day's grade over it all
     const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
     // the size: a minimap like the game's, as wide against the preview as this map is against a large one, with the part shown above boxed
@@ -4015,11 +4102,10 @@ function drawMapView(){
     const mw=r.width*0.4*MAP_SIZES[mapShown.size]/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
     c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
     const m=Math.ceil(mw), gi=i=>Math.min(WW-1,Math.round(i/m*(WW-1)));
-    c.beginPath(); if(fl) for(let i=0;i<m;i++){ const k=gi(i); if(g[k]===g[k]) c.rect(mx+i/m*mw,my+g[k]/H*mh,mw/m+0.4,(F.b[k]-g[k])/H*mh); }
-    else { c.moveTo(mx,my+mh); for(let i=0;i<=m;i++) c.lineTo(mx+i/m*mw,my+g[gi(i)]/H*mh); c.lineTo(mx+mw,my+mh); c.closePath(); }
+    c.beginPath(); for(const p of Ps) for(let i=Math.ceil(p.xa/(WW-1)*m);i<=Math.floor(p.xb/(WW-1)*m);i++){ const k=gi(i)-p.xa; if(k<0||k>p.xb-p.xa) continue; c.rect(mx+i/m*mw,my+p.top[k]/H*mh,mw/m+0.4,(Math.min(p.bot[k],H)-p.top[k])/H*mh); }
     c.fillStyle=fgColor(cap.mid); c.fill();
-    if(fl){ c.fillStyle=fgColor(HAZARDS[mapShown.biome].mid); c.fillRect(mx,my+(H-HAZ_D)/H*mh,mw,HAZ_D/H*mh); }
-    c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=1.5; c.strokeRect(mx+0.75,my+0.75,Math.min(1,W/WW)*mw-1.5,mh-1.5);
+    if(L.hazard){ c.fillStyle=fgColor(HAZARDS[mapShown.biome].mid); c.fillRect(mx,my+(H-HAZ_D)/H*mh,mw,HAZ_D/H*mh); }
+    c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=1.5; c.strokeRect(mx+ox/WW*mw+0.75,my+0.75,Math.min(1,W/WW)*mw-1.5,mh-1.5);
   } finally{ SCENE=keep; }
 }
 window.addEventListener('resize',drawMapView);

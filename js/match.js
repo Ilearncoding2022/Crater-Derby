@@ -5,8 +5,7 @@
 function newMatch(){
   unpause(); showScreen('play'); resize(); genTerrain();
   const isAI=setup.mode==='ai', vk=Object.keys(VEH), pick=[setup.pick[0],isAI&&setup.cpuRnd?vk[Math.floor(Math.random()*vk.length)]:setup.pick[1]];
-  // each side starts in its own half, 900 to 2600 apart on a medium map (in proportion on others), so even the slow-shelled tank can reach across on flat ground
-  const f=WORLD_W/(TILE_W*4), x0=200*f+Math.random()*(WORLD_W/2-500*f), lo=Math.max(WORLD_W/2+300*f,x0+900*f), hi=Math.min(WORLD_W-200*f,x0+2600*f), xs=[x0,lo+Math.random()*(hi-lo)].map(x=>clamp(x,terra.xa+160*f,terra.xb-160*f)); // on floating ground, well in from its tips
+  const xs=terra.spawns; // one in each half, fairly placed (pickSpawns in terrain.js)
   players=[0,1].map(i=>{
     const V=VEH[pick[i]], x=xs[i];
     return {id:i, type:pick[i], hp:V.hp, x, y:restY({type:pick[i]},x), facing:i===0?1:-1, angle:startAim(pick[i]), moves:V.move,

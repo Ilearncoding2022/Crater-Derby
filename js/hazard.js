@@ -1,4 +1,4 @@
-// The hazard under floating ground: the biome's sea, quicksand, icy water or lava along the bottom of the world, its animated
+// The hazard under floating ground and in the channels between islands: the biome's sea, quicksand, icy water or lava along the bottom of the world, its animated
 // surface, and the splash when something falls in. Whatever reaches it is lost
 'use strict';
 
@@ -10,7 +10,7 @@ const HAZARDS={
   snow:{name:'the icy water', top:'#9ad6ef', mid:'#3d84bd', deep:'#223d78', foam:'#ffffff', drop:'#dff3fb', wave:1.8, speed:0.9, ice:true},
   slate:{name:'the lava', top:'#ffd45e', mid:'#ff6d2b', deep:'#b0241c', foam:'#fff3b0', drop:'#ffb347', wave:1.6, speed:0.5, glow:true}
 };
-function hazardOn(){ return terra.float; }
+function hazardOn(){ return terra.hazard; }
 function hazardY(){ return worldH-HAZ_D; }
 function hazardKind(){ return HAZARDS[Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome)]||HAZARDS.grass; }
 // the surface's height at x, time t (seconds)
