@@ -1,4 +1,4 @@
-/* Setup menu: mode switch, vehicle cards, start row */
+/* Setup menu: mode switch, pickers and vehicle cards, map options and preview, start row */
 /* menu */
 #menu{padding:20px 18px;gap:16px;overflow:auto;justify-content:flex-start}
 #menu h1{font-size:44px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px}
@@ -6,13 +6,28 @@
 .seg{display:flex;background:var(--panel2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;padding:12px 8px;background:transparent;border-radius:10px;font-weight:500}
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.pick h2{font-size:17px;margin:0 0 8px;font-weight:500}
-.pick h2 b{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
-.picks{display:grid;gap:16px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-.card{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel);border:2px solid transparent;line-height:1.3}
-.card.on{border-color:var(--text)}
+/* pickers: whose pick the next card tap sets, in that side's colour */
+.vehicles{display:flex;flex-direction:column;gap:12px}
+.pickers{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.picker{display:flex;align-items:center;gap:10px;padding:8px 18px 8px 14px;background:var(--panel);border:3px solid transparent;border-radius:14px;text-align:left;line-height:1.2}
+.picker b{width:12px;height:12px;border-radius:50%;flex:none}
+.picker .who{display:block;font-size:17px;font-weight:500}
+.picker .what{display:block;font-size:13px;color:var(--muted)}
+.picker[data-side="0"] b{background:var(--p1)} .picker[data-side="1"] b{background:var(--p2)}
+.picker.on[data-side="0"]{border-color:var(--p1)} .picker.on[data-side="1"]{border-color:var(--p2)}
+#cpuRndSeg button{display:flex;align-items:center;gap:8px;padding:12px 14px}
+#cpuRndSeg button::before{content:'';width:16px;height:16px;border-radius:5px;border:2px solid var(--muted);flex:none} /* a tick box, so on and off read apart */
+#cpuRndSeg button.on::before{border-color:var(--p2);background:var(--p2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}
+.pickers .hint{margin:0;font-size:14px;color:var(--muted)}
+/* cards: a ring and a tag per side that picked it (both: the second ring inside the first) */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{position:relative;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel);border:3px solid transparent;line-height:1.3}
+.card.p0{border-color:var(--p1)} .card.p1{border-color:var(--p2)} .card.p0.p1{border-color:var(--p1);box-shadow:inset 0 0 0 3px var(--p2)}
+.card .tags{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+.card .tags i{display:none;font-style:normal;font-size:12px;font-weight:600;padding:2px 7px;border-radius:8px;color:#fff}
+.card .tags .t0{background:var(--p1)} .card .tags .t1{background:var(--p2)}
+.card.p0 .tags .t0,.card.p1 .tags .t1{display:block}
 .card canvas.veh{display:block;width:100%;height:96px;margin:0 0 8px;border-radius:10px;background:var(--panel2)}
 .card strong{display:block;font-size:18px;margin-bottom:4px}
 .card small{color:var(--muted);font-size:13px}
@@ -23,13 +38,41 @@
 .fx input{width:18px;height:18px}
 .rules{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
 
-/* landscape: players pick side by side */
+/* map options: time of day, ground, hills, next to a preview of the map they make */
+#mapOpts{display:grid;gap:14px}
+.mapView{position:relative;aspect-ratio:2/1;border-radius:14px;overflow:hidden;background:var(--panel2)}
+.mapView canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mapView .tag{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);font-size:12px;padding:3px 8px;border-radius:8px;background:rgba(10,14,30,.6);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opts{display:grid;gap:14px;align-content:start}
+#mapOpts h2{font-size:17px;margin:0 0 8px;font-weight:500}
+#mapOpts h2 small{font-size:14px;color:var(--muted);margin-left:6px}
+#mapOpts .seg button{padding:10px 2px;font-size:15px;min-width:0}
+.hills{display:flex;align-items:center;gap:10px}
+.hills .seg{flex:none}
+.hills .seg button{padding:10px 12px}
+.hills .end{font-size:13px;color:var(--muted)}
+.slider{position:relative;flex:1;min-width:0;height:44px}
+.slider .ticks{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;padding:0 9px;display:flex;justify-content:space-between;align-items:center;background:var(--panel2);border-radius:2px;background-clip:content-box}
+.slider .ticks i{width:10px;height:10px;border-radius:50%;background:var(--panel2);margin:0 -5px}
+.slider input{position:absolute;inset:0;width:100%;height:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+.slider input::-webkit-slider-runnable-track{height:100%;background:transparent}
+.slider input::-moz-range-track{background:transparent}
+.slider input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:10px;border-radius:50%;background:var(--panel);border:2px solid var(--text);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.slider input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--panel);border:2px solid var(--text);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
+.slider.rand input{opacity:.35}
+
+@media (min-width:600px){ .cards{grid-template-columns:repeat(3,minmax(0,1fr))} }
+/* landscape: all five cards in a row, the map preview beside its options */
 @media (min-width:760px){
   #menu{padding:24px 28px;gap:22px}
   .top{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:auto} /* auto margins centre it but still scroll when tall */
   .foot{margin-bottom:auto}
   .top .seg{flex:0 1 460px}
-  .picks{grid-template-columns:1fr 1fr;gap:28px}
+  #mapOpts{grid-template-columns:minmax(0,1fr) min(620px,58%);gap:28px}
+  .mapView{aspect-ratio:auto;min-height:220px}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
+@media (min-width:960px){ .cards{grid-template-columns:repeat(5,minmax(0,1fr))} }
+@media (min-width:1500px){ .card canvas.veh{height:120px} }

@@ -5,9 +5,13 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The battlefield is MAP_K tiles of TILE_W world units (the terrain cache's tiles). The view shows VIEW_W units across at
+// The battlefield is WORLD_W world units wide, cached in MAP_K tiles of TILE_W (the last one may run past the end); its size
+// is picked per map (setMapSize). The view shows VIEW_W units across at
 // zoom 1, VIEW_ZOOM_OUT times a tile, and the camera scrolls along the rest
-const TILE_W=960, MAP_K=4, WORLD_W=TILE_W*MAP_K, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
+const TILE_W=960, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
+const MAP_SIZES={tiny:0.4, small:0.75, medium:1, large:1.25}, MAP_SIZE_NAMES={tiny:'Tiny', small:'Small', medium:'Medium', large:'Large'}; // widths against medium's 4 tiles
+let WORLD_W=TILE_W*4, MAP_K=4;
+function setMapSize(k){ WORLD_W=Math.round(TILE_W*4*MAP_SIZES[k]); MAP_K=Math.ceil(WORLD_W/TILE_W); }
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
@@ -98,7 +102,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-const setup={mode:'hotseat', pick:['tank','buggy']};
+const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, map:{time:'random', biome:'random', hills:'random', size:'random'}}; // cpuRnd: the computer picks its vehicle at random. map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;

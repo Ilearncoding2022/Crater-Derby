@@ -18,12 +18,12 @@ function buildProps(){
   props=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
   let r=(terrainSeed*48271)%2147483647||1; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
   const W=o=>({hi:fgColor(o.hi),mid:fgColor(o.mid),lo:fgColor(o.lo)}), used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
-  const n=(6+Math.floor(rnd()*6))*MAP_K;
-  for(let tries=0;props.length<n&&tries<200*MAP_K;tries++){
+  const tiles=WORLD_W/TILE_W, n=(6+Math.floor(rnd()*6))*tiles;
+  for(let tries=0;props.length<n&&tries<200*tiles;tries++){
     const x=40+rnd()*(WORLD_W-80);
     if(props.some(p=>Math.abs(p.x-x)<22)||Math.abs(ground0[Math.round(x)+6]-ground0[Math.round(x)-6])>8) continue;
     let q=rnd()*tot, k=kinds[0]; for(const kk of kinds){ if((q-=kk[1])<0){ k=kk; break; } }
-    if(k[2]&&(used[k[0]]||0)>=k[2]*MAP_K) continue; used[k[0]]=(used[k[0]]||0)+1;
+    if(k[2]&&(used[k[0]]||0)>=k[2]*tiles) continue; used[k[0]]=(used[k[0]]||0)+1;
     const p={x, kind:k[0], ph:rnd()*6, flip:rnd()<0.5?-1:1, s:0.85+rnd()*0.3, bits:[]};
     PROP_MAKE[k[0]](p,rnd,W,B); props.push(p);
   }

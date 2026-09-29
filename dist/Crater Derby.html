@@ -34,7 +34,7 @@
 *{box-sizing:inherit;-webkit-tap-highlight-color:transparent}
 html{height:100%;height:100dvh;scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Fredoka,"Trebuchet MS",Verdana,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-#app{position:relative;height:100%;max-width:1280px;margin:0 auto}
+#app{position:relative;height:100%}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column}
 .hidden{display:none !important}
 button{font:inherit;color:var(--btntext);background:var(--btn);border:0;border-radius:14px;cursor:pointer;touch-action:manipulation}
@@ -43,7 +43,7 @@ button:active{filter:brightness(1.12)}
 button.disabled,button:disabled{opacity:.45;pointer-events:none}
 </style>
 <style>/* css/menu.css */
-/* Setup menu: mode switch, vehicle cards, start row */
+/* Setup menu: mode switch, pickers and vehicle cards, map options and preview, start row */
 /* menu */
 #menu{padding:20px 18px;gap:16px;overflow:auto;justify-content:flex-start}
 #menu h1{font-size:44px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px}
@@ -51,13 +51,28 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .seg{display:flex;background:var(--panel2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;padding:12px 8px;background:transparent;border-radius:10px;font-weight:500}
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.pick h2{font-size:17px;margin:0 0 8px;font-weight:500}
-.pick h2 b{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
-.picks{display:grid;gap:16px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-.card{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel);border:2px solid transparent;line-height:1.3}
-.card.on{border-color:var(--text)}
+/* pickers: whose pick the next card tap sets, in that side's colour */
+.vehicles{display:flex;flex-direction:column;gap:12px}
+.pickers{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.picker{display:flex;align-items:center;gap:10px;padding:8px 18px 8px 14px;background:var(--panel);border:3px solid transparent;border-radius:14px;text-align:left;line-height:1.2}
+.picker b{width:12px;height:12px;border-radius:50%;flex:none}
+.picker .who{display:block;font-size:17px;font-weight:500}
+.picker .what{display:block;font-size:13px;color:var(--muted)}
+.picker[data-side="0"] b{background:var(--p1)} .picker[data-side="1"] b{background:var(--p2)}
+.picker.on[data-side="0"]{border-color:var(--p1)} .picker.on[data-side="1"]{border-color:var(--p2)}
+#cpuRndSeg button{display:flex;align-items:center;gap:8px;padding:12px 14px}
+#cpuRndSeg button::before{content:'';width:16px;height:16px;border-radius:5px;border:2px solid var(--muted);flex:none} /* a tick box, so on and off read apart */
+#cpuRndSeg button.on::before{border-color:var(--p2);background:var(--p2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}
+.pickers .hint{margin:0;font-size:14px;color:var(--muted)}
+/* cards: a ring and a tag per side that picked it (both: the second ring inside the first) */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{position:relative;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel);border:3px solid transparent;line-height:1.3}
+.card.p0{border-color:var(--p1)} .card.p1{border-color:var(--p2)} .card.p0.p1{border-color:var(--p1);box-shadow:inset 0 0 0 3px var(--p2)}
+.card .tags{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+.card .tags i{display:none;font-style:normal;font-size:12px;font-weight:600;padding:2px 7px;border-radius:8px;color:#fff}
+.card .tags .t0{background:var(--p1)} .card .tags .t1{background:var(--p2)}
+.card.p0 .tags .t0,.card.p1 .tags .t1{display:block}
 .card canvas.veh{display:block;width:100%;height:96px;margin:0 0 8px;border-radius:10px;background:var(--panel2)}
 .card strong{display:block;font-size:18px;margin-bottom:4px}
 .card small{color:var(--muted);font-size:13px}
@@ -68,16 +83,44 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .fx input{width:18px;height:18px}
 .rules{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
 
-/* landscape: players pick side by side */
+/* map options: time of day, ground, hills, next to a preview of the map they make */
+#mapOpts{display:grid;gap:14px}
+.mapView{position:relative;aspect-ratio:2/1;border-radius:14px;overflow:hidden;background:var(--panel2)}
+.mapView canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mapView .tag{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);font-size:12px;padding:3px 8px;border-radius:8px;background:rgba(10,14,30,.6);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opts{display:grid;gap:14px;align-content:start}
+#mapOpts h2{font-size:17px;margin:0 0 8px;font-weight:500}
+#mapOpts h2 small{font-size:14px;color:var(--muted);margin-left:6px}
+#mapOpts .seg button{padding:10px 2px;font-size:15px;min-width:0}
+.hills{display:flex;align-items:center;gap:10px}
+.hills .seg{flex:none}
+.hills .seg button{padding:10px 12px}
+.hills .end{font-size:13px;color:var(--muted)}
+.slider{position:relative;flex:1;min-width:0;height:44px}
+.slider .ticks{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;padding:0 9px;display:flex;justify-content:space-between;align-items:center;background:var(--panel2);border-radius:2px;background-clip:content-box}
+.slider .ticks i{width:10px;height:10px;border-radius:50%;background:var(--panel2);margin:0 -5px}
+.slider input{position:absolute;inset:0;width:100%;height:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+.slider input::-webkit-slider-runnable-track{height:100%;background:transparent}
+.slider input::-moz-range-track{background:transparent}
+.slider input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:10px;border-radius:50%;background:var(--panel);border:2px solid var(--text);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.slider input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--panel);border:2px solid var(--text);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
+.slider.rand input{opacity:.35}
+
+@media (min-width:600px){ .cards{grid-template-columns:repeat(3,minmax(0,1fr))} }
+/* landscape: all five cards in a row, the map preview beside its options */
 @media (min-width:760px){
   #menu{padding:24px 28px;gap:22px}
   .top{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:auto} /* auto margins centre it but still scroll when tall */
   .foot{margin-bottom:auto}
   .top .seg{flex:0 1 460px}
-  .picks{grid-template-columns:1fr 1fr;gap:28px}
+  #mapOpts{grid-template-columns:minmax(0,1fr) min(620px,58%);gap:28px}
+  .mapView{aspect-ratio:auto;min-height:220px}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
+@media (min-width:960px){ .cards{grid-template-columns:repeat(5,minmax(0,1fr))} }
+@media (min-width:1500px){ .card canvas.veh{height:120px} }
 </style>
 <style>/* css/play.css */
 /* Match screen: HUD, battlefield stage, turn banner, pause button and menu, zoom and full-screen buttons, weapon chips, move/aim/fire controls */
@@ -311,27 +354,42 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
     <button data-mode="ai">Versus computer</button>
   </div>
   </div>
-  <div class="picks">
-  <div class="pick">
-    <h2><b style="background:var(--p1)"></b><span id="pickName0">Player 1</span></h2>
-    <div class="cards" data-side="0">
-      <button class="card on" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
+  <div class="vehicles">
+    <div class="pickers">
+      <button class="picker on" data-side="0"><b></b><span><span class="who">Player 1</span><small class="what"></small></span></button>
+      <button class="picker" data-side="1"><b></b><span><span class="who">Player 2</span><small class="what"></small></span></button>
+      <div class="seg hidden" id="cpuRndSeg"><button id="cpuRnd" class="on">Computer picks at random</button></div>
+      <p class="hint" id="pickHint"></p>
+    </div>
+    <div class="cards">
+      <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
       <button class="card" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
       <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></button>
       <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
       <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></button>
     </div>
   </div>
-  <div class="pick">
-    <h2><b style="background:var(--p2)"></b><span id="pickName1">Player 2</span></h2>
-    <div class="cards" data-side="1">
-      <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
-      <button class="card on" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
-      <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></button>
-      <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
-      <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></button>
+  <div id="mapOpts">
+    <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
+    <div class="opts">
+    <div class="opt"><h2>Time of day</h2>
+      <div class="seg" data-key="time"><button data-v="random" class="on">Random</button><button data-v="dawn">Dawn</button><button data-v="noon">Noon</button><button data-v="dusk">Dusk</button><button data-v="night">Night</button></div>
     </div>
-  </div>
+    <div class="opt"><h2>Ground</h2>
+      <div class="seg" data-key="biome"><button data-v="random" class="on">Random</button><button data-v="grass">Grass</button><button data-v="desert">Desert</button><button data-v="snow">Snow</button><button data-v="slate">Slate</button></div>
+    </div>
+    <div class="opt"><h2>Map size</h2>
+      <div class="seg" data-key="size"><button data-v="random" class="on">Random</button><button data-v="tiny">Tiny</button><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
+    </div>
+    <div class="opt"><h2>Hills <small id="hillsName">Random</small></h2>
+      <div class="hills">
+        <div class="seg"><button id="hillsRnd" class="on">Random</button></div>
+        <span class="end">Mountainous</span>
+        <div class="slider rand"><span class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><input type="range" id="hills" min="0" max="4" step="1" value="2" aria-label="Hills, very mountainous to very flat" aria-valuetext="Random"></div>
+        <span class="end">Flat</span>
+      </div>
+    </div>
+    </div>
   </div>
   <div class="foot">
   <button id="start">Start match</button>
@@ -402,9 +460,13 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The battlefield is MAP_K tiles of TILE_W world units (the terrain cache's tiles). The view shows VIEW_W units across at
+// The battlefield is WORLD_W world units wide, cached in MAP_K tiles of TILE_W (the last one may run past the end); its size
+// is picked per map (setMapSize). The view shows VIEW_W units across at
 // zoom 1, VIEW_ZOOM_OUT times a tile, and the camera scrolls along the rest
-const TILE_W=960, MAP_K=4, WORLD_W=TILE_W*MAP_K, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
+const TILE_W=960, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
+const MAP_SIZES={tiny:0.4, small:0.75, medium:1, large:1.25}, MAP_SIZE_NAMES={tiny:'Tiny', small:'Small', medium:'Medium', large:'Large'}; // widths against medium's 4 tiles
+let WORLD_W=TILE_W*4, MAP_K=4;
+function setMapSize(k){ WORLD_W=Math.round(TILE_W*4*MAP_SIZES[k]); MAP_K=Math.ceil(WORLD_W/TILE_W); }
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
@@ -495,7 +557,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-const setup={mode:'hotseat', pick:['tank','buggy']};
+const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, map:{time:'random', biome:'random', hills:'random', size:'random'}}; // cpuRnd: the computer picks its vehicle at random. map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
@@ -539,7 +601,9 @@ const BIOMES={
 let SCENE={time:TIMES.dusk, biome:BIOMES.grass, stars:[]};
 
 function buildScene(){
-  const tk=Object.keys(TIMES)[Math.floor(Math.random()*4)], bks=Object.keys(BIOMES), bk=bks[Math.floor(Math.random()*bks.length)];
+  // the menu's picks, or 'random' (both draws happen either way, so the rest of the scene keeps its random sequence)
+  const pick=(o,sel)=>{ const ks=Object.keys(o), k=ks[Math.floor(Math.random()*ks.length)]; return sel in o?sel:k; };
+  const tk=pick(TIMES,setup.map.time), bk=pick(BIOMES,setup.map.biome);
   SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]};
   // the sky and the clouds pan less than the ground (backdrop.js), so each only needs its own span, at the old density per view
   const [s0,s1]=layerSpan(SKY_D), [c0,c1]=layerSpan(CLOUD_D);
@@ -573,14 +637,14 @@ function inkColor(){ return mixHex(SCENE.biome.ink,'#0b1026',SCENE.time.inkNight
 // remapSkyline(k) stretches the shapes vertically when the world height changes.
 // Every y is stored as a fraction of worldH, so a stretch is free. Each layer fills down to worldH and spans 0..WORLD_W, though
 // backdrop.js only paints the part its depth can show. Sizes and counts are per tile width (TILE_W).
-const SK_N=MAP_K; // one tile's worth of features, times the tiles across the world
+const skN=()=>WORLD_W/TILE_W; // one tile's worth of features, times the tiles across the world
 const SKYLINE_COUNT=3, SKY_DX=2;
 // per layer: p = top edge every SKY_DX, shapes = extra clockwise polygons in the body (trees, hoodoos, boulders), blobs = round tree crowns,
 // arch, faces = shade-side facet polygons {cx, l, r}, caps = snow caps, strata = rock bands, crystals
 let skyline=[];
 const skR=(a,b)=>a+Math.random()*(b-a);
 // smooth random wiggle along the world, with cells control points per view width (lin: straight between them)
-function skNoise(cells,lin){ cells*=SK_N; const v=Array.from({length:cells+2},()=>Math.random()*2-1);
+function skNoise(cells,lin){ cells=Math.max(1,Math.round(cells*skN())); const v=Array.from({length:cells+2},()=>Math.random()*2-1);
   return x=>{ const u=clamp(x/WORLD_W,0,1)*cells, i=Math.min(cells,Math.floor(u)), t=u-i, s=lin?t:t*t*(3-2*t); return v[i]+(v[i+1]-v[i])*s; }; }
 function skLine(fn){ const p=[]; for(let x=0;x<=WORLD_W;x+=SKY_DX) p.push(fn(x)); return p; }
 const skAt=(p,x)=>p[clamp(Math.round(x/SKY_DX),0,p.length-1)];
@@ -628,7 +692,7 @@ function buildSkyline(){
     // pines crowd the middle ridge in forest patches
     for(let x=skR(0,6);x<WORLD_W;x+=skR(3,7)) if(f(x)>-0.25||Math.random()<0.08) skPine(M,x,skAt(M.p,x)+up(0.004),up(skR(0.02,0.042)*(f(x)>0.2?1.15:0.9)));
     // near hills: a few clumps of round trees
-    for(let k=0,n=(4+Math.floor(Math.random()*3))*SK_N;k<n;k++){ const cx=skR(30,WORLD_W-30), m=3+Math.floor(Math.random()*5);
+    for(let k=0,n=(4+Math.floor(Math.random()*3))*skN();k<n;k++){ const cx=skR(30,WORLD_W-30), m=3+Math.floor(Math.random()*5);
       for(let t=0;t<m;t++){ const x=cx+skR(-1,1)*m*5, r=up(skR(0.009,0.017))*H, y=skAt(N.p,x)*H-r*skR(0.5,0.9);
         if(Math.random()<0.25) skPine(N,x,skAt(N.p,x)+up(0.004),up(skR(0.035,0.05))); else N.blobs.push({x,y:y/H,r},{x:x+r*0.6,y:(y+r*0.35)/H,r:r*0.75}); } }
     skFacets(F,30,up(0.025),0.8,0.3,4);
@@ -648,7 +712,7 @@ function buildSkyline(){
     const ab=Y(1,0.03); M.arch={x0:ax,x1:ax+aw,leg:aL,by:ab,top:ab-ah,th:ah*skR(0.25,0.35)};
     for(const m of bs){ const top=Y(1,m.h), sh=(side,x)=>[[x-side*2,top-0.01],[x+side*m.cw*1.6,top-0.01],[x+side*m.cw*2,Y(1,0.02)],[x-side*m.tal*3,1.02],[x-side*2,1.02]];
       M.faces.push({cx:(m.x0+m.x1)/2,l:sh(1,m.x0),r:sh(-1,m.x1),y:top,d:up(m.h)}); }
-    for(let k=0,n=(4+Math.floor(Math.random()*5))*SK_N;k<n;k++){ const x=skR(10,WORLD_W-10); if(Math.abs(x-ax-aw/2)<aw) continue;
+    for(let k=0,n=(4+Math.floor(Math.random()*5))*skN();k<n;k++){ const x=skR(10,WORLD_W-10); if(Math.abs(x-ax-aw/2)<aw) continue;
       const w=skR(4,9), h=up(skR(0.035,0.08)), y=skAt(M.p,x)+up(0.004), cap=skR(1.1,1.4);
       M.shapes.push([[x-w/2,y],[x-w*0.34,y-h*0.55],[x-w*0.25,y-h*0.8],[x-w*cap/2,y-h*0.86],[x-w*cap/2+0.6,y-h],[x+w*cap/2-0.6,y-h],[x+w*cap/2,y-h*0.86],[x+w*0.25,y-h*0.8],[x+w*0.34,y-h*0.55],[x+w/2,y]]); }
     for(let k=0;k<2;k++) M.strata.push({y:Y(1,0.075-k*0.03+skR(-0.005,0.005)),t:up(skR(0.01,0.016)),s:k%2?1:-1});
@@ -677,7 +741,7 @@ function buildSkyline(){
     // far: the crater rim, broken into angular pinnacles
     const vx=[]; for(let x=-40;x<WORLD_W+60;x+=skR(14,40)) vx.push([x,skR(0.05,0.1)]);
     const pl=x=>{ let k=0; while(k<vx.length-2&&vx[k+1][0]<x) k++; const [x0,u0]=vx[k], [x1,u1]=vx[k+1]; return u0+(u1-u0)*clamp((x-x0)/(x1-x0),0,1); };
-    const pins=[]; for(let k=0,n=(6+Math.floor(Math.random()*5))*SK_N;k<n;k++) pins.push({x:skR(0,WORLD_W),w:skR(10,26),h:skR(0.05,0.13),o:skR(-0.3,0.3)});
+    const pins=[]; for(let k=0,n=(6+Math.floor(Math.random()*5))*skN();k<n;k++) pins.push({x:skR(0,WORLD_W),w:skR(10,26),h:skR(0.05,0.13),o:skR(-0.3,0.3)});
     const pin=(ps,x)=>{ let u=0; for(const q of ps){ const ap=q.x+q.o*q.w, t=x<ap?(x-(q.x-q.w/2))/(ap-q.x+q.w/2):((q.x+q.w/2)-x)/(q.x+q.w/2-ap); if(t>0) u=Math.max(u,q.h*Math.min(1,t)); } return u; };
     const a=skNoise(3);
     F.p=skLine(x=>Y(0,pl(x)+0.03*a(x)+pin(pins,x)));
@@ -685,7 +749,7 @@ function buildSkyline(){
     // middle: low jagged rock with crystal spires
     const b=skNoise(6), c=skNoise(70,true);
     M.p=skLine(x=>Y(1,0.03+0.018*b(x)+0.008*c(x)));
-    for(let k=0,n=(5+Math.floor(Math.random()*4))*SK_N;k<n;k++){ const cx=skR(20,WORLD_W-20), m=2+Math.floor(Math.random()*4);
+    for(let k=0,n=(5+Math.floor(Math.random()*4))*skN();k<n;k++){ const cx=skR(20,WORLD_W-20), m=2+Math.floor(Math.random()*4);
       for(let t=0;t<m;t++){ const x=cx+skR(-18,18), big=t===0; M.crystals.push({x,y:skAt(M.p,x)+up(0.006),w:skR(10,17)*(big?1.4:1),h:up(skR(0.045,0.08)*(big?1.6:1)),o:skR(-0.35,0.35)+(x-cx)*0.012}); } }
     M.crystals.sort((p,q)=>q.h-p.h);
     skFacets(M,6,up(0.012),0.8,0.2,2);
@@ -693,7 +757,7 @@ function buildSkyline(){
     const vn=[]; let u=0.04; for(let x=-30;x<WORLD_W+50;x+=skR(10,36)){ u=clamp(u+(Math.random()<0.3?skR(-0.03,0.03):skR(-0.008,0.008)),0.015,0.075); vn.push([x,u]); }
     const nl=x=>{ let k=0; while(k<vn.length-2&&vn[k+1][0]<x) k++; const [x0,u0]=vn[k], [x1,u1]=vn[k+1]; const t=clamp((x-x0)/(x1-x0),0,1); return u0+(u1-u0)*(t<0.2?t*2.5:0.5+(t-0.2)*0.625); };
     N.p=skLine(x=>Y(2,nl(x)));
-    for(let k=0,n=(3+Math.floor(Math.random()*4))*SK_N;k<n;k++){ const x=skR(10,WORLD_W-10), r=skR(5,12), y=skAt(N.p,x)+up(0.003), s=[];
+    for(let k=0,n=(3+Math.floor(Math.random()*4))*skN();k<n;k++){ const x=skR(10,WORLD_W-10), r=skR(5,12), y=skAt(N.p,x)+up(0.003), s=[];
       for(let t=0;t<6;t++){ const g=Math.PI+t/5*Math.PI; s.push([x+Math.cos(g)*r*skR(0.8,1.2),y+Math.sin(g)*up(r/V*skR(0.7,1.2))]); } N.shapes.push(s); }
     skFacets(N,5,up(0.008),0.9,0.3,2);
   }
@@ -780,17 +844,28 @@ let pile=null, lastDug=0; // loose debris heaped on each column, and the area th
 const PILE_MAX=13, SPOIL=0.24; // tallest heap of loose debris, and the share of a crater's area its chunks put back
 
 /* ---------- terrain ---------- */
+// the menu's hills slider, very mountainous (0) to very flat (4): how tall the waves are, against the middle setting
+const HILLS=[1.9,1.4,1,0.6,0.3], HILL_NAMES=['Very mountainous','Mountainous','Hilly','Flat','Very flat'];
+// the ground's surface at hills level lv for a world H tall, n columns wide, drawing its shape from rnd (the map preview passes a seeded one)
+function hillProfile(lv,H,n,rnd){
+  const h=HILLS[lv], base=H*0.66, waves=[], g=new Float32Array(n);
+  const wide=1+0.5*Math.max(0,h-1); // mountainous hills are wider as well as taller, so fewer slopes get too steep to drive up
+  for(let i=0;i<4;i++) waves.push({a:h*H*(0.04+rnd()*0.07)/(i*0.5+1), k:Math.PI*2/(160+rnd()*420)/wide, p:rnd()*Math.PI*2});
+  waves.push({a:h*H*(0.05+rnd()*0.04), k:Math.PI*2/(1400+rnd()*1000), p:rnd()*Math.PI*2}); // big hills and valleys across the map
+  // peaks level off softly towards the top limit (higher when mountainous) and valleys towards the bottom, instead of being cut flat
+  const top=H*(0.34-0.1*Math.max(0,h-1)), bot=H-24, m=H*0.06;
+  for(let x=0;x<n;x++){
+    let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
+    if(y<top+m) y=top+m*Math.exp((y-top-m)/m); else if(y>bot-m) y=bot-m*Math.exp((bot-m-y)/m);
+    g[x]=y;
+  }
+  return g;
+}
 function genTerrain(){
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
-  ground=new Float32Array(WORLD_W);
-  const base=worldH*0.66;
-  const waves=[];
-  for(let i=0;i<4;i++) waves.push({a:worldH*(0.04+Math.random()*0.07)/(i*0.5+1), k:Math.PI*2/(160+Math.random()*420), p:Math.random()*Math.PI*2});
-  waves.push({a:worldH*(0.05+Math.random()*0.04), k:Math.PI*2/(1400+Math.random()*1000), p:Math.random()*Math.PI*2}); // big hills and valleys across the map
-  for(let x=0;x<WORLD_W;x++){
-    let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
-    ground[x]=clamp(y, worldH*0.34, worldH-24);
-  }
+  const lv=setup.map.hills==='random'?Math.floor(Math.random()*HILLS.length):setup.map.hills, sk=Object.keys(MAP_SIZES);
+  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)]);
+  ground=hillProfile(lv,worldH,WORLD_W,Math.random);
   ground0=ground.slice(); pile=new Float32Array(WORLD_W); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
@@ -829,7 +904,7 @@ function debrisAirborne(){ return particles.some(q=>q.dep); }
 // heaps repaint the terrain at most every 4th frame while chunks rain down (the heightmap itself is always current), and at once after the last lands
 let pileDirty=false, pileHold=0, pileA=Infinity, pileB=-Infinity; // pileA..pileB: where heaps grew since the last repaint
 function flushPile(){ if(pileHold>0) pileHold--; if(pileDirty&&(!pileHold||!debrisAirborne())){ pileDirty=false; pileHold=4; markTerrain(pileA-TILE_M,pileB+TILE_M); pileA=Infinity; pileB=-Infinity; } }
-// The cache is MAP_K tiles, TILE_W wide each: a single canvas the width of the world would pass the 16.7 Mpx a canvas
+// The cache is MAP_K tiles, TILE_W wide each (the last may run past the world's end): a single canvas the width of the world would pass the 16.7 Mpx a canvas
 // may have on iOS, and every hit would repaint all of it. Each tile paints TILE_M past its own edges so strokes, bands
 // and their ends are whole where they cross a seam, then only its own core is drawn (drawTerrain).
 const TILE_M=24;
@@ -899,6 +974,7 @@ function paintTerrain(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
   const key=terrainSeed+':'+cw+'x'+ch+':'+worldH.toFixed(1);
   let a=dirtyA, b=dirtyB; if(!(a<=b)||key!==soilKey){ a=-Infinity; b=Infinity; } // a bare terrainDirty=true means everything
+  terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
   if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
   const L=sunSteps(), runs=[0,1,2].map(surfaceRuns);
   for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px); if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],L,runs); }
@@ -1033,12 +1109,12 @@ function buildProps(){
   props=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
   let r=(terrainSeed*48271)%2147483647||1; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
   const W=o=>({hi:fgColor(o.hi),mid:fgColor(o.mid),lo:fgColor(o.lo)}), used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
-  const n=(6+Math.floor(rnd()*6))*MAP_K;
-  for(let tries=0;props.length<n&&tries<200*MAP_K;tries++){
+  const tiles=WORLD_W/TILE_W, n=(6+Math.floor(rnd()*6))*tiles;
+  for(let tries=0;props.length<n&&tries<200*tiles;tries++){
     const x=40+rnd()*(WORLD_W-80);
     if(props.some(p=>Math.abs(p.x-x)<22)||Math.abs(ground0[Math.round(x)+6]-ground0[Math.round(x)-6])>8) continue;
     let q=rnd()*tot, k=kinds[0]; for(const kk of kinds){ if((q-=kk[1])<0){ k=kk; break; } }
-    if(k[2]&&(used[k[0]]||0)>=k[2]*MAP_K) continue; used[k[0]]=(used[k[0]]||0)+1;
+    if(k[2]&&(used[k[0]]||0)>=k[2]*tiles) continue; used[k[0]]=(used[k[0]]||0)+1;
     const p={x, kind:k[0], ph:rnd()*6, flip:rnd()<0.5?-1:1, s:0.85+rnd()*0.3, bits:[]};
     PROP_MAKE[k[0]](p,rnd,W,B); props.push(p);
   }
@@ -1173,20 +1249,21 @@ window.addEventListener('resize',resize);
 /* ---------- camera ---------- */
 // x,y,z: where it looks and its zoom. man, manY: a spot the player dragged or scrolled to (each axis on its own), which overrides
 // the automatic framing until the phase changes (firing included). hitX: the latest impact, held on while the dust settles.
-// zu: the player's own zoom (the − + buttons, keys, pinch, ctrl+wheel), 1 down to ZOOM_MIN, kept until they change it.
+// zu: the player's own zoom (the − + buttons, keys, pinch, ctrl+wheel), 1 down to zoomMin(), kept until they change it.
 const cam={x:VIEW_W/2,y:260,z:1,zu:1,bump:0,sx:0,sy:0,man:null,manY:null,ph:'',hitX:null};
 // how far above the ground's own framing a drag can look, in world units: past the top of the highest arc any shell can fly
 const LOOK_UP=2400;
 const ZOOM_MIN=0.5, ZOOM_STEP=Math.cbrt(2); // zoomed all the way out the view is twice as wide and tall; the buttons get there in 3 steps
+const zoomMin=()=>Math.max(ZOOM_MIN,VIEW_W/WORLD_W); // but never wider than the world (a tiny map)
 // the y range the camera's centre can take at zoom z. The world's bottom never lifts off the screen's bottom, so zoomed out past
 // the world's height the ground sits on the bottom edge and the extra is sky. look: a drag can go LOOK_UP higher
 function camYRange(z,look){ const hh=worldH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:0),hi]; }
 // the player zooms: now = at once (pinch, wheel), else the camera eases there
 function setZoom(z,now){
-  cam.zu=clamp(z,ZOOM_MIN,1); updateZoomBtns();
+  cam.zu=clamp(z,zoomMin(),1); updateZoomBtns();
   if(now&&phase!=='over'){ cam.z=cam.zu; const hw=VIEW_W/(2*cam.z), [y0,y1]=camYRange(cam.z,true); cam.x=clamp(cam.x,hw,WORLD_W-hw); cam.y=clamp(cam.y,y0,y1); }
 }
-function updateZoomBtns(){ $('#zoomOut').classList.toggle('off',cam.zu<=ZOOM_MIN+1e-3); $('#zoomIn').classList.toggle('off',cam.zu>=1-1e-3); }
+function updateZoomBtns(){ $('#zoomOut').classList.toggle('off',cam.zu<=zoomMin()+1e-3); $('#zoomIn').classList.toggle('off',cam.zu>=1-1e-3); }
 const END_Z=1.3; // victory close-up zoom; the terrain cache is canvas-sized, so more than this softens its outlines
 const BACK_PAD=20; // world units the backdrop layers reach past their span, so shake can't open a gap (max shake is 15)
 function rollShake(){ // one shake offset per frame, shared by every depth layer and the bloom pass
@@ -1366,7 +1443,7 @@ function volleyOf(p,pw){
 // path is the one drag 0.96 over 55 frames gave, scaled up 2x: launch speed x sqrt 2 (ARMS), drag rate / sqrt 2, life x sqrt 2
 const PELLET_DRAG=Math.pow(0.96,Math.SQRT1_2), PELLET_LIFE=55*Math.SQRT2*SHOT_K, PELLET_FADE=1200;
 const ROLL_MAX=240, BURROW_F=24, BURROW_D=22; // roller: frames it may roll; bunker buster: frames spent digging, and how deep
-const ROLL_DPS=20, GRIND_T=0.06; // roller: damage a second to an enemy it rolls through, paid out every GRIND_T seconds of contact
+const ROLL_DPS=14, GRIND_T=0.06; // roller: damage a second to an enemy it rolls through, paid out every GRIND_T seconds of contact
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
 const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast
@@ -1800,15 +1877,15 @@ function tickHud(p){
 /* ---------- match ---------- */
 function newMatch(){
   unpause(); showScreen('play'); resize(); genTerrain();
-  const isAI=setup.mode==='ai';
-  // each side starts in its own half, 900 to 2600 apart, so even the slow-shelled tank can reach across on flat ground
-  const x0=200+Math.random()*(WORLD_W/2-500), lo=Math.max(WORLD_W/2+300,x0+900), hi=Math.min(WORLD_W-200,x0+2600), xs=[x0,lo+Math.random()*(hi-lo)];
+  const isAI=setup.mode==='ai', vk=Object.keys(VEH), pick=[setup.pick[0],isAI&&setup.cpuRnd?vk[Math.floor(Math.random()*vk.length)]:setup.pick[1]];
+  // each side starts in its own half, 900 to 2600 apart on a medium map (in proportion on others), so even the slow-shelled tank can reach across on flat ground
+  const f=WORLD_W/(TILE_W*4), x0=200*f+Math.random()*(WORLD_W/2-500*f), lo=Math.max(WORLD_W/2+300*f,x0+900*f), hi=Math.min(WORLD_W-200*f,x0+2600*f), xs=[x0,lo+Math.random()*(hi-lo)];
   players=[0,1].map(i=>{
-    const V=VEH[setup.pick[i]], x=xs[i];
-    return {id:i, type:setup.pick[i], hp:V.hp, x, y:restY({type:setup.pick[i]},x), facing:i===0?1:-1, angle:startAim(setup.pick[i]), moves:V.move,
+    const V=VEH[pick[i]], x=xs[i];
+    return {id:i, type:pick[i], hp:V.hp, x, y:restY({type:pick[i]},x), facing:i===0?1:-1, angle:startAim(pick[i]), moves:V.move,
             isAI:isAI&&i===1, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
   });
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); // no prop stands where a vehicle starts
   cur=Math.random()<0.5?0:1; nextTurn(); // nextTurn flips cur, so either side may open
   snapCamera(); // open on whoever moves first
@@ -1834,7 +1911,7 @@ function nextTurn(){
 }
 function faceFoe(q){ const o=players[1-q.id]; if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
-function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu') drawPreviews(); }
+function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); } }
 function playing(){ return !$('#play').classList.contains('hidden'); }
 function canAct(){ return phase==='aim' && !players[cur].isAI && !paused; }
 
@@ -3230,30 +3307,27 @@ function drawFlag(q,t){
 }
 </script>
 <script>/* js/menu.js */
-// Setup menu: vehicle preview drawings and menu buttons, plus the results screen's winner drawing
+// Setup menu: the vehicle cards both sides pick from, the map options and their preview, plus the results screen's winner drawing
 'use strict';
 
 /* ---------- menu previews ---------- */
-// each card gets the real in-game vehicle, in that player's colour, facing into the arena
+// each card gets the real in-game vehicle, facing into the arena
 function drawPreviews(){
   const muted=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
-  $$('.cards').forEach(g=>{
-    const side=+g.dataset.side;
-    g.querySelectorAll('.card').forEach(card=>{
-      let cv=card.querySelector('canvas.veh');
-      if(!cv){ cv=document.createElement('canvas'); cv.className='veh'; cv.setAttribute('aria-hidden','true'); card.prepend(cv); }
-      const r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
-      const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-      const c=cv.getContext('2d'); const s=Math.min(r.width/150,r.height/118); // world units the card shows: the tallest vehicle plus the ground strip
-      c.setTransform(d*s,0,0,d*s,0,0);
-      const w=r.width/s, h=r.height/s;
-      const type=card.dataset.veh, V=VEH[type], facing=side===0?1:-1;
-      const q={preview:true,id:side,type,hp:V.hp,x:w/2-facing*9,y:h-17,facing,angle:startAim(type),color:COLORS[side]};
-      // a strip of ground to park on
-      c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
-      c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
-      const main=ctx; ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; }
-    });
+  $$('.cards .card').forEach(card=>{
+    let cv=card.querySelector('canvas.veh');
+    if(!cv){ cv=document.createElement('canvas'); cv.className='veh'; cv.setAttribute('aria-hidden','true'); card.prepend(cv); }
+    const r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
+    const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
+    const c=cv.getContext('2d'); const s=Math.min(r.width/150,r.height/118); // world units the card shows: the tallest vehicle plus the ground strip
+    c.setTransform(d*s,0,0,d*s,0,0);
+    const w=r.width/s, h=r.height/s;
+    const type=card.dataset.veh, V=VEH[type];
+    const q={preview:true,id:0,type,hp:V.hp,x:w/2-9,y:h-17,facing:1,angle:startAim(type),color:COLORS[0]};
+    // a strip of ground to park on
+    c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
+    c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
+    const main=ctx; ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; }
   });
 }
 window.addEventListener('resize',drawPreviews);
@@ -3278,17 +3352,126 @@ function drawResult(){
 window.addEventListener('resize',()=>{ if(!$('#over').classList.contains('hidden')) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
+/* ---------- vehicle picks ---------- */
+// One set of cards for both sides: a tap gives the card to whoever's picker is active, and the card wears that side's ring
+// and tag (both, when both picked it). In hotseat Player 1's pick hands the picker to Player 2; against the computer the
+// picker goes back to you, and picking for the computer switches off its Random.
+let picking=0;
+function showPicks(){
+  const ai=setup.mode==='ai', names=ai?['You','Computer']:['Player 1','Player 2'], tags=ai?['You','CPU']:['P1','P2'], cpuRnd=ai&&setup.cpuRnd;
+  $$('.card').forEach(c=>{ c.classList.toggle('p0',setup.pick[0]===c.dataset.veh); c.classList.toggle('p1',!cpuRnd&&setup.pick[1]===c.dataset.veh);
+    c.querySelectorAll('.tags i').forEach((t,i)=>t.textContent=tags[i]); });
+  $$('.picker').forEach((p,i)=>{ p.classList.toggle('on',i===picking); p.setAttribute('aria-pressed',i===picking);
+    p.querySelector('.who').textContent=names[i]; p.querySelector('.what').textContent=i&&cpuRnd?'Random':VEH[setup.pick[i]].name; });
+  $('#cpuRndSeg').classList.toggle('hidden',!ai); $('#cpuRnd').classList.toggle('on',setup.cpuRnd); $('#cpuRnd').setAttribute('aria-pressed',setup.cpuRnd);
+  $('#pickHint').textContent='Tap a vehicle for '+(ai&&!picking?'yourself':names[picking]);
+}
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  $('#pickName0').textContent=setup.mode==='ai'?'You':'Player 1';
-  $('#pickName1').textContent=setup.mode==='ai'?'Computer':'Player 2';
+  picking=0; showPicks();
 }));
-$$('.cards').forEach(g=>g.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{
-  setup.pick[+g.dataset.side]=c.dataset.veh; g.querySelectorAll('.card').forEach(x=>x.classList.toggle('on',x===c));
-})));
-// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at
+$$('.picker').forEach((p,i)=>p.addEventListener('click',()=>{ picking=i; showPicks(); }));
+$('#cpuRnd').addEventListener('click',()=>{ setup.cpuRnd=!setup.cpuRnd; if(setup.cpuRnd) picking=0; showPicks(); });
+$$('.card').forEach(c=>c.addEventListener('click',()=>{
+  const ai=setup.mode==='ai'; setup.pick[picking]=c.dataset.veh;
+  if(ai&&picking===1) setup.cpuRnd=false;
+  picking=ai?0:1; showPicks();
+}));
+// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per side
 $$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], V=VEH[c.dataset.veh], d=document.createElement('span'); d.className='arms';
-  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${String(V.minAngle).replace('-','−')}° to ${V.maxAngle}°</b>`; c.appendChild(d); });
+  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${String(V.minAngle).replace('-','−')}° to ${V.maxAngle}°</b>`; c.appendChild(d);
+  const g=document.createElement('span'); g.className='tags'; g.innerHTML='<i class="t0"></i><i class="t1"></i>'; c.appendChild(g); });
+showPicks();
+
+/* ---------- map options ---------- */
+// a time of day and a ground (or Random), and the hills slider, whose own Random button it switches off when moved
+$$('#mapOpts .seg[data-key]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  setup.map[s.dataset.key]=b.dataset.v; s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); showMapView();
+})));
+function setHills(v){
+  setup.map.hills=v; const rnd=v==='random', name=rnd?'Random':HILL_NAMES[v];
+  $('#hillsRnd').classList.toggle('on',rnd); $('.slider').classList.toggle('rand',rnd);
+  $('#hillsName').textContent=name; $('#hills').setAttribute('aria-valuetext',name); showMapView();
+}
+['click','input'].forEach(e=>$('#hills').addEventListener(e,()=>setHills(+$('#hills').value)));
+$('#hillsRnd').addEventListener('click',()=>setHills('random'));
+
+/* ---------- map preview ---------- */
+// A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
+// colours, shaped by the game's own hill recipe (hillProfile) on a seeded sequence, so only the hills setting reshapes it.
+// Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
+const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
+const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i)};
+const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
+function showMapView(shuffle){
+  const was=mapShown.rnd; mapShown.rnd=[];
+  for(const k in MAP_OPTS){
+    if(setup.map[k]!=='random'){ mapShown[k]=setup.map[k]; continue; }
+    mapShown.rnd.push(k);
+    if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
+  }
+  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
+  $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
+  $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
+  drawMapView();
+}
+function drawMapView(){
+  const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
+  const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
+  // MAPV_H world units tall and as wide as the canvas makes that; past the whole map's width, the top is cropped instead
+  const WW=Math.round(TILE_W*4*MAP_SIZES[mapShown.size]), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
+  c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
+  const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
+  const keep=SCENE; SCENE={time:T,biome:B,stars:[]}; // the colour helpers (fgColor, inkColor, skPal) read the scene
+  try{
+    // sky, stars, sun or moon (the moon's dark side is a disc of sky)
+    const sky=c.createLinearGradient(0,0,0,H); [0,0.35,0.62,0.85,1].forEach((p,i)=>sky.addColorStop(p,T.sky[i]));
+    c.fillStyle=sky; c.fillRect(0,y0,W,H-y0);
+    if(T.moon||T===TIMES.dawn){ const sr=seeded(mapSeed+7); c.fillStyle='#fff';
+      for(let i=0;i<W/14;i++){ const x=sr()*W, y=sr()*H*0.45, a=sr(); c.globalAlpha=(T.moon?0.4:0.2)+a*0.5; c.fillRect(x,y,2+a*2,2+a*2); } c.globalAlpha=1; }
+    const sx=W*0.72, sy=H*(T===TIMES.noon?0.16:T.moon?0.24:0.36), gl=c.createRadialGradient(sx,sy,0,sx,sy,130);
+    gl.addColorStop(0,`rgba(${T.sunGlow},.55)`); gl.addColorStop(1,`rgba(${T.sunGlow},0)`); c.fillStyle=gl; c.fillRect(sx-130,sy-130,260,260);
+    c.fillStyle=T.sun; c.beginPath(); c.arc(sx,sy,24,0,7); c.fill();
+    if(T.moon){ c.fillStyle=T.sky[1]; c.beginPath(); c.arc(sx+10,sy-7,21,0,7); c.fill(); }
+    // clouds
+    for(let i=0;i<Math.max(2,W/500);i++){ const x=rnd()*W, y=H*(0.08+rnd()*0.18), k=0.7+rnd()*0.6;
+      c.fillStyle=`rgba(${T.cloud[1]},.7)`; c.beginPath(); c.ellipse(x,y+6*k,62*k,14*k,0,0,7); c.fill();
+      c.fillStyle=`rgba(${T.cloud[0]},.85)`; c.beginPath(); c.ellipse(x-18*k,y,30*k,16*k,0,0,7); c.ellipse(x+14*k,y-6*k,34*k,22*k,0,0,7); c.fill(); }
+    // far hills: two soft layers in the skyline's far and near colours
+    for(const [i,base,amp] of [[0,0.5,0.07],[2,0.6,0.05]]){ const P=skPal(i), ph=[rnd()*6,rnd()*6,rnd()*6], g=c.createLinearGradient(0,H*(base-amp*2),0,H);
+      g.addColorStop(0,skCss(P.top)); g.addColorStop(0.35,skCss(P.mist)); g.addColorStop(1,skCss(P.bot));
+      c.fillStyle=g; c.beginPath(); c.moveTo(0,H);
+      for(let x=0;x<=W+8;x+=8) c.lineTo(x,H*(base-amp*(Math.sin(x/260+ph[0])*0.6+Math.sin(x/97+ph[1])*0.3+Math.sin(x/41+ph[2])*0.1)));
+      c.lineTo(W+8,H); c.closePath(); c.fill(); }
+    // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
+    const g=hillProfile(mapShown.hills,H,Math.max(WW,Math.ceil(W)+8),rnd), top=g.reduce((a,b)=>Math.min(a,b),H), P=B.soil, cap=B.cap;
+    const edge=new Path2D(); edge.moveTo(-4,g[0]); for(let x=0;x<=W+4;x+=4) edge.lineTo(x,g[x]);
+    const body=new Path2D(edge); body.lineTo(W+4,H+4); body.lineTo(-4,H+4); body.closePath();
+    c.save(); c.clip(body);
+    c.fillStyle=fgColor(P.base); c.fillRect(0,top,W,H-top);
+    c.fillStyle=fgColor(P.mid); c.fillRect(0,top+(H-top)*0.38,W,H);
+    c.fillStyle=fgColor(P.deep); c.fillRect(0,top+(H-top)*0.72,W,H);
+    for(let i=0;i<W/6;i++){ c.fillStyle=fgColor(rnd()<0.5?P.speck:P.speckLight); c.fillRect(rnd()*W,top+rnd()*(H-top),4,4); }
+    c.lineJoin='round'; c.lineCap='round';
+    for(const [col,w] of [[cap.lo,34],[cap.mid,24],[cap.hi,7]]){ c.strokeStyle=fgColor(col); c.lineWidth=w; c.stroke(edge); } // clipped: only the half below the surface shows
+    c.restore();
+    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(edge);
+    // the time of day's grade over it all
+    const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
+    // the size: a minimap like the game's, as wide against the preview as this map is against a large one, with the part shown above boxed
+    c.setTransform(d,0,0,d,0,0);
+    const mw=r.width*0.4*MAP_SIZES[mapShown.size]/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8, n=Math.ceil(mw);
+    c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
+    c.beginPath(); c.moveTo(mx,my+mh); for(let i=0;i<=n;i++) c.lineTo(mx+i/n*mw,my+g[Math.min(WW-1,Math.round(i/n*(WW-1)))]/H*mh); c.lineTo(mx+mw,my+mh); c.closePath();
+    c.fillStyle=fgColor(cap.mid); c.fill();
+    c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=1.5; c.strokeRect(mx+0.75,my+0.75,Math.min(1,W/WW)*mw-1.5,mh-1.5);
+  } finally{ SCENE=keep; }
+}
+window.addEventListener('resize',drawMapView);
+setInterval(()=>{ if(!reduceMotion&&mapShown.rnd.length&&!$('#menu').classList.contains('hidden')) showMapView(true); },MAPV_SHUFFLE*1000);
+showMapView();
+
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
 $('#rematch').addEventListener('click',newMatch);

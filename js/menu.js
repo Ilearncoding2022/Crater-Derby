@@ -1,27 +1,24 @@
-// Setup menu: vehicle preview drawings and menu buttons, plus the results screen's winner drawing
+// Setup menu: the vehicle cards both sides pick from, the map options and their preview, plus the results screen's winner drawing
 'use strict';
 
 /* ---------- menu previews ---------- */
-// each card gets the real in-game vehicle, in that player's colour, facing into the arena
+// each card gets the real in-game vehicle, facing into the arena
 function drawPreviews(){
   const muted=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
-  $$('.cards').forEach(g=>{
-    const side=+g.dataset.side;
-    g.querySelectorAll('.card').forEach(card=>{
-      let cv=card.querySelector('canvas.veh');
-      if(!cv){ cv=document.createElement('canvas'); cv.className='veh'; cv.setAttribute('aria-hidden','true'); card.prepend(cv); }
-      const r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
-      const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-      const c=cv.getContext('2d'); const s=Math.min(r.width/150,r.height/118); // world units the card shows: the tallest vehicle plus the ground strip
-      c.setTransform(d*s,0,0,d*s,0,0);
-      const w=r.width/s, h=r.height/s;
-      const type=card.dataset.veh, V=VEH[type], facing=side===0?1:-1;
-      const q={preview:true,id:side,type,hp:V.hp,x:w/2-facing*9,y:h-17,facing,angle:startAim(type),color:COLORS[side]};
-      // a strip of ground to park on
-      c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
-      c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
-      const main=ctx; ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; }
-    });
+  $$('.cards .card').forEach(card=>{
+    let cv=card.querySelector('canvas.veh');
+    if(!cv){ cv=document.createElement('canvas'); cv.className='veh'; cv.setAttribute('aria-hidden','true'); card.prepend(cv); }
+    const r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
+    const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
+    const c=cv.getContext('2d'); const s=Math.min(r.width/150,r.height/118); // world units the card shows: the tallest vehicle plus the ground strip
+    c.setTransform(d*s,0,0,d*s,0,0);
+    const w=r.width/s, h=r.height/s;
+    const type=card.dataset.veh, V=VEH[type];
+    const q={preview:true,id:0,type,hp:V.hp,x:w/2-9,y:h-17,facing:1,angle:startAim(type),color:COLORS[0]};
+    // a strip of ground to park on
+    c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
+    c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
+    const main=ctx; ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; }
   });
 }
 window.addEventListener('resize',drawPreviews);
@@ -46,17 +43,126 @@ function drawResult(){
 window.addEventListener('resize',()=>{ if(!$('#over').classList.contains('hidden')) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
+/* ---------- vehicle picks ---------- */
+// One set of cards for both sides: a tap gives the card to whoever's picker is active, and the card wears that side's ring
+// and tag (both, when both picked it). In hotseat Player 1's pick hands the picker to Player 2; against the computer the
+// picker goes back to you, and picking for the computer switches off its Random.
+let picking=0;
+function showPicks(){
+  const ai=setup.mode==='ai', names=ai?['You','Computer']:['Player 1','Player 2'], tags=ai?['You','CPU']:['P1','P2'], cpuRnd=ai&&setup.cpuRnd;
+  $$('.card').forEach(c=>{ c.classList.toggle('p0',setup.pick[0]===c.dataset.veh); c.classList.toggle('p1',!cpuRnd&&setup.pick[1]===c.dataset.veh);
+    c.querySelectorAll('.tags i').forEach((t,i)=>t.textContent=tags[i]); });
+  $$('.picker').forEach((p,i)=>{ p.classList.toggle('on',i===picking); p.setAttribute('aria-pressed',i===picking);
+    p.querySelector('.who').textContent=names[i]; p.querySelector('.what').textContent=i&&cpuRnd?'Random':VEH[setup.pick[i]].name; });
+  $('#cpuRndSeg').classList.toggle('hidden',!ai); $('#cpuRnd').classList.toggle('on',setup.cpuRnd); $('#cpuRnd').setAttribute('aria-pressed',setup.cpuRnd);
+  $('#pickHint').textContent='Tap a vehicle for '+(ai&&!picking?'yourself':names[picking]);
+}
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  $('#pickName0').textContent=setup.mode==='ai'?'You':'Player 1';
-  $('#pickName1').textContent=setup.mode==='ai'?'Computer':'Player 2';
+  picking=0; showPicks();
 }));
-$$('.cards').forEach(g=>g.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{
-  setup.pick[+g.dataset.side]=c.dataset.veh; g.querySelectorAll('.card').forEach(x=>x.classList.toggle('on',x===c));
-})));
-// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at
+$$('.picker').forEach((p,i)=>p.addEventListener('click',()=>{ picking=i; showPicks(); }));
+$('#cpuRnd').addEventListener('click',()=>{ setup.cpuRnd=!setup.cpuRnd; if(setup.cpuRnd) picking=0; showPicks(); });
+$$('.card').forEach(c=>c.addEventListener('click',()=>{
+  const ai=setup.mode==='ai'; setup.pick[picking]=c.dataset.veh;
+  if(ai&&picking===1) setup.cpuRnd=false;
+  picking=ai?0:1; showPicks();
+}));
+// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per side
 $$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], V=VEH[c.dataset.veh], d=document.createElement('span'); d.className='arms';
-  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${String(V.minAngle).replace('-','−')}° to ${V.maxAngle}°</b>`; c.appendChild(d); });
+  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${String(V.minAngle).replace('-','−')}° to ${V.maxAngle}°</b>`; c.appendChild(d);
+  const g=document.createElement('span'); g.className='tags'; g.innerHTML='<i class="t0"></i><i class="t1"></i>'; c.appendChild(g); });
+showPicks();
+
+/* ---------- map options ---------- */
+// a time of day and a ground (or Random), and the hills slider, whose own Random button it switches off when moved
+$$('#mapOpts .seg[data-key]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  setup.map[s.dataset.key]=b.dataset.v; s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); showMapView();
+})));
+function setHills(v){
+  setup.map.hills=v; const rnd=v==='random', name=rnd?'Random':HILL_NAMES[v];
+  $('#hillsRnd').classList.toggle('on',rnd); $('.slider').classList.toggle('rand',rnd);
+  $('#hillsName').textContent=name; $('#hills').setAttribute('aria-valuetext',name); showMapView();
+}
+['click','input'].forEach(e=>$('#hills').addEventListener(e,()=>setHills(+$('#hills').value)));
+$('#hillsRnd').addEventListener('click',()=>setHills('random'));
+
+/* ---------- map preview ---------- */
+// A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
+// colours, shaped by the game's own hill recipe (hillProfile) on a seeded sequence, so only the hills setting reshapes it.
+// Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
+const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
+const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i)};
+const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
+function showMapView(shuffle){
+  const was=mapShown.rnd; mapShown.rnd=[];
+  for(const k in MAP_OPTS){
+    if(setup.map[k]!=='random'){ mapShown[k]=setup.map[k]; continue; }
+    mapShown.rnd.push(k);
+    if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
+  }
+  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
+  $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
+  $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
+  drawMapView();
+}
+function drawMapView(){
+  const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
+  const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
+  // MAPV_H world units tall and as wide as the canvas makes that; past the whole map's width, the top is cropped instead
+  const WW=Math.round(TILE_W*4*MAP_SIZES[mapShown.size]), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
+  c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
+  const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
+  const keep=SCENE; SCENE={time:T,biome:B,stars:[]}; // the colour helpers (fgColor, inkColor, skPal) read the scene
+  try{
+    // sky, stars, sun or moon (the moon's dark side is a disc of sky)
+    const sky=c.createLinearGradient(0,0,0,H); [0,0.35,0.62,0.85,1].forEach((p,i)=>sky.addColorStop(p,T.sky[i]));
+    c.fillStyle=sky; c.fillRect(0,y0,W,H-y0);
+    if(T.moon||T===TIMES.dawn){ const sr=seeded(mapSeed+7); c.fillStyle='#fff';
+      for(let i=0;i<W/14;i++){ const x=sr()*W, y=sr()*H*0.45, a=sr(); c.globalAlpha=(T.moon?0.4:0.2)+a*0.5; c.fillRect(x,y,2+a*2,2+a*2); } c.globalAlpha=1; }
+    const sx=W*0.72, sy=H*(T===TIMES.noon?0.16:T.moon?0.24:0.36), gl=c.createRadialGradient(sx,sy,0,sx,sy,130);
+    gl.addColorStop(0,`rgba(${T.sunGlow},.55)`); gl.addColorStop(1,`rgba(${T.sunGlow},0)`); c.fillStyle=gl; c.fillRect(sx-130,sy-130,260,260);
+    c.fillStyle=T.sun; c.beginPath(); c.arc(sx,sy,24,0,7); c.fill();
+    if(T.moon){ c.fillStyle=T.sky[1]; c.beginPath(); c.arc(sx+10,sy-7,21,0,7); c.fill(); }
+    // clouds
+    for(let i=0;i<Math.max(2,W/500);i++){ const x=rnd()*W, y=H*(0.08+rnd()*0.18), k=0.7+rnd()*0.6;
+      c.fillStyle=`rgba(${T.cloud[1]},.7)`; c.beginPath(); c.ellipse(x,y+6*k,62*k,14*k,0,0,7); c.fill();
+      c.fillStyle=`rgba(${T.cloud[0]},.85)`; c.beginPath(); c.ellipse(x-18*k,y,30*k,16*k,0,0,7); c.ellipse(x+14*k,y-6*k,34*k,22*k,0,0,7); c.fill(); }
+    // far hills: two soft layers in the skyline's far and near colours
+    for(const [i,base,amp] of [[0,0.5,0.07],[2,0.6,0.05]]){ const P=skPal(i), ph=[rnd()*6,rnd()*6,rnd()*6], g=c.createLinearGradient(0,H*(base-amp*2),0,H);
+      g.addColorStop(0,skCss(P.top)); g.addColorStop(0.35,skCss(P.mist)); g.addColorStop(1,skCss(P.bot));
+      c.fillStyle=g; c.beginPath(); c.moveTo(0,H);
+      for(let x=0;x<=W+8;x+=8) c.lineTo(x,H*(base-amp*(Math.sin(x/260+ph[0])*0.6+Math.sin(x/97+ph[1])*0.3+Math.sin(x/41+ph[2])*0.1)));
+      c.lineTo(W+8,H); c.closePath(); c.fill(); }
+    // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
+    const g=hillProfile(mapShown.hills,H,Math.max(WW,Math.ceil(W)+8),rnd), top=g.reduce((a,b)=>Math.min(a,b),H), P=B.soil, cap=B.cap;
+    const edge=new Path2D(); edge.moveTo(-4,g[0]); for(let x=0;x<=W+4;x+=4) edge.lineTo(x,g[x]);
+    const body=new Path2D(edge); body.lineTo(W+4,H+4); body.lineTo(-4,H+4); body.closePath();
+    c.save(); c.clip(body);
+    c.fillStyle=fgColor(P.base); c.fillRect(0,top,W,H-top);
+    c.fillStyle=fgColor(P.mid); c.fillRect(0,top+(H-top)*0.38,W,H);
+    c.fillStyle=fgColor(P.deep); c.fillRect(0,top+(H-top)*0.72,W,H);
+    for(let i=0;i<W/6;i++){ c.fillStyle=fgColor(rnd()<0.5?P.speck:P.speckLight); c.fillRect(rnd()*W,top+rnd()*(H-top),4,4); }
+    c.lineJoin='round'; c.lineCap='round';
+    for(const [col,w] of [[cap.lo,34],[cap.mid,24],[cap.hi,7]]){ c.strokeStyle=fgColor(col); c.lineWidth=w; c.stroke(edge); } // clipped: only the half below the surface shows
+    c.restore();
+    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(edge);
+    // the time of day's grade over it all
+    const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
+    // the size: a minimap like the game's, as wide against the preview as this map is against a large one, with the part shown above boxed
+    c.setTransform(d,0,0,d,0,0);
+    const mw=r.width*0.4*MAP_SIZES[mapShown.size]/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8, n=Math.ceil(mw);
+    c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
+    c.beginPath(); c.moveTo(mx,my+mh); for(let i=0;i<=n;i++) c.lineTo(mx+i/n*mw,my+g[Math.min(WW-1,Math.round(i/n*(WW-1)))]/H*mh); c.lineTo(mx+mw,my+mh); c.closePath();
+    c.fillStyle=fgColor(cap.mid); c.fill();
+    c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=1.5; c.strokeRect(mx+0.75,my+0.75,Math.min(1,W/WW)*mw-1.5,mh-1.5);
+  } finally{ SCENE=keep; }
+}
+window.addEventListener('resize',drawMapView);
+setInterval(()=>{ if(!reduceMotion&&mapShown.rnd.length&&!$('#menu').classList.contains('hidden')) showMapView(true); },MAPV_SHUFFLE*1000);
+showMapView();
+
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
 $('#rematch').addEventListener('click',newMatch);

@@ -22,27 +22,42 @@
     <button data-mode="ai">Versus computer</button>
   </div>
   </div>
-  <div class="picks">
-  <div class="pick">
-    <h2><b style="background:var(--p1)"></b><span id="pickName0">Player 1</span></h2>
-    <div class="cards" data-side="0">
-      <button class="card on" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
+  <div class="vehicles">
+    <div class="pickers">
+      <button class="picker on" data-side="0"><b></b><span><span class="who">Player 1</span><small class="what"></small></span></button>
+      <button class="picker" data-side="1"><b></b><span><span class="who">Player 2</span><small class="what"></small></span></button>
+      <div class="seg hidden" id="cpuRndSeg"><button id="cpuRnd" class="on">Computer picks at random</button></div>
+      <p class="hint" id="pickHint"></p>
+    </div>
+    <div class="cards">
+      <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
       <button class="card" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
       <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></button>
       <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
       <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></button>
     </div>
   </div>
-  <div class="pick">
-    <h2><b style="background:var(--p2)"></b><span id="pickName1">Player 2</span></h2>
-    <div class="cards" data-side="1">
-      <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
-      <button class="card on" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
-      <button class="card" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></button>
-      <button class="card" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></button>
-      <button class="card" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></button>
+  <div id="mapOpts">
+    <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
+    <div class="opts">
+    <div class="opt"><h2>Time of day</h2>
+      <div class="seg" data-key="time"><button data-v="random" class="on">Random</button><button data-v="dawn">Dawn</button><button data-v="noon">Noon</button><button data-v="dusk">Dusk</button><button data-v="night">Night</button></div>
     </div>
-  </div>
+    <div class="opt"><h2>Ground</h2>
+      <div class="seg" data-key="biome"><button data-v="random" class="on">Random</button><button data-v="grass">Grass</button><button data-v="desert">Desert</button><button data-v="snow">Snow</button><button data-v="slate">Slate</button></div>
+    </div>
+    <div class="opt"><h2>Map size</h2>
+      <div class="seg" data-key="size"><button data-v="random" class="on">Random</button><button data-v="tiny">Tiny</button><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
+    </div>
+    <div class="opt"><h2>Hills <small id="hillsName">Random</small></h2>
+      <div class="hills">
+        <div class="seg"><button id="hillsRnd" class="on">Random</button></div>
+        <span class="end">Mountainous</span>
+        <div class="slider rand"><span class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><input type="range" id="hills" min="0" max="4" step="1" value="2" aria-label="Hills, very mountainous to very flat" aria-valuetext="Random"></div>
+        <span class="end">Flat</span>
+      </div>
+    </div>
+    </div>
   </div>
   <div class="foot">
   <button id="start">Start match</button>

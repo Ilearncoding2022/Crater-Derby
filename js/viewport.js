@@ -35,20 +35,21 @@ window.addEventListener('resize',resize);
 /* ---------- camera ---------- */
 // x,y,z: where it looks and its zoom. man, manY: a spot the player dragged or scrolled to (each axis on its own), which overrides
 // the automatic framing until the phase changes (firing included). hitX: the latest impact, held on while the dust settles.
-// zu: the player's own zoom (the − + buttons, keys, pinch, ctrl+wheel), 1 down to ZOOM_MIN, kept until they change it.
+// zu: the player's own zoom (the − + buttons, keys, pinch, ctrl+wheel), 1 down to zoomMin(), kept until they change it.
 const cam={x:VIEW_W/2,y:260,z:1,zu:1,bump:0,sx:0,sy:0,man:null,manY:null,ph:'',hitX:null};
 // how far above the ground's own framing a drag can look, in world units: past the top of the highest arc any shell can fly
 const LOOK_UP=2400;
 const ZOOM_MIN=0.5, ZOOM_STEP=Math.cbrt(2); // zoomed all the way out the view is twice as wide and tall; the buttons get there in 3 steps
+const zoomMin=()=>Math.max(ZOOM_MIN,VIEW_W/WORLD_W); // but never wider than the world (a tiny map)
 // the y range the camera's centre can take at zoom z. The world's bottom never lifts off the screen's bottom, so zoomed out past
 // the world's height the ground sits on the bottom edge and the extra is sky. look: a drag can go LOOK_UP higher
 function camYRange(z,look){ const hh=worldH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:0),hi]; }
 // the player zooms: now = at once (pinch, wheel), else the camera eases there
 function setZoom(z,now){
-  cam.zu=clamp(z,ZOOM_MIN,1); updateZoomBtns();
+  cam.zu=clamp(z,zoomMin(),1); updateZoomBtns();
   if(now&&phase!=='over'){ cam.z=cam.zu; const hw=VIEW_W/(2*cam.z), [y0,y1]=camYRange(cam.z,true); cam.x=clamp(cam.x,hw,WORLD_W-hw); cam.y=clamp(cam.y,y0,y1); }
 }
-function updateZoomBtns(){ $('#zoomOut').classList.toggle('off',cam.zu<=ZOOM_MIN+1e-3); $('#zoomIn').classList.toggle('off',cam.zu>=1-1e-3); }
+function updateZoomBtns(){ $('#zoomOut').classList.toggle('off',cam.zu<=zoomMin()+1e-3); $('#zoomIn').classList.toggle('off',cam.zu>=1-1e-3); }
 const END_Z=1.3; // victory close-up zoom; the terrain cache is canvas-sized, so more than this softens its outlines
 const BACK_PAD=20; // world units the backdrop layers reach past their span, so shake can't open a gap (max shake is 15)
 function rollShake(){ // one shake offset per frame, shared by every depth layer and the bloom pass
