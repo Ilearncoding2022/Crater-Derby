@@ -15,20 +15,21 @@ const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE
 // dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them.
 // hover: floats level over the ground instead of riding it (restY), climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
+// reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // minAngle..maxAngle: the aim it can take (0 = level, 90 = straight up, below 0 = down): a turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
 const VEH={
   tank:{name:'Tank', hp:120, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:180, w:40, h:16, minAngle:-10, maxAngle:60, aim0:25},
   buggy:{name:'Buggy', hp:90, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, minAngle:0, maxAngle:85},
   mortar:{name:'Mortar', hp:110, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, minAngle:45, maxAngle:90},
-  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, minAngle:0, maxAngle:60},
+  rocket:{name:'Rocket', hp:100, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, minAngle:0, maxAngle:60, reach:0.2},
   drifter:{name:'Drifter', hp:80, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, minAngle:-35, maxAngle:60}
 };
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
 // fires from a store of charges: its owner earns one every ULT_EVERY-th turn of theirs, holding at most ULT_MAX (one earned
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
 // (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
-// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), mound. Stats not given come from VEH.
+// counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -49,8 +50,8 @@ const ARMS={
     {id:'airstrike',name:'Airstrike',tip:'A flare marks the spot; five missiles rain down on it',look:'flare',ult:true,dmg:30,splash:55,crater:22,thrust:1,flare:5}],
   drifter:[
     {id:'chute',name:'Chute Mine',tip:'Sails with the wind after its apex',look:'mine',chute:true},
-    {id:'clod',name:'Dirt Clod',tip:'Barely hurts, but heaps a mound of soil',look:'clod',dmg:10,splash:34,crater:0,mound:true},
-    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes three times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:3}]
+    {id:'anchor',name:'Grapple Anchor',tip:'Hooks a vehicle and drags it along; off a ledge, the fall hurts',look:'anchor',dmg:15,splash:36,crater:0,wind:0.6,anchor:true},
+    {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}]
 };
 function aimClamp(type,a){ const V=VEH[type]; return clamp(a,V.minAngle,V.maxAngle); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
@@ -67,8 +68,7 @@ const VEH_S=1.95, VEH_A=7;
 const VEH_BOX={tank:{top:62,fx:7,rx:41,ry:32,cy:21},buggy:{top:52,fx:6,rx:40,ry:28,cy:17},mortar:{top:48,fx:10,rx:42,ry:27,cy:15},
   rocket:{top:44,fx:-6,rx:42,ry:26,cy:15},drifter:{top:100,fx:0,rx:35,ry:21,cy:9}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
-const AIR_GRACE=60*SHOT_K; // frames (1.9 s) of flight before the long-flight bonus starts building (a bounce starts it early)
-const AIR_RATE=1.5; // how fast that bonus builds: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
+const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
 const COLORS=['#ff5a4f','#4a9bff'];
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
 const OW=1.6; // outline weight, world units

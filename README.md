@@ -25,7 +25,7 @@ While you aim, an arc in your team colour rings the front of your gun, spanning 
 
 The camera frames whoever's turn it is, leaning toward the enemy, then chases the shell and holds on the blast for a moment. Look around as much as you like: the camera stays where you put it until the shot or the next turn. Zoom out up to twice as far to see more of the field (the ground stays along the bottom of the screen, with more sky above); your zoom stays as you set it. Dragging down lifts the view high into the sky, to watch a steep lob all the way to its top; even while you look up, the camera keeps following the shell sideways. The minimap across the top shows the whole field, both vehicles and any shell in the air, with a box for what's on screen. While you aim with the enemy out of view, an arrow on the edge of the screen points the way.
 
-**Rules:** 20 seconds per turn. Long flights hit harder and blast wider, up to 2× damage and 1.5× blast size, reached after about three more seconds in the air, counting from about two seconds after launch (or from a bounce); time under a parachute counts half. After 3 minutes every hit does double damage. Soil thrown out by a blast lands in heaps that are real ground: shells hit them and vehicles ride up onto them.
+**Rules:** 20 seconds per turn. Long flights hit harder and blast wider, up to 2× damage and 1.5× blast size, reached after about three seconds in the air, counting from launch; time under a parachute counts half. After 3 minutes every hit does double damage. Soil thrown out by a blast lands in heaps that are real ground: shells hit them and vehicles ride up onto them.
 
 ## Vehicles
 
@@ -34,7 +34,7 @@ The camera frames whoever's turn it is, leaning toward the enemy, then chases th
 | Tank | Olive armoured crawler with a banded cannon. Heavy single shell, big crater, drifts a lot in wind. Tough but slow. | −10° to 60°, starting at 25°: the turret dips a little but can't point up |
 | Buggy | Yellow dune racer with a short one-shot rocket tube on an A-frame over the rear deck. Fast shot that splits into three at the top of its arc. Barely affected by wind. Fragile. | 0° to 85°: a light tube on a post swings nearly anywhere |
 | Mortar | Teal siege carrier; the elevation gear turns as you aim. Always lobs high. The shell blows up and throws two small bombs, so it can reach behind hills. | 45° to 90°: lobs only |
-| Rocket | Launcher truck; the rocket box tilts up on a ram. Engine burns after launch for a flat, fast flight. Hits hard with a small crater. | 0° to 60°: the ram only lifts the rocket box so far |
+| Rocket | Launcher truck; the rocket box tilts up on a ram. Engine burns after launch for a flat, fast flight. Short range: even a full-power lob lands only a little over halfway across the field. Hits hard with a small crater. | 0° to 60°: the ram only lifts the rocket box so far |
 | Drifter | Airship: a plank gondola floating level under a long striped envelope, with no wheels, and a propeller that spins faster in wind. It drives up any slope and takes no fall damage. Parachute mine that sails with the wind after its apex. Biggest blast, weakest armor. | −35° to 60°: fires down over the gondola's side; the balloon blocks steep shots |
 
 ### Weapons
@@ -45,9 +45,9 @@ Every vehicle carries two standard weapons, free to use every turn, and an ultim
 | --- | --- | --- | --- |
 | Tank | **Heavy Shell**: big crater, hard hit, drifts in wind | **Sabot Round**: faster and flatter, barely drifts, bores through up to about 90 units of ground (so it can clear a ridge), smaller hit | **Triple Salvo**: three heavy shells in quick succession, short, on target and long |
 | Buggy | **Splitter**: splits into three at the top of its arc | **Scattergun**: five pellets in a fan; fairly short range, hardest up close, down to 30% far off | **Cluster Storm**: splits into three, then each splits into three again |
-| Mortar | **Bouncer**: blows up, then throws two small bombs in a fan that blow where they land (each with half the damage and a smaller blast) | **Roller**: lands and rolls downhill, grinding any enemy it rolls through (10 damage a second while touching), and goes off where it stops, so a target in a dip takes a beating | **Bunker Buster**: burrows in and blows a huge pit, so the target drops in and takes fall damage too |
+| Mortar | **Bouncer**: blows up, then throws two small bombs in a fan that blow where they land (each with half the damage and a smaller blast) | **Roller**: lands and rolls downhill, grinding any enemy it rolls through (20 damage a second while touching, ticking about 17 times a second), and goes off where it stops, so a target in a dip takes a beating | **Bunker Buster**: burrows in and blows a huge pit, so the target drops in and takes fall damage too |
 | Rocket | **Booster**: engine burn for a flat, fast flight | **Swarm Pods**: three mini rockets that wander apart | **Airstrike**: a flare plants where the shot lands and five missiles rain down around it |
-| Drifter | **Chute Mine**: sails with the wind after its apex | **Dirt Clod**: barely hurts, but heaps a mound of soil, for cover or to wall the enemy in | **Thunderhead**: a storm cloud that drifts on the wind and strikes the ground below it three times |
+| Drifter | **Chute Mine**: sails with the wind after its apex | **Grapple Anchor**: barely hurts, but hooks the vehicle it hits (or lands next to) and drags it about two vehicle lengths the way the anchor flew; dragged off a ledge, it takes fall damage | **Thunderhead**: a storm cloud that drifts on the wind and strikes the ground below it five times |
 
 The long-flight bonus and double damage apply to every weapon. A shell that strikes a vehicle's body does its full damage, however high on the body it hits.
 

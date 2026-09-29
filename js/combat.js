@@ -1,4 +1,4 @@
-// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds), hit detection, blast damage and fall damage
+// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags), hit detection, blast damage and fall damage
 'use strict';
 
 /* ---------- shooting ---------- */
@@ -8,10 +8,13 @@ function muzzle(p){ const m=muzzleTip(p,true); return {x:m.x,y:m.y}; }
 // wait = frames it sits in the gun first (a salvo's later shells), wob = a swarm pod's wander phase
 function spawn(p,pw,A=armOf(p),o={}){
   const V=VEH[p.type], a=(p.angle+(o.da||0))*Math.PI/180, m=muzzle(p), P=clamp(pw*(o.pk||1),0,100);
-  let spd=(5+P/100*13)*(A.speed||V.speed)*SHOT_K;
+  // reach shrinks the whole path: launch speed and engine burn by its square root (gravity, thrust and wind stay), so the
+  // shot keeps its shape and lands reach times as far, at every power and angle
+  const k=Math.sqrt(V.reach??1);
+  let spd=(5+P/100*13)*(A.speed||V.speed)*SHOT_K*k;
   const pr={x:m.x,y:m.y,px:m.x,py:m.y,owner:p,arm:A,look:A.look,dmg:A.dmg??V.dmg,splash:A.splash??V.splash,crater:A.crater??V.crater,windF:A.wind??V.wind,
             splits:A.split||0,r:A.split?4:A.pierce?4.5:6,age:0,air:0,trail:[],bounces:A.bounce||0,chute:false,burn:0,pierce:A.pierce||0,wait:o.wait||0,gun:!!o.wait};
-  if(A.thrust){ spd=5*SHOT_K; pr.burn=BURN; pr.thrust=(0.2+P/100*0.36)*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
+  if(A.thrust){ spd=5*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2+P/100*0.36)*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
   return pr;
@@ -28,10 +31,10 @@ function volleyOf(p,pw){
 // path is the one drag 0.96 over 55 frames gave, scaled up 2x: launch speed x sqrt 2 (ARMS), drag rate / sqrt 2, life x sqrt 2
 const PELLET_DRAG=Math.pow(0.96,Math.SQRT1_2), PELLET_LIFE=55*Math.SQRT2*SHOT_K, PELLET_FADE=1200;
 const ROLL_MAX=240, BURROW_F=24, BURROW_D=22; // roller: frames it may roll; bunker buster: frames spent digging, and how deep
-const ROLL_DPS=10, GRIND_PAY=3; // roller: damage a second to an enemy it rolls through, paid out GRIND_PAY points at a time
+const ROLL_DPS=20, GRIND_T=0.06; // roller: damage a second to an enemy it rolls through, paid out every GRIND_T seconds of contact
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
-const MOUND_H=58, MOUND_W=75; // dirt clod: the mound's height and half-width
+const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast
 // muzzle smoke drifting out along the barrel and a small glow for the bloom (the starburst itself is drawn by drawVehicle).
 // The spread is fixed, not random, so firing doesn't shift the seeded sequence the rest of the match draws from.
 function muzzleBlast(p){
@@ -45,17 +48,18 @@ function muzzleBlast(p){
     effects.push({kind:'smoke',fire:i<2,x:m.x+dx*(3+i*3),y:m.y+dy*(3+i*3),r:M.sr*(1-i*0.12),vx:(dx+ox)*sp,vy:(dy+oy)*sp-0.15-M.rise*(1+i*0.3),life:0.5+i*0.1,max:0.8}); }
 }
 // advances one projectile one frame; returns 'fly' | 'out' | 'hit' | 'split', or for the ultimates 'call' (the airstrike's
-// flare burnt down), 'zap' (a thunderhead strikes the ground under it) and 'gone' (the thunderhead has spent itself).
-// w: the wind to fly in (the AI passes its own misjudged reading)
+// flare burnt down), 'zap' (a thunderhead strikes the ground under it), 'gone' (the thunderhead has spent itself) and
+// 'towed' (a grapple anchor has finished dragging). w: the wind to fly in (the AI passes its own misjudged reading)
 function advance(pr,w=wind){
   pr.age++;
-  // after touching down: rolling, digging in, a planted flare, a storm cloud. None of that counts as flight
+  // after touching down: rolling, digging in, a planted flare, a storm cloud, an anchor dragging. None of that counts as flight
   if(pr.cloud) return stormStep(pr,w);
+  if(pr.tow) return towStep(pr);
   if(pr.rolling) return rollStep(pr);
   if(pr.burrow>0){ pr.px=pr.x; pr.py=pr.y; pr.y+=BURROW_D/BURROW_F; return --pr.burrow>0?'fly':'hit'; }
   if(pr.stuck>0) return --pr.stuck>0?'fly':'call';
-  // long-flight bonus: builds after the first second, or straight away once a shell has bounced; parachute time counts half
-  if(pr.age>AIR_GRACE||pr.hasBounced) pr.air+=pr.chute?0.5:1;
+  // long-flight bonus: builds from launch; parachute time counts half
+  pr.air+=pr.chute?0.5:1;
   let g=G, wf=pr.windF;
   if(pr.burn>0){ pr.burn--; const h=Math.atan2(pr.vy,pr.vx); pr.vx+=Math.cos(h)*pr.thrust; pr.vy+=Math.sin(h)*pr.thrust; g=G*0.3;
     if(pr.wob!==undefined){ const t=Math.sin(pr.age*0.25+pr.wob)*0.006, c=Math.cos(t), s=Math.sin(t), vx=pr.vx; pr.vx=vx*c-pr.vy*s; pr.vy=vx*s+pr.vy*c; } } // a swarm pod wanders
@@ -89,7 +93,7 @@ function advance(pr,w=wind){
   if(under){
     if(pr.bounces>0){
       pr.bounces--;
-      const v=reflect(pr,0.5); pr.vx=v.vx; pr.vy=v.vy; pr.y=gAt(pr.x)-2; pr.bounced=true; pr.hasBounced=true;
+      const v=reflect(pr,0.5); pr.vx=v.vx; pr.vy=v.vy; pr.y=gAt(pr.x)-2; pr.bounced=true;
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
@@ -113,21 +117,25 @@ function burstOf(pr){
   const y=Math.min(pr.y,gAt(pr.x))-4, out=[];
   for(let i=0;i<pr.arm.burst;i++){ const a=h+(i-(pr.arm.burst-1)/2)*2*BURST_SPREAD/Math.max(1,pr.arm.burst-1);
     out.push({...pr,small:true,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
-      r:3.6,age:OWN_AGE,air:0,hasBounced:false,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
+      r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
 // a Roller rolling through an enemy grinds it: ROLL_DPS a second while they touch (double once double damage is on), paid out
-// GRIND_PAY points at a time with sparks, and whatever is left over once they part
+// in whole points every GRIND_T seconds with sparks, and whatever is left over once they part. The ticks add up in one
+// running total over the target
 function grind(pr){
   const g=pr.grind||(pr.grind={});
   for(const q of players){
     if(q.hp<=0||q===pr.owner) continue;
+    const s=g[q.id]||(g[q.id]={owed:0,t:0,tx:null});
     if(vehHit(q,pr.x,pr.y)){
-      g[q.id]=(g[q.id]||0)+ROLL_DPS/60*(doubleOn?2:1);
+      s.owed+=ROLL_DPS/60*(doubleOn?2:1); s.t+=1/60;
       if(pr.age%3===0) particles.push({x:pr.x,y:pr.y-pr.r*0.5,vx:(Math.random()*2-1)*2.5-pr.rv,vy:-1-Math.random()*2.5,life:0.3,s:1.6,kind:'spark',c:'#ffd166'});
-      if(g[q.id]<GRIND_PAY) continue;
-    } else if(!(g[q.id]>=1)) continue;
-    const n=Math.floor(g[q.id]); g[q.id]-=n; damage(q,n,'#ffb07a');
+      if(s.t<GRIND_T) continue;
+      s.t-=GRIND_T;
+    } else if(!(s.owed>=1)) continue;
+    const n=Math.floor(s.owed); if(!n) continue;
+    s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx);
   }
 }
 // a Roller on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment
@@ -149,6 +157,27 @@ function stormStep(pr,w){
   if(c.n<pr.arm.cloud&&c.t>=STORM_T0+c.n*STORM_DT){ c.n++; return 'zap'; }
   return c.t>STORM_T0+(pr.arm.cloud-1)*STORM_DT+40?'gone':'fly';
 }
+// a Grapple Anchor hooked into a vehicle: drags it t.left further the way the anchor flew, up slopes and down gentle ones.
+// Where the ground drops away faster than that, the vehicle falls and lands with the usual fall damage (a balloon just
+// sinks). Ground too steep to be dragged up, or the world's edge, stops the drag early
+function towStep(pr){
+  const t=pr.tow, q=t.q, V=VEH[q.type];
+  pr.px=pr.x; pr.py=pr.y;
+  if(t.left>0&&q.hp>0){
+    const step=Math.min(TOW_V,t.left), nx=clamp(q.x+t.dir*step,20,WORLD_W-20);
+    if(nx===q.x||!V.hover&&restY(q,nx)<q.y-step*1.5) t.left=0;
+    else { q.odo=(q.odo||0)+nx-q.x; q.x=nx; t.left-=step;
+      if(!V.hover&&!t.vy&&pr.age%4===0){ const fx=q.x+t.dir*V.w*0.45*VEH_S; groundPuff(fx,gAt(fx),2); } } // soil ploughed up ahead
+  }
+  const gy=restY(q);
+  if(V.hover) q.y=gy<q.y?gy:q.y+(gy-q.y)*0.25;
+  else if(!t.vy&&gy-q.y<=TOW_V*1.2) q.y=gy;
+  else { if(!t.vy) t.y0=q.y; t.vy+=G; q.y=Math.min(gy,q.y+t.vy); // off a ledge
+    if(q.y>=gy){ t.vy=0; fallHurt(q,gy-t.y0); groundPuff(q.x,gy,8); shake=Math.max(shake,reduceMotion?0:4); } }
+  pr.x=q.x+t.ox; pr.y=q.y+t.oy; pr.vx=t.left>0?t.dir*TOW_V:0; pr.vy=0;
+  const done=q.hp<=0||t.left<=0&&!t.vy&&Math.abs(gy-q.y)<1;
+  return done||++t.n>600?'towed':'fly';
+}
 // closest point on the projectile's last step to (qx,qy)
 function nearOnPath(pr,qx,qy){
   const dx=pr.x-pr.px, dy=pr.y-pr.py, L=dx*dx+dy*dy;
@@ -162,7 +191,7 @@ function stepProjectiles(){
       if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
       next.push(pr); continue; }
     const r=advance(pr);
-    if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
+    if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
     if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,gAt(pr.x),5); } // a sabot going into, or out of, a hill
@@ -186,15 +215,16 @@ function stepProjectiles(){
     }
     if(r==='zap'){ stormStrike(pr); next.push(pr); continue; }
     if(r==='gone'){ for(let i=0;i<6;i++) effects.push({kind:'smoke',dark:true,x:pr.x+(i-2.5)*9,y:pr.y+(Math.random()*2-1)*6,r:9+Math.random()*6,vx:(i-2.5)*0.15,vy:-0.2,life:0.9,max:1.2}); continue; }
+    if(r==='towed'){ cam.hitX=pr.x; settle(); continue; } // the settle camera holds where the drag ended
     if(r==='out'){ if(pr.owner.isAI&&!pr.owner.lastLand) pr.owner.lastLand={x:pr.x,y:pr.y}; if(pr.arm.pellets) puff(pr.x,pr.y,'#ffe6a0',3); continue; }
     let hit=r==='hit';
     if(pr.safe>0) pr.safe--; // a small bomb clearing the vehicle its parent struck
     if(pr.rolling&&!hit) grind(pr); // a Roller rolls on through vehicles
-    else if(!hit&&!pr.stuck&&!pr.cloud&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&pr.age<OWN_AGE) continue;
+    else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&pr.age<OWN_AGE) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
     if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=gAt(pr.x)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
-    if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); continue; }
+    if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); continue; } // a hooked anchor stays to drag
     next.push(pr);
   }
   projectiles=next;
@@ -205,7 +235,7 @@ function impact(pr){
   const dmgM=1+f, radM=BLAST_K*(1+0.5*f);
   const crater=pr.crater*radM, splash=pr.splash*radM;
   cam.hitX=pr.x; // the settle camera holds here
-  if(pr.arm.mound){ raise(pr.x,MOUND_H,MOUND_W); groundPuff(pr.x,gAt(pr.x),14); shake=Math.max(shake,reduceMotion?0:4); } // a dirt clod heaps soil instead of digging
+  if(pr.arm.anchor){ groundPuff(pr.x,gAt(pr.x),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); }
   if(f>0.15) texts.push({x:pr.x,y:pr.y-crater-10,t:'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
   const mult=(doubleOn?2:1)*dmgM;
@@ -218,7 +248,18 @@ function impact(pr){
     const raw=base*Math.max(0,1-d/splash);
     if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
   }
+  if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   settle();
+}
+// a grapple anchor catches the enemy it struck, or the nearest one its blast reaches, to drag it k times TOW_D along its flight
+function hook(pr,reach,k){
+  let q=null, qd=reach;
+  for(const o of players){ if(o===pr.owner||o.hp<=0) continue;
+    const d=o===pr.direct?0:Math.max(0,Math.hypot(pr.x-o.x,pr.y-o.y)-12); if(d<qd){ q=o; qd=d; } }
+  if(!q) return;
+  const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
+  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0};
+  pr.x=q.x+ox; pr.y=q.y+oy;
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
 function stormStrike(pr){
@@ -233,14 +274,18 @@ function groundPuff(x,y,n){
     particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.5,s:1.5+Math.random()*2.5,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:SCENE.biome.chunks[Math.floor(Math.random()*3)]}); }
   effects.push({kind:'smoke',x,y:y-4,r:4+n*0.5,vx:0,vy:-0.4,life:0.7,max:1});
 }
-// bx: blast x, for the knockback shove (fall damage has none)
-function damage(q,amt,color,bx){
+// bx: blast x, for the knockback shove (fall damage has none). tx: a running total from an earlier call (a Roller's grind
+// ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
+function damage(q,amt,color,bx,tx){
   q.hp=Math.max(0,q.hp-amt);
-  q.hitAt=performance.now()/1000; // white hit flash
+  const y=q.y-VEH_BOX[q.type].top-6;
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
-  texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-6,t:'-'+amt,life:1.1,c:color||'#ffffff'});
+  if(tx&&texts.includes(tx)){ tx.n+=amt; tx.t='-'+tx.n; tx.x=q.x; tx.y=y; if(tx.max) tx.life=Math.max(tx.life,tx.max-0.2); } // past its pop, it stays up
+  else { if(!tx) q.hitAt=performance.now()/1000; // white hit flash
+    tx={x:q.x,y,t:'-'+amt,n:amt,life:1.1,c:color||'#ffffff'}; texts.push(tx); }
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
+  return tx;
 }
 function killVehicle(q){
   q.dead=true; q.deathT=0; q.deathSpin=(Math.random()<0.5?-1:1);
@@ -251,9 +296,11 @@ function killVehicle(q){
   for(let i=0;i<10;i++) particles.push({x:q.x,y:q.y-6,vx:(Math.random()*2-1)*5,vy:-Math.random()*6,life:0.4+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
   shake=Math.max(shake,reduceMotion?0:9);
 }
+// a fall of drop world units: the first 25 are free; a balloon just sinks
+function fallHurt(q,drop){ if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); }
 function settle(){
   for(const q of players){
     const ny=restY(q); const drop=ny-q.y;
-    if(drop>0){ q.y=ny; if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); } // a balloon just sinks
+    if(drop>0){ q.y=ny; fallHurt(q,drop); }
   }
 }

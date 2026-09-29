@@ -1,4 +1,4 @@
-// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare and the thunderhead cloud
+// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope and the thunderhead cloud
 'use strict';
 
 // shell tones in the vehicles' cel language (hi = lit, mid = base, lo = shadow)
@@ -16,7 +16,6 @@ const TRAILS={
   mortar:{h:1.7,t:0,s:[[0,'rgba(255,140,60,0)'],[0.5,'rgba(255,175,90,.4)'],[1,'rgba(255,225,150,.85)']]},
   sabot:{h:0.35,k:true,t:0,s:[[0,'rgba(255,255,255,0)'],[0.6,'rgba(225,238,255,.4)'],[1,'rgba(245,250,255,.85)']]},
   pellet:{h:1,t:0,s:[[0,'rgba(255,170,70,0)'],[1,'rgba(255,225,150,.75)']]},
-  clod:{h:1.6,t:0.4,s:[[0,'rgba(150,115,80,0)'],[1,'rgba(170,135,95,.4)']]},
   storm:{h:1.4,t:0,s:[[0,'rgba(120,150,220,0)'],[1,'rgba(170,195,255,.6)']]}
 };
 const TR_P=new Float32Array(40), TR_E=new Float32Array(80); // ribbon scratch: kept trail points, then left/right edge points
@@ -57,7 +56,7 @@ function celBall(x,y,r,tn,ink,lx,ly){
 
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
-  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',clod:'clod',storm:'storm'};
+  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm'};
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -67,7 +66,7 @@ function shellGlow(pr,glows){
   else if(L==='mine') glows.push({x:pr.x,y:pr.y,r:8,c:'255,90,90',a:pr.age%20<10?0.7:0.15});
   else if(L==='fuse'||L==='drill') glows.push({x:pr.x,y:pr.y-6,r:10,c:'255,200,100',a:0.7});
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
-  else if(L==='clod'||L==='roller') {}
+  else if(L==='anchor'||L==='roller') {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
 // a rocket along heading h, k times its usual size: flame while it burns, fins, banded body with its nose.
@@ -143,10 +142,33 @@ function drawPlantedFlare(pr,ink){
   ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x0,y0,9,0,7); ctx.fill();
 }
 
+// the grapple anchor, crown first along its flight (or as it hooked, while it drags): ring, stock, shank and two fluked arms in
+// cel iron, trailing a rope back along its path from the ring
+function drawAnchor(pr,ink,lx,ly){
+  const h=pr.tow?pr.tow.h:Math.atan2(pr.vy,pr.vx), c=Math.cos(h), sn=Math.sin(h), s=-sn*lx+c*ly<0?-1:1, T=SHELL_T.iron;
+  const tr=pr.trail, pts=[[pr.x-c*13,pr.y-sn*13]];
+  for(let i=tr.length-2;i>=0&&pts.length<8;i--){ const q=tr[i]; if(Math.hypot(q.x-pr.x,q.y-pr.y)<15) continue;
+    const w=Math.sin(i*1.3+pr.age*0.4)*1.6, l=pts.length; pts.push([q.x-sn*w*l/4,q.y+c*w*l/4]); } // it whips more toward its loose end
+  if(pts.length>1){
+    const rope=()=>{ ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length-1;i++) ctx.quadraticCurveTo(pts[i][0],pts[i][1],(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2); const e=pts[pts.length-1]; ctx.lineTo(e[0],e[1]); };
+    rope(); ctx.strokeStyle=ink; ctx.lineWidth=1.8+OW*1.4; ctx.stroke(); ctx.strokeStyle='#c9a36a'; ctx.lineWidth=1.8; ctx.stroke();
+  }
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
+  const bars=()=>{ ctx.beginPath(); ctx.moveTo(-8.5,0); ctx.lineTo(7,0); ctx.moveTo(-6,-5.5); ctx.lineTo(-6,5.5);
+    for(const k of [-1,1]){ ctx.moveTo(7,0); ctx.quadraticCurveTo(7,k*7.5,0.5,k*7.5); } };
+  const flukes=()=>{ ctx.beginPath(); for(const k of [-1,1]){ ctx.moveTo(-2.5,k*6); ctx.lineTo(1.5,k*9.5); ctx.lineTo(2.8,k*5.2); ctx.closePath(); } };
+  const ring=()=>{ ctx.beginPath(); ctx.arc(-11,0,2.4,0,7); };
+  ctx.strokeStyle=ink; ctx.lineWidth=2.6+OW*2; bars(); ctx.stroke(); ctx.lineWidth=OW*2; flukes(); ctx.stroke(); ctx.lineWidth=1.3+OW*2; ring(); ctx.stroke();
+  ctx.strokeStyle=T.mid; ctx.lineWidth=2.6; bars(); ctx.stroke(); ctx.fillStyle=T.mid; flukes(); ctx.fill(); ctx.lineWidth=1.3; ring(); ctx.stroke();
+  ctx.fillStyle=T.lo; ctx.beginPath(); for(const k of [-1,1]) if(k!==s){ ctx.moveTo(-2.5,k*6); ctx.lineTo(1.5,k*9.5); ctx.lineTo(0.2,k*6.4); } ctx.fill(); // the shaded fluke's inner half
+  ctx.strokeStyle=T.hi; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-8,s*0.6); ctx.lineTo(6,s*0.6); ctx.stroke(); // lit edge along the shank
+  ctx.restore();
+}
+
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=gAt(pr.x), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -207,10 +229,8 @@ function drawShells(glows,ink){
       ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1.3; ctx.beginPath();
       for(const d of [0,Math.PI]){ const c=Math.cos(a+d), s=Math.sin(a+d); ctx.moveTo(pr.x-s*pr.r+c*2.2,pr.y+c*pr.r+s*2.2); ctx.lineTo(pr.x+s*pr.r+c*2.2,pr.y-c*pr.r+s*2.2); } ctx.stroke();
       ctx.restore();
-    } else if(L==='clod'){ // a lump of the ground's own soil, with pebbles
-      const B=SCENE.biome.soil; celBall(pr.x,pr.y,pr.r,{hi:B.speckLight,mid:B.mid,lo:B.deep},ink,lx,ly);
-      ctx.fillStyle=B.speck; for(const [dx,dy] of [[-2,1.5],[1.8,-0.5],[0.5,2.8]]){ ctx.beginPath(); ctx.arc(pr.x+dx,pr.y+dy,0.9,0,7); ctx.fill(); }
-    } else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
+    } else if(L==='anchor') drawAnchor(pr,ink,lx,ly);
+    else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }
     } else if(L==='slug'||L==='sabot') drawSlug(pr,ink,lx,ly,L==='sabot'?1.6:1);
