@@ -48,6 +48,12 @@
     <div class="opt"><h2>Ground</h2>
       <div class="seg" data-key="biome"><button data-v="random" class="on">Random</button><button data-v="grass">Grass</button><button data-v="desert">Desert</button><button data-v="snow">Snow</button><button data-v="slate">Slate</button></div>
     </div>
+    <div class="opt"><h2>Terrain</h2>
+      <div class="seg" data-key="base"><button data-v="random" class="on">Random</button><button data-v="ground">Grounded</button><button data-v="float">Floating</button></div>
+    </div>
+    <div class="opt"><h2>Layout</h2>
+      <div class="seg" data-key="layout"><button data-v="random" class="on">Random</button><button data-v="one">One piece</button><button data-v="islands">Islands</button><button data-v="tiers">Tiers</button></div>
+    </div>
     <div class="opt"><h2>Map size</h2>
       <div class="seg" data-key="size"><button data-v="random" class="on">Random</button><button data-v="tiny">Tiny</button><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
     </div>
@@ -64,7 +70,7 @@
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
+  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
   </div>
 </section>
 
@@ -126,6 +132,7 @@
 <script src="js/scene.js"></script>
 <script src="js/skyline.js"></script>
 <script src="js/terrain.js"></script>
+<script src="js/hazard.js"></script>
 <script src="js/props.js"></script>
 <script src="js/viewport.js"></script>
 <script src="js/effects.js"></script>

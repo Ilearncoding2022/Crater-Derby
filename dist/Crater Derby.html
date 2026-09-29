@@ -374,6 +374,12 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
     <div class="opt"><h2>Ground</h2>
       <div class="seg" data-key="biome"><button data-v="random" class="on">Random</button><button data-v="grass">Grass</button><button data-v="desert">Desert</button><button data-v="snow">Snow</button><button data-v="slate">Slate</button></div>
     </div>
+    <div class="opt"><h2>Terrain</h2>
+      <div class="seg" data-key="base"><button data-v="random" class="on">Random</button><button data-v="ground">Grounded</button><button data-v="float">Floating</button></div>
+    </div>
+    <div class="opt"><h2>Layout</h2>
+      <div class="seg" data-key="layout"><button data-v="random" class="on">Random</button><button data-v="one">One piece</button><button data-v="islands">Islands</button><button data-v="tiers">Tiers</button></div>
+    </div>
     <div class="opt"><h2>Map size</h2>
       <div class="seg" data-key="size"><button data-v="random" class="on">Random</button><button data-v="tiny">Tiny</button><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
     </div>
@@ -390,7 +396,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
+  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
   </div>
 </section>
 
@@ -573,7 +579,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, map:{time:'random', biome:'random', hills:'random', size:'random'}}; // cpuRnd: the computer picks its vehicle at random. map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random'
+const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // cpuRnd: the computer picks its vehicle at random. map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
@@ -631,7 +637,7 @@ function buildScene(){
   buildSkyline();
   for(let i=0;i<Math.round(4*(c1-c0)/VIEW_W);i++) clouds.push({x:c0+Math.random()*(c1-c0), y:30+Math.random()*worldH*0.28, s:0.7+Math.random()*0.8, sp:0.15+Math.random()*0.2});
   tufts=[]; for(let x=6;x<WORLD_W-6;x+=8+Math.random()*10) tufts.push({x, h:5+Math.random()*7, ph:Math.random()*6, lean:(Math.random()*2-1)*0.3, c:fgColor(SCENE.biome.tuft[Math.random()>0.5?0:1])});
-  tufts.forEach(tf=>tf.h*=SCENE.biome.tuftH);
+  tufts.forEach(tf=>tf.h*=SCENE.biome.tuftH); tufts=tufts.filter(tf=>ground0[Math.round(tf.x)]<Infinity); // none over open air
   buildProps(); // flowers, cacti, rocks... (props.js)
   // motes live in one view-wide strip that repeats along the world (render.js), so their count and cost stay per view
   motes=[]; const mo=SCENE.biome.mote; for(let i=0;i<(mo.fall?40:26);i++) motes.push({x:Math.random()*MOTE_W, y:mo.fall?Math.random()*worldH:worldH*0.25+Math.random()*worldH*0.5, vx:(Math.random()*2-1)*0.2, f:0.6+Math.random()*1.2, ph:Math.random()*6, s:(1+Math.random()*1.6)*mo.s, a:(0.15+Math.random()*0.25)*mo.a/0.2});
@@ -848,16 +854,25 @@ function paintSkylineLayer(c,i){
 function remapSkyline(k){} // shapes are stored as fractions of worldH, so they already stretch with it
 </script>
 <script>/* js/terrain.js */
-// Destructible ground: generation, height lookup, crater carving, debris heaps and the tiled terrain cache (with sunlit slopes)
+// Destructible 2D ground: generation, solid runs per column and the lookups on them, crater carving, debris heaps and the tiled terrain cache (with sunlit slopes)
 'use strict';
 
 let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (smaller y) than this
 // Changed ground only repaints the cache tiles it touches: markTerrain(a,b) adds world x a..b to the dirty range, no arguments = all
 let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0; // terrainVer counts changes (the minimap resamples on it)
 function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; terrainVer++; }
-let ground0=null, craters=[]; // the surface as generated (the top layer survives where ground still matches it), and hits so far
-let pile=null, lastDug=0; // loose debris heaped on each column, and the area the latest crater dug out (its chunks share part of it)
-const PILE_MAX=13, SPOIL=0.24; // tallest heap of loose debris, and the share of a crater's area its chunks put back
+let ground0=null, base0=null, craters=[]; // the top of the ground as generated and the bottom of its lowest run (the top layer survives where ground still matches it), and hits so far
+let pile=null, lastDug=0; // loose debris heaped on each column's top surface, and the area the latest crater dug out (its chunks share part of it)
+// The ground is two-dimensional: cols[x] lists column x's solid runs from the top down, RS numbers each: top, bottom, the loose
+// debris heaped on its top, and its top as generated (NaN for a surface a blast opened up) (y grows downward). A grounded
+// map's lowest run reaches down forever (bottom Infinity). ground[x] and pile[x] cache the topmost run's top and debris, the
+// surface seen from the sky
+let cols=null;
+const RS=4, PILE_MAX=13, SPOIL=0.24; // numbers per run; tallest heap of loose debris, and the share of a crater's area its chunks put back
+// How this map is built (genTerrain): float, its lowest ground floats instead of reaching down to the world's bottom; layout,
+// 'one', 'islands' or 'tiers' (makeLayout); hazard, the hazard (hazard.js) lies under its gaps and floating ground; spawns, where
+// the two vehicles start
+const terra={float:false, layout:'one', hazard:false, spawns:null, pieces:[]}; // pieces: makeLayout's, as generated (for the soil's strata)
 
 /* ---------- terrain ---------- */
 // the menu's hills slider, very mountainous (0) to very flat (4): how tall the waves are, against the middle setting
@@ -877,29 +892,175 @@ function hillProfile(lv,H,n,rnd){
   }
   return g;
 }
+// A piece of ground over columns xa..xb: its top follows the hill profile g, lifted to the height base and squashed by amp.
+// Floating (o.float), it has a bottom: thick in the middle (o.mid) and thinner toward its tips (o.edge), where it rounds off, with
+// a rough, rocky underside kept clear of the hazard. Grounded, it reaches down forever, and toward a free end (one not against
+// the world's edge, o.wallL / o.wallR) its surface slopes down into the hazard as a shore
+const FLOAT_TIP=70, CLEAR=56; // how far in from a tip floating ground rounds off; the headroom kept between one level and the next
+function shapePiece(g,H,xa,xb,rnd,o){
+  const n=xb-xa+1, top=new Float32Array(n), bot=new Float32Array(n), span=xb-xa, ph=[rnd()*6,rnd()*6,rnd()*6];
+  const low=H-HAZ_D-28, shore=H-HAZ_D-10, tip=Math.min(FLOAT_TIP,span*0.25);
+  for(let i=0;i<n;i++){ const x=xa+i;
+    const u=Math.min(o.wallL?Infinity:i,o.wallR?Infinity:span-i), m=Math.min(1,u/(span*0.3)), e=Math.min(1,u/tip);
+    let t=o.base+(g[x]-H*0.66)*o.amp;
+    if(o.float){ t+=(1-e)*(1-e)*14; // the tips round down a little
+      const th=(o.edge+(o.mid-o.edge)*m*m*(3-2*m)+Math.sin(x/37+ph[0])*7+Math.sin(x/13+ph[1])*4+Math.max(0,Math.sin(x/61+ph[2]))*10)*Math.sqrt(e);
+      const b=Math.min(t+Math.max(2,th),low); if(b-t<16&&e>=1) t=b-16;
+      top[i]=t; bot[i]=b; }
+    else { const s=Math.min(1,u/110), c=Math.min(t,shore); top[i]=c+(shore-c)*(1-s)*(1-s); bot[i]=Infinity; }
+  }
+  return {xa,xb,top,bot,wallL:!!o.wallL,wallR:!!o.wallR};
+}
+// Adds a floating level: count islands wmin..wmax wide, spaced apart, each kept CLEAR above whatever ground is already under it
+// (a thin spot gets its top raised to stay 22 thick)
+function addLevel(P,g,H,W,rnd,count,wmin,wmax,o){
+  const R=(a,b)=>a+rnd()*(b-a), placed=[];
+  for(let tries=0;placed.length<count&&tries<60;tries++){
+    const w=Math.round(R(wmin,wmax)), xa=Math.round(R(W*0.04,W*0.96-w)), xb=xa+w;
+    if(placed.some(p=>xa<p.xb+160&&xb>p.xa-160)) continue;
+    placed.push({xa,xb});
+    const p=shapePiece(g,H,xa,xb,rnd,{float:true,...o});
+    for(let i=0;i<=w;i++){ const x=xa+i; let lt=Infinity; for(const q of P) if(x>=q.xa&&x<=q.xb) lt=Math.min(lt,q.top[x-q.xa]);
+      if(p.bot[i]>lt-CLEAR){ p.bot[i]=lt-CLEAR; if(p.bot[i]-p.top[i]<22) p.top[i]=p.bot[i]-22; } }
+    P.push(p);
+  }
+}
+// The whole map's ground as pieces, for a world H tall and W wide, floating or grounded, in one of the layouts. hazard: whether
+// the hazard lies under it (anywhere there are gaps or floating ground)
+//   one: a single piece (grounded, it's the classic map: the hill profile as it is, wall to wall)
+//   islands: two to five pieces about as high as each other, with channels 110-230 wide between them
+//   tiers: one to three lower pieces, floating islands above them, and sometimes a third level of small ones on top
+const LAYOUT_NAMES={one:'One piece', islands:'Islands', tiers:'Tiers'};
+function makeLayout(lv,H,W,rnd,float,layout){
+  const g=hillProfile(lv,H,W,rnd), P=[], R=(a,b)=>a+rnd()*(b-a);
+  if(layout==='one'){
+    if(!float) P.push({xa:0,xb:W-1,top:g,bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true});
+    else P.push(shapePiece(g,H,Math.round(W*R(0.03,0.06)),W-1-Math.round(W*R(0.03,0.06)),rnd,{float:true,base:H*0.5,amp:0.7,edge:40,mid:118}));
+    return {pieces:P,hazard:float};
+  }
+  const tiers=layout==='tiers', n=tiers?1+Math.floor(rnd()*3):Math.max(2,Math.min(5,Math.round(W/1300+rnd())));
+  const m0=float?Math.round(W*R(0.03,0.05)):0, m1=float?Math.round(W*R(0.03,0.05)):0, gaps=[];
+  for(let i=0;i<n-1;i++) gaps.push(Math.round(R(110,230)));
+  const land=W-m0-m1-gaps.reduce((a,b)=>a+b,0), wt=Array.from({length:n},()=>R(0.7,1.3)), ws=wt.reduce((a,b)=>a+b,0);
+  const lo=tiers?(float?{base:H*0.7,amp:0.32,edge:36,mid:72}:{base:H*0.72,amp:0.32}):(float?{base:H*0.52,amp:0.55,edge:40,mid:104}:{base:H*0.6,amp:0.5});
+  let x=m0;
+  for(let i=0;i<n;i++){ const w=i<n-1?Math.round(land*wt[i]/ws):W-m1-x, xb=Math.min(W-1,x+w-1);
+    P.push(shapePiece(g,H,x,xb,rnd,{float,...lo,wallL:!float&&i===0,wallR:!float&&i===n-1})); x=xb+1+(gaps[i]||0); }
+  if(tiers){
+    addLevel(P,g,H,W,rnd,Math.max(2,Math.round(W/1400+rnd())),260,600,{base:H*0.43,amp:0.2,edge:32,mid:60});
+    if(rnd()<0.5) addLevel(P,g,H,W,rnd,W>3000&&rnd()<0.5?2:1,200,380,{base:H*0.25,amp:0.12,edge:28,mid:44});
+  }
+  return {pieces:P,hazard:true};
+}
+// Where the two vehicles start, as [left, right], or null: on ground open to the sky, one in each half, 900-2600 apart on a
+// medium map (in proportion on others), each at least 160 in from any drop and 150 from the world's edge, on ground gentle
+// enough to sit on. Fair, unless loose: about as high as each other, with about as much room to move and about as far from a drop
+function pickSpawns(L,H,W,rnd,loose){
+  const sky=new Float32Array(W).fill(Infinity), own=new Int16Array(W).fill(-1), f=W/(TILE_W*4);
+  L.pieces.forEach((p,k)=>{ for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; if(t<sky[x]){ sky[x]=t; own[x]=k; } } });
+  const C=[[],[]];
+  for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||own[x-10]!==k||own[x+10]!==k||Math.abs(sky[x+10]-sky[x-10])>16) continue;
+    const p=L.pieces[k], edge=Math.min(p.wallL?Infinity:x-p.xa,p.wallR?Infinity:p.xb-x);
+    if(edge<(loose?120:160)) continue;
+    const c={x,y:sky[x],edge:Math.min(edge,600),room:Math.min(p.xb-p.xa,1400)};
+    if(x<W/2-150*f) C[0].push(c); else if(x>W/2+150*f) C[1].push(c); }
+  const fair=(a,b)=>loose||Math.abs(a.y-b.y)<=H*0.12&&Math.min(a.room,b.room)/Math.max(a.room,b.room)>=0.55&&Math.min(a.edge,b.edge)/Math.max(a.edge,b.edge)>=0.5;
+  for(let t=0;t<30&&C[0].length;t++){ const a=C[0][Math.floor(rnd()*C[0].length)];
+    const ok=C[1].filter(b=>b.x-a.x>=(loose?600:900)*f&&b.x-a.x<=2600*f&&fair(a,b));
+    if(ok.length) return [a.x,ok[Math.floor(rnd()*ok.length)].x]; }
+  return null;
+}
 function genTerrain(){
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
-  const lv=setup.map.hills==='random'?Math.floor(Math.random()*HILLS.length):setup.map.hills, sk=Object.keys(MAP_SIZES);
+  const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)]);
-  ground=hillProfile(lv,worldH,WORLD_W,Math.random);
-  ground0=ground.slice(); pile=new Float32Array(WORLD_W); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
+  const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
+  terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
+  // balanced random: a new layout until one gives a fair pair of start points (then any pair at all will do)
+  let L=null, xs=null;
+  for(let i=0;i<12&&!xs;i++){ L=makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false); }
+  if(!xs) xs=pickSpawns(L,worldH,WORLD_W,Math.random,true)||[WORLD_W*0.25,WORLD_W*0.75];
+  terra.hazard=L.hazard; terra.spawns=xs;
+  // the pieces into columns of runs, top down
+  cols=Array.from({length:WORLD_W},()=>[]);
+  for(const p of L.pieces) for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; cols[x].push(t,p.bot[x-p.xa],0,t); }
+  for(const c of cols) if(c.length>RS){ const rs=[]; for(let k=0;k<c.length;k+=RS) rs.push(c.slice(k,k+RS)); rs.sort((a,b)=>a[0]-b[0]); c.length=0; for(const r of rs) c.push(...r); }
+  ground=new Float32Array(WORLD_W); pile=new Float32Array(WORLD_W); for(let x=0;x<WORLD_W;x++) syncCol(x);
+  base0=Float32Array.from(cols,c=>c.length?c[c.length-RS+1]:NaN); terra.pieces=L.pieces;
+  ground0=ground.slice(); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
   terrainSeed=Math.floor(Math.random()*2e9)+1;
   buildScene();
 }
+// the topmost surface at x, as seen from the sky (Infinity over open air)
 function gAt(x){ return ground[clamp(Math.round(x),0,WORLD_W-1)]; }
+// the same, but never below the floor of the world: the hazard's surface, or the world's bottom (for weather, storm clouds, the minimap)
+function gSky(x){ return Math.min(gAt(x),hazardOn()?hazardY():worldH); }
+// Where in column x something at height y stands: the index in cols of the first run whose bottom is below y (the run y is
+// inside, or the next one under it), or -1 over nothing
+function runAt(x,y){ const c=cols[clamp(Math.round(x),0,WORLD_W-1)]; for(let k=0;k<c.length;k+=RS) if(c[k+1]>y) return k; return -1; }
+// the surface under (x,y): the top of the run y is inside, or of the next run below it (Infinity over nothing). With no y, the topmost
+function surfAt(x,y=-Infinity){ const xi=clamp(Math.round(x),0,WORLD_W-1), k=runAt(xi,y); return k<0?Infinity:cols[xi][k]; }
+function solidAt(x,y){ const xi=clamp(Math.round(x),0,WORLD_W-1), k=runAt(xi,y); return k>=0&&cols[xi][k]<=y; }
+// the height difference per unit of x across x-d..x+d, on the surfaces under height y (0 where either side has nothing under it)
+function slopeAt(x,y,d=3){ const s=(surfAt(x+d,y)-surfAt(x-d,y))/(2*d); return Math.abs(s)<Infinity?s:0; }
+// after column x's runs change: refresh the top surface cache
+function syncCol(x){ const c=cols[x]; ground[x]=c.length?c[0]:Infinity; pile[x]=c.length?c[2]:0; }
 // a vehicle's y at x: on the ground under it, or for a hovering one (the Drifter), clear of the highest ground under its
-// gondola and propeller (out to HOVER_W either side), so a slope never cuts into it
+// gondola and propeller (out to HOVER_W either side), so a slope never cuts into it. It finds the ground from where its
+// wheels (or gondola) are now, so ground above it never catches it; one not placed yet goes on the topmost. Infinity over nothing
 const HOVER_W=44;
-function restY(q,x=q.x){ let g=gAt(x); if(VEH[q.type].hover) for(let d=11;d<=HOVER_W;d+=11) g=Math.min(g,gAt(x-d),gAt(x+d)); return g-8; }
+function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x,y); if(VEH[q.type].hover) for(let d=11;d<=HOVER_W;d+=11) g=Math.min(g,surfAt(x-d,y),surfAt(x+d,y)); return g-8; }
+// A blast takes its circle out of the ground. Ground left above the circle in a column stays only if it's at least roofMin
+// thick; a thinner roof falls in with it, so a hit from above opens its crater to the sky as it always has, while a hit into a
+// cliff face or the underside of floating ground leaves an overhang. Ground reaching down forever is never dug below the
+// bedrock floor 12 up from the world's bottom. Slivers thinner than 1.5 go too
+const ROOF_MIN=16;
 function carve(cx,cy,R){
-  const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R));
+  const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R)), bed=worldH-12, roofMin=Math.max(ROOF_MIN,R*0.5);
   lastDug=0;
   for(let x=x0;x<=x1;x++){
-    const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx));
-    if(ground[x]<cy+d){ const g=ground[x]; ground[x]=Math.min(worldH-12, cy+d); const dd=Math.max(0,ground[x]-g); lastDug+=dd; pile[x]=Math.max(0,pile[x]-dd); } // loose debris goes first
+    const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx)), lo=cy-d, c=cols[x], out=[];
+    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(bed,cy+d):cy+d;
+      if(t>=hi||b<=lo||hi-Math.max(t,lo)<1.5){ out.push(t,b,p,t0); continue; } // (a graze at the circle's edge cuts nothing)
+      const roof=lo-t>=roofMin; // otherwise nothing above the circle, or too little to hold
+      if(roof) out.push(t,lo,p,t0);
+      lastDug+=Math.min(b,hi)-(roof?lo:t);
+      if(b>hi) out.push(hi,b,roof?0:Math.max(0,p-(hi-t)),roof?NaN:t0); } // loose debris goes first
+    for(let k=out.length-RS;k>=0;k-=RS) if(out[k+1]-out[k]<1.5) out.splice(k,RS);
+    cols[x]=out; syncCol(x);
   }
+  collapse(x0,x1);
   craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
   markTerrain(cx-R-TILE_M,cx+R+TILE_M);
+}
+// Grounded maps: ground a blast has cut off from everything holding it up (ground reaching down forever, or a floating island
+// the map was made with) falls, crumbling into chunks that carry its soil down to heap where they land. Each run near the blast
+// floods out to the piece it belongs to, stopping as soon as that piece turns out to be held up. Floating maps leave every
+// piece where it is
+function floatingAt(x,y){ for(const p of terra.pieces){ if(x<p.xa||x>p.xb) continue; const i=x-p.xa; if(p.bot[i]<Infinity&&y>=p.top[i]-PILE_MAX&&y<=p.bot[i]) return true; } return false; }
+function collapse(a,b){
+  if(terra.float) return;
+  const seen=new Map(), held=new Set(); let id=0; // each run looked at, and which flood reached it; the floods found held up
+  for(let x=Math.max(0,a-1);x<=Math.min(WORLD_W-1,b+1);x++) for(let k=0;k<cols[x].length;k+=RS){
+    if(seen.has(x+':'+cols[x][k])) continue;
+    const me=++id, q=[[x,cols[x][k],cols[x][k+1]]], got=[]; let ok=false; seen.set(x+':'+cols[x][k],me);
+    while(q.length&&!ok){ const n=q.pop(); got.push(n); const [cx,ct,cb]=n;
+      if(cb===Infinity||floatingAt(cx,(ct+cb)/2)||got.length>6000){ ok=true; break; }
+      for(const nx of [cx-1,cx+1]){ if(nx<0||nx>=WORLD_W) continue; const c=cols[nx];
+        for(let j=0;j<c.length;j+=RS) if(c[j]<cb&&ct<c[j+1]){ const s=nx+':'+c[j], o=seen.get(s);
+          if(o===undefined){ seen.set(s,me); q.push([nx,c[j],c[j+1]]); } else if(o!==me&&held.has(o)) ok=true; } } } // joined to a piece already found held up
+    if(ok) held.add(me); else { crumble(got); k-=RS; } // (this column lost a run: look at the same index again)
+  }
+}
+function crumble(runs){
+  let x0=Infinity, x1=-Infinity;
+  for(const [x,t] of runs){ const c=cols[x]; for(let k=0;k<c.length;k+=RS) if(c[k]===t){ c.splice(k,RS); break; } syncCol(x); x0=Math.min(x0,x); x1=Math.max(x1,x); }
+  const ch=SCENE.biome.chunks;
+  for(let i=0;i<runs.length;i+=4){ const [x,t,b]=runs[i];
+    particles.push({x,y:t+Math.random()*(b-t),vx:(Math.random()*2-1)*0.8,vy:Math.random()*0.6,life:1.2,s:2+Math.random()*3,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(b-t)*2});
+    if(i%12===0) effects.push({kind:'smoke',x,y:t,r:5+Math.random()*4,vx:0,vy:-0.3,life:0.9,max:1.1}); }
+  scrubProps((x0+x1)/2,(x1-x0)/2+6); shake=Math.max(shake,reduceMotion?0:3);
+  markTerrain(x0-TILE_M,x1+TILE_M);
 }
 // Shares the latest crater's spoil among its flying chunks, by size and by how near the rim each should land (a ballistic
 // guess on flat ground), so most of it heaps just outside the rim. Far-flung ones get too little to count and fade as before.
@@ -909,11 +1070,17 @@ function spreadDebris(list,R){
   list.forEach((q,i)=>{ const a=lastDug*SPOIL*wt[i]/sum; if(a>=1.5) q.dep=a; });
   lastDug=0;
 }
-// a chunk landed at x: heap about area a on the ground in a smooth mound that levels off at PILE_MAX, and lift any vehicle on it
-function deposit(x,a,s){
-  const w=4+s*0.9, h=a/w, top=worldH*0.2, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
-  for(let i=x0;i<=x1;i++){ const add=Math.min((PILE_MAX-pile[i])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), ground[i]-top); if(add>0){ ground[i]-=add; pile[i]+=add; if(ground[i]<gTop) gTop=ground[i]; } }
-  for(const q of players){ const ny=restY(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
+// a chunk landed at (x,y): heap about area a on the ground there in a smooth mound that levels off at PILE_MAX, and lift any
+// vehicle on it. Each column heaps it on the surface at that height (the run y is in, or the next one under it); a heap that
+// grows up to the run above joins the two
+function deposit(x,y,a,s){
+  const w=4+s*0.9, h=a/w, top=worldH*0.06, x0=Math.max(0,Math.ceil(x-w)), x1=Math.min(WORLD_W-1,Math.floor(x+w));
+  for(let i=x0;i<=x1;i++){ const c=cols[i], k=runAt(i,y); if(k<0) continue;
+    const add=Math.min((PILE_MAX-c[k+2])*(1-Math.exp(-h*0.5*(1+Math.cos(Math.PI*(i-x)/w))/PILE_MAX)), c[k]-top, k?c[k]-c[k-RS+1]:Infinity); if(add<=0) continue;
+    c[k]-=add; c[k+2]+=add;
+    if(k&&c[k]<=c[k-RS+1]) c.splice(k-RS,2*RS,c[k-RS],c[k+1],c[k-RS+2],c[k-RS+3]); // up against the run above: one run now, keeping the upper top
+    syncCol(i); if(ground[i]<gTop) gTop=ground[i]; }
+  for(const q of players){ if(q.sunk) continue; const ny=restY(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
 function debrisAirborne(){ return particles.some(q=>q.dep); }
@@ -937,36 +1104,41 @@ function terrainTile(list,i,cw,ch,px){
 let soilKey='';
 function paintSoil(cw,ch,px){
   const B=SCENE.biome, P=B.soil, ink=inkColor();
-  const g0=x=>ground0[clamp(x|0,0,WORLD_W-1)];
-  let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(worldH-g0(x))*8;
+  // the top and bottom as generated, open air counting as bare ground at the world's bottom (nothing there shows anyway)
+  const g0=x=>{ const v=ground0[clamp(x|0,0,WORLD_W-1)]; return v<Infinity?v:worldH; }, b0=x=>Math.min(worldH,base0[clamp(x|0,0,WORLD_W-1)]||worldH);
+  let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(b0(x)-g0(x))*8;
   for(let t=0;t<MAP_K;t++){
     const T=terrainTile(soilTiles,t,cw,ch,px), c=T.cv.getContext('2d'), lo=T.x0, hi=T.x0+T.w, on=(x,m)=>x>lo-m&&x<hi+m;
     c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch); c.setTransform(px,0,0,px,-lo*px,0); // kept: carve() scorches straight onto it
     let r=terrainSeed;
     const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
     c.fillStyle=P.base; c.fillRect(lo,0,T.w,worldH);
-    // strata follow the surface as generated, in hard-edged bands (vertices on the same x lattice in every tile)
-    const s0=Math.floor(lo/4)*4-4, s1=Math.ceil(hi/4)*4+4;
-    [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
-      c.fillStyle=col; c.beginPath(); c.moveTo(s0,worldH);
-      for(let x=s0;x<=s1;x+=4) c.lineTo(x,g0(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
-      c.lineTo(s1,worldH); c.fill();
-    });
+    // strata follow each piece's surface as generated, in hard-edged bands (vertices on the same x lattice in every tile), kept
+    // to that piece, so ground under a floating island keeps its own
+    for(const p of terra.pieces){ if(p.xb<lo-4||p.xa>hi+4) continue;
+      const s0=Math.max(Math.floor(lo/4)*4-4,Math.floor(p.xa/4)*4), s1=Math.min(Math.ceil(hi/4)*4+4,Math.ceil(p.xb/4)*4), pt=x=>p.top[clamp(x,p.xa,p.xb)-p.xa], pb=x=>Math.min(worldH+10,p.bot[clamp(x,p.xa,p.xb)-p.xa]);
+      c.save(); c.beginPath(); c.moveTo(p.xa,pt(p.xa)); for(let x=p.xa;x<=p.xb;x+=4) c.lineTo(x,pt(x)); c.lineTo(p.xb+1,pt(p.xb)); c.lineTo(p.xb+1,pb(p.xb)); for(let x=p.xb;x>=p.xa;x-=4) c.lineTo(x,pb(x)); c.lineTo(p.xa,pb(p.xa)); c.clip();
+      [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
+        c.fillStyle=col; c.beginPath(); c.moveTo(s0,worldH);
+        for(let x=s0;x<=s1;x+=4) c.lineTo(x,pt(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
+        c.lineTo(s1,worldH); c.fill();
+      });
+      c.restore(); }
     // speckle clusters, as many as the soil area needs
     const nClusters=Math.round(area/2000);
-    for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(worldH-g0(cx)), show=on(cx,32);
+    for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(b0(cx)-g0(cx)), show=on(cx,32);
       for(let j=0;j<14;j++){ const x=cx+(rnd()*2-1)*26, y=cy+(rnd()*2-1)*14; if(y<g0(x)+10) continue;
         const lt=rnd()<0.28, rx=0.9+rnd()*1.6, ry=0.7+rnd()*1.1, ro=rnd()*3;
         if(show){ c.fillStyle=lt?P.speckLight:P.speck; c.beginPath(); c.ellipse(x,y,rx,ry,ro,0,7); c.fill(); } } }
     if(B.rocks){
       c.lineJoin='round';
-      for(let i=0;i<Math.round(area/2600);i++){ const x=rnd()*WORLD_W, y=g0(x)+18+rnd()*(worldH-g0(x)-10), rad=2.6+rnd()*4.2, pts=[];
+      for(let i=0;i<Math.round(area/2600);i++){ const x=rnd()*WORLD_W, y=g0(x)+18+rnd()*(b0(x)-g0(x)-10), rad=2.6+rnd()*4.2, pts=[];
         for(let k=0;k<6;k++){ const a=k/6*6.283+rnd()*0.5; pts.push([x+Math.cos(a)*rad*(0.8+rnd()*0.35),y+Math.sin(a)*rad*0.72*(0.8+rnd()*0.35)]); }
         if(!on(x,12)) continue;
         const pp=new Path2D(); pts.forEach((p,k)=>k?pp.lineTo(p[0],p[1]):pp.moveTo(p[0],p[1])); pp.closePath();
         c.strokeStyle=ink; c.lineWidth=1.4; c.stroke(pp); c.fillStyle=P.mid; c.fill(pp);
         c.save(); c.clip(pp); c.fillStyle=P.speckLight; c.beginPath(); c.ellipse(x-rad*0.25,y-rad*0.45,rad*0.8,rad*0.45,0,0,7); c.fill(); c.restore(); }
-      for(let i=0;i<Math.max(3,Math.round(area/20000));i++){ const x=60+rnd()*(WORLD_W-120), y=g0(x)+45+rnd()*Math.max(10,worldH-g0(x)-60), show=on(x,40);
+      for(let i=0;i<Math.max(3,Math.round(area/20000));i++){ const x=60+rnd()*(WORLD_W-120), y=g0(x)+45+rnd()*Math.max(10,b0(x)-g0(x)-60), show=on(x,40);
         for(let k=0;k<4;k++){ const len=8+rnd()*12, w=3+rnd()*2.4, a=-1.57+(k-1.5)*0.38+(rnd()-0.5)*0.2; if(show) shard(c,x+(k-1.5)*6,y,len,w,a,B.crystal,ink); } }
     }
     for(const cr of craters) if(on(cr.x,cr.r+20)) scorch(c,cr.x,cr.y,cr.r);
@@ -992,77 +1164,161 @@ function paintTerrain(){
   let a=dirtyA, b=dirtyB; if(!(a<=b)||key!==soilKey){ a=-Infinity; b=Infinity; } // a bare terrainDirty=true means everything
   terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
   if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
-  const L=sunSteps(), runs=[0,1,2].map(surfaceRuns);
-  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px); if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],L,runs); }
+  buildGeo();
+  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px); if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i]); }
   dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
 }
+
+/* ---------- outline ---------- */
+// The ground's outline, rebuilt before each repaint. A run's top joins the top of a run in the next column when they overlap
+// and each is the other's highest such neighbour; chains of joined tops are the surfaces (geo.tops). The same with the lowest
+// neighbours gives the undersides (geo.bots, of runs with a bottom). Where a surface stops short of the world's edge, a side
+// closes the outline (geo.sides, x, y0, y1 flat): down the run's whole height at a tip, or across to the run above where a
+// cave or a hole starts or ends. Each chain: a..b (its first and last x), y[x-a], and for surfaces the debris p, the top as
+// generated t0, the sun steps L and the stretches of each kind of surface (runs, as surfaceRuns gave them)
+let geo={tops:[],bots:[],sides:[]};
+function overUp(c,t,b){ for(let k=0;k<c.length;k+=RS) if(c[k]<b&&t<c[k+1]) return k; return -1; } // highest run in c overlapping t..b
+function overDn(c,t,b){ for(let k=c.length-RS;k>=0;k-=RS) if(c[k]<b&&t<c[k+1]) return k; return -1; } // lowest
+function buildGeo(){
+  const tops=[], bots=[], sides=[], deep=worldH+10;
+  let pT=[], pB=[];
+  for(let x=0;x<WORLD_W;x++){
+    const c=cols[x], p=x?cols[x-1]:null, cT=[], cB=[];
+    for(let k=0;k<c.length;k+=RS){
+      const t=c[k], b=c[k+1];
+      let it=-1, ib=-1;
+      if(p){ it=overUp(p,t,b); if(it>=0&&overUp(c,p[it],p[it+1])!==k) it=-1;
+        ib=overDn(p,t,b); if(ib>=0&&overDn(c,p[ib],p[ib+1])!==k) ib=-1; }
+      let T=it>=0?pT[it/RS]:null;
+      if(!T){ T={a:x,y:[],p:[],t0:[]}; tops.push(T);
+        if(p){ if(overUp(p,t,b)<0) sides.push(x,t,Math.min(b,deep)); else if(k) sides.push(x,c[k-RS+1],t); } }
+      T.y.push(t); T.p.push(c[k+2]); T.t0.push(c[k+3]); cT[k/RS]=T;
+      if(b<Infinity){ let B=ib>=0?pB[ib/RS]:null; if(!B){ B={a:x,y:[]}; bots.push(B); } B.y.push(b); cB[k/RS]=B; }
+    }
+    // surfaces in the last column that went no further end there
+    if(p) for(let i=0;i<p.length;i+=RS){ const T=pT[i/RS]; if(T.a+T.y.length-1===x) continue;
+      if(overUp(c,p[i],p[i+1])<0) sides.push(x-1,p[i],Math.min(p[i+1],deep)); else if(i) sides.push(x-1,p[i-RS+1],p[i]); }
+    pT=cT; pB=cB;
+  }
+  for(const C of tops){ C.b=C.a+C.y.length-1; C.y=Float32Array.from(C.y); C.p=Float32Array.from(C.p); C.t0=Float32Array.from(C.t0); C.L=chainSun(C); C.runs=[0,1,2].map(k=>surfaceRuns(C,k)); }
+  for(const C of bots){ C.b=C.a+C.y.length-1; C.y=Float32Array.from(C.y); }
+  geo={tops,bots,sides};
+}
+// the ground's solid shape over columns a..b, for filling or clipping. Where neighbouring columns each hold one run and the two
+// overlap (nearly everywhere), one strip follows the top along and the bottom back; elsewhere a quad joins each pair of
+// overlapping runs (they overlap each other where runs fork or join, which a nonzero fill doesn't mind). Ground reaching
+// down forever stops just below the world
+function fillPath(a,b){
+  const P=new Path2D(), deep=worldH+10; let top=null, bot=null;
+  const flush=()=>{ if(!top) return; P.moveTo(top[0],top[1]); for(let i=2;i<top.length;i+=2) P.lineTo(top[i],top[i+1]); for(let i=bot.length-2;i>=0;i-=2) P.lineTo(bot[i],bot[i+1]); P.closePath(); top=bot=null; };
+  for(let x=a;x<=b;x++){ const c=cols[x], d=x<WORLD_W-1?cols[x+1]:null;
+    if(d&&c.length===RS&&d.length===RS&&d[0]<c[1]&&c[0]<d[1]){ if(!top){ top=[x,c[0]]; bot=[x,Math.min(c[1],deep)]; } top.push(x+1,d[0]); bot.push(x+1,Math.min(d[1],deep)); continue; }
+    flush();
+    for(let i=0;i<c.length;i+=RS){ const t=c[i], bt=Math.min(c[i+1],deep);
+      if(!d){ P.rect(x,t,1,bt-t); continue; } // the last column: out to the world's edge
+      for(let j=0;j<d.length;j+=RS) if(d[j]<c[i+1]&&c[i]<d[j+1]){ P.moveTo(x,t); P.lineTo(x+1,d[j]); P.lineTo(x+1,Math.min(d[j+1],deep)); P.lineTo(x,bt); P.closePath(); } } }
+  flush();
+  return P;
+}
+// the surfaces over a..b as one path, dy below them (the blast light's lip)
+function topsPath(a,b,dy=0){
+  const P=new Path2D();
+  for(const C of geo.tops){ const s=Math.max(a,C.a), e=Math.min(b,C.b); if(s>e) continue;
+    P.moveTo(s,C.y[s-C.a]+dy); for(let x=s+1;x<=e;x++) P.lineTo(x,C.y[x-C.a]+dy); }
+  return P;
+}
+// the chain being painted, and its height, debris and sun step at x (held to its ends)
+let CH=null;
+const cy=x=>CH.y[clamp(x,CH.a,CH.b)-CH.a], cp=x=>CH.p[clamp(x,CH.a,CH.b)-CH.a], cL=x=>CH.L[clamp(x,CH.a,CH.b)-CH.a];
+
 // points along x at irregular steps, fixed for the whole world so repainting part of it never shifts them
 function xLattice(x0,step){ const a=[]; for(let x=x0;x<WORLD_W;x+=step(x)) a.push(x); return a; }
-const DRIP_X=xLattice(6,x=>17+((x*7)%11)), CLOD_X=xLattice(5,x=>9+(x*13)%9), FLECK_X=xLattice(1,x=>3+(x*7)%4);
+const DRIP_X=xLattice(6,x=>17+((x*7)%11)), CLOD_X=xLattice(5,x=>9+(x*13)%9), FLECK_X=xLattice(1,x=>3+(x*7)%4), TOOTH_X=xLattice(9,x=>19+((x*7)%17)), ROOT_X=xLattice(13,x=>31+((x*11)%23));
 function firstAt(A,v){ let l=0,h=A.length; while(l<h){ const m=(l+h)>>1; if(A[m]<v) l=m+1; else h=m; } return l; } // first index with A[i]>=v
-function paintTile(T,S,L,runs){
+// what hangs under floating ground in each biome: rock teeth in the soil's colours, icicles, crystals
+function toothTones(B){ return B===BIOMES.snow?{hi:'#ffffff',mid:'#d7eaf8',lo:'#9dbcdc'}:B.crystal?B.crystal:{hi:B.soil.mid,mid:B.soil.deep,lo:mixHex(B.soil.deep,'#10121e',0.35)}; }
+function paintTile(T,S){
   const c=T.cv.getContext('2d'), px=T.px, lo=Math.max(0,Math.ceil(T.x0/2)*2), hi=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
   c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,T.cv.width,T.cv.height); c.setTransform(px,0,0,px,-T.x0*px,0);
   const cut=R=>R.filter(([a,b])=>b>=lo&&a<=hi).map(([a,b])=>[Math.max(a,lo),Math.min(b,hi)]); // this tile's share of each run
-  const B=SCENE.biome, T0=SCENE.time;
-  c.beginPath(); c.moveTo(lo,worldH+10);
-  for(let x=lo;x<=hi;x+=2) c.lineTo(x,ground[x]);
-  if(hi>=WORLD_W-2){ c.lineTo(WORLD_W-1,ground[WORLD_W-1]); c.lineTo(WORLD_W,worldH+10); } else c.lineTo(hi,worldH+10);
-  c.closePath();
-  c.save(); c.clip();
+  const B=SCENE.biome, T0=SCENE.time, ink=inkColor();
+  const tops=geo.tops.filter(C=>C.b>=lo-2&&C.a<=hi+2), bots=geo.bots.filter(C=>C.b>=lo-2&&C.a<=hi+2);
+  c.save(); c.clip(fillPath(Math.max(0,Math.floor(T.x0)-1),Math.min(WORLD_W-1,Math.ceil(T.x0+T.w)+1)));
   c.drawImage(S.cv,S.x0,0,S.w,S.h);
   c.lineJoin='round'; c.lineCap='round';
   // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
   const nt=T0.moon?0.4:1, P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
-  const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,L,-1,22); shadeSteps(c,a,b,L,-2,12); c.globalAlpha=1; };
+  const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,-1,22); shadeSteps(c,a,b,-2,12); c.globalAlpha=1; };
+  // undersides: a band of deep soil going darker toward the edge, in the shade whatever the sun does
+  for(const C of bots){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a>b) continue;
+    c.strokeStyle=P.deep; c.lineWidth=26; strokeSurface(c,a,b); c.globalAlpha=0.55; c.strokeStyle=shade; c.lineWidth=12; strokeSurface(c,a,b); c.globalAlpha=1; }
   // freshly dug ground gets a dark rim; untouched ground keeps its top layer, in flat bands, with drips
-  for(const [a,b] of cut(runs[1])){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
-    c.lineCap='butt'; c.globalAlpha=nt; c.strokeStyle=mixHex(P.base,P.speckLight,0.5); c.lineWidth=4; strokeSteps(c,a,b,L,1);
-    c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.8),0.2); c.lineWidth=2; strokeSteps(c,a,b,L,2); c.globalAlpha=1; c.lineCap='round'; }
-  for(const [a,b] of cut(runs[0])){
+  for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[1])){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
+    c.lineCap='butt'; c.globalAlpha=nt; c.strokeStyle=mixHex(P.base,P.speckLight,0.5); c.lineWidth=4; strokeSteps(c,a,b,1);
+    c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.8),0.2); c.lineWidth=2; strokeSteps(c,a,b,2); c.globalAlpha=1; c.lineCap='round'; } }
+  for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[0])){
     c.globalAlpha=0.45; c.strokeStyle=P.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
     band(a,b);
     c.strokeStyle=B.cap.lo; c.lineWidth=16; strokeSurface(c,a,b);
     c.strokeStyle=B.cap.mid; c.lineWidth=11; strokeSurface(c,a,b);
     c.strokeStyle=B.cap.hi; c.lineWidth=4; strokeSurface(c,a,b);
     c.lineCap='butt'; c.globalAlpha=nt;
-    c.lineWidth=11; c.strokeStyle=mixHex(B.cap.mid,B.cap.lo,0.45); strokeSteps(c,a,b,L,-2);
-    c.lineWidth=4; c.strokeStyle=mixHex(B.cap.hi,B.cap.mid,0.65); strokeSteps(c,a,b,L,-1);
-    c.lineWidth=10; c.strokeStyle=lit(B.cap.hi,0.15); strokeSteps(c,a,b,L,1);
-    c.lineWidth=4; c.strokeStyle=lit(B.cap.hi,0.5); strokeSteps(c,a,b,L,2);
+    c.lineWidth=11; c.strokeStyle=mixHex(B.cap.mid,B.cap.lo,0.45); strokeSteps(c,a,b,-2);
+    c.lineWidth=4; c.strokeStyle=mixHex(B.cap.hi,B.cap.mid,0.65); strokeSteps(c,a,b,-1);
+    c.lineWidth=10; c.strokeStyle=lit(B.cap.hi,0.15); strokeSteps(c,a,b,1);
+    c.lineWidth=4; c.strokeStyle=lit(B.cap.hi,0.5); strokeSteps(c,a,b,2);
     c.globalAlpha=1; c.lineCap='round';
     c.fillStyle=B.cap.lo;
-    for(let j=firstAt(DRIP_X,a+6);DRIP_X[j]<b-6;j++){ const x=DRIP_X[j], r=2+((x*13)%3); c.beginPath(); c.arc(x,ground[x]+7,r,0,Math.PI); c.fill(); }
-  }
+    for(let j=firstAt(DRIP_X,a+6);DRIP_X[j]<b-6;j++){ const x=DRIP_X[j], r=2+((x*13)%3); c.beginPath(); c.arc(x,cy(x)+7,r,0,Math.PI); c.fill(); }
+  } }
   // loose debris: turned soil down to the old surface it sits on, lit along the top, flecked lighter. The top layer it
   // buried is wiped back to bare soil, deeper where the heap is thicker, so it dives under the heap instead of riding over it.
-  const loose=cut(runs[2]);
-  for(const [a,b] of loose){
-    c.save(); c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]+Math.min(14,pile[x]*4)); c.closePath();
+  const loose=[];
+  for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[2])){ loose.push([C,a,b]);
+    c.save(); c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,cy(x)-2); for(let x=b;x>=a;x-=2) c.lineTo(x,cy(x)+cp(x)+Math.min(14,cp(x)*4)); c.closePath();
     c.clip(); c.drawImage(S.cv,S.x0,0,S.w,S.h); c.restore();
-    c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]-2); for(let x=b;x>=a;x-=2) c.lineTo(x,ground[x]+pile[x]); c.closePath();
+    c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,cy(x)-2); for(let x=b;x>=a;x-=2) c.lineTo(x,cy(x)+cp(x)); c.closePath();
     c.fillStyle=mixHex(P.base,P.mid,0.4); c.fill();
-    c.strokeStyle=P.deep; c.lineWidth=2.2; c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,ground[x]+pile[x]); c.stroke();
+    c.strokeStyle=P.deep; c.lineWidth=2.2; c.beginPath(); for(let x=a;x<=b;x+=2) c.lineTo(x,cy(x)+cp(x)); c.stroke();
     band(a,b);
     c.strokeStyle=mixHex(P.base,P.speckLight,0.45); c.lineWidth=5; strokeSurface(c,a,b);
-    c.lineCap='butt'; c.globalAlpha=nt; c.lineWidth=5; c.strokeStyle=mixHex(P.base,P.mid,0.4); strokeSteps(c,a,b,L,-1);
-    c.lineWidth=8; c.strokeStyle=mixHex(P.base,P.speckLight,0.45); strokeSteps(c,a,b,L,1);
-    c.lineWidth=4; c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.75),0.2); strokeSteps(c,a,b,L,2); c.globalAlpha=1; c.lineCap='round';
-    for(let j=firstAt(FLECK_X,a+1);FLECK_X[j]<b;j++){ const x=FLECK_X[j], p=pile[x]; if(p<3) continue;
-      c.fillStyle=(x*5)%3?P.speckLight:P.deep; c.beginPath(); c.arc(x,ground[x]+2.5+(p-3.5)*(((x*37)%10)/10),0.7+((x*11)%5)*0.2,0,7); c.fill(); }
-  }
+    c.lineCap='butt'; c.globalAlpha=nt; c.lineWidth=5; c.strokeStyle=mixHex(P.base,P.mid,0.4); strokeSteps(c,a,b,-1);
+    c.lineWidth=8; c.strokeStyle=mixHex(P.base,P.speckLight,0.45); strokeSteps(c,a,b,1);
+    c.lineWidth=4; c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.75),0.2); strokeSteps(c,a,b,2); c.globalAlpha=1; c.lineCap='round';
+    for(let j=firstAt(FLECK_X,a+1);FLECK_X[j]<b;j++){ const x=FLECK_X[j], p=cp(x); if(p<3) continue;
+      c.fillStyle=(x*5)%3?P.speckLight:P.deep; c.beginPath(); c.arc(x,cy(x)+2.5+(p-3.5)*(((x*37)%10)/10),0.7+((x*11)%5)*0.2,0,7); c.fill(); }
+  } }
   // time-of-day wash so the ground sits in the backdrop's light
   if(T0.fg){ c.globalCompositeOperation='multiply'; c.fillStyle=T0.fg; c.fillRect(T.x0,0,T.w,worldH); c.globalCompositeOperation='source-over'; }
   c.restore();
-  c.strokeStyle=inkColor(); c.lineWidth=OW*2; c.lineJoin='round'; strokeSurface(c,lo,hi);
+  // what hangs under floating ground: rock teeth (icicles on snow, crystals in slate), and roots under grassland. Placed by x,
+  // on the flatter stretches of an underside, away from its ends
+  const TT=toothTones(B), tw=T0.fg?(h=>fgColor(h)):(h=>h);
+  for(const C of bots){ CH=C; const a=Math.max(C.a+8,lo-24), b=Math.min(C.b-8,hi+24);
+    if(B===BIOMES.grass){ c.strokeStyle=tw('#6b4a2e'); c.lineCap='round';
+      for(let j=firstAt(ROOT_X,a);ROOT_X[j]<=b;j++){ const x=ROOT_X[j], y=cy(x)-1, h=12+((x*7)%15), s=((x*3)%2)?1:-1;
+        c.lineWidth=OW*1.6; c.strokeStyle=ink; c.beginPath(); c.moveTo(x,y); c.bezierCurveTo(x+s*5,y+h*0.35,x-s*4,y+h*0.65,x+s*3,y+h); c.stroke();
+        c.lineWidth=1.3; c.strokeStyle=tw('#8a6440'); c.stroke(); } }
+    for(let j=firstAt(TOOTH_X,a);TOOTH_X[j]<=b;j++){ const x=TOOTH_X[j], w=3+((x*5)%3), l=cy(x-w), r=cy(x+w);
+      if(Math.abs(l-r)>7) continue; // too steep a stretch to hang from
+      const len=(B.crystal?7:5)+((x*13)%9)*(B===BIOMES.snow?1.3:1), tip=[x+((x%3)-1)*1.5,Math.max(l,r)+len];
+      c.beginPath(); c.moveTo(x-w,l-1); c.lineTo(tip[0],tip[1]); c.lineTo(x+w,r-1); c.closePath();
+      c.lineJoin='round'; c.lineWidth=OW*1.4; c.strokeStyle=ink; c.stroke(); c.fillStyle=tw(TT.mid); c.fill();
+      c.fillStyle=tw(TT.hi); c.beginPath(); c.moveTo(x-w*0.6,Math.min(l,r)); c.lineTo(tip[0]-0.3,tip[1]-len*0.35); c.lineTo(x-w*0.1,Math.min(l,r)); c.closePath(); c.fill(); }
+  }
+  // the ink outline: surfaces, undersides and the sides between them
+  c.strokeStyle=ink; c.lineWidth=OW*2; c.lineJoin='round';
+  for(const C of tops){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
+  for(const C of bots){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
+  c.beginPath(); for(let i=0;i<geo.sides.length;i+=3){ const x=geo.sides[i]; if(x<lo-4||x>hi+4) continue; c.moveTo(x,geo.sides[i+1]); c.lineTo(x,geo.sides[i+2]); } c.stroke();
   // clods resting on the loose heaps, placed by x so repaints don't shuffle them
   c.lineWidth=OW*1.2; const cc=B.chunks.map(fgColor);
-  for(const [a,b] of loose) for(let j=firstAt(CLOD_X,a+5);CLOD_X[j]<b-4;j++){ const x=CLOD_X[j]; if(pile[x]<3||Math.abs(ground[x+3]-ground[x-3])>7) continue; // none on steep walls
-    const k=2+((x*11)%5)*0.4, r=x*2.3, ux=Math.cos(r)*k, uy=Math.sin(r)*k, y=ground[x]-k*0.35;
+  for(const [C,a,b] of loose){ CH=C; for(let j=firstAt(CLOD_X,a+5);CLOD_X[j]<b-4;j++){ const x=CLOD_X[j]; if(cp(x)<3||Math.abs(cy(x+3)-cy(x-3))>7) continue; // none on steep walls
+    const k=2+((x*11)%5)*0.4, r=x*2.3, ux=Math.cos(r)*k, uy=Math.sin(r)*k, y=cy(x)-k*0.35;
     const A=[x-ux+uy*0.6,y-uy-ux*0.6], Bq=[x+ux*0.8+uy*0.8,y+uy*0.8-ux*0.8];
     c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x+ux-uy*0.5,y+uy+ux*0.5); c.lineTo(x-ux*0.5-uy*0.7,y-uy*0.5+ux*0.7); c.closePath();
     c.fillStyle=cc[(x*7)%3]; c.stroke(); c.fill();
-    c.fillStyle='rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x,y); c.fill(); }
+    c.fillStyle='rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x,y); c.fill(); } }
 }
 // draws the cached terrain for world x xa..xb onto c (already in world space). Each tile gives only its own core, clipped
 // at seams snapped to whole device pixels so no background shows through a half-covered column. (A clip, not a source
@@ -1073,36 +1329,97 @@ function drawTerrain(c,xa=0,xb=WORLD_W){
     const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w; c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
     c.drawImage(T.cv,T.x0,0,T.w,T.h); c.restore(); });
 }
-// x ranges (even x) of one kind of surface: 0 as generated, 1 dug below it, 2 covered in loose debris
-function surfaceRuns(kind){
-  const out=[]; let s=-1;
-  for(let x=0;x<WORLD_W;x+=2){ const ok=(pile[x]>0.8?2:ground[x]-ground0[x]>=1.5?1:0)===kind; if(ok&&s<0) s=x; if(!ok&&s>=0){ out.push([s,x]); s=-1; } }
-  if(s>=0) out.push([s,WORLD_W-2]); return out;
+// the x ranges (even x) along surface C of one kind of surface: 0 as generated, 1 dug below it (or opened up by a blast), 2 covered in loose debris
+function surfaceRuns(C,kind){
+  const out=[]; let s=-1, a=Math.ceil(C.a/2)*2, b=Math.min(WORLD_W-2,Math.floor(C.b/2)*2);
+  for(let x=a;x<=b;x+=2){ const i=x-C.a, ok=(C.p[i]>0.8?2:!(C.y[i]-C.t0[i]<1.5)?1:0)===kind; if(ok&&s<0) s=x; if(!ok&&s>=0){ out.push([s,x]); s=-1; } }
+  if(s>=0) out.push([s,b]); return out;
 }
-// how squarely each even column's surface faces the sun, in cel steps -2..2. The light comes from the sun's side (as on the
+// how squarely each point of surface C faces the sun, in cel steps -2..2. The light comes from the sun's side (as on the
 // vehicles), flatter the lower the sun sits; steep faces run a little darker.
-function sunSteps(){
-  const L=new Int8Array(WORLD_W), hk=clamp(SUN.y/worldH*2.4,0.4,0.9), vk=-Math.sqrt(1-hk*hk);
-  for(let x=0;x<WORLD_W;x+=2){ const a=Math.max(0,x-6), b=Math.min(WORLD_W-1,x+6), dy=ground[b]-ground[a], ln=Math.hypot(b-a,dy);
+function chainSun(C){
+  const n=C.y.length, L=new Int8Array(n), hk=clamp(SUN.y/worldH*2.4,0.4,0.9), vk=-Math.sqrt(1-hk*hk);
+  for(let i=0;i<n;i++){ const a=Math.max(0,i-6), b=Math.min(n-1,i+6), dy=C.y[b]-C.y[a], ln=Math.hypot(b-a,dy)||1, x=C.a+i;
     const d=dy/ln*clamp((SUN.x-x)/90,-1,1)*hk+(1-(b-a)/ln)*vk*0.3;
-    L[x]=d>0.32?2:d>0.1?1:d<-0.32?-2:d<-0.1?-1:0; }
+    L[i]=d>0.32?2:d>0.1?1:d<-0.32?-2:d<-0.1?-1:0; }
   return L;
 }
-// strokes the stretches of the surface in a..b whose step is at least k (at most k if k<0)
-function strokeSteps(c,a,b,L,k){
+// strokes the stretches of the chain's a..b whose step is at least k (at most k if k<0)
+function strokeSteps(c,a,b,k){
   c.beginPath(); let on=false;
-  for(let x=a;x<=b;x+=2){ const ok=k>0?L[x]>=k:L[x]<=k;
-    if(ok){ if(on) c.lineTo(x,ground[x]); else { const x0=Math.max(a,x-1); c.moveTo(x0,gAt(x0)); c.lineTo(x,ground[x]); on=true; } }
-    else if(on){ c.lineTo(x-1,gAt(x-1)); on=false; } }
+  for(let x=a;x<=b;x+=2){ const ok=k>0?cL(x)>=k:cL(x)<=k;
+    if(ok){ if(on) c.lineTo(x,cy(x)); else { const x0=Math.max(a,x-1); c.moveTo(x0,cy(x0)); c.lineTo(x,cy(x)); on=true; } }
+    else if(on){ c.lineTo(x-1,cy(x-1)); on=false; } }
   c.stroke();
 }
-// fills a band d deep under the stretches of a..b whose step is at most k (k<0), tapering off at their ends
-function shadeSteps(c,a,b,L,k,d){
-  for(let x=a;x<=b;x+=2){ if(L[x]>k) continue; let e=x; while(e+2<=b&&L[e+2]<=k) e+=2;
+// fills a band d deep under the stretches of the chain's a..b whose step is at most k (k<0), tapering off at their ends
+function shadeSteps(c,a,b,k,d){
+  for(let x=a;x<=b;x+=2){ if(cL(x)>k) continue; let e=x; while(e+2<=b&&cL(e+2)<=k) e+=2;
     if(e-x<8){ x=e; continue; } // too short to read as a shadow
-    c.beginPath(); for(let i=x;i<=e;i+=2) c.lineTo(i,ground[i]-2); for(let i=e;i>=x;i-=2) c.lineTo(i,ground[i]+d*Math.min(1,(i-x+2)/14,(e-i+2)/14)); c.fill(); x=e; }
+    c.beginPath(); for(let i=x;i<=e;i+=2) c.lineTo(i,cy(i)-2); for(let i=e;i>=x;i-=2) c.lineTo(i,cy(i)+d*Math.min(1,(i-x+2)/14,(e-i+2)/14)); c.fill(); x=e; }
 }
-function strokeSurface(c,a=0,b=WORLD_W-2){ c.beginPath(); for(let x=a;x<=b;x+=2){ if(x===a) c.moveTo(x,ground[x]); else c.lineTo(x,ground[x]); } c.stroke(); }
+// strokes the chain from a to b every 2 (every 1 for the outline, whole, so its ends meet the sides)
+function strokeSurface(c,a,b,whole){ c.beginPath(); const st=whole?1:2; for(let x=a;x<=b;x+=st){ if(x===a) c.moveTo(x,cy(x)); else c.lineTo(x,cy(x)); } if(whole&&(b-a)%st) c.lineTo(b,cy(b)); c.stroke(); }
+</script>
+<script>/* js/hazard.js */
+// The hazard under floating ground and in the channels between islands: the biome's sea, quicksand, icy water or lava along the bottom of the world, its animated
+// surface, and the splash when something falls in. Whatever reaches it is lost
+'use strict';
+
+const HAZ_D=36; // how far above the world's bottom the hazard's surface lies
+// each biome's hazard: surface colours top to bottom, the crest's foam, and how it moves (wave height, speed, a glow for lava)
+const HAZARDS={
+  grass:{name:'the sea', top:'#6cc3dd', mid:'#2f80b3', deep:'#1b4a80', foam:'#effaff', drop:'#bfe8f7', wave:2.4, speed:1.3},
+  desert:{name:'the quicksand', top:'#e3b774', mid:'#bb8a4d', deep:'#8a5d33', foam:'#f7e0ae', drop:'#d9a863', wave:1.1, speed:0.35, sand:true},
+  snow:{name:'the icy water', top:'#9ad6ef', mid:'#3d84bd', deep:'#223d78', foam:'#ffffff', drop:'#dff3fb', wave:1.8, speed:0.9, ice:true},
+  slate:{name:'the lava', top:'#ffd45e', mid:'#ff6d2b', deep:'#b0241c', foam:'#fff3b0', drop:'#ffb347', wave:1.6, speed:0.5, glow:true}
+};
+function hazardOn(){ return terra.hazard; }
+function hazardY(){ return worldH-HAZ_D; }
+function hazardKind(){ return HAZARDS[Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome)]||HAZARDS.grass; }
+// the surface's height at x, time t (seconds)
+function hazardAt(x,t){ const Z=hazardKind(), s=t*Z.speed; return hazardY()+Math.sin(x*0.021+s*1.6)*Z.wave+Math.sin(x*0.047-s*1.1)*Z.wave*0.55; }
+
+// drawn over the vehicles (so one that falls in sinks out of sight) and under the tags and shells
+function drawHazard(t,glows,ink){
+  if(!hazardOn()) return;
+  const Z=hazardKind(), [v0,v1]=viewSpan(), y0=hazardY(), bot=worldH+120, a=Math.floor(v0/6)*6-12, b=v1+12, tt=reduceMotion?0:t;
+  const fgColor=Z.glow?(h=>h):window.fgColor; // lava gives off its own light, so the time of day never dims it
+  const surf=new Path2D(); for(let x=a;x<=b;x+=6){ const y=hazardAt(x,tt); if(x===a) surf.moveTo(x,y); else surf.lineTo(x,y); }
+  const body=new Path2D(surf); body.lineTo(b,bot); body.lineTo(a,bot); body.closePath();
+  const g=ctx.createLinearGradient(0,y0-4,0,worldH); g.addColorStop(0,fgColor(Z.top)); g.addColorStop(0.3,fgColor(Z.mid)); g.addColorStop(1,fgColor(Z.deep));
+  ctx.fillStyle=g; ctx.fill(body);
+  ctx.save(); ctx.clip(body);
+  // slow bands and streaks under the surface, placed by x so they only drift
+  ctx.lineCap='round'; ctx.strokeStyle=fgColor(Z.foam); ctx.lineWidth=2;
+  for(let x=Math.floor(a/90)*90;x<=b;x+=90){ const k=((x/90)%5+5)%5, d=9+k*4, dx=Math.sin(tt*Z.speed*0.8+k)*14, w=18+k*5;
+    ctx.globalAlpha=Z.sand?0.35:0.28; ctx.beginPath(); ctx.moveTo(x+dx-w,y0+d); ctx.lineTo(x+dx+w,y0+d); ctx.stroke(); }
+  if(Z.sand){ ctx.globalAlpha=0.3; ctx.strokeStyle=fgColor(Z.deep); ctx.lineWidth=1.6; // quicksand swirls
+    for(let x=Math.floor(a/140)*140+40;x<=b;x+=140){ const r=7+((x/140)%3)*3, ph=tt*0.7+x; ctx.beginPath(); ctx.ellipse(x,y0+16,r*1.8,r*0.45,0,ph%6.28,ph%6.28+4.2); ctx.stroke(); } }
+  if(Z.glow){ ctx.globalAlpha=0.75; ctx.fillStyle=fgColor(Z.foam); // lava: bright crust cracks drifting under the skin
+    for(let x=Math.floor(a/70)*70;x<=b;x+=70){ const k=((x/70)%4+4)%4, dx=Math.sin(tt*0.4+k*1.7)*10; ctx.beginPath(); ctx.ellipse(x+dx,y0+7+k*3,9+k*2,1.6,0,0,7); ctx.fill(); } }
+  ctx.restore(); ctx.globalAlpha=1;
+  // the crest: a band of foam (or bright crust), then the ink line
+  ctx.save(); ctx.translate(0,1.5); ctx.strokeStyle=fgColor(Z.foam); ctx.lineWidth=3; ctx.globalAlpha=0.85; ctx.stroke(surf); ctx.restore(); ctx.globalAlpha=1;
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.lineJoin='round'; ctx.stroke(surf);
+  // icy water: floes bobbing on the surface; lava: bubbles swelling and popping, and a glow over it
+  if(Z.ice) for(let x=Math.floor(a/160)*160+55;x<=b;x+=160){ const w=12+((x/160)%3)*5, y=hazardAt(x,tt)-1.5;
+    ctx.beginPath(); ctx.roundRect(x-w,y-2.5,w*2,5,2.5); ctx.fillStyle=fgColor('#ffffff'); ctx.lineWidth=OW*1.4; ctx.strokeStyle=ink; ctx.stroke(); ctx.fill();
+    ctx.fillStyle=fgColor('#cfe6f5'); ctx.fillRect(x-w+2,y+0.5,w*2-4,1.4); }
+  if(Z.glow){ for(let x=Math.floor(a/110)*110+30;x<=b;x+=110){ const ph=((tt*0.6+x*0.013)%1+1)%1, r=1.5+ph*4.5, y=hazardAt(x,tt)-r*0.6;
+      if(ph>0.9) continue; ctx.globalAlpha=1-ph*0.6; ctx.beginPath(); ctx.arc(x,y,r,Math.PI,0); ctx.fillStyle=fgColor(Z.top); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fill(); }
+    ctx.globalAlpha=1;
+    if(glows) for(let x=Math.floor(a/260)*260;x<=b;x+=260) glows.push({x,y:y0,r:170,c:'255,120,50',a:0.35}); }
+}
+// something hit the hazard at x: a splash (or a gout of sand, or lava spatter) sized k (1 = a shell)
+function hazardSplash(x,k=1){
+  if(!hazardOn()) return;
+  const Z=hazardKind(), y=hazardY();
+  for(let i=0;i<Math.round(6+8*k);i++){ const a=-Math.PI/2+(Math.random()*2-1)*0.5, sp=(2+Math.random()*4)*Math.sqrt(k);
+    particles.push({x:x+(Math.random()*2-1)*4*k,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.4,s:1.4+Math.random()*1.6*Math.sqrt(k),kind:'drop',c:fgColor(Math.random()<0.5?Z.drop:Z.foam)}); }
+  effects.push({kind:'ring',x,y,r:14+18*k,life:0.5,max:0.5});
+  if(Z.glow) effects.push({kind:'smoke',fire:true,x,y:y-4,r:5+4*k,vx:0,vy:-0.6,life:0.9,max:1.1});
+}
 </script>
 <script>/* js/props.js */
 // Ground props: a few small biome details (flowers, cacti, snowy rocks, crystals...) standing on the surface, for looks only
@@ -1128,7 +1445,7 @@ function buildProps(){
   const tiles=WORLD_W/TILE_W, n=(6+Math.floor(rnd()*6))*tiles;
   for(let tries=0;props.length<n&&tries<200*tiles;tries++){
     const x=40+rnd()*(WORLD_W-80);
-    if(props.some(p=>Math.abs(p.x-x)<22)||Math.abs(ground0[Math.round(x)+6]-ground0[Math.round(x)-6])>8) continue;
+    if(props.some(p=>Math.abs(p.x-x)<22)||!(Math.abs(ground0[Math.round(x)+6]-ground0[Math.round(x)-6])<=8)||!(ground0[Math.round(x)+14]<Infinity&&ground0[Math.round(x)-14]<Infinity)) continue; // (and clear of a tip)
     let q=rnd()*tot, k=kinds[0]; for(const kk of kinds){ if((q-=kk[1])<0){ k=kk; break; } }
     if(k[2]&&(used[k[0]]||0)>=k[2]*tiles) continue; used[k[0]]=(used[k[0]]||0)+1;
     const p={x, kind:k[0], ph:rnd()*6, flip:rnd()<0.5?-1:1, s:0.85+rnd()*0.3, bits:[]};
@@ -1193,7 +1510,7 @@ function drawProps(t,ink){
   if(!props.length) return;
   const sz=1.2*clamp(worldH/680,1,1.3), B=PROP_BOUND, [v0,v1]=viewSpan(); // a touch bigger on tall (portrait) worlds, where everything draws small
   for(const p of props){ if(p.x<v0-40||p.x>v1+40) continue;
-    const sl=(gAt(p.x+5)-gAt(p.x-5))/10, g=gAt(p.x); if(Math.abs(sl)>1||gAt(p.x-p.w*0.4)+gAt(p.x+p.w*0.4)-g*2>4) continue; // too steep, or hanging over a crater lip
+    const sl=(gAt(p.x+5)-gAt(p.x-5))/10, g=gAt(p.x); if(!(Math.abs(sl)<=1)||!(gAt(p.x-p.w*0.4)+gAt(p.x+p.w*0.4)-g*2<=4)) continue; // too steep, hanging over a crater lip or open air
     const k=sz*p.s, R=dpr*scale*k, ls=Math.sign(SUN.x-p.x)||1, sw=p.sway?((reduceMotion?0:Math.sin(t*2.2+p.ph)*(0.6+Math.abs(wind)*0.25))+wind*0.45)*p.sway:0;
     if(!p.cv||p.key!==R+ink+ls) paintProp(p,R,k,ink,ls);
     ctx.save(); ctx.translate(p.x,g+Math.abs(sl)*p.w*0.3*(1-(p.tilt||0))+0.8); ctx.scale(k,k);
@@ -1250,14 +1567,16 @@ function resize(){
 // the stage changed shape mid-match (rotation, address bar): stretch the world vertically so it still fills the view
 function remapHeight(h){
   const k=h/worldH; worldH=h;
-  for(let x=0;x<WORLD_W;x++){ ground[x]=Math.min(h-12,ground[x]*k); ground0[x]=Math.min(h-12,ground0[x]*k); pile[x]*=k; }
+  for(let x=0;x<WORLD_W;x++){ const c=cols[x]; for(let j=0;j<c.length;j+=RS){ c[j]*=k; c[j+1]*=k; c[j+2]*=k; c[j+3]*=k; if(c[j+1]===Infinity) c[j]=Math.min(h-12,c[j]); }
+    syncCol(x); base0[x]*=k; if(base0[x]===Infinity) ground0[x]=Math.min(h-12,ground0[x]*k); else ground0[x]*=k; }
+  for(const p of terra.pieces){ for(let i=0;i<p.top.length;i++){ p.top[i]*=k; p.bot[i]*=k; } if(p.bot[0]===Infinity) for(let i=0;i<p.top.length;i++) p.top[i]=Math.min(h-12,p.top[i]); }
   for(const cr of craters) cr.y*=k;
-  const sy=o=>{ if(o.y!==undefined) o.y*=k; }; // ember groups have no y of their own (they read the ground)
+  const sy=o=>{ if(o.y!==undefined) o.y*=k; };
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
   remapSkyline(k); remapWeather(k);
   SUN.y*=k; cam.y*=k;
-  for(const q of players) q.y=restY(q);
+  for(const q of players){ q.y*=k; if(q.fall) q.fall.y0*=k; if(q.air||q.fall||q.sunk) continue; const ny=restY(q); if(ny<Infinity) q.y=ny; }
   gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
 }
 window.addEventListener('resize',resize);
@@ -1353,6 +1672,7 @@ function panToY(y){ const [y0,y1]=camYRange(cam.z,true); cam.manY=clamp(y,y0,y1)
 'use strict';
 
 function vehicleSmoke(q,dt){
+  if(q.sunk) return; // under the hazard
   const frac=q.hp/VEH[q.type].hp;
   let rate=0;
   if(q.dead) rate=q.deathT<4?10:2.5; else if(frac<0.3) rate=3; else if(frac<0.6) rate=0.8;
@@ -1366,7 +1686,7 @@ function wheelDust(q,dt){
   const o=q.odo||0, d=o-(q.odo0===undefined?o:q.odo0); q.odo0=o; driveTick(q,d,dt);
   if(!d) return;
   q.dustAcc=(q.dustAcc||0)+Math.abs(d)*0.13;
-  while(q.dustAcc>=1){ q.dustAcc-=1; const s=Math.sign(d), x=q.x-s*VEH[q.type].w*0.42*VEH_S+(Math.random()*2-1)*2, y=gAt(x)-0.5;
+  while(q.dustAcc>=1){ q.dustAcc-=1; const s=Math.sign(d), x=q.x-s*VEH[q.type].w*0.42*VEH_S+(Math.random()*2-1)*2, y=surfAt(x,q.y+8)-0.5; if(!(y<Infinity)) continue;
     particles.push({x,y,vx:-s*(0.4+Math.random()*0.9),vy:-0.6-Math.random()*1.1,life:0.5+Math.random()*0.3,s:1.2+Math.random()*0.9,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
       c:SCENE.biome.chunks[Math.floor(Math.random()*3)]});
     if(Math.random()<0.5) effects.push({kind:'smoke',faint:true,x:x-s*2,y:y-2,r:2+Math.random()*1.5,vx:-s*0.25,vy:-0.25-Math.random()*0.2,life:0.6+Math.random()*0.3,max:0.9}); }
@@ -1402,8 +1722,8 @@ function flutter(q,dt,k){
   if(q.landed){ q.life-=dt; return; }
   q.vx=(q.vx+wind*0.003*k)*Math.pow(0.95,k); q.vy=(q.vy+0.1*k)*Math.pow(0.92-0.03*Math.abs(Math.cos(q.fp)),k); // falls slower while it lies flat
   q.fp+=q.fsp*k; q.ph+=q.fsp*0.6*k; q.rot+=q.spin*k; q.x+=(q.vx+Math.sin(q.ph)*q.fsp*4)*k; q.y+=q.vy*k;
-  if(q.x<0||q.x>=WORLD_W||q.y>worldH+10) q.life=0;
-  else if(q.vy>0&&q.y>=gAt(q.x)-1){ q.y=gAt(q.x)-1; q.landed=1; q.life=1+Math.random()*0.8; }
+  if(q.x<0||q.x>=WORLD_W||q.y>worldH+10||hazardOn()&&q.y>hazardY()) q.life=0;
+  else if(q.vy>0&&solidAt(q.x,q.y+1)){ q.y=surfAt(q.x,q.y+1)-1; q.landed=1; q.life=1+Math.random()*0.8; }
 }
 // advances everything that is only for looks; runs every frame regardless of phase
 function tickEffects(dt){
@@ -1411,7 +1731,8 @@ function tickEffects(dt){
   const k=dt*60;
   for(const q of particles){ if(q.kind==='confetti'){ flutter(q,dt,k); continue; } q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
     if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
-    if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && q.y>=gAt(q.x)){ if(q.dep){ deposit(q.x,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=gAt(q.x); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
+    if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; continue; } // swallowed by the hazard
+    if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
   particles=particles.filter(q=>q.life>0);
   for(const e of effects){ e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
   effects=effects.filter(e=>e.life>0);
@@ -1447,7 +1768,7 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
   if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,P/100); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
-  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=gAt(x)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*P/100),dir:p.facing}; }
+  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*P/100),dir:p.facing}; }
   return pr;
 }
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
@@ -1513,40 +1834,40 @@ function advance(pr,w=wind){
   const apex=pr.vy>0&&(pr.rose||pr.age>=15*SHOT_K); // flat shots never rise, so their apex is a little way out
   if(pr.splits && apex && pr.age>=(pr.splitAge||0)) return 'split';
   if(pr.arm.cloud && apex){ pr.cloud={t:0,n:0,flash:0}; pr.vx*=0.3; pr.vy=0; return 'fly'; }
-  if(pr.x<-60||pr.x>WORLD_W+60||pr.y>worldH+40) return 'out';
+  if(pr.x<-60||pr.x>WORLD_W+60||pr.y>worldH+40||hazardOn()&&pr.y>hazardY()) return 'out';
   // sample the path so fast shells can't skip through thin ridges (no need while the whole step is above the highest ground)
   pr.inGround=false;
   if(pr.y<gTop&&pr.py<gTop) return 'fly';
   const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/4));
   if(pr.pierce>0){ // a sabot bores on through the ground it meets, slowing, until its reach runs out
     let dug=0; const step=Math.hypot(pr.x-pr.px,pr.y-pr.py)/n;
-    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(sx>=0&&sx<WORLD_W&&sy>=gAt(sx)) dug+=step; }
+    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)) dug+=step; }
     if(!dug) return 'fly';
-    pr.inGround=pr.x>=0&&pr.x<WORLD_W&&pr.y>=gAt(pr.x); pr.pierce-=dug; pr.vx*=0.97; pr.vy*=0.97;
+    pr.inGround=pr.x>=0&&pr.x<WORLD_W&&solidAt(pr.x,pr.y); pr.pierce-=dug; pr.vx*=0.97; pr.vy*=0.97;
     if(pr.pierce>0) return 'fly';
-    pr.y=Math.min(pr.y,gAt(pr.x)); return 'hit'; // spent inside the hill: it goes off at the surface above
+    pr.y=Math.min(pr.y,surfAt(pr.x,pr.y)); return 'hit'; // spent inside the hill: it goes off at the surface above
   }
   let under=false;
   for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
-    if(sx>=0&&sx<WORLD_W&&sy>=gAt(sx)){ pr.x=sx; pr.y=sy; under=true; break; } }
+    if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)){ pr.x=sx; pr.y=sy; under=true; break; } }
   if(under){
     if(pr.bounces>0){
       pr.bounces--;
-      const v=reflect(pr,0.5); pr.vx=v.vx; pr.vy=v.vy; pr.y=gAt(pr.x)-2; pr.bounced=true;
+      const v=reflect(pr,0.5); pr.vx=v.vx; pr.vy=v.vy; pr.y=surfAt(pr.x,pr.y)-2; pr.bounced=true;
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
-    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=gAt(pr.x)-pr.r; pr.still=0; pr.rollT=0; pr.spin=0; return 'fly'; }
-    if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=gAt(pr.x); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
-    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=gAt(pr.x)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
-    if(pr.arm.spawn&&!pr.froglet){ pr.y=gAt(pr.x)-2; return 'hatch'; }
+    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.spin=0; return 'fly'; }
+    if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
+    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
+    if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
     return 'hit';
   }
   return 'fly';
 }
 // a shell's velocity bounced off the ground under it, keeping k of its speed
 function reflect(pr,k){
-  const xi=clamp(Math.round(pr.x),3,WORLD_W-4); const sl=Math.atan2(ground[xi+3]-ground[xi-3],6);
+  const xi=clamp(Math.round(pr.x),3,WORLD_W-4); const sl=Math.atan2(slopeAt(xi,pr.y)*6,6);
   const nx=Math.sin(sl), ny=-Math.cos(sl); const d=pr.vx*nx+pr.vy*ny;
   return {vx:(pr.vx-2*d*nx)*k, vy:(pr.vy-2*d*ny)*k};
 }
@@ -1554,7 +1875,7 @@ function reflect(pr,k){
 // Each carries a share of its blast, starts a fresh flight, and blows where it lands
 function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
-  const y=Math.min(pr.y,gAt(pr.x))-4, out=[];
+  const y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, out=[];
   for(let i=0;i<pr.arm.burst;i++){ const a=h+(i-(pr.arm.burst-1)/2)*2*BURST_SPREAD/Math.max(1,pr.arm.burst-1);
     out.push({...pr,small:true,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
@@ -1580,11 +1901,12 @@ function grind(pr){
 }
 // a Roller on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment
 function rollStep(pr){
-  const s=(gAt(pr.x+3)-gAt(pr.x-3))/6; // dy/dx: positive falls away to the right
+  const cy=pr.y+pr.r, s=slopeAt(pr.x,cy); // dy/dx under where it touches: positive falls away to the right
   pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*0.98;
   pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.spin+=pr.rv/pr.r;
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
-  pr.y=gAt(pr.x)-pr.r;
+  const g=surfAt(pr.x,cy); if(g-cy>pr.r*3){ pr.rolling=false; pr.vx=pr.rv; pr.vy=0; return 'fly'; } // off an edge: it drops until it lands again
+  pr.y=g-pr.r;
   if(Math.abs(pr.rv)<0.08){ if(++pr.still>20) return 'hit'; } else pr.still=0;
   return ++pr.rollT>ROLL_MAX?'hit':'fly';
 }
@@ -1593,7 +1915,7 @@ function stormStep(pr,w){
   const c=pr.cloud; c.t++;
   pr.px=pr.x; pr.py=pr.y;
   pr.vx+=(w*STORM_W-pr.vx)*0.03; pr.x=clamp(pr.x+pr.vx,20,WORLD_W-20);
-  pr.y+=(gAt(pr.x)-STORM_H-pr.y)*0.04;
+  pr.y+=(gSky(pr.x)-STORM_H-pr.y)*0.04;
   if(c.n<pr.arm.cloud&&c.t>=STORM_T0+c.n*STORM_DT){ c.n++; return 'zap'; }
   return c.t>STORM_T0+(pr.arm.cloud-1)*STORM_DT+40?'gone':'fly';
 }
@@ -1607,32 +1929,36 @@ function towStep(pr){
     const step=Math.min(TOW_V,t.left), nx=clamp(q.x+t.dir*step,20,WORLD_W-20);
     if(nx===q.x||!V.hover&&restY(q,nx)<q.y-step*1.5) t.left=0;
     else { q.odo=(q.odo||0)+nx-q.x; q.x=nx; t.left-=step;
-      if(!V.hover&&!t.vy&&pr.age%4===0){ const fx=q.x+t.dir*V.w*0.45*VEH_S; groundPuff(fx,gAt(fx),2); } } // soil ploughed up ahead
+      if(!V.hover&&!t.vy&&pr.age%4===0){ const fx=q.x+t.dir*V.w*0.45*VEH_S; groundPuff(fx,surfAt(fx,q.y+8),2); } } // soil ploughed up ahead
   }
   const gy=restY(q);
   if(V.hover) q.y=gy<q.y?gy:q.y+(gy-q.y)*0.25;
   else if(!t.vy&&gy-q.y<=TOW_V*1.2) q.y=gy;
   else { if(!t.vy) t.y0=q.y; t.vy+=G; q.y=Math.min(gy,q.y+t.vy); // off a ledge
-    if(q.y>=gy){ t.vy=0; fallHurt(q,gy-t.y0); groundPuff(q.x,gy,8); shake=Math.max(shake,reduceMotion?0:4); } }
+    if(q.y>=gy){ t.vy=0; fallHurt(q,gy-t.y0); groundPuff(q.x,gy,8); shake=Math.max(shake,reduceMotion?0:4); }
+    else if(hazardOn()&&q.y+8>=hazardY()){ sinkVehicle(q); return 'towed'; } }
   pr.x=q.x+t.ox; pr.y=q.y+t.oy; pr.vx=t.left>0?t.dir*TOW_V:0; pr.vy=0;
-  const done=q.hp<=0||t.left<=0&&!t.vy&&Math.abs(gy-q.y)<1;
-  return done||++t.n>600?'towed':'fly';
+  const done=q.hp<=0||t.left<=0&&!t.vy&&Math.abs(gy-q.y)<1||++t.n>600;
+  if(done) q.towed=false;
+  return done?'towed':'fly';
 }
 // Uproot's throw: the vehicle flies straight up and drops back where it stood, with the usual fall damage (a balloon just sinks)
 function tossStep(pr){
   const t=pr.toss, q=t.q; pr.px=pr.x; pr.py=pr.y;
   t.vy+=G; q.y+=t.vy; t.top=Math.min(t.top,q.y); pr.x=q.x; pr.y=q.y;
   const gy=restY(q);
-  if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; fallHurt(q,gy-t.top); groundPuff(q.x,gAt(q.x),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
+  if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; fallHurt(q,gy-t.top); groundPuff(q.x,surfAt(q.x,q.y+8),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
+  if(hazardOn()&&q.y+8>=hazardY()){ sinkVehicle(q); return 'towed'; } // its ground was blasted away under it
   return 'fly';
 }
 // Root Snare underground: it follows the surface at TUN_D deep, measuring its reach along the ground, and bursts up where it runs out
 function tunnelStep(pr){
-  const t=pr.tun, s=(gAt(pr.x+3)-gAt(pr.x-3))/6, step=Math.min(TUN_V,t.left);
+  const t=pr.tun, s=slopeAt(pr.x,pr.y), step=Math.min(TUN_V,t.left); // it follows the surface of the ground it's in
   pr.px=pr.x; pr.py=pr.y; pr.x+=t.dir*step/Math.sqrt(1+s*s); t.left-=step;
   if(pr.x<4||pr.x>WORLD_W-4){ pr.x=clamp(pr.x,4,WORLD_W-4); t.left=0; }
-  pr.y=gAt(pr.x)+TUN_D;
-  if(t.left<=0){ pr.y=gAt(pr.x); pr.tun=null; return 'hit'; }
+  const g=surfAt(pr.x,pr.y); if(!(g<Infinity)){ pr.x=pr.px; pr.y=pr.py-TUN_D; pr.tun=null; return 'hit'; } // the ground ends: it bursts at the edge
+  pr.y=g+TUN_D;
+  if(t.left<=0){ pr.y=g; pr.tun=null; return 'hit'; }
   return 'fly';
 }
 // a froglet: short hops along the ground toward the enemy, a pause on each landing. Ground too steep to hop onto turns it back.
@@ -1644,11 +1970,11 @@ function hopStep(pr){
     const tg=players.find(o=>o!==pr.owner&&o.hp>0), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // once turned back, it keeps going
     pr.vx=dir*HOP_VX*(0.9+0.1*(h.left%3)); pr.vy=-HOP_VY; h.air=true; }
   pr.vy+=G; pr.x+=pr.vx; pr.y+=pr.vy;
-  if(pr.x<0||pr.x>=WORLD_W) return 'out';
-  const gy=gAt(pr.x)-2;
+  if(pr.x<0||pr.x>=WORLD_W||hazardOn()&&pr.y>hazardY()) return 'out';
+  const gy=surfAt(pr.x,pr.y+2)-2;
   if(pr.y>=gy){
     if(pr.vy>0&&pr.y-gy<pr.vy+6){ pr.y=gy; h.air=false; h.rest=HOP_REST; pr.vx=pr.vy=0; } // lands
-    else { h.dir=-Math.sign(pr.vx); pr.x=pr.px; pr.y=Math.min(pr.y,gAt(pr.x)-2); pr.vx*=-0.3; } // into a wall: bounces back off it and turns round
+    else { h.dir=-Math.sign(pr.vx); pr.x=pr.px; pr.y=Math.min(pr.y,surfAt(pr.x,pr.y+2)-2); pr.vx*=-0.3; } // into a wall: bounces back off it and turns round
   }
   return 'fly';
 }
@@ -1660,7 +1986,8 @@ function hatch(pr){
   for(const q of players){ if(q===pr.owner||q.hp<=0) continue; const clear=VEH_BOX[q.type].rx+14;
     if(Math.abs(cx-q.x)<clear) cx=q.x+(Math.sign(cx-q.x)||-(Math.sign(pr.vx)||pr.owner.facing))*clear; }
   for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(cx+(i-1.5)*7,1,WORLD_W-2);
-    out.push({x,y:gAt(x)-2,px:x,py:gAt(x)-2,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
+    const g=surfAt(x,pr.y+2), y=g<Infinity?g-2:pr.y; // (one hatched over open air just drops)
+    out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;
 }
@@ -1669,7 +1996,7 @@ function heave(pr,reach,k){
   const out=[];
   for(const q of players){ if(q===pr.owner||q.hp<=0||q.air) continue;
     if(Math.max(0,Math.abs(q.x-pr.x)-12)>reach) continue;
-    q.air=true; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
+    q.air=true; q.shove=null; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
       bounces:0,chute:false,burn:0,pierce:0,wait:4,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*pr.arm.uproot*k),top:q.y}}); }
   return out;
 }
@@ -1677,7 +2004,7 @@ function heave(pr,reach,k){
 function land(pr){
   const o=pr.owner, q=pr.direct; let x=pr.x;
   if(q){ const dir=Math.sign(pr.vx)||o.facing; x=q.x-dir*(VEH_BOX[q.type].rx+VEH_BOX[o.type].rx*0.6); }
-  o.x=clamp(x,20,WORLD_W-20); o.y=restY(o); o.air=false; o.softLand=true;
+  o.x=clamp(x,20,WORLD_W-20); const gy=restY(o); if(gy<Infinity) o.y=gy; o.air=false; o.softLand=true; // over open air it falls from where it is (settle)
 }
 // closest point on the projectile's last step to (qx,qy)
 function nearOnPath(pr,qx,qy){
@@ -1693,13 +2020,13 @@ function stepProjectiles(){
       next.push(pr); continue; }
     const r=advance(pr);
     if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
-    if(pr.tun&&pr.age%3===0) groundPuff(pr.x,gAt(pr.x),2); // soil cracks over the root as it tunnels
+    if(pr.tun&&pr.age%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),2); // soil cracks over the root as it tunnels
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
-    if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,gAt(pr.x),5); } // a sabot going into, or out of, a hill
+    if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,surfAt(pr.x,pr.y),5); } // a sabot going into, or out of, a hill
     if((pr.look==='fuse'||pr.look==='drill')&&!pr.burrow&&pr.age%3===0) particles.push({x:pr.x+Math.cos(pr.age*0.3)*4,y:pr.y-6,vx:(Math.random()*2-1)*1.5,vy:-Math.random()*1.5,life:0.25,s:1.5,kind:'spark',c:'#ffcc66'});
-    if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,gAt(pr.x),3); // the bunker buster spits soil as it digs
+    if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),3); // the bunker buster spits soil as it digs
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
       if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
@@ -1711,7 +2038,7 @@ function stepProjectiles(){
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
       const top=cam.y-worldH/(2*cam.z), A=pr.arm;
-      for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gAt(x)-400)-60-i*25;
+      for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
         next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
           bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(Math.random()*2-1)*0.6,vy:7*SHOT_K}); }
       continue;
@@ -1721,7 +2048,9 @@ function stepProjectiles(){
     if(r==='towed'){ cam.hitX=pr.x; settle(); continue; } // the settle camera holds where the drag ended
     if(r==='out'){ if(pr.owner.isAI&&!pr.owner.lastLand) pr.owner.lastLand={x:pr.x,y:pr.y};
       if(pr.arm.pellets) puff(pr.x,pr.y,'#ffe6a0',3);
-      if(pr.arm.leap){ land(pr); pr.owner.softLand=false; cam.hitX=pr.owner.x; settle(); } // leapt off the map: it stops at the edge
+      const wet=hazardOn()&&pr.y>=hazardY()-6; if(wet) hazardSplash(pr.x,pr.froglet?0.5:1); // into the hazard
+      if(pr.arm.leap&&wet){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=hazardY()-8; o.air=false; sinkVehicle(o); cam.hitX=o.x; }
+      else if(pr.arm.leap){ land(pr); pr.owner.softLand=false; cam.hitX=pr.owner.x; settle(); } // leapt off the map: it stops at the edge
       continue; }
     let hit=r==='hit';
     if(pr.safe>0) pr.safe--; // a small bomb clearing the vehicle its parent struck
@@ -1729,11 +2058,11 @@ function stepProjectiles(){
     else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.tun&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
-    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=gAt(pr.x)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
+    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
     if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); if(pr.heave) next.push(...pr.heave); // a hooked anchor stays to drag
-      if(pr.arm.leap){ const o=pr.owner; o.y=restY(o); o.softLand=false; } continue; }
+      if(pr.arm.leap){ const o=pr.owner; if(!o.fall){ const gy=restY(o); if(gy<Infinity) o.y=gy; } o.softLand=false; } continue; }
     next.push(pr);
   }
   projectiles=next;
@@ -1744,7 +2073,7 @@ function impact(pr){
   const dmgM=1+f, radM=BLAST_K*(1+0.5*f);
   const crater=pr.crater*radM, splash=pr.splash*radM;
   cam.hitX=pr.x; // the settle camera holds here
-  if(pr.arm.anchor){ groundPuff(pr.x,gAt(pr.x),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
+  if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else if(pr.arm.tongue){ puff(pr.x,pr.y,pr.direct?'#ff9fb1':'#c9a97a',pr.direct?7:4); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast
   else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); }
   if(f>0.15) texts.push({x:pr.x,y:pr.y-crater-10,t:'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
@@ -1757,10 +2086,11 @@ function impact(pr){
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const raw=base*Math.max(0,1-d/splash);
     if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(!pr.arm.anchor&&!pr.arm.tongue&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   if(pr.arm.tunnel) snare(pr);
-  if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,gAt(pr.x+dx),5); } // soil bursting round the roots
+  if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,surfAt(pr.x+dx,pr.y),5); } // soil bursting round the roots
   settle();
 }
 // Root Snare bursting up: the vehicle right over it can't drive (or leap) on its next turn
@@ -1777,18 +2107,20 @@ function hook(pr,reach,k){
   if(!q) return;
   if(VEH[q.type].rooted){ texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
-  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0};
-  pr.x=q.x+ox; pr.y=q.y+oy;
+  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null;
+  pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
 function stormStrike(pr){
-  const gx=clamp(pr.x+(Math.random()*2-1)*10,0,WORLD_W-1), gy=gAt(gx), y0=pr.y+12, pts=[[pr.x,y0]];
+  const gx=clamp(pr.x+(Math.random()*2-1)*10,0,WORLD_W-1), gy=gSky(gx), y0=pr.y+12, pts=[[pr.x,y0]];
   for(let y=y0;;){ y=Math.min(gy,y+10+Math.random()*12); const u=(y-y0)/Math.max(1,gy-y0); pts.push([pr.x+(gx-pr.x)*u+(y<gy?(Math.random()*2-1)*9:0),y]); if(y>=gy) break; }
   effects.push({kind:'zap',pts,life:0.28,max:0.28}); pr.cloud.flash=1;
+  if(!(gAt(gx)<Infinity)) hazardSplash(gx,1.5); // it strikes the hazard
   impact({...pr,x:gx,y:gy});
 }
 // soil kicked up where something digs into, bores out of, or heaps onto the ground
 function groundPuff(x,y,n){
+  if(!(y<Infinity)) return; // over open air
   for(let i=0;i<n;i++){ const a=-Math.PI/2+(Math.random()*2-1)*0.9, sp=1.5+Math.random()*3.5;
     particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.5,s:1.5+Math.random()*2.5,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:SCENE.biome.chunks[Math.floor(Math.random()*3)]}); }
   effects.push({kind:'smoke',x,y:y-4,r:4+n*0.5,vx:0,vy:-0.4,life:0.7,max:1});
@@ -1822,12 +2154,59 @@ function heal(q,amt){
 }
 // a fall of drop world units: the first 25 are free; a balloon just sinks
 function fallHurt(q,drop){ if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); }
+// After a hit: a vehicle whose ground dropped a little settles straight down onto it; one with a long way to go (or nothing
+// under it at all) falls (stepFalls)
 function settle(){
   for(const q of players){
-    if(q.air) continue; // mid-leap or mid-throw: it comes down on its own
+    if(q.air||q.fall||q.sunk||q.towed) continue; // mid-leap, mid-throw or mid-drag: it comes down on its own
     const ny=restY(q); const drop=ny-q.y;
-    if(drop>0){ q.y=ny; if(!q.softLand) fallHurt(q,drop); }
+    if(drop>FALL_SNAP) startFall(q);
+    else if(drop>0){ q.y=ny; if(!q.softLand) fallHurt(q,drop); }
   }
+}
+// Falling: under gravity (a balloon sinks slowly), then it lands with the usual fall damage (none after the frog's own leap),
+// or reaches the hazard under floating ground and is lost. It runs every frame, so a vehicle left over nothing drops at once
+const FALL_SNAP=30, FALL_STEP=10; // drops longer than these fall instead of settling: after a hit, and while driving
+function startFall(q){ if(!q.fall&&!q.sunk&&!q.air) q.fall={vy:0,y0:q.y,soft:!!q.softLand}; }
+function stepFalls(dt){
+  const k=Math.min(3,dt*60);
+  for(const q of players){
+    if(q.sunk){ q.sinkT+=dt; if(q.sinkT<4) q.y+=0.3*k; continue; }
+    if(q.air||q.towed) continue;
+    const gy=restY(q);
+    if(!q.fall){ if(gy-q.y>FALL_SNAP) startFall(q); else continue; }
+    const f=q.fall, hv=VEH[q.type].hover; f.vy=Math.min(f.vy+G*k*(hv?0.35:1),hv?3:16);
+    if(q.y+f.vy*k>=gy){ q.y=gy; q.fall=null; if(!f.soft) fallHurt(q,gy-f.y0); groundPuff(q.x,gy+8,8); shake=Math.max(shake,reduceMotion?0:4); continue; }
+    q.y+=f.vy*k;
+    if(hazardOn()&&q.y+8>=hazardY()) sinkVehicle(q);
+  }
+}
+// Blast knockback: a shove away from the blast, f of the way from 10 to 30 world units (f: 1 for a direct hit, falling off to 0 at
+// the edge of the splash), scaled by the blast's size and never past 45. It slides the vehicle along the ground at SHOVE_V a
+// frame, stopped by the world's edge or ground too steep to be pushed up, and carries it on over any edge it reaches (it falls,
+// drifting on as it goes). Deep Roots holds the Oak where it stands
+const SHOVE_V=2.4;
+function shove(q,f,R,dir){
+  if(f<=0.05||q.sunk||q.air||VEH[q.type].rooted) return;
+  q.shove={left:Math.min(45,(10+20*f)*clamp(R/34,0.5,1.6)),dir};
+}
+function stepShoves(dt){
+  const k=Math.min(3,dt*60);
+  for(const q of players){ const s=q.shove; if(!s) continue;
+    if(q.air||q.towed||q.sunk){ q.shove=null; continue; }
+    const step=Math.min(SHOVE_V*k,s.left), nx=clamp(q.x+s.dir*step,20,WORLD_W-20); s.left-=step;
+    if(nx===q.x||!q.fall&&restY(q,nx)<q.y-step*1.5-2){ q.shove=null; continue; } // against the world's edge, or a slope too steep
+    q.odo=(q.odo||0)+nx-q.x; q.x=nx;
+    if(!q.fall){ const gy=restY(q); if(gy-q.y<=FALL_STEP) q.y=gy; else startFall(q); }
+    if(s.left<=0) q.shove=null; }
+}
+// into the hazard: a splash, and it's lost whatever its health
+function sinkVehicle(q){
+  if(q.sunk) return;
+  q.sunk=true; q.sinkT=0; q.fall=null; q.air=false; q.towed=false; q.shove=null;
+  hazardSplash(q.x,3); shake=Math.max(shake,reduceMotion?0:6);
+  texts.push({x:q.x,y:hazardY()-46,t:'Lost to '+hazardKind().name,life:1.8,c:'#ffffff'});
+  if(q.hp>0){ q.hp=0; killVehicle(q); updateHud(); }
 }
 </script>
 <script>/* js/ai.js */
@@ -1858,7 +2237,7 @@ function simulate(p,ang,pw,w){
     const r=advance(pr,w);
     if(r==='out'||r==='gone') return null;
     if(r==='hit'||r==='call'||r==='hatch') return {x:pr.x,y:pr.y};
-    if(r==='zap') return {x:pr.x,y:gAt(pr.x)};
+    if(r==='zap') return {x:pr.x,y:gSky(pr.x)};
     if(pr.age>OWN_AGE&&!pr.cloud&&!pr.tun){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return c; }
   }
   return null;
@@ -1881,6 +2260,12 @@ function ledgeBeyond(p,tgt){
   for(let d=0;d<TOW_D;d+=5){ const s=restY(tgt,tgt.x+p.facing*(d+5))-restY(tgt,tgt.x+p.facing*d); if(s>6) fall+=s; }
   return fall>40;
 }
+// would the frog be safe landing at l: ground under it, clear of the hazard, and no drop of more than 70 within 40 either side
+function safeLand(l){
+  const g=surfAt(l.x,l.y-6); if(!(g<Infinity)||hazardOn()&&g>hazardY()-30) return false;
+  for(const d of [-40,-20,20,40]){ const s=surfAt(l.x+d,g-10); if(!(s<Infinity)||s-g>70) return false; }
+  return true;
+}
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 function* planAI(p){
@@ -1890,20 +2275,19 @@ function* planAI(p){
   // the computer misreads the wind, sometimes badly
   let perceived=wind+rnd(-4,4); if(Math.random()<0.1) perceived=-wind;
   let ang, pw;
-  const land=p.lastLand, last=p.lastShot;
+  const land=p.lastLand, last=p.lastShot, leap=()=>!!ARMS[p.type][p.wpn].leap;
+  const angs=[]; for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=5) angs.push(a); // its whole range, downward shots included
+  // the shot landing closest to the target (of those ok() accepts): a rough solve over the whole range
+  function* solve(ok){ let best=null;
+    for(const a of angs) for(let w=15;w<=100;w+=5){ const l=simulate(p,a,w,perceived); yield;
+      if(!l||!ok(l)) continue; const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4); if(!best||e<best.e) best={a,w,e}; }
+    return best; }
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon flies differently: start over rather than correct from the last one's miss
   const fresh=!last||!land||last.wpn!==p.wpn||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
-    let best=null;
-    const angs=[]; for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=5) angs.push(a); // its whole range, downward shots included
-    for(const a of angs) for(let w=15;w<=100;w+=5){
-      const l=simulate(p,a,w,perceived); yield;
-      if(!l) continue;
-      const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4);
-      if(!best||e<best.e) best={a,w,e};
-    }
+    let best=yield* solve(l=>!leap()||safeLand(l)); // a leap only where it can land safely
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14);
   } else {
@@ -1921,6 +2305,12 @@ function* planAI(p){
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=rnd(10,20)*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
   ang=clamp(Math.round(ang),mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(pw,5,96);
+  // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
+  // none, the tongue
+  if(leap()){ const l=simulate(p,ang,pw,perceived); yield;
+    if(!l||!safeLand(l)){ let b=yield* solve(safeLand);
+      if(!b){ p.wpn=ARMS[p.type].findIndex((A,i)=>!A.leap&&armOK(p,i)); if(p.wpn<0) p.wpn=0; updateArms(); b=yield* solve(()=>true); }
+      if(b){ ang=clamp(b.a,mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(b.w,5,96); } } }
   p.lastShot={ang,pw,tx:tgt.x,px:p.x,wpn:p.wpn}; p.lastLand=null;
   return {ang,pw,t:0,charging:false};
 }
@@ -1995,8 +2385,7 @@ function tickHud(p){
 function newMatch(){
   unpause(); showScreen('play'); resize(); genTerrain();
   const isAI=setup.mode==='ai', vk=Object.keys(VEH), pick=[setup.pick[0],isAI&&setup.cpuRnd?vk[Math.floor(Math.random()*vk.length)]:setup.pick[1]];
-  // each side starts in its own half, 900 to 2600 apart on a medium map (in proportion on others), so even the slow-shelled tank can reach across on flat ground
-  const f=WORLD_W/(TILE_W*4), x0=200*f+Math.random()*(WORLD_W/2-500*f), lo=Math.max(WORLD_W/2+300*f,x0+900*f), hi=Math.min(WORLD_W-200*f,x0+2600*f), xs=[x0,lo+Math.random()*(hi-lo)];
+  const xs=terra.spawns; // one in each half, fairly placed (pickSpawns in terrain.js)
   players=[0,1].map(i=>{
     const V=VEH[pick[i]], x=xs[i];
     return {id:i, type:pick[i], hp:V.hp, x, y:restY({type:pick[i]},x), facing:i===0?1:-1, angle:startAim(pick[i]), moves:V.move,
@@ -2032,7 +2421,7 @@ function faceFoe(q){ const o=players[1-q.id]; if(o) q.facing=Math.sign(o.x-q.x)|
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
 function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); } }
 function playing(){ return !$('#play').classList.contains('hidden'); }
-function canAct(){ return phase==='aim' && !players[cur].isAI && !paused; }
+function canAct(){ return phase==='aim' && !players[cur].isAI && !paused && !players[cur].fall; }
 
 /* ---------- full screen ---------- */
 // Mostly for phones, where the browser's bars eat the battlefield: the button in the stage's top-right corner toggles it,
@@ -2088,12 +2477,14 @@ function update(dt){
     matchT+=dt;
     if(!doubleOn && matchT>=DOUBLE_AT){ doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Double damage','Every hit now counts twice',1600); }
   }
+  stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
     bannerT-=dt;
     if(bannerT<=0){ phase='aim'; turnT=TURN_S; }
   } else if(phase==='aim'){
-    if(p.isAI){
+    if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
+    else if(p.isAI){
       if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
       if(ai.t>0.5){ p.angle+= Math.sign(ai.ang-p.angle)*Math.min(Math.abs(ai.ang-p.angle), 60*dt); }
@@ -2107,11 +2498,11 @@ function update(dt){
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
-      if((holds.left||holds.right) && p.moves>0 && !charging){
+      if((holds.left||holds.right) && p.moves>0 && !charging && !p.fall && !p.shove){
         const dir=holds.left?-1:1; const step=Math.min(MOVE_SPEED*k,p.moves);
         const nx=clamp(p.x+dir*step,20,WORLD_W-20);
-        const uphill=gAt(p.x)-gAt(nx+dir*3); // too steep to drive up, unless it floats
-        if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; p.y=restY(p); p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
+        const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
+        if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
       }
       if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
@@ -2122,7 +2513,8 @@ function update(dt){
     if(projectiles.length===0){ phase='settle'; endT=0.7; }
   } else if(phase==='settle'){
     endT-=dt;
-    if(endT<=0 && (endT<-1.5 || !debrisAirborne())){ // the next shot aims on the final ground
+    const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
+    if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
       const dead=players.filter(q=>q.hp<=0);
       if(dead.length){ gameOver(); } else nextTurn();
     }
@@ -2403,19 +2795,19 @@ function drawWeatherFront(t){
   const K=sandK, q=FX.post?1:0.4, dir=Math.sign(sandW)||1, C=sandCol, [v0,v1]=viewSpan(), h0=Math.floor(v0/12)*12-12, h1=Math.ceil(v1/12)*12+12;
   ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
   ctx.fillStyle=`rgba(${C[2]},${0.06*K})`; // stacked bands from the surface up, so the haze thins with height (fills: far cheaper than wide strokes)
-  for(const dy of [52,34,20,9]){ ctx.beginPath(); for(let x=h0;x<=h1;x+=12) ctx.lineTo(x,gAt(x)-dy); for(let x=h1;x>=h0;x-=12) ctx.lineTo(x,gAt(x)+3); ctx.fill(); }
-  for(let i=0,n=Math.round(sandP.length*K*q);i<n;i++){ const p=sandP[i], r=p.r*(0.7+0.3*K), x=sandCopy(p.x+sandX*p.v,VIEW_W+160,80,v0,v1,r); if(x!==x) continue; const y=gAt(x)-r*0.3;
+  for(const dy of [52,34,20,9]){ ctx.beginPath(); for(let x=h0;x<=h1;x+=12) ctx.lineTo(x,gSky(x)-dy); for(let x=h1;x>=h0;x-=12) ctx.lineTo(x,gSky(x)+3); ctx.fill(); }
+  for(let i=0,n=Math.round(sandP.length*K*q);i<n;i++){ const p=sandP[i], r=p.r*(0.7+0.3*K), x=sandCopy(p.x+sandX*p.v,VIEW_W+160,80,v0,v1,r); if(x!==x) continue; const y=gSky(x)-r*0.3;
     ctx.save(); ctx.translate(x,y); ctx.scale(1,0.45); const g=ctx.createRadialGradient(0,0,0,0,0,r);
     g.addColorStop(0,`rgba(${C[0]},${0.3*K})`); g.addColorStop(1,`rgba(${C[0]},0)`); ctx.fillStyle=g; ctx.fillRect(-r,-r,2*r,2*r); ctx.restore(); }
   const ns=Math.round(SAND_S*K*q), m=VIEW_W+240;
   for(let i=0;i<ns;i++){ const s=sandS[i], L=s.L*(0.6+0.4*K), hx=sandCopy(s.x+sandX*s.v,m,120,v0,v1,L); if(hx!==hx) continue; const tx=hx-dir*L, h=s.h*(0.6+0.4*K), wv=3*(0.5+K);
     const g=ctx.createLinearGradient(tx,0,hx,0); g.addColorStop(0,`rgba(${C[0]},0)`); g.addColorStop(0.75,`rgba(${C[0]},${0.3+0.4*K})`); g.addColorStop(1,`rgba(${C[0]},0)`);
     ctx.strokeStyle=g; ctx.lineWidth=s.w; ctx.beginPath();
-    for(let k=0;k<=L;k+=6){ const x=tx+dir*k, y=gAt(x)-h-(1+Math.sin(x*0.08+t*3+s.ph))*wv; k?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke(); }
+    for(let k=0;k<=L;k+=6){ const x=tx+dir*k, y=gSky(x)-h-(1+Math.sin(x*0.08+t*3+s.ph))*wv; k?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke(); }
   // grains in four batches (two colours x two weights), each a short streak along the wind, hopping as they skim
   const ng=Math.round(SAND_G*K*q), sp=Math.abs(sandW)*0.22;
   for(let c=0;c<4;c++){ ctx.strokeStyle=`rgba(${C[c&1]},${(c&1?0.9:0.8)*(0.75+0.25*K)})`; ctx.lineWidth=c&2?1.7:1.1; ctx.beginPath();
-    for(let j=c;j<ng;j+=4){ const g=sandG[j], x=sandCopy(g.x+sandX*g.v,VIEW_W+40,20,v0,v1,4); if(x!==x) continue; const y=gAt(x)-1-g.h*g.h*(10+22*K)-Math.abs(Math.sin(x*g.f+g.hop*6))*g.hop*(2+5*K);
+    for(let j=c;j<ng;j+=4){ const g=sandG[j], x=sandCopy(g.x+sandX*g.v,VIEW_W+40,20,v0,v1,4); if(x!==x) continue; const y=gSky(x)-1-g.h*g.h*(10+22*K)-Math.abs(Math.sin(x*g.f+g.hop*6))*g.hop*(2+5*K);
       ctx.moveTo(x,y); ctx.lineTo(x-dir*(g.s+sp*g.v),y); }
     ctx.stroke(); }
   ctx.restore();
@@ -2624,7 +3016,7 @@ function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
     if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.arm.tongue) continue;
-    if(pr.x<0||pr.x>=WORLD_W) continue; const gy=gAt(pr.x), h=gy-pr.y; if(h<=0||h>260) continue;
+    if(pr.x<0||pr.x>=WORLD_W) continue; const gy=surfAt(pr.x,pr.y), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
   }
@@ -2712,7 +3104,7 @@ function drawShells(glows,ink){
 }
 </script>
 <script>/* js/fx.js */
-// Explosion, smoke, debris, confetti and thunderhead-lightning drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
+// Explosion, smoke, debris, splash drops, confetti and thunderhead-lightning drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
 'use strict';
 
 const FX={post:true}; // menu toggle for the post-processing pass
@@ -2752,6 +3144,7 @@ function drawEffects(glows,ink){
       if(q.rib){ const b=Math.sin(q.ph*2)*k; ctx.moveTo(-k*1.9,-k*0.35); ctx.quadraticCurveTo(0,b-k*0.35,k*1.9,-k*0.35); ctx.lineTo(k*1.9,k*0.35); ctx.quadraticCurveTo(0,b+k*0.35,-k*1.9,k*0.35); ctx.closePath(); }
       else ctx.rect(-k,-k*0.65,k*2,k*1.3);
       ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
+    } else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
     } else { const g2=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s); g2.addColorStop(0,'#fff6d0'); g2.addColorStop(0.5,q.c); g2.addColorStop(1,'rgba(255,150,60,0)');
       ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.fill(); }
   }
@@ -2778,7 +3171,7 @@ function postFX(glows,W,H){
   const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
   if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
   const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
-  for(const g of glows){ camTransform(b,0.25,g.d||1); const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
+  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */ const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
     b.fillStyle=rg; b.beginPath(); b.arc(g.x,g.y,g.r,0,7); b.fill(); }
   // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
   let src=bloomCv;
@@ -2825,13 +3218,13 @@ const emberHash=(x,i)=>{ const s=Math.sin(x*12.9898+i*78.233)*43758.5453; return
 function blastLight(x,y,R){
   effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5});
   // columns this crater dug: carve() left them exactly on its circle
-  const dug=px=>{ const dx=px-x; return px>=0&&px<WORLD_W&&Math.abs(dx)<R&&Math.abs(ground[px]-Math.min(worldH-12,y+Math.sqrt(R*R-dx*dx)))<0.6; };
+  const dug=px=>{ const dx=px-x; return px>=0&&px<WORLD_W&&Math.abs(dx)<R&&Math.abs(surfAt(px,y)-Math.min(worldH-12,y+Math.sqrt(R*R-dx*dx)))<0.6; };
   // older embers on ground this crater dug away are gone; its own embers take over
   for(const e of effects) if(e.kind==='embers'){ e.pts=e.pts.filter(px=>!dug(px)); e.specks=e.specks.filter(s=>!dug(s.x)); if(!e.pts.length&&!e.specks.length) e.life=0; }
   const pts=[]; for(let px=Math.ceil(x-R);px<=x+R;px+=2) if(dug(px)) pts.push(px);
   if(pts.length<3) return;
   const specks=[]; for(let i=0;i<Math.min(6,2+Math.round(R/10));i++) specks.push({x:pts[Math.floor(emberHash(x,i)*pts.length)],off:-0.8+emberHash(y,i)*5.5,s:0.9+emberHash(x+y,i)*1.5,ph:emberHash(i,x)*6});
-  effects.push({kind:'embers',x,R,pts,specks,life:2.8,max:2.8});
+  effects.push({kind:'embers',x,y,R,pts,specks,life:2.8,max:2.8});
   let n=0; for(let i=effects.length-1;i>=0;i--) if(effects[i].kind==='embers'&&++n>6) effects[i].life=0; // bounded
 }
 // glowing seam and specks on crater floors, cooling yellow, orange, deep red, gone. Positions follow the ground as it changes.
@@ -2839,16 +3232,16 @@ function drawEmbers(glows,ink,t){
   const [v0,v1]=viewSpan();
   for(const e of effects){ if(e.kind!=='embers'||e.life<=0||e.x+e.R<v0-10||e.x-e.R>v1+10) continue;
     const f=1-clamp(e.life/e.max,0,1), a=f<0.55?1:(1-f)/0.45, c=emberRGB(f);
-    const seam=new Path2D(); let prev=-9; for(const px of e.pts){ const y=gAt(px)+1.4; if(px-prev>3) seam.moveTo(px,y); else seam.lineTo(px,y); prev=px; }
+    const seam=new Path2D(); let prev=-9; for(const px of e.pts){ const y=surfAt(px,e.y)+1.4; if(!(y<Infinity)){ prev=-9; continue; } if(px-prev>3) seam.moveTo(px,y); else seam.lineTo(px,y); prev=px; }
     ctx.lineCap='round'; ctx.lineJoin='round';
     ctx.strokeStyle=`rgba(${c},${a*0.3})`; ctx.lineWidth=4.5; ctx.save(); ctx.translate(0,1.2); ctx.stroke(seam); ctx.restore();
     ctx.strokeStyle=`rgba(${c},${a})`; ctx.lineWidth=1.5; ctx.stroke(seam);
     const cs=emberRGB(f*0.85);
-    for(const s of e.specks){ const y=gAt(s.x)+s.off, r=s.s*(reduceMotion?1:0.85+0.15*Math.sin(t*11+s.ph));
+    for(const s of e.specks){ const y=surfAt(s.x,e.y)+s.off; if(!(y<Infinity)) continue; const r=s.s*(reduceMotion?1:0.85+0.15*Math.sin(t*11+s.ph));
       ctx.globalAlpha=a; ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(s.x,y,r+OW*0.7,0,7); ctx.fill();
       ctx.fillStyle=`rgb(${cs})`; ctx.beginPath(); ctx.arc(s.x,y,r,0,7); ctx.fill(); }
     ctx.globalAlpha=1;
-    if(f<0.6) glows.push({x:e.x,y:gAt(e.x),r:e.R*1.1,c,a:0.5*(1-f/0.6)});
+    const gy=surfAt(e.x,e.y); if(f<0.6&&gy<Infinity) glows.push({x:e.x,y:gy,r:e.R*1.1,c,a:0.5*(1-f/0.6)});
   }
 }
 // Warm light from blasts (and a little from fiery smoke) on the ground and on the vehicle sides facing it. It adds the
@@ -2885,9 +3278,7 @@ function groundLight(){
   // light map: warm gradients added on black at half strength (so overlapping lights don't saturate to white); the lip catches it hardest
   const g=lightCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,dw,dh);
   g.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); g.globalCompositeOperation='lighter'; g.lineWidth=6; g.lineJoin='round';
-  const a0=clamp(Math.floor(x0/2)*2,0,WORLD_W-2), a1=clamp(Math.ceil(x1/2)*2,a0,WORLD_W-2), lip=new Path2D(), body=new Path2D();
-  body.moveTo(a0,worldH+10); for(let x=a0;x<=a1;x+=2){ body.lineTo(x,ground[x]); if(x===a0) lip.moveTo(x,ground[x]+3); else lip.lineTo(x,ground[x]+3); }
-  body.lineTo(a1,worldH+10); body.closePath();
+  const a0=clamp(Math.floor(x0),0,WORLD_W-1), a1=clamp(Math.ceil(x1),a0,WORLD_W-1), lip=topsPath(a0,a1,3), body=fillPath(a0,a1); // the ground's shape and its surfaces (terrain.js)
   for(const l of L){ const rg=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
     rg.addColorStop(0,`rgba(255,170,70,${l.a*0.5})`); rg.addColorStop(0.35,`rgba(255,130,50,${l.a*0.25})`); rg.addColorStop(1,'rgba(255,110,40,0)');
     g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); g.strokeStyle=rg; g.stroke(lip); }
@@ -2929,7 +3320,7 @@ function rimLight(q,lx,ly,s,t){
 }
 </script>
 <script>/* js/render.js */
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, vehicles and their blast light, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, vehicles and their blast light, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
 'use strict';
 
 function render(){
@@ -2948,7 +3339,7 @@ function render(){
   // grass tufts swaying with the wind
   const ink=inkColor(); ctx.lineCap='round';
   for(const tf of tufts){ if(tf.x<v0-20||tf.x>v1+20) continue;
-    const gy=gAt(tf.x); const sway=Math.sin(t*2.2+tf.ph)*(0.6+Math.abs(wind)*0.25)+wind*0.45+tf.lean*3;
+    const gy=gAt(tf.x); if(!(gy<Infinity)) continue; const sway=Math.sin(t*2.2+tf.ph)*(0.6+Math.abs(wind)*0.25)+wind*0.45+tf.lean*3;
     const blades=()=>{ ctx.beginPath(); for(let b=-1;b<=1;b++){ ctx.moveTo(tf.x+b*1.6,gy+1); ctx.quadraticCurveTo(tf.x+b*1.6+sway*0.5, gy-tf.h*0.6, tf.x+b*2.4+sway, gy-tf.h); } ctx.stroke(); };
     ctx.strokeStyle=ink; ctx.lineWidth=1.6+OW; blades();
     ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
@@ -2963,6 +3354,7 @@ function render(){
   // vehicles, then the blast light on their facing sides
   for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); }
   if(lights) vehicleLight(lights,t);
+  drawHazard(t,glows,ink); // the sea, quicksand, icy water or lava under floating ground (hazard.js)
   for(const q of players) drawTag(q,t); // health tags float over everything on the ground
   // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
   const p=players[cur];
@@ -3062,8 +3454,10 @@ function miniBase(R,ink){
     // ground in the biome's top-layer colour over its soil, sampled twice per css px
     c.beginPath(); c.roundRect(R.ix,R.iy,R.iw,R.ih,4); c.clip(); c.translate(R.ix,R.iy);
     const g=c.createLinearGradient(0,R.ih*0.3,0,R.ih), n=R.iw*2; g.addColorStop(0,fgColor(B.cap.mid)); g.addColorStop(0.35,fgColor(B.soil.base)); g.addColorStop(1,fgColor(B.soil.deep));
-    c.beginPath(); c.moveTo(0,R.ih); for(let i=0;i<=n;i++) c.lineTo(i/n*R.iw,gAt(i/n*(WORLD_W-1))/worldH*R.ih); c.lineTo(R.iw,R.ih); c.closePath();
-    c.globalAlpha=0.9; c.fillStyle=g; c.fill(); }
+    c.beginPath(); const sy=v=>Math.min(v,worldH)/worldH*R.ih, w=R.iw/n+0.4;
+    for(let i=0;i<n;i++){ const cl=cols[Math.round((i+0.5)/n*(WORLD_W-1))]; for(let k=0;k<cl.length;k+=RS) c.rect(i/n*R.iw,sy(cl[k]),w,Math.max(0.6,sy(cl[k+1])-sy(cl[k]))); }
+    c.globalAlpha=0.9; c.fillStyle=g; c.fill();
+    if(hazardOn()){ const Z=hazardKind(); c.fillStyle=fgColor(Z.mid); c.fillRect(0,sy(hazardY()),R.iw,R.ih); } }
   return {cv:miniCv,P};
 }
 function drawMinimap(){
@@ -3368,7 +3762,9 @@ const MUZ={
 function hullSlope(q){
   if(!ground||q.preview||q.air) return 0;
   const d=VEH[q.type].hover?HOVER_W:4, xa=clamp(Math.round(q.x-d),0,WORLD_W-1), xb=clamp(Math.round(q.x+d),0,WORLD_W-1);
-  return xb>xa?Math.atan2(ground[xb]-ground[xa],xb-xa):0;
+  const y=q.y+8, c=surfAt(q.x,y); if(!(c<Infinity)||xb<=xa) return 0; // over open air it stays level
+  let a=surfAt(xa,y), b=surfAt(xb,y); if(!(a<Infinity)) a=c; if(!(b<Infinity)) b=c; // hanging off an edge: tilt by the side still on ground
+  return Math.atan2(b-a,xb-xa);
 }
 // q.angle is measured from the hull; these turn it into the world's (0 = level toward the side it faces, 90 = straight up,
 // past 90 = back over itself) and back, in degrees
@@ -3418,7 +3814,7 @@ function drawVehicle(q,t){
   const ls=Math.sign(SUN.x-q.x)||1;
   ctx.save(); ctx.translate(q.x,q.y+VEH_A); ctx.scale(VEH_S,VEH_S); ctx.translate(-q.x,-q.y-VEH_A);
   // contact shadow and a long cast shadow away from the sun, soft to match the backdrop lighting
-  if(!q.air){ // (off the ground, the leap or the throw draws its own shadow)
+  if(!q.air&&!q.fall&&!q.sunk){ // (off the ground, the leap or the throw draws its own shadow; falling, it has none)
     const sh=ctx.createRadialGradient(q.x,q.y+7,2,q.x,q.y+7,V.w*0.7);
     sh.addColorStop(0,'rgba(16,14,40,.45)'); sh.addColorStop(1,'rgba(16,14,40,0)');
     ctx.fillStyle=sh; ctx.save(); ctx.translate(q.x,q.y+7); ctx.scale(1,0.35); ctx.beginPath(); ctx.arc(0,0,V.w*0.7,0,7); ctx.fill(); ctx.restore();
@@ -3511,7 +3907,7 @@ function drawVehicle(q,t){
 }
 // roots curling up round a snared vehicle's base (Root Snare): it can't drive on its next turn
 function drawSnare(q,t,ink){
-  const b=VEH_BOX[q.type], gy=restY(q)+8, w=b.rx*0.9, sw=reduceMotion?0:Math.sin(t*2+q.id)*0.6;
+  const b=VEH_BOX[q.type], gy=restY(q)+8, w=b.rx*0.9, sw=reduceMotion?0:Math.sin(t*2+q.id)*0.6; if(!(gy<Infinity)) return;
   ctx.lineCap='round'; ctx.lineJoin='round';
   for(const pass of [0,1]) for(let k=0;k<5;k++){ const x=q.x+(k-2)*w*0.45, h=12+((k*7)%3)*5, s=k%2?1:-1;
     ctx.strokeStyle=pass?TONES.bark.mid:ink; ctx.lineWidth=pass?2.2:2.2+OW*2; ctx.beginPath(); ctx.moveTo(x,gy+2);
@@ -3552,6 +3948,7 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 // keeps its own size (MARK_S), whatever the tag's.
 const TAG_S=1.8, TAG_UP=16, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2; // drain: shares of full health per second
 function drawTag(q,t){
+  if(q.sunk&&q.sinkT>0.6) return; // gone under
   const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
   const hot=!dead&&q===players[cur]&&(phase==='aim'||phase==='banner');
   // the pale ghost of health just lost: snaps on a new vehicle or a heal, holds after a hit, then drains to the bar
@@ -3680,11 +4077,13 @@ $('#hillsRnd').addEventListener('click',()=>setHills('random'));
 
 /* ---------- map preview ---------- */
 // A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
-// colours, shaped by the game's own hill recipe (hillProfile) on a seeded sequence, so only the hills setting reshapes it.
+// colours, shaped by the game's own recipe (makeLayout: the hills, grounded or floating, one piece, islands or tiers, over its
+// hazard) on a seeded sequence, so only those settings reshape it.
 // Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
 const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
-const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i)};
-const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float'], layout:Object.keys(LAYOUT_NAMES)};
+const BASE_NAMES={ground:'Grounded', float:'Floating'};
+const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
@@ -3693,7 +4092,7 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
+  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
   drawMapView();
@@ -3727,27 +4126,47 @@ function drawMapView(){
       for(let x=0;x<=W+8;x+=8) c.lineTo(x,H*(base-amp*(Math.sin(x/260+ph[0])*0.6+Math.sin(x/97+ph[1])*0.3+Math.sin(x/41+ph[2])*0.1)));
       c.lineTo(W+8,H); c.closePath(); c.fill(); }
     // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
-    const g=hillProfile(mapShown.hills,H,Math.max(WW,Math.ceil(W)+8),rnd), top=g.reduce((a,b)=>Math.min(a,b),H), P=B.soil, cap=B.cap;
-    const edge=new Path2D(); edge.moveTo(-4,g[0]); for(let x=0;x<=W+4;x+=4) edge.lineTo(x,g[x]);
-    const body=new Path2D(edge); body.lineTo(W+4,H+4); body.lineTo(-4,H+4); body.closePath();
+    const L=makeLayout(mapShown.hills,H,WW,rnd,mapShown.base==='float',mapShown.layout), P=B.soil, cap=B.cap, Ps=L.pieces;
+    // islands and tiers: the view slides along the map to the first channel, or to the highest island, so it shows what the layout is
+    let ox=0;
+    if(mapShown.layout!=='one'&&WW>W){ let cx=W/2;
+      if(mapShown.layout==='tiers'){ let best=H; for(const p of Ps){ const t=p.top[(p.xb-p.xa)>>1]; if(p.bot[0]<Infinity&&t<best){ best=t; cx=(p.xa+p.xb)/2; } } }
+      else { const i=Ps.findIndex((p,i)=>i<Ps.length-1&&Ps[i+1].xa>p.xb+1); if(i>=0) cx=(Ps[i].xb+Ps[i+1].xa)/2; }
+      ox=clamp(Math.round(cx-W/2),0,WW-Math.ceil(W)); }
+    const xv=ox+Math.ceil(W)+4;
+    let top=H; for(const p of Ps) for(const t of p.top) if(t<top) top=t;
+    c.save(); c.translate(-ox,0);
+    // each piece in view: its surface (the edge), and its body, over its underside or down past the bottom
+    const edge=new Path2D(), body=new Path2D();
+    for(const p of Ps){ const a=Math.max(p.xa,Math.floor((ox-8)/4)*4), e=Math.min(p.xb,xv); if(a>e) continue; const y=i=>p.top[i-p.xa];
+      edge.moveTo(p.wallL&&a===p.xa?-4:a,y(a)); body.moveTo(p.wallL&&a===p.xa?-4:a,y(a)); for(let x=a;x<=e;x+=4){ edge.lineTo(x,y(x)); body.lineTo(x,y(x)); } edge.lineTo(e,y(e)); body.lineTo(e,y(e));
+      if(p.bot[0]===Infinity){ body.lineTo(e,H+4); body.lineTo(p.wallL&&a===p.xa?-4:a,H+4); }
+      else { for(let x=e;x>=a;x-=4) body.lineTo(x,p.bot[x-p.xa]); body.lineTo(a,p.bot[a-p.xa]); }
+      body.closePath(); }
     c.save(); c.clip(body);
-    c.fillStyle=fgColor(P.base); c.fillRect(0,top,W,H-top);
-    c.fillStyle=fgColor(P.mid); c.fillRect(0,top+(H-top)*0.38,W,H);
-    c.fillStyle=fgColor(P.deep); c.fillRect(0,top+(H-top)*0.72,W,H);
-    for(let i=0;i<W/6;i++){ c.fillStyle=fgColor(rnd()<0.5?P.speck:P.speckLight); c.fillRect(rnd()*W,top+rnd()*(H-top),4,4); }
+    c.fillStyle=fgColor(P.base); c.fillRect(ox,top,W,H-top);
+    c.fillStyle=fgColor(P.mid); c.fillRect(ox,top+(H-top)*0.38,W,H);
+    c.fillStyle=fgColor(P.deep); c.fillRect(ox,top+(H-top)*0.72,W,H);
+    for(let i=0;i<W/6;i++){ c.fillStyle=fgColor(rnd()<0.5?P.speck:P.speckLight); c.fillRect(ox+rnd()*W,top+rnd()*(H-top),4,4); }
     c.lineJoin='round'; c.lineCap='round';
     for(const [col,w] of [[cap.lo,34],[cap.mid,24],[cap.hi,7]]){ c.strokeStyle=fgColor(col); c.lineWidth=w; c.stroke(edge); } // clipped: only the half below the surface shows
     c.restore();
-    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(edge);
+    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(body);
+    if(L.hazard){ const Z=HAZARDS[mapShown.biome], hy=H-HAZ_D, sea=new Path2D(); sea.moveTo(ox-4,hy); for(let x=ox;x<=ox+W+8;x+=8) sea.lineTo(x,hy+Math.sin(x*0.021)*2.4+Math.sin(x*0.047)*1.3); // the hazard below
+      const hg=c.createLinearGradient(0,hy,0,H); hg.addColorStop(0,fgColor(Z.top)); hg.addColorStop(0.4,fgColor(Z.mid)); hg.addColorStop(1,fgColor(Z.deep));
+      const hb=new Path2D(sea); hb.lineTo(ox+W+8,H+4); hb.lineTo(ox-4,H+4); hb.closePath(); c.fillStyle=hg; c.fill(hb); c.stroke(sea); }
+    c.restore();
     // the time of day's grade over it all
     const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
     // the size: a minimap like the game's, as wide against the preview as this map is against a large one, with the part shown above boxed
     c.setTransform(d,0,0,d,0,0);
-    const mw=r.width*0.4*MAP_SIZES[mapShown.size]/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8, n=Math.ceil(mw);
+    const mw=r.width*0.4*MAP_SIZES[mapShown.size]/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
     c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
-    c.beginPath(); c.moveTo(mx,my+mh); for(let i=0;i<=n;i++) c.lineTo(mx+i/n*mw,my+g[Math.min(WW-1,Math.round(i/n*(WW-1)))]/H*mh); c.lineTo(mx+mw,my+mh); c.closePath();
+    const m=Math.ceil(mw), gi=i=>Math.min(WW-1,Math.round(i/m*(WW-1)));
+    c.beginPath(); for(const p of Ps) for(let i=Math.ceil(p.xa/(WW-1)*m);i<=Math.floor(p.xb/(WW-1)*m);i++){ const k=gi(i)-p.xa; if(k<0||k>p.xb-p.xa) continue; c.rect(mx+i/m*mw,my+p.top[k]/H*mh,mw/m+0.4,(Math.min(p.bot[k],H)-p.top[k])/H*mh); }
     c.fillStyle=fgColor(cap.mid); c.fill();
-    c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=1.5; c.strokeRect(mx+0.75,my+0.75,Math.min(1,W/WW)*mw-1.5,mh-1.5);
+    if(L.hazard){ c.fillStyle=fgColor(HAZARDS[mapShown.biome].mid); c.fillRect(mx,my+(H-HAZ_D)/H*mh,mw,HAZ_D/H*mh); }
+    c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=1.5; c.strokeRect(mx+ox/WW*mw+0.75,my+0.75,Math.min(1,W/WW)*mw-1.5,mh-1.5);
   } finally{ SCENE=keep; }
 }
 window.addEventListener('resize',drawMapView);

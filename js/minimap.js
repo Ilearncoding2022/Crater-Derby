@@ -27,8 +27,10 @@ function miniBase(R,ink){
     // ground in the biome's top-layer colour over its soil, sampled twice per css px
     c.beginPath(); c.roundRect(R.ix,R.iy,R.iw,R.ih,4); c.clip(); c.translate(R.ix,R.iy);
     const g=c.createLinearGradient(0,R.ih*0.3,0,R.ih), n=R.iw*2; g.addColorStop(0,fgColor(B.cap.mid)); g.addColorStop(0.35,fgColor(B.soil.base)); g.addColorStop(1,fgColor(B.soil.deep));
-    c.beginPath(); c.moveTo(0,R.ih); for(let i=0;i<=n;i++) c.lineTo(i/n*R.iw,gAt(i/n*(WORLD_W-1))/worldH*R.ih); c.lineTo(R.iw,R.ih); c.closePath();
-    c.globalAlpha=0.9; c.fillStyle=g; c.fill(); }
+    c.beginPath(); const sy=v=>Math.min(v,worldH)/worldH*R.ih, w=R.iw/n+0.4;
+    for(let i=0;i<n;i++){ const cl=cols[Math.round((i+0.5)/n*(WORLD_W-1))]; for(let k=0;k<cl.length;k+=RS) c.rect(i/n*R.iw,sy(cl[k]),w,Math.max(0.6,sy(cl[k+1])-sy(cl[k]))); }
+    c.globalAlpha=0.9; c.fillStyle=g; c.fill();
+    if(hazardOn()){ const Z=hazardKind(); c.fillStyle=fgColor(Z.mid); c.fillRect(0,sy(hazardY()),R.iw,R.ih); } }
   return {cv:miniCv,P};
 }
 function drawMinimap(){

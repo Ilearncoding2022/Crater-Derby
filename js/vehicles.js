@@ -272,7 +272,9 @@ const MUZ={
 function hullSlope(q){
   if(!ground||q.preview||q.air) return 0;
   const d=VEH[q.type].hover?HOVER_W:4, xa=clamp(Math.round(q.x-d),0,WORLD_W-1), xb=clamp(Math.round(q.x+d),0,WORLD_W-1);
-  return xb>xa?Math.atan2(ground[xb]-ground[xa],xb-xa):0;
+  const y=q.y+8, c=surfAt(q.x,y); if(!(c<Infinity)||xb<=xa) return 0; // over open air it stays level
+  let a=surfAt(xa,y), b=surfAt(xb,y); if(!(a<Infinity)) a=c; if(!(b<Infinity)) b=c; // hanging off an edge: tilt by the side still on ground
+  return Math.atan2(b-a,xb-xa);
 }
 // q.angle is measured from the hull; these turn it into the world's (0 = level toward the side it faces, 90 = straight up,
 // past 90 = back over itself) and back, in degrees
@@ -322,7 +324,7 @@ function drawVehicle(q,t){
   const ls=Math.sign(SUN.x-q.x)||1;
   ctx.save(); ctx.translate(q.x,q.y+VEH_A); ctx.scale(VEH_S,VEH_S); ctx.translate(-q.x,-q.y-VEH_A);
   // contact shadow and a long cast shadow away from the sun, soft to match the backdrop lighting
-  if(!q.air){ // (off the ground, the leap or the throw draws its own shadow)
+  if(!q.air&&!q.fall&&!q.sunk){ // (off the ground, the leap or the throw draws its own shadow; falling, it has none)
     const sh=ctx.createRadialGradient(q.x,q.y+7,2,q.x,q.y+7,V.w*0.7);
     sh.addColorStop(0,'rgba(16,14,40,.45)'); sh.addColorStop(1,'rgba(16,14,40,0)');
     ctx.fillStyle=sh; ctx.save(); ctx.translate(q.x,q.y+7); ctx.scale(1,0.35); ctx.beginPath(); ctx.arc(0,0,V.w*0.7,0,7); ctx.fill(); ctx.restore();
@@ -415,7 +417,7 @@ function drawVehicle(q,t){
 }
 // roots curling up round a snared vehicle's base (Root Snare): it can't drive on its next turn
 function drawSnare(q,t,ink){
-  const b=VEH_BOX[q.type], gy=restY(q)+8, w=b.rx*0.9, sw=reduceMotion?0:Math.sin(t*2+q.id)*0.6;
+  const b=VEH_BOX[q.type], gy=restY(q)+8, w=b.rx*0.9, sw=reduceMotion?0:Math.sin(t*2+q.id)*0.6; if(!(gy<Infinity)) return;
   ctx.lineCap='round'; ctx.lineJoin='round';
   for(const pass of [0,1]) for(let k=0;k<5;k++){ const x=q.x+(k-2)*w*0.45, h=12+((k*7)%3)*5, s=k%2?1:-1;
     ctx.strokeStyle=pass?TONES.bark.mid:ink; ctx.lineWidth=pass?2.2:2.2+OW*2; ctx.beginPath(); ctx.moveTo(x,gy+2);
@@ -456,6 +458,7 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 // keeps its own size (MARK_S), whatever the tag's.
 const TAG_S=1.8, TAG_UP=16, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2; // drain: shares of full health per second
 function drawTag(q,t){
+  if(q.sunk&&q.sinkT>0.6) return; // gone under
   const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
   const hot=!dead&&q===players[cur]&&(phase==='aim'||phase==='banner');
   // the pale ghost of health just lost: snaps on a new vehicle or a heal, holds after a hit, then drains to the bar
