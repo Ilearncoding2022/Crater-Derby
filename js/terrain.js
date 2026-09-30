@@ -309,7 +309,9 @@ function paintTerrain(){
   terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
   if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
   buildGeo();
-  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px); if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i]); }
+  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px);
+    if(T.key!==key){ T.key=key; paintTile(T,soilTiles[i]); } // never painted for this map and size: all of it
+    else if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],a,b); }
   dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
 }
 
@@ -381,20 +383,27 @@ const DRIP_X=xLattice(6,x=>17+((x*7)%11)), CLOD_X=xLattice(5,x=>9+(x*13)%9), FLE
 function firstAt(A,v){ let l=0,h=A.length; while(l<h){ const m=(l+h)>>1; if(A[m]<v) l=m+1; else h=m; } return l; } // first index with A[i]>=v
 // what hangs under floating ground in each biome: rock teeth in the soil's colours, icicles, crystals
 function toothTones(B){ return B===BIOMES.snow?{hi:'#ffffff',mid:'#d7eaf8',lo:'#9dbcdc'}:B.crystal?B.crystal:{hi:B.soil.mid,mid:B.soil.deep,lo:mixHex(B.soil.deep,'#10121e',0.35)}; }
-function paintTile(T,S){
-  const c=T.cv.getContext('2d'), px=T.px, lo=Math.max(0,Math.ceil(T.x0/2)*2), hi=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
-  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,T.cv.width,T.cv.height); c.setTransform(px,0,0,px,-T.x0*px,0);
+// Repaints world x da..db of the tile (all of it by default). Only those canvas columns, on whole device pixels, are cleared and
+// drawn; what is drawn is everything that reaches into them (TILE_M covers the widest stroke and taper), on the same even-x
+// lattice as a whole repaint, so the new strip meets the pixels either side of it seamlessly.
+function paintTile(T,S,da=-Infinity,db=Infinity){
+  const c=T.cv.getContext('2d'), px=T.px, L0=Math.max(0,Math.ceil(T.x0/2)*2), H0=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
+  const p0=Math.max(0,Math.floor((da-T.x0)*px)), p1=Math.min(T.cv.width,Math.ceil((db-T.x0)*px)); if(p1<=p0) return;
+  const lo=Math.max(L0,Math.floor((T.x0+p0/px-TILE_M)/2)*2), hi=Math.min(H0,Math.ceil((T.x0+p1/px+TILE_M)/2)*2);
+  const from=C=>{ const a=Math.max(C.a,L0-2); return a+Math.max(0,(lo-2-a)&~1); }; // where a whole repaint's stroke along C would pass lo-2
+  c.setTransform(1,0,0,1,0,0); c.clearRect(p0,0,p1-p0,T.cv.height); c.save(); c.beginPath(); c.rect(p0,0,p1-p0,T.cv.height); c.clip();
+  c.setTransform(px,0,0,px,-T.x0*px,0);
   const cut=R=>R.filter(([a,b])=>b>=lo&&a<=hi).map(([a,b])=>[Math.max(a,lo),Math.min(b,hi)]); // this tile's share of each run
   const B=SCENE.biome, T0=SCENE.time, ink=inkColor();
   const tops=geo.tops.filter(C=>C.b>=lo-2&&C.a<=hi+2), bots=geo.bots.filter(C=>C.b>=lo-2&&C.a<=hi+2);
-  c.save(); c.clip(fillPath(Math.max(0,Math.floor(T.x0)-1),Math.min(WORLD_W-1,Math.ceil(T.x0+T.w)+1)));
+  c.save(); c.clip(fillPath(Math.max(0,(lo>L0?lo:Math.floor(T.x0))-1),Math.min(WORLD_W-1,(hi<H0?hi:Math.ceil(T.x0+T.w))+1)));
   c.drawImage(S.cv,S.x0,0,S.w,S.h);
   c.lineJoin='round'; c.lineCap='round';
   // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
   const nt=T0.moon?0.4:1, P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
   const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,-1,22); shadeSteps(c,a,b,-2,12); c.globalAlpha=1; };
   // undersides: a band of deep soil going darker toward the edge, in the shade whatever the sun does
-  for(const C of bots){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a>b) continue;
+  for(const C of bots){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a>b) continue;
     c.strokeStyle=P.deep; c.lineWidth=26; strokeSurface(c,a,b); c.globalAlpha=0.55; c.strokeStyle=shade; c.lineWidth=12; strokeSurface(c,a,b); c.globalAlpha=1; }
   // freshly dug ground gets a dark rim; untouched ground keeps its top layer, in flat bands, with drips
   for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[1])){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
@@ -452,8 +461,8 @@ function paintTile(T,S){
   }
   // the ink outline: surfaces, undersides and the sides between them
   c.strokeStyle=ink; c.lineWidth=OW*2; c.lineJoin='round';
-  for(const C of tops){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
-  for(const C of bots){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
+  for(const C of tops){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
+  for(const C of bots){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
   c.beginPath(); for(let i=0;i<geo.sides.length;i+=3){ const x=geo.sides[i]; if(x<lo-4||x>hi+4) continue; c.moveTo(x,geo.sides[i+1]); c.lineTo(x,geo.sides[i+2]); } c.stroke();
   // clods resting on the loose heaps, placed by x so repaints don't shuffle them
   c.lineWidth=OW*1.2; const cc=B.chunks.map(fgColor);
@@ -463,6 +472,7 @@ function paintTile(T,S){
     c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x+ux-uy*0.5,y+uy+ux*0.5); c.lineTo(x-ux*0.5-uy*0.7,y-uy*0.5+ux*0.7); c.closePath();
     c.fillStyle=cc[(x*7)%3]; c.stroke(); c.fill();
     c.fillStyle='rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x,y); c.fill(); } }
+  c.restore();
 }
 // draws the cached terrain for world x xa..xb onto c (already in world space). Each tile gives only its own core, clipped
 // at seams snapped to whole device pixels so no background shows through a half-covered column. (A clip, not a source
