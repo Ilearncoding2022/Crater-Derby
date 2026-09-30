@@ -3,13 +3,12 @@
 
 /* ---------- match ---------- */
 // the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}, from the menu's slots
-// (setup.slots). Against the computer, its whole team is computer-driven
+// (setup.slots; a random vehicle for 'random'). Against the computer, its whole team is computer-driven
 const slotCPU=(t,s)=>setup.mode==='ai'&&t===1||setup.slots[t][s].cpu; // who drives it
-const slotRnd=(t,s)=>{ const S=setup.slots[t][s]; return setup.mode==='ai'&&t===1?S.cpuRnd:S.rnd; }; // whether its vehicle is picked at random
 function roster(){
   const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
   for(let t=0;t<2;t++) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
-    R.push({team:t, slot:s, type:slotRnd(t,s)||!VEH[S.veh]?any():S.veh, human:!slotCPU(t,s)}); }
+    R.push({team:t, slot:s, type:VEH[S.veh]?S.veh:any(), human:!slotCPU(t,s)}); }
   return R;
 }
 function newMatch(){
@@ -60,13 +59,15 @@ function nextTurn(){
   updateHud();
 }
 // one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
-// world's end, or it's falling or being knocked back). Going over a drop starts a fall
+// world's end, or it's falling or being knocked back). Going over a drop starts a fall. It turns to face dir first, even where it
+// can't move, so a vehicle can aim either way (each turn starts facing the nearest enemy: nextTurn)
 function driveStep(p,dir,k){
-  if(p.moves<=0||p.fall||p.shove) return false;
+  if(p.fall||p.shove) return false;
+  p.facing=dir; if(p.moves<=0) return false;
   const step=Math.min(MOVE_SPEED*k,p.moves), nx=clamp(p.x+dir*step,20,WORLD_W-20);
   const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
   if(!(uphill<5||VEH[p.type].hover)||nx===p.x) return false;
-  p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p);
+  p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step;
   return true;
 }
 function faceFoe(q){ const o=nearestFoe(q); if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
@@ -111,7 +112,7 @@ function unpause(){ paused=false; $('#pauseMenu').classList.add('hidden'); } // 
 $('#pauseBtn').addEventListener('click',()=>setPaused(true));
 $('#resume').addEventListener('click',()=>setPaused(false));
 $('#pauseRestart').addEventListener('click',()=>{ unpause(); newMatch(); });
-$('#pauseQuit').addEventListener('click',()=>{ unpause(); showScreen('menu'); });
+$('#pauseQuit').addEventListener('click',()=>{ unpause(); newGame(); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused(true); });
 window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears the canvas: draw the frozen frame again
 
@@ -177,20 +178,20 @@ function gameOver(){
   const w=overWin=wt===null?null:players.filter(q=>q.team===wt&&q.hp>0), mine=wt===null?[]:players.filter(q=>q.team===wt);
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
   const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins';
-  const stat=(v,l)=>`<span><b>${v}</b>${l}</span>`, sum=(qs,f)=>qs.reduce((a,q)=>a+f(q),0);
   $('#winner').textContent=$('#winner').dataset.t=title;
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
-  $('#overStats').innerHTML=(w?stat(sum(w,q=>q.hp)+'<small>/'+sum(w,q=>VEH[q.type].hp)+'</small>','HP left'):'')+stat(m+':'+(s<10?'0':'')+s,'Match time')+stat(sum(w?mine:players,q=>q.shots),'Shots fired');
-  // with teams, a line per vehicle, the winners' team first: its number and kind, HP left, shots, damage it dealt to the enemy, KOs
-  const roll=$('#overRoll'); roll.classList.toggle('hidden',setup.teamSize<2);
-  if(setup.teamSize>1) roll.innerHTML='<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+
-    (wt===1?[1,0]:[0,1]).map(t=>players.filter(q=>q.team===t).map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
-      return `<tr class="${q.hp>0?'':'gone'}" style="--tc:${COLORS[t]}"><td><b>${q.slot+1}</b>${VEH[q.type].name}<small>${teamName(t)}${cpu?' · CPU':''}</small></td>`+
-        `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')).join('')+'</tbody></table>';
+  $('#overStats').innerHTML=`<span><b>${m}:${s<10?'0':''}${s}</b>Match time</span>`; // (the table has the rest)
+  // a column per team, team 0's on the left as in the picture: its name (and the winners' badge), then a line per vehicle: its number
+  // (as on its tag) and kind, HP left, shots, damage it dealt to the enemy, KOs
+  $('#overRoll').innerHTML=[0,1].map(t=>{ const T=players.filter(q=>q.team===t);
+    return `<div class="side" style="--tc:${COLORS[t]}"><h3><b></b>${teamName(t)}${t===wt?'<em>'+(T.length>1?'Winners':'Winner')+'</em>':''}</h3>`+
+      '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
+      return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>CPU</small>':''}</td>`+
+        `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
   [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));
-  o.classList.toggle('draw',!w); o.classList.toggle('teams',setup.teamSize>1);
+  o.classList.toggle('draw',!w);
 }
 
 /* ---------- ending ---------- */
@@ -211,6 +212,6 @@ function confetti(w,n){
     particles.push({kind:'confetti',x:w.x+(Math.random()*2-1)*(reduceMotion?70:8),y:w.y-(reduceMotion?80+Math.random()*60:60),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:9,s:(2.4+Math.random()*1.4)*z,rib:Math.random()<0.3,c:c[0],b:c[1],
       rot:Math.random()*6,spin:reduceMotion?0:(Math.random()*2-1)*0.2,fp:Math.random()*6,fsp:reduceMotion?0:0.1+Math.random()*0.16,ph:Math.random()*6}); }
 }
-function showResults(){ showScreen('over'); drawResult(); }
+function showResults(){ showScreen('over'); openResult(); }
 function skipEnding(e){ if(phase==='over'&&playing()&&!e.repeat) showResults(); }
 window.addEventListener('pointerdown',skipEnding); window.addEventListener('keydown',skipEnding);

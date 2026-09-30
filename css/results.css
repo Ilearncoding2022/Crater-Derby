@@ -1,22 +1,24 @@
-/* Game-over screen: winner on its chunk of ground, outlined two-tone title, stat row, rematch buttons */
+/* Game-over screen: title and match time over both teams on their chunks of ground, outlined two-tone title, stat row, rematch buttons */
 /* over: --hud1/--hud2 (time of day), --team, --t1/--t2 (title tones) and --ink are set by gameOver() */
 #over{--hud1:#3b2f5e;--hud2:#27214a;--team:#c7ccd9;--t1:#eef0f4;--t2:#c7ccd9;--ink:#2a1c14;
-  align-items:center;justify-content:center;padding:24px 18px;overflow:auto;color:#fff;
+  align-items:center;padding:24px 18px;overflow:auto;color:#fff; /* (.res centres itself with auto margins, which keeps its top in reach when it overflows) */
   background:linear-gradient(180deg,var(--hud1),var(--hud2));
   background:radial-gradient(70% 50% at 50% 30%,color-mix(in srgb,var(--team) 24%,transparent),transparent 72%),linear-gradient(180deg,var(--hud1),var(--hud2))}
 #over.draw{background:linear-gradient(180deg,var(--hud1),var(--hud2))}
 #over:not(.hidden) .res{animation:overPop .55s cubic-bezier(.2,1.35,.45,1) both}
 @keyframes overFade{from{opacity:0}}
 @keyframes overPop{from{opacity:0;transform:translateY(16px) scale(.94)}}
-.res{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:520px;margin:auto;text-align:center}
-/* soft sunburst behind the winner: backdrop art, so no outlines */
+.res{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:960px;margin:auto;text-align:center}
+/* drawResult() sizes the picture to the teams. The soft sunburst behind the winners (backdrop art, so no outlines) is a layer of its own over
+   the screen, clipped to it so it never makes the page scroll; drawResult() sets --wx/--wy/--wr to the winners' chunk */
 .hero{position:relative;width:min(500px,86vw);aspect-ratio:2/1}
-.hero::before{content:'';position:absolute;left:50%;top:52%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;
+#over .rays{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.rays::before{content:'';position:absolute;left:var(--wx,50%);top:var(--wy,30%);width:var(--wr,750px);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;
   background:repeating-conic-gradient(rgba(255,255,255,.1) 0 8deg,transparent 8deg 20deg);
   -webkit-mask:radial-gradient(closest-side,#000 15%,transparent);mask:radial-gradient(closest-side,#000 15%,transparent);animation:rays 60s linear infinite}
-#over.draw .hero::before{display:none}
+#over.draw .rays{display:none}
 @keyframes rays{to{transform:translate(-50%,-50%) rotate(360deg)}}
-#overVeh{position:relative;display:block;width:100%;height:100%}
+#overVeh{position:absolute;inset:0;display:block;width:100%;height:100%} /* (out of the flow, so its last size never holds the picture open) */
 /* the in-canvas floating-text look: ink outline with a drop, light top half, team-colour bottom half */
 #winner{position:relative;isolation:isolate;margin:0;font-size:clamp(40px,11vw,64px);font-weight:700;line-height:1.1;letter-spacing:.5px;
   color:var(--ink);-webkit-text-stroke:.26em var(--ink);text-shadow:0 .09em 0 var(--ink)}
@@ -27,24 +29,27 @@
 .stats span{display:flex;flex-direction:column;align-items:center;min-width:96px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.24);font-size:13px;color:rgba(255,255,255,.7)}
 .stats b{font-size:24px;font-weight:600;line-height:1.15;color:#fff}
 .stats small{font-size:15px;font-weight:400;color:rgba(255,255,255,.6)}
-/* with teams: a line per vehicle, in its team's colour (--tc), the wrecks faded */
-.roll{width:100%;max-width:520px;border-radius:14px;background:rgba(0,0,0,.24);padding:6px 10px;overflow-x:auto}
-.roll table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
-.roll th{font-size:12px;font-weight:600;letter-spacing:.03em;color:rgba(255,255,255,.6);padding:4px 6px;text-align:right}
+/* the table: a column per team (--tc its colour), team 0's on the left as in the picture, a line per vehicle, the wrecks faded */
+.roll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.roll .side{border-radius:14px;background:rgba(0,0,0,.24);padding:10px 14px 8px;overflow-x:auto}
+.roll h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding:0 6px;font-size:18px;font-weight:600}
+.roll h3 b{width:12px;height:12px;border-radius:50%;background:var(--tc);flex:none}
+.roll h3 em{margin-left:auto;padding:2px 10px;border-radius:99px;background:var(--tc);font-size:13px;font-style:normal;font-weight:600}
+.roll table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}
+.roll th{font-size:13px;font-weight:600;letter-spacing:.03em;color:rgba(255,255,255,.6);padding:5px 6px;text-align:right}
 .roll th:first-child,.roll td:first-child{text-align:left}
-.roll td{padding:5px 6px;text-align:right;border-top:1px solid rgba(255,255,255,.08)}
+.roll td{padding:7px 6px;text-align:right;border-top:1px solid rgba(255,255,255,.08)}
 .roll td:first-child{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.roll td b{width:20px;height:20px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:12px;flex:none}
+.roll td b{width:24px;height:24px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:13px;flex:none}
 .roll td small{font-size:12px;color:rgba(255,255,255,.55)}
 .roll tr.gone td{opacity:.45}
-#over.teams .hero{width:min(420px,80vw)} /* a smaller picture, so the table and the buttons still fit */
-#over.teams .res{gap:10px}
-@media (max-width:420px){ .roll td small{display:none} .roll{padding:4px 6px} .roll td,.roll th{padding:4px 4px} }
+@media (max-width:640px){ .roll{grid-template-columns:minmax(0,1fr)} } /* phones: one team over the other */
+@media (max-width:420px){ .roll .side{padding:8px 8px 6px} .roll table{font-size:15px} .roll td,.roll th{padding:5px 4px} }
 #over .btns{display:flex;gap:10px;width:100%;max-width:380px;margin-top:8px}
 #over .btns button{flex:1;padding:14px;font-size:17px;font-weight:600}
 #over #menuBtn{background:rgba(255,255,255,.14);color:#fff}
 #over .btns .go{background:var(--fire);color:var(--firetext)}
 @media (prefers-reduced-motion:reduce){
   #over:not(.hidden) .res{animation:overFade .4s ease-out both}
-  .hero::before{animation:none}
+  .rays::before{animation:none}
 }

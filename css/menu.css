@@ -1,52 +1,61 @@
-/* Setup menu: mode and team size, the teams' vehicle rows and the cards, the Battlefield dropdown (map options and preview), start row */
+/* Setup menu: the title and, under it, mode and team size; the teams' frames either side of the vehicle gallery; the Battlefield
+   dropdown (map options and preview); the start row. All of it in one centred column */
 /* menu */
-#menu{padding:20px 18px;gap:16px;overflow:auto;justify-content:flex-start}
-#menu h1{font-size:44px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px}
-#menu h1 span{display:block;font-size:16px;font-weight:400;color:var(--muted);margin-top:6px;letter-spacing:0}
+#menu{padding:20px 18px;gap:16px;overflow:auto;justify-content:flex-start;align-items:center}
+#menu>:not(#vehInfo){width:100%;max-width:1240px}
+#menu h1{font-size:48px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px;text-align:center}
 .seg{display:flex;background:var(--panel2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;padding:12px 8px;background:transparent;border-radius:10px;font-weight:500}
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
+.top{align-items:center}
 /* setup row: the mode, and how many vehicles a team */
-.setupRow{display:flex;flex-direction:column;gap:10px}
+.setupRow{display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px}
 .sizeRow{display:flex;align-items:center;gap:10px}
 .sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
 .sizeRow .seg{flex:1}
 .sizeRow .seg button{padding:10px 0;font-weight:600}
-/* teams: a column per team, a row per vehicle: whose pick the next card tap sets (ringed in the team's colour), Random, and who drives */
-.vehicles{display:flex;flex-direction:column;gap:12px}
-.teams{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.team{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:var(--panel2)}
+/* the teams either side of the gallery (on narrower screens, side by side over it) */
+.vehicles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"t0 t1" "gal gal";gap:12px;align-items:start}
+#team0{grid-area:t0} #team1{grid-area:t1}
+.gallery{grid-area:gal;justify-self:center;width:100%;max-width:600px;display:flex;flex-direction:column;gap:8px}
+/* a team: its name, then a frame per vehicle: its number, the model (or, empty, a dashed outline to drop one in) and who drives it */
+.team{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:var(--panel2)}
 .team h3{display:flex;align-items:center;gap:8px;margin:0 2px 2px;font-size:16px;font-weight:500}
 .team h3 b{width:12px;height:12px;border-radius:50%;flex:none}
-.team[data-team="0"] h3 b{background:var(--p1)} .team[data-team="1"] h3 b{background:var(--p2)}
-.slot{display:flex;gap:6px;align-items:stretch}
-.slot button{padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel);border:3px solid transparent;line-height:1.2}
-.slot .pick{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-width:0}
-.slot .pick i{font-style:normal;font-weight:600;font-size:13px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
-.team[data-team="0"] .pick i{background:var(--p1)} .team[data-team="1"] .pick i{background:var(--p2)}
-.teams.solo .pick i{display:none}
-.slot .pick .what{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.team[data-team="0"] .slot.on .pick{border-color:var(--p1)} .team[data-team="1"] .slot.on .pick{border-color:var(--p2)}
-.slot .rnd,.slot .who{flex:none;color:var(--muted)}
-.slot .rnd.on{color:var(--text);font-weight:600;box-shadow:inset 0 0 0 2px var(--muted)}
-.slot .who{min-width:52px}
-.slot .who.cpu{color:var(--text);font-weight:600}
-.slot .who:disabled{cursor:default;opacity:.7}
-#pickHint{margin:0;font-size:14px;color:var(--muted)}
-/* cards: a ring and a tag per team that picked it (both: the second ring inside the first), the tag counting when it's more than one */
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.card{position:relative;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel);border:3px solid transparent;line-height:1.3}
-.card.p0{border-color:var(--p1)} .card.p1{border-color:var(--p2)} .card.p0.p1{border-color:var(--p1);box-shadow:inset 0 0 0 3px var(--p2)}
-.card .tags{position:absolute;top:8px;right:8px;display:flex;gap:4px}
-.card .tags i{display:none;font-style:normal;font-size:12px;font-weight:600;padding:2px 7px;border-radius:8px;color:#fff}
-.card .tags .t0{background:var(--p1)} .card .tags .t1{background:var(--p2)}
-.card.p0 .tags .t0,.card.p1 .tags .t1{display:block}
-.card canvas.veh{display:block;width:100%;height:96px;margin:0 0 8px;border-radius:10px;background:var(--panel2)}
-.card strong{display:block;font-size:18px;margin-bottom:4px}
-.card small{color:var(--muted);font-size:13px}
-.card .arms{margin-top:6px;font-size:12px;line-height:1.35;color:var(--muted)}
-.card .arms b{color:var(--text);font-weight:600}
+.team[data-team="0"]{--tc:var(--p1)} .team[data-team="1"]{--tc:var(--p2)}
+.team h3 b{background:var(--tc)}
+.team .rndAll{margin-left:auto;padding:6px 12px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)}
+.frame{position:relative;display:flex;align-items:center;gap:10px;min-height:78px;padding:6px 8px 6px 6px;border-radius:14px;background:var(--panel);
+  border:3px solid transparent;touch-action:none;cursor:grab}
+.frame canvas.veh{display:block;width:108px;height:66px;flex:none;border-radius:10px;background:var(--panel2)}
+.frame i{position:absolute;top:2px;left:2px;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--tc);color:#fff;font-style:normal;font-weight:600;font-size:13px}
+.team.solo .frame i{display:none}
+.frame .what{flex:1;min-width:0;font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frame .who{flex:none;min-width:52px;padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel2);color:var(--muted)}
+.frame .who.cpu{color:var(--text);font-weight:600}
+.frame .who:disabled{cursor:default;opacity:.7}
+.frame.empty{background:transparent;border:3px dashed color-mix(in srgb,var(--muted) 55%,transparent);cursor:default}
+.frame.empty canvas.veh{display:none}
+.frame.empty .what{color:var(--muted);font-size:14px;font-weight:400;text-align:center}
+.frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
+.frame.lifted canvas.veh{opacity:.3}
+#pickHint{margin:0;font-size:14px;color:var(--muted);text-align:center}
+/* the gallery: a card per vehicle, A to Z, then Random. Dragged into a frame; its details show beside it (#vehInfo) */
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
+  touch-action:none;cursor:grab}
+.card:hover{border-color:color-mix(in srgb,var(--muted) 45%,transparent)}
+.card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.card canvas.veh{display:block;width:100%;height:92px;border-radius:10px;background:var(--panel2)}
+.card strong{font-size:17px;font-weight:600}
+.card small{display:none} /* (the details' text) */
+body.dragging,body.dragging *{cursor:grabbing !important}
+.ghost{position:fixed;left:0;top:0;z-index:50;width:132px;height:88px;margin:-44px 0 0 -66px;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
+#vehInfo{position:fixed;z-index:40;display:flex;flex-direction:column;gap:5px;width:max-content;max-width:min(290px,calc(100vw - 16px));padding:10px 13px;border-radius:12px;
+  background:var(--panel);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.3);font-size:13px;line-height:1.4;pointer-events:none}
+#vehInfo strong{font-size:16px;color:var(--text)}
+#vehInfo b{color:var(--text);font-weight:600}
 #start{padding:16px;font-size:20px;font-weight:600;background:var(--fire);color:var(--firetext);border-radius:16px}
 .fx{font-size:15px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:8px}
 .fx input{width:18px;height:18px}
@@ -89,18 +98,24 @@
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
-@media (min-width:560px){ .teams{grid-template-columns:repeat(2,minmax(0,1fr))} }
-@media (min-width:600px){ .cards{grid-template-columns:repeat(4,minmax(0,1fr))} }
+/* phones: a frame is its model over its name and switch */
+@media (max-width:600px){
+  .frame{flex-wrap:wrap;gap:4px 6px;padding:6px}
+  .frame canvas.veh{width:100%;height:58px}
+  .frame .what{font-size:14px}
+  .frame .who{min-width:0;padding:6px 8px;font-size:13px}
+  .cards{gap:8px} .card canvas.veh{height:72px}
+}
 /* landscape: the map preview beside its options */
 @media (min-width:760px){
   #menu{padding:24px 28px;gap:22px}
-  .top{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:auto} /* auto margins centre it but still scroll when tall */
+  .top{margin-top:auto} /* auto margins centre it but still scroll when tall */
   .foot{margin-bottom:auto}
-  .setupRow{flex:0 1 560px}
   .dropBody{grid-template-columns:minmax(0,1fr) min(620px,58%);gap:28px}
   .mapView{aspect-ratio:auto;min-height:220px}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
-@media (min-width:1200px){ .cards{grid-template-columns:repeat(7,minmax(0,1fr))} } /* all seven cards in a row */
-@media (min-width:1500px){ .card canvas.veh{height:120px} }
+/* wide: the teams either side of the gallery */
+@media (min-width:1100px){ .vehicles{grid-template-columns:minmax(250px,1fr) minmax(0,560px) minmax(250px,1fr);grid-template-areas:"t0 gal t1";gap:20px} }
+@media (min-width:1500px){ .card canvas.veh{height:108px} }

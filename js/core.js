@@ -127,14 +127,14 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-// teamSize: vehicles per team, 1..TEAM_MAX. slots[team][slot]: {veh, rnd: picked at random instead, cpu: the computer drives it,
-// cpuRnd: rnd for the computer's own team in a match against it (so its Random and a second player's pick are kept apart)}
-const slotDef=veh=>({veh,rnd:false,cpu:false,cpuRnd:true});
-const setup={mode:'hotseat', teamSize:1, slots:[['tank','mortar','rocket','oak'].map(v=>slotDef(v)),['buggy','drifter','frog','tank'].map(v=>slotDef(v))], map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+// teamSize: vehicles per team, 1..TEAM_MAX. slots[team][slot]: {veh: a VEH key, 'random' (picked when the match starts) or null while
+// its frame on the setup screen is still empty, cpu: the computer drives it for a player}
+const TEAM_MAX=4;
+const slotDef=()=>({veh:null,cpu:false});
+const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 // Teams: players holds team 0's vehicles then team 1's, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns, each moving through its own living vehicles in slot order (nextTurn in match.js).
-const TEAM_MAX=4;
 let turnTeam=0; const teamAt=[0,0]; // the team whose turn it is, and the slot each team moves next
 const teamAlive=t=>players.some(q=>q.team===t&&q.hp>0);
 const foes=q=>players.filter(o=>o.team!==q.team&&o.hp>0); // q's living enemies
