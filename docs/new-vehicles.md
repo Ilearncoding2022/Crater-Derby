@@ -107,5 +107,5 @@ These keep the three roles, so the shared systems below serve all of them: thing
 
 - **Frogspawn** carries the clutch's long-flight bonus into all four froglets: 76 damage to an Oak in testing, against 56 before the bonus.
 - **Root Snare** travels underground, so it never earns the long-flight bonus; its value is the snare.
-- **Regrowth** is 5 HP a turn. Double damage after 3 minutes limits how long an Oak can drag a match out.
+- **Regrowth** is 5 HP a turn. Double damage once every vehicle has had 5 turns limits how long an Oak can drag a match out.
 - The computer's Frog doesn't choose where to land yet: it flops at its target.

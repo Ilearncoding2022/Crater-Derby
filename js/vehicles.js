@@ -454,10 +454,11 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 // Health tag floating over a vehicle: the player's number on a disc in the side's red or blue, then a bar of TAG_N segments
 // (each an equal share of its health) in the same colour. A hit leaves the lost part pale for TAG_HOLD s, then it drains away.
 // Under the bar, the vehicle's name and HP (not on the results screen, which lists HP left).
-// The side whose turn it is gets a bouncing marker over it; a wreck's tag fades.
+// The vehicle whose turn it is gets a bouncing marker over it, pulsing between its side's colour and gold; a wreck's tag fades.
 // Drawn TAG_S times its local units about its centre, its bottom TAG_UP above the roof; outlines keep their world weight. The turn marker
 // keeps its own size (MARK_S), whatever the tag's.
-const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2, TAG_LF=6; // drain: shares of full health per second; LF: label font
+const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=2.4, TAG_LF=6; // drain: shares of full health per second; LF: label font
+const MARK_GOLD=['#ffc933','#fff1b0'], MARK_CREAM='#fff6e0'; // the marker's gold (body, highlight) and the cream it passes on the way
 const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the bar and extra gap between name and HP: 5 and 3 world units
 function drawTag(q,t){
   if(q.sunk&&q.sinkT>0.6) return; // gone under
@@ -500,6 +501,8 @@ function drawTag(q,t){
   ctx.globalAlpha=1;
   if(hot){ ctx.translate(0,-sh/2-1); ctx.scale(MARK_S/TAG_S,MARK_S/TAG_S); // from the frame's top edge, at the marker's own size
     const x=0, y=-4-(reduceMotion?0:Math.abs(Math.sin(t*4))*4); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-5.5,y-8); ctx.lineTo(x+5.5,y-8); ctx.closePath();
-    ctx.strokeStyle=ink; ctx.lineWidth=OW/MARK_S*1.4; ctx.stroke(); ctx.fillStyle=T.mid; ctx.fill(); ctx.fillStyle=T.hi; ctx.beginPath(); ctx.moveTo(x-3.6,y-6.8); ctx.lineTo(x+3.6,y-6.8); ctx.lineTo(x+2.4,y-5.2); ctx.lineTo(x-2.4,y-5.2); ctx.fill(); }
+    // 0 in the side's colour, 1 gold, by way of cream (straight across, blue to gold would pass through grey)
+    const k=reduceMotion?0:(1-Math.cos(t*5))/2, tone=(a,i)=>k<0.5?mixHex(a,MARK_CREAM,k*2):mixHex(MARK_CREAM,MARK_GOLD[i],k*2-1);
+    ctx.strokeStyle=ink; ctx.lineWidth=OW/MARK_S*1.4; ctx.stroke(); ctx.fillStyle=tone(T.mid,0); ctx.fill(); ctx.fillStyle=tone(T.hi,1); ctx.beginPath(); ctx.moveTo(x-3.6,y-6.8); ctx.lineTo(x+3.6,y-6.8); ctx.lineTo(x+2.4,y-5.2); ctx.lineTo(x-2.4,y-5.2); ctx.fill(); }
   ctx.restore();
 }

@@ -126,10 +126,7 @@ function fire(p,pw){
 
 function update(dt){
   const p=players[cur];
-  if(phase!=='over'){
-    matchT+=dt;
-    if(!doubleOn && matchT>=DOUBLE_AT){ doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Double damage','Every hit now counts twice',1600); }
-  }
+  if(phase!=='over') matchT+=dt;
   stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
@@ -166,7 +163,10 @@ function update(dt){
     endT-=dt;
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
-      if(!teamAlive(0)||!teamAlive(1)) gameOver(); else nextTurn(); // a team wiped out (or both: a draw)
+      if(!teamAlive(0)||!teamAlive(1)) gameOver(); // a team wiped out (or both: a draw)
+      else if(!doubleOn && players.every(q=>q.hp<=0||q.turns>=DOUBLE_TURNS)){ // every vehicle still in it has had its DOUBLE_TURNS turns:
+        doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Double damage','Every hit now counts twice',1600); endT=1.6; } // (then the next turn, once it's read)
+      else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
   tickEffects(dt); tickStorms(dt);
