@@ -162,6 +162,17 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 /* active player: team-coloured name and dot (--tc set by updateHud) */
 .pl.hot .who{color:color-mix(in srgb,var(--tc) 55%,#fff)}
 .pl.hot .who::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 1.5px rgba(10,8,24,.6),0 0 6px var(--tc);vertical-align:1px}
+/* with teams, a chip per vehicle under the name (updateHud): its number on a team-coloured disc, its health as a bar, a ring
+   round the one to move, faded once it's gone */
+.roster{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#hud1 .roster{justify-content:flex-end}
+.roster .c{--hp:1;display:flex;align-items:center;gap:4px;padding:2px 6px 2px 2px;border-radius:9px;background:rgba(8,10,26,.35);font-style:normal}
+.roster .c b{width:15px;height:15px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;box-shadow:0 0 0 1.5px rgba(10,8,24,.55)}
+.roster .c s{position:relative;display:block;width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+.roster .c s::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--hp)*100%);background:color-mix(in srgb,var(--tc) 70%,#fff);border-radius:3px}
+.roster .c.hot{box-shadow:0 0 0 2px #fff}
+.roster .c.dead{opacity:.35}
+.roster .c.dead s{background:rgba(255,255,255,.12)}
 .mid{text-align:center;min-width:88px}
 /* wind: a pill ringed in the wind's colour (--wc, set by updateHud); .alert pops it up over the battlefield and blinks it */
 #wind{--wc:#fff;position:relative;z-index:2;font-weight:700;font-size:28px;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;
@@ -266,6 +277,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 /* phones held upright: a slimmer HUD and controls, so the battlefield gets the height */
 @media (max-width:759px){
   #hud{padding:6px 10px 5px;gap:8px}
+  .roster{flex-wrap:nowrap;gap:3px;margin-top:3px}
+  .roster .c{flex-direction:column;gap:2px;padding:2px 2px 3px} /* the bar under the number, so four fit a narrow panel */
+  .roster .c s{width:15px;height:3px}
   #wind{font-size:22px;padding:2px 10px 2px 6px;gap:4px}
   #wind svg{width:60px;height:27px}
   #controls{padding:6px 10px 8px;gap:6px}
@@ -286,6 +300,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
   #hud{padding:4px 12px 3px;gap:10px}
   .pl{padding:2px 8px 4px;margin:-2px -8px -4px}
   .pl .nm{font-size:12px}
+  .pl{display:flex;align-items:center;gap:8px} #hud1{flex-direction:row-reverse}
+  .roster{margin-top:0;flex-wrap:nowrap}
+  .roster .c s{width:18px}
   .mid{display:flex;align-items:center;gap:8px}
   #wind{font-size:18px;gap:4px;padding:1px 9px 1px 5px}
   #wind svg{width:48px;height:22px}
@@ -349,6 +366,19 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .stats span{display:flex;flex-direction:column;align-items:center;min-width:96px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.24);font-size:13px;color:rgba(255,255,255,.7)}
 .stats b{font-size:24px;font-weight:600;line-height:1.15;color:#fff}
 .stats small{font-size:15px;font-weight:400;color:rgba(255,255,255,.6)}
+/* with teams: a line per vehicle, in its team's colour (--tc), the wrecks faded */
+.roll{width:100%;max-width:520px;border-radius:14px;background:rgba(0,0,0,.24);padding:6px 10px;overflow-x:auto}
+.roll table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.roll th{font-size:12px;font-weight:600;letter-spacing:.03em;color:rgba(255,255,255,.6);padding:4px 6px;text-align:right}
+.roll th:first-child,.roll td:first-child{text-align:left}
+.roll td{padding:5px 6px;text-align:right;border-top:1px solid rgba(255,255,255,.08)}
+.roll td:first-child{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.roll td b{width:20px;height:20px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:12px;flex:none}
+.roll td small{font-size:12px;color:rgba(255,255,255,.55)}
+.roll tr.gone td{opacity:.45}
+#over.teams .hero{width:min(420px,80vw)} /* a smaller picture, so the table and the buttons still fit */
+#over.teams .res{gap:10px}
+@media (max-width:420px){ .roll td small{display:none} .roll{padding:4px 6px} .roll td,.roll th{padding:4px 4px} }
 #over .btns{display:flex;gap:10px;width:100%;max-width:380px;margin-top:8px}
 #over .btns button{flex:1;padding:14px;font-size:17px;font-weight:600}
 #over #menuBtn{background:rgba(255,255,255,.14);color:#fff}
@@ -427,9 +457,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div></div>
+    <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
     <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Double damage</div></div>
-    <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div></div>
+    <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
@@ -473,6 +503,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
     <h2 id="winner">Player 1 wins</h2>
     <p id="overSub"></p>
     <div id="overStats" class="stats"></div>
+    <div id="overRoll" class="roll hidden"></div>
     <div class="btns"><button id="menuBtn">Change setup</button><button id="rematch" class="go">Rematch</button></div>
   </div>
 </section>
@@ -1960,7 +1991,7 @@ function advance(pr,w=wind){
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
     if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.rollA=pr.rollA||0; return 'fly'; }
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
-    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
+    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
     if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
     return 'hit';
   }
@@ -1975,6 +2006,9 @@ function reflect(pr,k){
 // the Bouncer's small bombs, thrown out of its blast in a fan along its bounce (or up and back off a vehicle it struck).
 // a splitting shell's three bomblets (at the top of its arc); a Cluster Storm's split once more a moment later, a little tighter.
 // Free of effects and randomness: the computer's aim simulation runs it too (simulateAll in ai.js), as it does burstOf
+// where an airstrike flare plants: the ground under where it came down, or right there with no ground under it (it struck a
+// vehicle hovering over a gap)
+function plantY(pr){ const g=surfAt(pr.x,pr.y); return g<Infinity?g-2:pr.y; }
 function splitOf(pr){
   const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
   return [-dv,0,dv].map(d=>({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]}));
@@ -2003,7 +2037,7 @@ function grind(pr){
       s.t-=GRIND_T;
     } else if(!(s.owed>=1)) continue;
     const n=Math.floor(s.owed); if(!n) continue;
-    s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx);
+    s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx,pr.owner);
   }
 }
 // a Roller on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment
@@ -2166,7 +2200,7 @@ function stepProjectiles(){
     else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.tun&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
-    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
+    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
     if(pr.charged&&!pr.bolted&&(hit||r==='hatch')){ pr.bolted=true; next.push(chargeBolt(pr)); } // it lands charged: its bolt follows
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
@@ -2194,7 +2228,7 @@ function impact(pr){
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const raw=base*Math.max(0,1-d/splash);
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
     if(!pr.arm.anchor&&!pr.arm.tongue&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
@@ -2236,7 +2270,9 @@ function groundPuff(x,y,n){
 }
 // bx: blast x, for the knockback shove (fall damage has none). tx: a running total from an earlier call (a Roller's grind
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
-function damage(q,amt,color,bx,tx){
+// by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos)
+function damage(q,amt,color,bx,tx,by){
+  if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
   q.hp=Math.max(0,q.hp-amt);
   const y=q.y-VEH_BOX[q.type].top-6;
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
@@ -2558,16 +2594,18 @@ function simulateAll(p,ang,pw,w){
   return out;
 }
 // would a shot doing its work at l hurt p's own side: striking a teammate (or itself), or going off where its blast reaches
-// one (with room for a long flight's bigger blast, a hull's width and l's own spread). A leaping frog lands there itself, so it doesn't count
-function hurtsTeam(p,l){
-  if(l.hit&&l.hit.team===p.team) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
+// one (with room for a long flight's bigger blast, a hull's width and l's own spread). A leaping frog lands there itself, so it doesn't count.
+// selfOk: only its teammates count (a last resort, when every shot at the enemy would catch itself too)
+function hurtsTeam(p,l,selfOk){
+  if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
   const R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!ARMS[p.type][p.wpn].leap;
-  return players.some(q=>q.team===p.team&&q.hp>0&&!(leap&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
+  return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
 }
-// may the computer drive on in dir: not over a drop or into the hazard, and not right up to the enemy it's after
+// may the computer drive on in dir: not over a drop or into the hazard, and not right up to the enemy it's after (away: backing
+// off from one too close to shoot at safely, until it's AI_CLOSE off)
 const AI_CLOSE=500;
-function aiCanDrive(p,dir){
-  const t=targetOf(p); if(t&&Math.abs(t.x-p.x)<AI_CLOSE) return false;
+function aiCanDrive(p,dir,away){
+  const t=targetOf(p); if(t){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
   for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false; }
   return true;
 }
@@ -2599,8 +2637,8 @@ function safeLand(l){
 const AI_K=SHOT_K*SHOT_K;
 // Which enemy: it keeps working on the one it shot at last while its misses are closing in and it hasn't moved; otherwise
 // it tries the nearest three with a coarse solve and takes the one it can hit best, leaning toward the weaker and the last.
-// AI_REACH: a best miss wider than this means that enemy is out of reach from here
-const AI_REACH=100*AI_K, AI_KEEP=12; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
+// AI_REACH: a best miss wider than this means that enemy is out of reach from here; AI_HIT: close enough for its blast to tell
+const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
   const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
   // the computer misreads the wind, sometimes badly
@@ -2609,14 +2647,15 @@ function* planAI(p){
   const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
   // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
   // every st degrees and st power. With all, its AI_KEEP best, best first
-  function* solve(tg,ok,st=5,all){ const top=[];
+  function* solve(tg,ok,st=5,all,selfOk){ const top=[];
     for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield;
-      if(!l||!ok(l)||hurtsTeam(p,l)) continue; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*0.4)-(l.charged?30:0);
+      if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) continue; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*0.4)-(l.charged?30:0);
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } }
     return all?top:top[0]||null; }
   // is the shot safe for its own side, every piece of it, whichever way the wind it misread really blows: anywhere within its
   // misreading (every 2), or the other way entirely
-  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=simulateAll(p,a,w,wd); yield; if(ls.some(l=>hurtsTeam(p,l))) return false; } return true; }
+  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=simulateAll(p,a,w,wd); yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
+  let selfOk=false; // (set below when every shot that could hurt the enemy would catch itself too)
   const last=p.lastShot, land=p.lastLand, lt=last&&players[last.tid];
   let tgt, reach=0, others=[];
   if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
@@ -2629,16 +2668,23 @@ function* planAI(p){
     tgt=best.t; reach=best.e; others=cand;
   }
   p.tgt=tgt; face(tgt);
-  // nothing it can reach from here: drive toward it first (once a turn), then think again from where it stops (match.js)
-  if(reach>AI_REACH&&!p.drove&&p.moves>0&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
+  // too close to hit without catching itself (a mortar can't lob that short)? Its best safe shot doesn't come within AI_HIT
+  const close=Math.abs(tgt.x-p.x)<AI_CLOSE; let tooClose=false;
+  if(close){ const b=yield* solve(tgt,okLand,10); tooClose=!b||b.e>AI_HIT; }
+  // drive first (once a turn), then think again from where it stops (match.js): toward an enemy it can't reach from here, or
+  // back off from one too close; if it can't back off, it takes a shot that may catch itself (never its teammates)
+  if(!p.drove&&p.moves>0){
+    if(!close&&reach>AI_REACH&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
+    if(tooClose&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; }
+  selfOk=tooClose;
   p.wpn=pickArm(p); updateArms();
   let ang, pw;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon or target flies differently: start over rather than correct from the last one's miss
-  const fresh=!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
+  const fresh=selfOk||!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
-    let best=yield* solve(tgt,okLand);
+    let best=(yield* solve(tgt,okLand,5,false,selfOk))||(yield* solve(tgt,okLand,5,false,true)); // with no safe shot, one that may catch itself
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14);
   } else {
@@ -2665,7 +2711,7 @@ function* planAI(p){
       if(b) fit(b); } }
   // not safe: its next best shots at this target, then at the others it looked at; with none safe, it takes its chances
   if(!(yield* safe(ang,pw))) search: for(const t of [tgt,...others.filter(o=>o!==tgt&&o.hp>0)]){ face(t);
-    for(const b of yield* solve(t,okLand,5,true)) if(yield* safe(b.a,b.w)){ fit(b); tgt=p.tgt=t; break search; } }
+    for(const b of yield* solve(t,okLand,5,true,selfOk)) if(yield* safe(b.a,b.w)){ fit(b); tgt=p.tgt=t; break search; } }
   face(tgt);
   p.lastShot={ang,pw,tx:tgt.x,tid:tgt.id,px:p.x,wpn:p.wpn}; p.lastLand=null;
   return {ang,pw,t:0,charging:false};
@@ -2699,13 +2745,17 @@ function updateArms(){
 function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the team panels (names; health, vehicle and HP float over the vehicles: drawTag in vehicles.js) and the wind gauge
+// the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
+// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge
 function updateHud(){
   if(!players.length) return;
   for(const t of [0,1]){
-    const h=$('#hud'+t);
+    const h=$('#hud'+t), T=players.filter(q=>q.team===t);
     h.querySelector('.who').textContent=teamName(t); h.style.setProperty('--tc',COLORS[t]);
     h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
+    const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
+    if(T.length>1) R.innerHTML=T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
+      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join('');
   }
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
   // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
@@ -2755,7 +2805,7 @@ function newMatch(){
   players=R.map((r,i)=>{
     const V=VEH[r.type], x=xs[i];
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
-            isAI:!r.human, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
+            isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); // no prop stands where a vehicle starts
@@ -2873,8 +2923,8 @@ function update(dt){
   } else if(phase==='aim'){
     if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
     else if(p.isAI){
-      if(ai&&ai.drive){ // out of reach: it drives toward its target, then thinks again from there (planAI)
-        ai.t+=dt; if(ai.t>0.4){ if(aiCanDrive(p,ai.drive)&&driveStep(p,ai.drive,dt*60)) stormVehicle(p); else { p.drove=true; ai=null; startAI(p); } }
+      if(ai&&ai.drive){ // out of reach (or too close): it drives toward its target (or away), then thinks again from there (planAI)
+        ai.t+=dt; if(ai.t>0.4){ if(aiCanDrive(p,ai.drive,ai.away)&&driveStep(p,ai.drive,dt*60)) stormVehicle(p); else { p.drove=true; ai=null; startAI(p); } }
       } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
       if(ai.t>0.5){ p.angle+= Math.sign(ai.ang-p.angle)*Math.min(Math.abs(ai.ang-p.angle), 60*dt); }
@@ -2918,9 +2968,15 @@ function gameOver(){
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
   $('#overStats').innerHTML=(w?stat(sum(w,q=>q.hp)+'<small>/'+sum(w,q=>VEH[q.type].hp)+'</small>','HP left'):'')+stat(m+':'+(s<10?'0':'')+s,'Match time')+stat(sum(w?mine:players,q=>q.shots),'Shots fired');
+  // with teams, a line per vehicle, the winners' team first: its number and kind, HP left, shots, damage it dealt to the enemy, KOs
+  const roll=$('#overRoll'); roll.classList.toggle('hidden',setup.teamSize<2);
+  if(setup.teamSize>1) roll.innerHTML='<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+
+    (wt===1?[1,0]:[0,1]).map(t=>players.filter(q=>q.team===t).map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
+      return `<tr class="${q.hp>0?'':'gone'}" style="--tc:${COLORS[t]}"><td><b>${q.slot+1}</b>${VEH[q.type].name}<small>${teamName(t)}${cpu?' · CPU':''}</small></td>`+
+        `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')).join('')+'</tbody></table>';
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
   [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));
-  o.classList.toggle('draw',!w);
+  o.classList.toggle('draw',!w); o.classList.toggle('teams',setup.teamSize>1);
 }
 
 /* ---------- ending ---------- */
@@ -4436,7 +4492,7 @@ function drawResult(){
   const H0=overWin?Math.max(150,...ws.map(q=>VEH_BOX[q.type].top+102)):128; // world units tall: the winners and their tags, or the wrecks
   const pw=overWin?62+(n-1)*step/2:Math.max(118,(n-1)*step/2+60), W0=2*pw+20, s=Math.min(r.height/H0,r.width/W0), H=r.height/s;
   const c=cv.getContext('2d'); c.setTransform(d*s,0,0,d*s,0,0);
-  const cx=r.width/s/2, gy=H-28, B=SCENE.biome, ink=inkColor(), at=i=>cx+(i-(n-1)/2)*step;
+  const cx=r.width/s/2, gy=(H+H0)/2-28, B=SCENE.biome, ink=inkColor(), at=i=>cx+(i-(n-1)/2)*step;
   const qs=overWin?ws.map((q,i)=>({preview:true,id:q.id,team:q.team,slot:q.slot,type:q.type,hp:q.hp,x:at(i),y:gy-8,facing:q.team?-1:1,angle:startAim(q.type)}))
     :ws.map((p,i)=>({preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,hp:0,dead:true,deathT:9,deathSpin:p.team?1:-1,x:at(i),y:gy-8,facing:p.team?-1:1,angle:45}));
   const P=new Path2D(); P.moveTo(cx-pw-2,gy); P.lineTo(cx+pw+2,gy); P.quadraticCurveTo(cx+pw+5,gy+4,cx+pw-5,gy+9); P.lineTo(cx+pw*0.35,gy+16);

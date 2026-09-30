@@ -27,6 +27,19 @@
 .stats span{display:flex;flex-direction:column;align-items:center;min-width:96px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.24);font-size:13px;color:rgba(255,255,255,.7)}
 .stats b{font-size:24px;font-weight:600;line-height:1.15;color:#fff}
 .stats small{font-size:15px;font-weight:400;color:rgba(255,255,255,.6)}
+/* with teams: a line per vehicle, in its team's colour (--tc), the wrecks faded */
+.roll{width:100%;max-width:520px;border-radius:14px;background:rgba(0,0,0,.24);padding:6px 10px;overflow-x:auto}
+.roll table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.roll th{font-size:12px;font-weight:600;letter-spacing:.03em;color:rgba(255,255,255,.6);padding:4px 6px;text-align:right}
+.roll th:first-child,.roll td:first-child{text-align:left}
+.roll td{padding:5px 6px;text-align:right;border-top:1px solid rgba(255,255,255,.08)}
+.roll td:first-child{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.roll td b{width:20px;height:20px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:12px;flex:none}
+.roll td small{font-size:12px;color:rgba(255,255,255,.55)}
+.roll tr.gone td{opacity:.45}
+#over.teams .hero{width:min(420px,80vw)} /* a smaller picture, so the table and the buttons still fit */
+#over.teams .res{gap:10px}
+@media (max-width:420px){ .roll td small{display:none} .roll{padding:4px 6px} .roll td,.roll th{padding:4px 4px} }
 #over .btns{display:flex;gap:10px;width:100%;max-width:380px;margin-top:8px}
 #over .btns button{flex:1;padding:14px;font-size:17px;font-weight:600}
 #over #menuBtn{background:rgba(255,255,255,.14);color:#fff}

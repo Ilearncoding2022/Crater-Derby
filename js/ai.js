@@ -55,16 +55,18 @@ function simulateAll(p,ang,pw,w){
   return out;
 }
 // would a shot doing its work at l hurt p's own side: striking a teammate (or itself), or going off where its blast reaches
-// one (with room for a long flight's bigger blast, a hull's width and l's own spread). A leaping frog lands there itself, so it doesn't count
-function hurtsTeam(p,l){
-  if(l.hit&&l.hit.team===p.team) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
+// one (with room for a long flight's bigger blast, a hull's width and l's own spread). A leaping frog lands there itself, so it doesn't count.
+// selfOk: only its teammates count (a last resort, when every shot at the enemy would catch itself too)
+function hurtsTeam(p,l,selfOk){
+  if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
   const R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!ARMS[p.type][p.wpn].leap;
-  return players.some(q=>q.team===p.team&&q.hp>0&&!(leap&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
+  return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
 }
-// may the computer drive on in dir: not over a drop or into the hazard, and not right up to the enemy it's after
+// may the computer drive on in dir: not over a drop or into the hazard, and not right up to the enemy it's after (away: backing
+// off from one too close to shoot at safely, until it's AI_CLOSE off)
 const AI_CLOSE=500;
-function aiCanDrive(p,dir){
-  const t=targetOf(p); if(t&&Math.abs(t.x-p.x)<AI_CLOSE) return false;
+function aiCanDrive(p,dir,away){
+  const t=targetOf(p); if(t){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
   for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false; }
   return true;
 }
@@ -96,8 +98,8 @@ function safeLand(l){
 const AI_K=SHOT_K*SHOT_K;
 // Which enemy: it keeps working on the one it shot at last while its misses are closing in and it hasn't moved; otherwise
 // it tries the nearest three with a coarse solve and takes the one it can hit best, leaning toward the weaker and the last.
-// AI_REACH: a best miss wider than this means that enemy is out of reach from here
-const AI_REACH=100*AI_K, AI_KEEP=12; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
+// AI_REACH: a best miss wider than this means that enemy is out of reach from here; AI_HIT: close enough for its blast to tell
+const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
   const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
   // the computer misreads the wind, sometimes badly
@@ -106,14 +108,15 @@ function* planAI(p){
   const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
   // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
   // every st degrees and st power. With all, its AI_KEEP best, best first
-  function* solve(tg,ok,st=5,all){ const top=[];
+  function* solve(tg,ok,st=5,all,selfOk){ const top=[];
     for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield;
-      if(!l||!ok(l)||hurtsTeam(p,l)) continue; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*0.4)-(l.charged?30:0);
+      if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) continue; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*0.4)-(l.charged?30:0);
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } }
     return all?top:top[0]||null; }
   // is the shot safe for its own side, every piece of it, whichever way the wind it misread really blows: anywhere within its
   // misreading (every 2), or the other way entirely
-  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=simulateAll(p,a,w,wd); yield; if(ls.some(l=>hurtsTeam(p,l))) return false; } return true; }
+  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=simulateAll(p,a,w,wd); yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
+  let selfOk=false; // (set below when every shot that could hurt the enemy would catch itself too)
   const last=p.lastShot, land=p.lastLand, lt=last&&players[last.tid];
   let tgt, reach=0, others=[];
   if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
@@ -126,16 +129,23 @@ function* planAI(p){
     tgt=best.t; reach=best.e; others=cand;
   }
   p.tgt=tgt; face(tgt);
-  // nothing it can reach from here: drive toward it first (once a turn), then think again from where it stops (match.js)
-  if(reach>AI_REACH&&!p.drove&&p.moves>0&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
+  // too close to hit without catching itself (a mortar can't lob that short)? Its best safe shot doesn't come within AI_HIT
+  const close=Math.abs(tgt.x-p.x)<AI_CLOSE; let tooClose=false;
+  if(close){ const b=yield* solve(tgt,okLand,10); tooClose=!b||b.e>AI_HIT; }
+  // drive first (once a turn), then think again from where it stops (match.js): toward an enemy it can't reach from here, or
+  // back off from one too close; if it can't back off, it takes a shot that may catch itself (never its teammates)
+  if(!p.drove&&p.moves>0){
+    if(!close&&reach>AI_REACH&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
+    if(tooClose&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; }
+  selfOk=tooClose;
   p.wpn=pickArm(p); updateArms();
   let ang, pw;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon or target flies differently: start over rather than correct from the last one's miss
-  const fresh=!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
+  const fresh=selfOk||!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
-    let best=yield* solve(tgt,okLand);
+    let best=(yield* solve(tgt,okLand,5,false,selfOk))||(yield* solve(tgt,okLand,5,false,true)); // with no safe shot, one that may catch itself
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14);
   } else {
@@ -162,7 +172,7 @@ function* planAI(p){
       if(b) fit(b); } }
   // not safe: its next best shots at this target, then at the others it looked at; with none safe, it takes its chances
   if(!(yield* safe(ang,pw))) search: for(const t of [tgt,...others.filter(o=>o!==tgt&&o.hp>0)]){ face(t);
-    for(const b of yield* solve(t,okLand,5,true)) if(yield* safe(b.a,b.w)){ fit(b); tgt=p.tgt=t; break search; } }
+    for(const b of yield* solve(t,okLand,5,true,selfOk)) if(yield* safe(b.a,b.w)){ fit(b); tgt=p.tgt=t; break search; } }
   face(tgt);
   p.lastShot={ang,pw,tx:tgt.x,tid:tgt.id,px:p.x,wpn:p.wpn}; p.lastLand=null;
   return {ang,pw,t:0,charging:false};

@@ -19,7 +19,7 @@ function newMatch(){
   players=R.map((r,i)=>{
     const V=VEH[r.type], x=xs[i];
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
-            isAI:!r.human, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
+            isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); // no prop stands where a vehicle starts
@@ -137,8 +137,8 @@ function update(dt){
   } else if(phase==='aim'){
     if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
     else if(p.isAI){
-      if(ai&&ai.drive){ // out of reach: it drives toward its target, then thinks again from there (planAI)
-        ai.t+=dt; if(ai.t>0.4){ if(aiCanDrive(p,ai.drive)&&driveStep(p,ai.drive,dt*60)) stormVehicle(p); else { p.drove=true; ai=null; startAI(p); } }
+      if(ai&&ai.drive){ // out of reach (or too close): it drives toward its target (or away), then thinks again from there (planAI)
+        ai.t+=dt; if(ai.t>0.4){ if(aiCanDrive(p,ai.drive,ai.away)&&driveStep(p,ai.drive,dt*60)) stormVehicle(p); else { p.drove=true; ai=null; startAI(p); } }
       } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
       if(ai.t>0.5){ p.angle+= Math.sign(ai.ang-p.angle)*Math.min(Math.abs(ai.ang-p.angle), 60*dt); }
@@ -182,9 +182,15 @@ function gameOver(){
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
   $('#overStats').innerHTML=(w?stat(sum(w,q=>q.hp)+'<small>/'+sum(w,q=>VEH[q.type].hp)+'</small>','HP left'):'')+stat(m+':'+(s<10?'0':'')+s,'Match time')+stat(sum(w?mine:players,q=>q.shots),'Shots fired');
+  // with teams, a line per vehicle, the winners' team first: its number and kind, HP left, shots, damage it dealt to the enemy, KOs
+  const roll=$('#overRoll'); roll.classList.toggle('hidden',setup.teamSize<2);
+  if(setup.teamSize>1) roll.innerHTML='<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+
+    (wt===1?[1,0]:[0,1]).map(t=>players.filter(q=>q.team===t).map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
+      return `<tr class="${q.hp>0?'':'gone'}" style="--tc:${COLORS[t]}"><td><b>${q.slot+1}</b>${VEH[q.type].name}<small>${teamName(t)}${cpu?' · CPU':''}</small></td>`+
+        `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')).join('')+'</tbody></table>';
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
   [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));
-  o.classList.toggle('draw',!w);
+  o.classList.toggle('draw',!w); o.classList.toggle('teams',setup.teamSize>1);
 }
 
 /* ---------- ending ---------- */
