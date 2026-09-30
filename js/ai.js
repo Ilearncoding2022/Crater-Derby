@@ -27,8 +27,10 @@ function simulate(p,ang,pw,w){
 }
 // flies shell pr (fired by p) through wind w until it does its work, among vehicles vs. kind: 'split' where a splitting shell
 // comes apart (only when its splits are left on), 'call' for an airstrike's flare
+// A stink cloud reaches past its blast (spread: its half width, plus a turn's drift); a Snap Shot says how far along its reach it
+// did its work (peak, 0..1: it hits hardest at 1)
 function flySim(p,pr,w,vs){
-  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash});
+  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:0,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist});
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
     if(r==='out'||r==='gone') return null;
@@ -62,12 +64,14 @@ function hurtsTeam(p,l,selfOk){
   const R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!ARMS[p.type][p.wpn].leap;
   return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
 }
-// may the computer drive on in dir: not over a drop or into the hazard, and not right up to the enemy it's after (away: backing
-// off from one too close to shoot at safely, until it's AI_CLOSE off)
-const AI_CLOSE=500;
-function aiCanDrive(p,dir,away){
-  const t=targetOf(p); if(t){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
-  for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false; }
+// may the computer drive on in dir: not over a drop or into the hazard, not into a stink cloud it's clear of, and not right up to
+// the enemy it's after (away: backing off from one too close to shoot at safely, until it's AI_CLOSE off; escape: getting out of a
+// stink cloud, wherever its target is)
+const AI_CLOSE=500, AI_STINK_PAD=30; // (AI_STINK_PAD: how far clear of a cloud's edge it keeps, or drives to get)
+function aiCanDrive(p,dir,away,escape){
+  const t=targetOf(p); if(t&&!escape){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
+  for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false;
+    if(!escape&&stinkAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!stinkAt(p,p.x,p.y,AI_STINK_PAD)) return false; }
   return true;
 }
 // which weapon to take this turn: the ultimate about half the time once it's ready, else the second weapon where it suits
@@ -78,6 +82,8 @@ function pickArm(p){
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
   if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target off a ledge
   if(p.type==='frog') return p.snaredNow||Math.abs(tgt.x-p.x)<560&&R()<0.75?1:0; // the tongue when it can reach (or can't leap), else flop at it
+  if(p.type==='skunk') return Math.abs(tgt.x-p.x)<420&&R()<0.7?1:0; // the musk when it can soak them, else a stink bomb
+  if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (its solve finds bank shots for the ricochet)
   if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;
 }
@@ -107,17 +113,23 @@ function* planAI(p){
   const leap=()=>!!ARMS[p.type][p.wpn].leap, okLand=l=>!leap()||safeLand(l); // a leap only where it can land safely
   const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
   // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
-  // every st degrees and st power. With all, its AI_KEEP best, best first
-  function* solve(tg,ok,st=5,all,selfOk){ const top=[];
-    for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield;
-      if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) continue; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*0.4)-(l.charged?30:0);
-      if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } }
+  // every st degrees and st power. With all, its AI_KEEP best, best first.
+  // A straight snap goes where its angle points whatever the power, which only sets how far it can get: so every degree, each flown
+  // at full reach, with the power it needs to just get there (a Snap Shot hits hardest at the end of its reach)
+  function* solve(tg,ok,st=5,all,selfOk){ const top=[], S=ARMS[p.type][p.wpn].snap;
+    const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
+      if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
+    if(S) for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a++){ const l=simulate(p,a,100,perceived); yield; if(l) keep(a,clamp(Math.ceil(l.dist/S*100)+2,12,100),l); }
+    else for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield; keep(a,w,l); }
     return all?top:top[0]||null; }
   // is the shot safe for its own side, every piece of it, whichever way the wind it misread really blows: anywhere within its
   // misreading (every 2), or the other way entirely
   function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=simulateAll(p,a,w,wd); yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
   let selfOk=false; // (set below when every shot that could hurt the enemy would catch itself too)
   const last=p.lastShot, land=p.lastLand, lt=last&&players[last.tid];
+  // starting its turn in a stink cloud, it first drives out, the nearer way it can (then thinks again from there)
+  if(!p.drove&&p.moves>0){ const c=stinkAt(p,p.x,p.y,AI_STINK_PAD);
+    if(c){ const d0=Math.sign(p.x-c.x)||-p.facing; for(const d of [d0,-d0]) if(aiCanDrive(p,d,false,true)) return {drive:d,escape:true,t:0}; } }
   let tgt, reach=0, others=[];
   if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
   else {
@@ -141,13 +153,19 @@ function* planAI(p){
   p.wpn=pickArm(p); updateArms();
   let ang, pw;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
-  // a different weapon or target flies differently: start over rather than correct from the last one's miss
-  const fresh=selfOk||!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
+  // a different weapon or target flies differently: start over rather than correct from the last one's miss. A straight snap always
+  // starts over: it misses by its angle, not its power, and a fresh solve finds the line
+  const straight=!!ARMS[p.type][p.wpn].snap;
+  const fresh=straight||selfOk||!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
     let best=(yield* solve(tgt,okLand,5,false,selfOk))||(yield* solve(tgt,okLand,5,false,true)); // with no safe shot, one that may catch itself
+    // a straight snap with no clear line to its target: the other straight shot may have one (a bank shot, or a clear line)
+    if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&A.snap&&!A.ult);
+      const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); } else p.wpn=w0; }
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
-    ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14);
+    if(straight){ ang=best.a+rnd(-1.5,1.5); pw=best.w+rnd(-2,6); } // (a hair long only loses a little; short, it pops before it arrives)
+    else { ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14); }
   } else {
     // bracket from the last miss like a person would: overcorrect, then undercorrect
     const miss=(land.x-tgt.x)*p.facing; // positive = overshoot
@@ -161,7 +179,7 @@ function* planAI(p){
     if(pw<8 && miss>0) ang+=rnd(6,10);
   }
   // occasional blunder
-  if(Math.random()<0.12){ if(Math.random()<0.5) ang+=rnd(10,20)*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
+  if(Math.random()<0.12){ if(Math.random()<0.5) ang+=(straight?rnd(3,6):rnd(10,20))*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
   const fit=b=>{ ang=clamp(b.a,mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(b.w,5,96); };
   fit({a:Math.round(ang),w:pw});
   // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with

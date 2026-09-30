@@ -29,7 +29,7 @@ function beltP(C){
   return {p,pts,cum};
 }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -251,12 +251,97 @@ function vehicleParts(q,phi,t){
     fpart(ellP(px,py,er*0.4,er*0.22),'ink',py-1,py+1,{det:true});
     fpart(circP(ex-er*0.32,ey-er*0.34,er*0.17),'ivory',ey-er*0.5,ey-er*0.2,{det:true});
     aimAt(5*K,fy(-7),12*K);
+  } else if(q.type==='skunk'){
+    // a chubby skunk in a studded leather collar with a brass bell. Its big fluffy tail arches up over its back and is the gun: it
+    // swings with the aim, and the stink leaves its tip. Its legs trot as it drives
+    const trot=ph=>Math.sin(roll*0.3+ph)*1.5; // a leg's swing, by the distance driven
+    const leg=(x,ph,tone)=>{ const s=trot(ph), p=new Path2D(); p.moveTo(x-2.6,1); p.lineTo(x+2.6,1); p.lineTo(x+2.2+s*0.6,6.4);
+      p.bezierCurveTo(x+4.4+s,6.6,x+4.4+s,9.2,x+2+s,9.2); p.lineTo(x-1.8+s,9.2); p.bezierCurveTo(x-3+s,9.2,x-3+s,7,x-2.2+s*0.6,6.4); p.closePath();
+      part(p,tone,1,9.2,{gnd:true}); };
+    leg(-8.6,Math.PI,'furdk'); leg(9.6,0,'furdk'); leg(-12.8,0,'fur'); leg(5.2,Math.PI,'fur'); // far legs, then near, under the body
+    const B=ellP(-1.5,-2.8,15.2,9.6); part(B,'fur',-12.4,6.8,{side:true,gl:[-12.6,-9.6]}); // body
+    part(ellR(-2.4,-10.8,13.4,3.3,0.05),'stripe',-14,-7.4,{det:true,clip:B}); // the white stripe down its back
+    part(ellR(10.6,-11.6,2.3,3,-0.35),'fur',-14.6,-8.6); part(ellR(10.7,-11.9,1,1.6,-0.35),'pink',-13.5,-10.3,{det:true}); // ear
+    // head: a round crown tapering to a pointed snout, a white blaze down the middle, pink nose, bright eye
+    const hd=new Path2D(); hd.moveTo(7.4,-9.6); hd.bezierCurveTo(8.8,-12.8,13.4,-13,15.6,-10.6); hd.bezierCurveTo(17.4,-8.6,19.6,-6.4,21.4,-4.8);
+    hd.bezierCurveTo(22.6,-3.6,21.6,-1.8,19.6,-1.6); hd.bezierCurveTo(17,-1.3,15.6,0.6,12.6,0.8); hd.bezierCurveTo(10.2,1,8.2,0.2,7.2,-1.4); hd.closePath();
+    part(hd,'fur',-12.4,1,{side:true,gl:[9.8,-11.4]});
+    part(ellR(15,-8.8,6.2,1.35,0.62),'stripe',-12.6,-4.6,{det:true,clip:hd});
+    const bh=new Path2D(); bh.addPath(B); bh.addPath(hd);
+    part(polyP([[6.4,-11.4],[9.4,-12.2],[10.8,1.2],[7.4,2]]),'leather',-12.2,2,{det:true,clip:bh}); // collar
+    bolts([[8,-8.6],[8.6,-4.6],[9.1,-0.8]]);
+    part(circP(9.6,3.4,2.3),'brass',1.1,5.7); seam([8.2,3.9],[11,3.9]); part(circP(9.6,4.8,0.55),'ink',4.3,5.3,{det:true}); // bell
+    part(circP(21.3,-3.9,1.35),'pink',-5.3,-2.5); // nose
+    part(ellP(15.8,-6.5,1.1,1.35),'ink',-7.9,-5.2,{det:true}); part(circP(15.5,-7,0.42),'ivory',-7.4,-6.6,{det:true});
+    // the tail: a plume swept back and up off the rump, round over the back and out along the aim; thin at the root, fluffy toward
+    // the tip, a white stripe down its middle. Its tip is the muzzle
+    const C=[-9+sway(1.4,0.5,0.4),-22.5], dx=Math.cos(phi), dy=Math.sin(phi), T=[C[0]+dx*14,C[1]+dy*14];
+    const b0=[-14,-3.6], c1=[-26,-13], c2=[C[0]-dx*9,C[1]-dy*9], N=20, bez=(s,k)=>{ const u=1-s; return u*u*u*b0[k]+3*u*u*s*c1[k]+3*u*s*s*c2[k]+s*s*s*T[k]; };
+    const plume=(rk,s0)=>{ const L=[], R=[]; let nx=0, ny=0, re=0;
+      for(let i=0;i<=N;i++){ const s=s0+(1-s0)*i/N, x=bez(s,0), y=bez(s,1), e=0.002, tx=bez(Math.min(1,s+e),0)-bez(Math.max(0,s-e),0), ty=bez(Math.min(1,s+e),1)-bez(Math.max(0,s-e),1), l=Math.hypot(tx,ty)||1;
+        nx=-ty/l; ny=tx/l; re=(3.6+3.8*clamp(s/0.75,0,1)**0.7)*(1+0.09*Math.sin(s*38+1))*rk; L.push([x+nx*re,y+ny*re]); R.push([x-nx*re,y-ny*re]); }
+      const p=new Path2D(); L.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));
+      const a=Math.atan2(ny,nx); p.arc(T[0],T[1],re,a,a-Math.PI,true); // round tip
+      for(let i=R.length-1;i>=0;i--) p.lineTo(R[i][0],R[i][1]); p.closePath(); return p; };
+    const tl=plume(1,0), ty0=Math.min(C[1],T[1])-8; part(tl,'fur',ty0,-2,{side:true});
+    part(plume(0.36,0.12),'stripe',ty0,-2,{det:true,clip:tl});
+    P.gun={x:C[0],y:C[1],tx:T[0],ty:T[1],phi};
+  } else if(q.type==='shrimp'){
+    // a pink pistol shrimp in a water-filled brass diving helmet, walking on thin legs, its tail fanned out behind it on the ground and
+    // its antennae poking out of the helmet's top. The one giant claw is its gun: it points along the aim, the snapping finger on top
+    const walk=k=>Math.sin(roll*0.5+k*2.1)*1.3;
+    const hx=13.4, hy=-13; // the helmet's faceplate
+    for(const [a,b] of [[[-6,-30],[-17,-29]],[[-2,-27],[-12,-24]]]) line([[hx-1,hy-6.4],[hx-3,hy-12],a,b],0.65,'shrimp',{ow:1.2}); // antennae
+    for(const x of [-3.6,0.6,4.8]) line([[x,-2.6],[x-1.6,3.2],[x-0.8+walk(x),9]],1.05,'shrimp',{gnd:true}); // far legs
+    shape([[-17.2,1.4],[-25.2,4.6],[-26,8.2],[-22.6,9.2],[-18.8,8.8],[-15.4,5.6]],'shrimp',{gnd:true}); // tail fan
+    seam([-17,3],[-24,7.8]); seam([-16.6,4.4],[-20.4,8.8]);
+    part(segP(8.6,0,0.35,0,9,2.4),'shrimp',-0.4,4); part(ellR(16.6,3.6,2.6,1.6,0.35),'shrimp',1.8,5.4); // the small claw, low and behind
+    for(const [x,y,a,b,r] of [[-16.2,0.6,3.4,3.7,0.9],[-13.2,-3.4,4.2,4.5,0.6],[-9,-6.4,4.8,5.3,0.3],[-3.8,-7.8,5.4,5.8,0.1]]) // the tail's segments, back to front
+      part(ellR(x,y,a,b,r),'shrimp',y-b,y+b,{side:true});
+    const cp=ellR(4.6,-6.2,9.6,6.6,-0.05); part(cp,'shrimp',-12.8,0.4,{side:true,gl:[-1.6,-11.6]}); // carapace
+    seam([-1,-12],[0.4,-0.6]);
+    for(const x of [-1.6,2.6,6.8]) line([[x,-1.6],[x+1.8,3.6],[x+0.6+walk(x+9),9]],1.15,'shrimp',{gnd:true}); // near legs
+    // the helmet: brass bonnet and collar, a round glass port full of water with an eye and bubbles in it, rivets round the port
+    part(rrP(5.6,-7.8,13.6,3.2,1.2),'brass',-7.8,-4.6); // collar
+    part(rrP(hx-3,hy-9.8,3.4,2.4,0.6),'brass',hy-9.8,hy-7.4); // antenna fitting on top
+    part(circP(hx-0.4,hy-0.6,8.2),'brass',hy-8.8,hy+7.6,{side:true,gl:[hx-6.2,hy-6]});
+    const port=circP(hx+0.9,hy+0.2,5.7); part(port,'glass',hy-5.5,hy+5.9,{det:true});
+    const wl=sway(2.2,0,0.5); part(polyP([[hx-5,hy-0.6+wl],[hx+7,hy-1.2-wl],[hx+7,hy+6],[hx-5,hy+6]]),'water',hy-1.6,hy+5.2,{det:true,clip:port});
+    part(circP(hx+0.6,hy+0.4,1.5),'ink',hy-1.1,hy+1.9,{det:true}); part(circP(hx+0.2,hy-0.1,0.5),'ivory',hy-0.6,hy+0.4,{det:true}); // its eye
+    const bu=live?(t*0.9+q.id*0.3)%1:0.4; for(const [bx,k] of [[hx+3,0],[hx+1.6,0.5]]){ const f=(bu+k)%1; part(circP(bx+Math.sin(f*9)*0.4,hy+4-f*7,0.45+f*0.25),'ivory',hy-4,hy+4,{det:true,clip:port}); }
+    bolts([0,1,2,3,4,5].map(i=>[hx+0.9+Math.cos(i*Math.PI/3+0.3)*6.8,hy+0.2+Math.sin(i*Math.PI/3+0.3)*6.8]));
+    // the giant claw, drawn in its own frame along the aim: the arm with a brass band at the wrist, a fat palm, the fixed finger under
+    // it and the big snapping finger hinged on top, cocked a little open
+    const gx=7.4, gy=-2.4, M=at(gx,gy,phi), cl=(p,tone)=>P.push({p:moved(p,M),tone,flat:true,ang:phi});
+    cl(rrP(-1,-1.9,10,3.8,1.6),'shrimp'); // arm
+    cl(polyP([[17,1],[25,2.4],[26.2,3.8],[24.6,4.6],[17,5.4]]),'shrimp'); // fixed finger
+    cl(ellP(13.4,0.8,7.6,5.2),'shrimp'); // palm
+    cl(polyP([[11.4,-3.2],[19,-5.4],[24.6,-3.8],[26,-1.6],[24.4,-0.8],[18.6,-1.2],[11.8,0]]),'shrimp'); // snapping finger
+    cl(rrP(6.6,-3.4,1.8,6.8,0.6),'brass'); // wrist band
+    P.push({seam:turn(gx,gy,phi,[[12,-0.4],[18.6,-1]])});
+    P.gun={x:gx,y:gy,tx:gx+Math.cos(phi)*26,ty:gy+Math.sin(phi)*26,phi};
   }
+  if(ART_K[q.type]) shrinkParts(P,ART_K[q.type]);
   return P;
+}
+// Vehicles drawn smaller than they were sketched: every part scaled by k about the ground line (local y 9), gun and all.
+// Outline weights stay as they are, like the rest
+const ART_K={skunk:0.85,shrimp:0.85};
+function shrinkParts(P,k){
+  const M=new DOMMatrix([k,0,0,k,0,9-9*k]), pt=([x,y])=>[x*k,9+(y-9)*k], Y=y=>9+(y-9)*k, mv=p=>{ const o=new Path2D(); o.addPath(p,M); return o; };
+  for(const p of P){
+    if(p.p) p.p=mv(p.p); if(p.clip) p.clip=mv(p.clip);
+    if(p.y0!==undefined){ p.y0=Y(p.y0); p.y1=Y(p.y1); }
+    if(p.gl) p.gl=pt(p.gl);
+    if(p.line){ p.line=p.line.map(pt); p.w*=k; }
+    if(p.seam) p.seam=p.seam.map(pt); if(p.bolts) p.bolts=p.bolts.map(pt);
+  }
+  const g=P.gun; if(g){ [g.x,g.y]=pt([g.x,g.y]); [g.tx,g.ty]=pt([g.tx,g.ty]); }
 }
 
 // muzzle flash per vehicle: t = seconds on screen (2-3 frames), L/W = starburst length/width, n = spikes,
-// smoke = puffs, rise = extra lift for them, glow = bloom flash radius; the rocket's backblast leaves the rear of the launcher instead
+// smoke = puffs, rise = extra lift for them, glow = bloom flash radius; the rocket's backblast leaves the rear of the launcher instead.
+// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does
 const MUZ={
   tank:{t:0.06,L:15,W:9,n:7,smoke:4,sr:5,rise:0,glow:16},
   buggy:{t:0.04,L:8,W:5,n:5,smoke:2,sr:3,rise:0,glow:10},
@@ -264,7 +349,9 @@ const MUZ={
   rocket:{t:0.07,L:13,W:7,n:6,smoke:5,sr:4.5,rise:0.3,glow:16,back:true},
   drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9},
   oak:{t:0.06,L:12,W:8,n:6,smoke:3,sr:4,rise:0.2,glow:12},
-  frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8}
+  frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8},
+  skunk:{t:0.05,L:0,W:0,n:0,smoke:4,sr:4.5,rise:0.4,glow:0,gas:true},
+  shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14}
 };
 // the hull's tilt on the canvas (radians, + = nose down when facing right), following the ground under it; a hovering Drifter
 // follows it across the whole stretch it floats over (restY), so a crest or a gully doesn't tip it over. One in the air or a
@@ -410,7 +497,7 @@ function drawVehicle(q,t){
   if(hf>0){ ctx.globalAlpha=hf; ctx.fillStyle=ctx.strokeStyle='#fff';
     for(const p of P){ if(p.seam||p.bolts||p.hide) continue; if(p.gnd) ctx.translate(0,-bob); if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); if(p.gnd) ctx.translate(0,bob); } ctx.globalAlpha=1; }
   const M=MUZ[q.type];
-  if(q.muzT>0&&!dead&&P.gun){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
+  if(q.muzT>0&&!dead&&P.gun&&!M.gas){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
     drawBurst(M,clamp(q.muzT/M.t,0,1),ink,!reduceMotion&&Math.round(q.muzT*60)%2); ctx.restore(); }
   ctx.restore();
   ctx.restore();
@@ -436,7 +523,7 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5};
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback
 function driveTick(q,d,dt){

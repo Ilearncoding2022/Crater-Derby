@@ -26,7 +26,7 @@ function drawEffects(glows,ink){
   const puffs=[];
   for(const e of effects){ if(e.kind!=='smoke') continue; const f=1-clamp(e.life/e.max,0,1);
     const fire=e.fire&&f<0.38;
-    const col=fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:['#dde0ea','#a3a8be'];
+    const col=fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:e.gas?['#e6f2a8','#a9c25a']:e.steam?['#ffffff','#dfe9f4']:['#dde0ea','#a3a8be'];
     if(fire) glows.push({x:e.x,y:e.y,r:e.r*1.6,c:'255,170,80',a:0.5*(1-f/0.38)});
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,

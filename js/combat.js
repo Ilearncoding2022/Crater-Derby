@@ -1,4 +1,4 @@
-// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags, the frog's leap, tongue and froglets, the oak's roots), hit detection, blast damage, healing and fall damage
+// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags, the frog's leap, tongue and froglets, the oak's roots, the skunk's gas, the shrimp's straight snaps), hit detection, blast damage, healing and fall damage
 'use strict';
 
 /* ---------- shooting ---------- */
@@ -18,6 +18,7 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
   if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
   if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,P/100); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
+  if(A.snap){ spd=SNAP_V; pr.reach=A.snap*Math.max(0.12,P/100); pr.dist=0; pr.bore=A.bore||0; pr.r=A.bore?7:A.bounce?3.6:4.6; } // so does a snap's
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
   if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*P/100),dir:p.facing}; }
   return pr;
@@ -25,7 +26,7 @@ function spawn(p,pw,A=armOf(p),o={}){
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
 function volleyOf(p,pw){
   const A=armOf(p), piece=v=>{ for(const pr of v) pr.piece=true; return v; }; // pieces: a charged one's bolt is smaller (storms.js)
-  if(A.pellets) return piece([-8,-4,0,4,8].map(da=>spawn(p,pw,A,{da})));
+  if(A.pellets) return piece([-2,-1,0,1,2].map(i=>spawn(p,pw,A,{da:i*(A.fan||4)})));
   if(A.salvo) return piece([0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16})));
   if(A.swarm) return piece([0,1,2].map(i=>spawn(p,pw,A,{da:(1-i)*0.8,wait:i*5,wob:i?i*2.1:undefined})));
   return [spawn(p,pw,A)];
@@ -42,17 +43,20 @@ const TONGUE_V=9*SHOT_K; // tongue lash: its speed, whatever the charge
 const HOP_VX=1.9, HOP_VY=5.2, HOP_REST=6, HOPS=8; // froglets: each hop's speed out and up (about 60 along, 40 high), the pause between hops, hops before they pop
 const TUN_V=11, TUN_D=14; // root snare: how fast it tunnels along the ground, and how deep under it
 const SNARE_W=0.8; // root snare: it snares a vehicle whose hull (VEH_BOX rx) is within this share of the burst
+// Pistol Shrimp's snaps: their speed, whatever the charge; a Snap Shot's damage popping at the start of its reach against the end
+// (it rises with the square of how far along it is); the radius of the trench a Boiling Bubble leaves
+const SNAP_V=15*SHOT_K, SNAP_MIN=0.35, BOIL_R=13;
 // muzzle smoke drifting out along the barrel and a small glow for the bloom (the starburst itself is drawn by drawVehicle).
 // The spread is fixed, not random, so firing doesn't shift the seeded sequence the rest of the match draws from.
 function muzzleBlast(p){
   const M=MUZ[p.type], m=muzzleTip(p);
   p.muzT=M.t;
   // the glow sits just ahead of the starburst and dies fast, so the cel flash still reads through it
-  if(!reduceMotion) effects.push({kind:'flash',x:m.x+m.dx*7,y:m.y+m.dy*7,r:M.glow,life:0.06,max:0.06});
+  if(!reduceMotion&&M.glow) effects.push({kind:'flash',x:m.x+m.dx*7,y:m.y+m.dy*7,r:M.glow,life:0.06,max:0.06});
   // backblast smoke skims back along the ground instead of burrowing into it
   const dx=m.dx, dy=M.back?-Math.abs(m.dy)*0.3:m.dy;
   for(let i=0;i<M.smoke;i++){ const j=Math.sin(i*2.4+p.id), sp=0.5+i*0.9/M.smoke, ox=-dy*j*0.35, oy=dx*j*0.35;
-    effects.push({kind:'smoke',fire:i<2,x:m.x+dx*(3+i*3),y:m.y+dy*(3+i*3),r:M.sr*(1-i*0.12),vx:(dx+ox)*sp,vy:(dy+oy)*sp-0.15-M.rise*(1+i*0.3),life:0.5+i*0.1,max:0.8}); }
+    effects.push({kind:'smoke',fire:!M.gas&&i<2,gas:M.gas,x:m.x+dx*(3+i*3),y:m.y+dy*(3+i*3),r:M.sr*(1-i*0.12),vx:(dx+ox)*sp,vy:(dy+oy)*sp-0.15-M.rise*(1+i*0.3),life:0.5+i*0.1,max:0.8}); }
 }
 // advances one projectile one frame; returns 'fly' | 'out' | 'hit' | 'split', or for the ultimates 'call' (the airstrike's
 // flare burnt down), 'zap' (a thunderhead strikes the ground under it), 'gone' (the thunderhead has spent itself) and
@@ -69,6 +73,7 @@ function advance(pr,w=wind){
   if(pr.burrow>0){ pr.px=pr.x; pr.py=pr.y; pr.y+=BURROW_D/BURROW_F; return --pr.burrow>0?'fly':'hit'; }
   if(pr.stuck>0) return --pr.stuck>0?'fly':'call';
   if(pr.spin) return spinStep(pr); // caught in a cyclone (storms.js)
+  if(pr.arm.snap) return snapStep(pr);
   // long-flight bonus: builds from launch; parachute time counts half
   pr.air+=pr.chute?0.5:1;
   let g=G, wf=pr.windF;
@@ -117,6 +122,28 @@ function advance(pr,w=wind){
     return 'hit';
   }
   return 'fly';
+}
+// a Pistol Shrimp's snap: dead straight, with no gravity, no wind and no long-flight bonus, until its charged reach runs out (it
+// pops there, in the air if need be) or it meets the ground. A Ricochet Snap bounces off it from the last clear point (pr.bounces),
+// a Boiling Bubble boils on through pr.bore units of it (pr.dug: it did this step, and stepProjectiles cuts the trench), anything
+// else pops on it. Free of effects, like advance: the computer's aim simulation flies it too
+function snapStep(pr){
+  pr.px=pr.x; pr.py=pr.y; pr.dug=false;
+  const sp=Math.hypot(pr.vx,pr.vy), f=clamp((pr.reach-pr.dist)/sp,0,1);
+  pr.x+=pr.vx*f; pr.y+=pr.vy*f; pr.dist+=sp*f;
+  if(storms.length&&stormFlight(pr)) return 'fly'; // lightning charges it, a cyclone catches it (storms.js)
+  if(pr.x<-60||pr.x>WORLD_W+60||pr.y>worldH+40||hazardOn()&&pr.y>hazardY()) return 'out';
+  pr.inGround=false;
+  if(!(pr.y<gTop&&pr.py<gTop)){
+    const n=Math.max(1,Math.ceil(sp*f/4)), st=sp*f/n; let fx=pr.px, fy=pr.py;
+    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
+      if(!(sx>=0&&sx<WORLD_W&&solidAt(sx,sy))){ fx=sx; fy=sy; continue; }
+      if(pr.bore>0){ pr.bore-=st; pr.dug=true; if(pr.bore>0) continue; pr.x=sx; pr.y=sy; return 'hit'; } // spent inside the hill: it bursts there
+      if(pr.bounces>0){ pr.bounces--; pr.x=fx; pr.y=fy; const v=reflect(pr,1); pr.vx=v.vx; pr.vy=v.vy; pr.bounced=true; return 'fly'; }
+      pr.x=sx; pr.y=sy; return 'hit'; }
+    pr.inGround=pr.dug&&pr.x>=0&&pr.x<WORLD_W&&solidAt(pr.x,pr.y);
+  }
+  return pr.dist>=pr.reach-0.01?'hit':'fly';
 }
 // a shell's velocity bounced off the ground under it, keeping k of its speed
 function reflect(pr,k){
@@ -291,6 +318,9 @@ function stepProjectiles(){
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
     if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,surfAt(pr.x,pr.y),5); } // a sabot going into, or out of, a hill
+    if(pr.dug){ const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/BOIL_R)); // a Boiling Bubble cuts its trench, steaming
+      for(let i=1;i<=n;i++) carve(pr.px+(pr.x-pr.px)*i/n,pr.py+(pr.y-pr.py)*i/n,BOIL_R);
+      if(pr.age%2===0) effects.push({kind:'smoke',steam:true,x:pr.x,y:pr.y-4,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.4,vy:-1-Math.random()*0.5,life:0.45,max:0.6}); }
     if((pr.look==='fuse'||pr.look==='drill')&&!pr.burrow&&pr.age%3===0) particles.push({x:pr.x+Math.cos(pr.age*0.3)*4,y:pr.y-6,vx:(Math.random()*2-1)*1.5,vy:-Math.random()*1.5,life:0.25,s:1.5,kind:'spark',c:'#ffcc66'});
     if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),3); // the bunker buster spits soil as it digs
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
@@ -339,21 +369,29 @@ function impact(pr){
   cam.hitX=pr.x; // the settle camera holds here
   if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else if(pr.arm.tongue){ puff(pr.x,pr.y,pr.direct?'#ff9fb1':'#c9a97a',pr.direct?7:4); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast
-  else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); }
+  else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)
+  else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4);
+    if(pr.arm.snap) for(let i=0;i<10;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.3, sp=2+Math.random()*4; // a bubble's water flies
+      particles.push({x:pr.x,y:pr.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.4,s:1.4+Math.random()*1.6,kind:'drop',c:Math.random()<0.5?TONES.water.hi:TONES.water.mid}); } }
   if(f>0.15) texts.push({x:pr.x,y:pr.y-crater-10,t:'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
+  // a Snap Shot hits hardest at the very end of its reach: SNAP_MIN of its damage at the start, rising with the square of how far along it is
+  const u=pr.arm.peak?clamp(pr.dist/pr.reach,0,1):0, snapK=SNAP_MIN+(1-SNAP_MIN)*u*u;
+  if(pr.arm.peak) texts.push({x:pr.x,y:pr.y-crater-10,t:u>0.95?'Full snap!':'x'+snapK.toFixed(1),life:1.2,c:u>0.95?'#ffe08a':'#bfe9ff'});
   const mult=(doubleOn?2:1)*dmgM;
   // a scattergun pellet hits hardest close to the gun, down to 30% far off
-  const base=pr.arm.pellets&&!pr.missile?pr.dmg*clamp(1.25-Math.hypot(pr.x-pr.x0,pr.y-pr.y0)/PELLET_FADE,0.3,1):pr.dmg;
+  const base=pr.arm.pellets&&!pr.missile?pr.dmg*clamp(1.25-Math.hypot(pr.x-pr.x0,pr.y-pr.y0)/PELLET_FADE,0.3,1):pr.arm.peak?pr.dmg*snapK:pr.dmg;
   for(const q of players){
     if(q.hp<=0||pr.arm.leap&&q===pr.owner) continue; // the frog's stomp never hurts the frog
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const raw=base*Math.max(0,1-d/splash);
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); }
+      if(pr.arm.reek) reek(q,pr.owner); } // soaked in musk (stink.js)
     if(!pr.arm.anchor&&!pr.arm.tongue&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   if(pr.arm.tunnel) snare(pr);
+  if(pr.arm.stink) addStink(pr); // the cloud stays on the field (stink.js)
   if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,surfAt(pr.x+dx,pr.y),5); } // soil bursting round the roots
   settle();
 }

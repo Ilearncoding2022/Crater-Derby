@@ -1,4 +1,4 @@
-// Minimap across the top of the stage (the whole battlefield: ground, vehicles, shells and the view) and the edge arrow toward an enemy out of view
+// Minimap across the top of the stage (the whole battlefield: ground, weather, stink clouds, vehicles, shells and the view) and the edge arrow toward an enemy out of view
 'use strict';
 
 let miniCv=null, miniKey='';
@@ -45,6 +45,9 @@ function drawMinimap(){
   // weather events: a bar down the map where each stands
   for(const c of storms){ ctx.globalAlpha=c.a*0.75; ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]);
     const w=Math.max(2,c.w/WORLD_W*R.iw); ctx.fillRect(mx(c.dx)-w/2,R.iy,w,R.ih); }
+  // stink clouds: a green blob on the ground where each hangs
+  for(const c of stinks){ ctx.globalAlpha=c.a*0.85; ctx.fillStyle=STINK_C.mid; const w=Math.max(3,c.w/WORLD_W*R.iw), h=Math.max(3,c.h/worldH*R.ih);
+    ctx.beginPath(); ctx.ellipse(mx(c.dx),my(c.dy)-h/2,w/2,h/2,0,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };

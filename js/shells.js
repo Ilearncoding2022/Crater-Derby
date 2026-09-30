@@ -1,4 +1,4 @@
-// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope, the thunderhead cloud, the frog's tongue and froglets
+// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope, the thunderhead cloud, the frog's tongue and froglets, the skunk's stink bombs and the shrimp's bubbles
 'use strict';
 
 // shell tones in the vehicles' cel language (hi = lit, mid = base, lo = shadow)
@@ -16,7 +16,11 @@ const TRAILS={
   mortar:{h:1.7,t:0,s:[[0,'rgba(255,140,60,0)'],[0.5,'rgba(255,175,90,.4)'],[1,'rgba(255,225,150,.85)']]},
   sabot:{h:0.35,k:true,t:0,s:[[0,'rgba(255,255,255,0)'],[0.6,'rgba(225,238,255,.4)'],[1,'rgba(245,250,255,.85)']]},
   pellet:{h:1,t:0,s:[[0,'rgba(255,170,70,0)'],[1,'rgba(255,225,150,.75)']]},
-  storm:{h:1.4,t:0,s:[[0,'rgba(120,150,220,0)'],[1,'rgba(170,195,255,.6)']]}
+  storm:{h:1.4,t:0,s:[[0,'rgba(120,150,220,0)'],[1,'rgba(170,195,255,.6)']]},
+  stink:{h:2.2,t:0.8,s:[[0,'rgba(170,200,90,0)'],[0.6,'rgba(190,215,110,.35)'],[1,'rgba(220,235,150,.6)']]},
+  musk:{h:1.1,t:0,s:[[0,'rgba(180,210,90,0)'],[1,'rgba(215,235,140,.7)']]},
+  bubble:{h:0.5,k:true,t:0,s:[[0,'rgba(200,240,255,0)'],[0.6,'rgba(200,240,255,.35)'],[1,'rgba(235,250,255,.8)']]},
+  boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]}
 };
 const TR_P=new Float32Array(40), TR_E=new Float32Array(80); // ribbon scratch: kept trail points, then left/right edge points
 
@@ -56,7 +60,8 @@ function celBall(x,y,r,tn,ink,lx,ly){
 
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
-  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet'};
+  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
+  stinkbomb:'stink',musk:'musk',bubble:'bubble',boil:'boil'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
 const NO_SHELL={frog:1,root:1,throw:1};
 // the bloom glow each look gives off
@@ -69,6 +74,9 @@ function shellGlow(pr,glows){
   else if(L==='mine') glows.push({x:pr.x,y:pr.y,r:8,c:'255,90,90',a:pr.age%20<10?0.7:0.15});
   else if(L==='fuse'||L==='drill') glows.push({x:pr.x,y:pr.y-6,r:10,c:'255,200,100',a:0.7});
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
+  else if(L==='boil') glows.push({x:pr.x,y:pr.y,r:pr.r*4,c:'255,170,90',a:0.9});
+  else if(L==='bubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.4,c:'190,235,255',a:0.4});
+  else if(L==='stinkbomb'||L==='musk') {}
   else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||NO_SHELL[L]) {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
@@ -180,6 +188,29 @@ function drawNut(pr,ink,lx,ly,sprout){
   ctx.restore();
   ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(pr.x+lx*r*0.4,pr.y+ly*r*0.4,Math.max(0.7,r*0.16),0,7); ctx.fill();
 }
+// the skunk's stink bomb: a tumbling green glass bulb, gas swirling inside, with a brass neck and a cork (bigger for Big Stink)
+const STINK_GLASS={hi:'#f4fbd0',mid:'#b6d25a',lo:'#6f8a2c'};
+function drawStinkBomb(pr,ink,lx,ly){
+  const k=pr.arm.ult?1.45:1, a=pr.age*0.14, c=Math.cos(-a), s=Math.sin(-a), Lx=lx*c-ly*s, Ly=lx*s+ly*c; // the light, in its turning frame
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(a); ctx.scale(k,k);
+  const neck=()=>{ ctx.beginPath(); ctx.roundRect(-2.2,-8.2,4.4,3.6,1); }, cork=()=>{ ctx.beginPath(); ctx.roundRect(-1.6,-10.4,3.2,2.6,0.8); };
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*2/k; cork(); ctx.stroke(); neck(); ctx.stroke();
+  ctx.fillStyle=TONES.wood.mid; cork(); ctx.fill(); ctx.fillStyle=TONES.brass.mid; neck(); ctx.fill(); ctx.fillStyle=TONES.brass.hi; ctx.fillRect(-2.2,-8.2,4.4,1.1);
+  celBall(0,0,5.6,STINK_GLASS,ink,Lx,Ly);
+  ctx.fillStyle='rgba(90,120,30,.45)'; ctx.beginPath(); ctx.ellipse(-0.8+Math.sin(pr.age*0.2)*0.8,1.4,2.6,1.6,0.4,0,7); ctx.fill(); // the gas inside
+  ctx.restore();
+}
+// Pistol Shrimp bubbles: a clear bubble with a bright rim and a glint; the Boiling Bubble glows white-hot, shimmering
+function drawBubble(pr,ink,lx,ly){
+  const r=pr.r, hot=pr.look==='boil', x=pr.x, y=pr.y;
+  if(hot){ const w=1+0.08*Math.sin(pr.age*1.3), g=ctx.createRadialGradient(x,y,0,x,y,r*w);
+    g.addColorStop(0,'#ffffff'); g.addColorStop(0.45,'#fff0b8'); g.addColorStop(0.8,'#ffa050'); g.addColorStop(1,'#e2542e');
+    ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r*w+OW,0,7); ctx.fill(); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r*w,0,7); ctx.fill(); return; }
+  ctx.fillStyle='rgba(165,222,250,.5)'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.beginPath(); ctx.arc(x,y,r+OW*0.5,0,7); ctx.stroke();
+  ctx.strokeStyle='#ffffff'; ctx.lineWidth=Math.max(0.8,r*0.22); const a=Math.atan2(ly,lx); ctx.beginPath(); ctx.arc(x,y,r*0.66,a-0.8,a+0.5); ctx.stroke(); // lit rim
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x+lx*r*0.3,y+ly*r*0.3,Math.max(0.7,r*0.18),0,7); ctx.fill();
+}
 // the tongue: a pink lash from the frog's mouth to its sticky tip
 function drawTongue(pr,ink){
   const m=muzzleTip(pr.owner,true), lash=()=>{ ctx.beginPath(); ctx.moveTo(m.x,m.y); ctx.quadraticCurveTo((m.x+pr.x)/2,(m.y+pr.y)/2+4,pr.x,pr.y); };
@@ -269,6 +300,9 @@ function drawShells(glows,ink){
       celBall(pr.x,pr.y,6,{hi:'#ffffff',mid:'#dff2d0',lo:'#a9cf9a'},ink,lx,ly);
       ctx.fillStyle='#2b3a2a'; for(const [a,d] of [[0.4,2.6],[2.4,2.8],[4.3,2.4],[1.4,0.6]]){ ctx.beginPath(); ctx.arc(pr.x+Math.cos(a+pr.age*0.05)*d,pr.y+Math.sin(a+pr.age*0.05)*d,1.1,0,7); ctx.fill(); } }
     else if(L==='acorn'||L==='seed') drawNut(pr,ink,lx,ly,L==='seed');
+    else if(L==='stinkbomb') drawStinkBomb(pr,ink,lx,ly);
+    else if(L==='musk') celBall(pr.x,pr.y,pr.r,STINK_GLASS,ink,lx,ly);
+    else if(L==='bubble'||L==='boil') drawBubble(pr,ink,lx,ly);
     else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }
