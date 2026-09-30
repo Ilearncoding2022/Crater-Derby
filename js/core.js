@@ -20,7 +20,10 @@ function setMapSize(k,n=1){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=M
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
-const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_AT=180, MOVE_SPEED=1.3*1.5;
+const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, MOVE_SPEED=1.3*1.5;
+// The power bar runs straight from its weakest shot to its strongest. Weakest: POW_MIN times the launch speed (5) and, for an
+// engine, the push (0.2) it once had, for about a third the distance. Strongest: 18 (engines: 5 and 0.56), as before (spawn in combat.js)
+const POW_MIN=0.53;
 // dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them.
 // hover: floats over the ground instead of riding it (restY), tilting with it like the rest, climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
