@@ -15,7 +15,7 @@ let cols=null;
 const RS=4, PILE_MAX=13, SPOIL=0.24; // numbers per run; tallest heap of loose debris, and the share of a crater's area its chunks put back
 // How this map is built (genTerrain): float, its lowest ground floats instead of reaching down to the world's bottom; layout,
 // 'one', 'islands' or 'tiers' (makeLayout); hazard, the hazard (hazard.js) lies under its gaps and floating ground; spawns, where
-// the two vehicles start
+// the vehicles start, one x per vehicle
 const terra={float:false, layout:'one', hazard:false, spawns:null, pieces:[]}; // pieces: makeLayout's, as generated (for the soil's strata)
 
 /* ---------- terrain ---------- */
@@ -96,34 +96,43 @@ function makeLayout(lv,H,W,rnd,float,layout){
   }
   return {pieces:P,hazard:true};
 }
-// Where the two vehicles start, as [left, right], or null: on ground open to the sky, one in each half, 900-2600 apart on a
+// Where two vehicles start, as [left, right], or null: on ground open to the sky, one in each half, 900-2600 apart on a
 // medium map (in proportion on others), each at least 160 in from any drop and 150 from the world's edge, on ground gentle
 // enough to sit on. Fair, unless loose: about as high as each other, with about as much room to move and about as far from a drop
-function pickSpawns(L,H,W,rnd,loose){
+// With n above 2 (teams), n start points anywhere on the same kind of ground, both teams mixed, in random order, each at
+// least SPAWN_GAP from the others (120 when loose), with no fairness checks
+const SPAWN_GAP=150;
+function pickSpawns(L,H,W,rnd,loose,n=2){
   const sky=new Float32Array(W).fill(Infinity), own=new Int16Array(W).fill(-1), f=W/(TILE_W*4);
   L.pieces.forEach((p,k)=>{ for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; if(t<sky[x]){ sky[x]=t; own[x]=k; } } });
-  const C=[[],[]];
+  const all=[];
   for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||own[x-10]!==k||own[x+10]!==k||Math.abs(sky[x+10]-sky[x-10])>16) continue;
     const p=L.pieces[k], edge=Math.min(p.wallL?Infinity:x-p.xa,p.wallR?Infinity:p.xb-x);
     if(edge<(loose?120:160)) continue;
-    const c={x,y:sky[x],edge:Math.min(edge,600),room:Math.min(p.xb-p.xa,1400)};
-    if(x<W/2-150*f) C[0].push(c); else if(x>W/2+150*f) C[1].push(c); }
+    all.push({x,y:sky[x],edge:Math.min(edge,600),room:Math.min(p.xb-p.xa,1400)}); }
+  if(n>2){ const gap=loose?120:SPAWN_GAP;
+    for(let t=0;t<30;t++){ const pool=all.slice(), got=[];
+      while(got.length<n&&pool.length){ const x=pool.splice(Math.floor(rnd()*pool.length),1)[0].x; if(got.every(g=>Math.abs(g-x)>=gap)) got.push(x); }
+      if(got.length===n) return got; }
+    return null; }
+  const C=[[],[]];
+  for(const c of all){ if(c.x<W/2-150*f) C[0].push(c); else if(c.x>W/2+150*f) C[1].push(c); }
   const fair=(a,b)=>loose||Math.abs(a.y-b.y)<=H*0.12&&Math.min(a.room,b.room)/Math.max(a.room,b.room)>=0.55&&Math.min(a.edge,b.edge)/Math.max(a.edge,b.edge)>=0.5;
   for(let t=0;t<30&&C[0].length;t++){ const a=C[0][Math.floor(rnd()*C[0].length)];
     const ok=C[1].filter(b=>b.x-a.x>=(loose?600:900)*f&&b.x-a.x<=2600*f&&fair(a,b));
     if(ok.length) return [a.x,ok[Math.floor(rnd()*ok.length)].x]; }
   return null;
 }
-function genTerrain(){
+function genTerrain(n=2){ // n: how many vehicles need a start point
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)]);
   const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
   terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
-  // balanced random: a new layout until one gives a fair pair of start points (then any pair at all will do)
+  // balanced random: a new layout until one gives a fair pair of start points, or enough for the teams (then any at all will do)
   let L=null, xs=null;
-  for(let i=0;i<12&&!xs;i++){ L=makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false); }
-  if(!xs) xs=pickSpawns(L,worldH,WORLD_W,Math.random,true)||[WORLD_W*0.25,WORLD_W*0.75];
+  for(let i=0;i<12&&!xs;i++){ L=makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false,n); }
+  if(!xs) xs=pickSpawns(L,worldH,WORLD_W,Math.random,true,n)||Array.from({length:n},(_,i)=>WORLD_W*(i+0.5)/n); // (two: a quarter in from each end)
   terra.hazard=L.hazard; terra.spawns=xs;
   // the pieces into columns of runs, top down
   cols=Array.from({length:WORLD_W},()=>[]);

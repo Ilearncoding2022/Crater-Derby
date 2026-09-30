@@ -94,7 +94,7 @@ function drawRocket(x,y,h,k,burning,body,nose,ink,lx,ly){
 }
 // steel slug along its flight with a team driving band, lit on the sun side; long > 1 stretches it into a sabot dart
 function drawSlug(pr,ink,lx,ly,long){
-  const r=pr.r, h=Math.atan2(pr.vy,pr.vx), s=-Math.sin(h)*lx+Math.cos(h)*ly<0?-1:1, tm=TEAM[pr.owner.id]||TEAM[0], T=SHELL_T.slug, n=1.25*long, b=-1.1*long;
+  const r=pr.r, h=Math.atan2(pr.vy,pr.vx), s=-Math.sin(h)*lx+Math.cos(h)*ly<0?-1:1, tm=TEAM[pr.owner.team]||TEAM[0], T=SHELL_T.slug, n=1.25*long, b=-1.1*long;
   ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
   ctx.beginPath(); ctx.moveTo(b*r,-0.7*r); ctx.lineTo(0.15*r,-0.7*r); ctx.quadraticCurveTo(n*0.96*r,-0.62*r,n*r,0); ctx.quadraticCurveTo(n*0.96*r,0.62*r,0.15*r,0.7*r); ctx.lineTo(b*r,0.7*r); ctx.closePath();
   ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=T.mid; ctx.fill(); ctx.save(); ctx.clip();
@@ -281,7 +281,7 @@ function drawShells(glows,ink){
       if(cool) celBall(pr.x,pr.y,pr.r,SHELL_T.hot,ink,lx,ly);
       else if(L==='pellet') celBall(pr.x,pr.y,pr.r,SHELL_T.pellet,ink,lx,ly);
       else { // cluster canister in team colours, seamed where it splits
-        const tm=TEAM[pr.owner.id]||TEAM[0]; celBall(pr.x,pr.y,pr.r,tm,ink,lx,ly);
+        const tm=TEAM[pr.owner.team]||TEAM[0]; celBall(pr.x,pr.y,pr.r,tm,ink,lx,ly);
         ctx.strokeStyle=ink; ctx.lineWidth=OW*0.55; ctx.beginPath(); ctx.moveTo(pr.x-pr.r,pr.y); ctx.lineTo(pr.x+pr.r,pr.y); ctx.stroke();
       }
     }

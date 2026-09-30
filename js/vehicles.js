@@ -461,7 +461,7 @@ const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2, TAG
 const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the bar and extra gap between name and HP: 5 and 3 world units
 function drawTag(q,t){
   if(q.sunk&&q.sinkT>0.6) return; // gone under
-  const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
+  const T=TEAM[q.team]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
   const hot=!dead&&q===players[cur]&&(phase==='aim'||phase==='banner');
   // the pale ghost of health just lost: snaps on a new vehicle or a heal, holds after a hit, then drains to the bar
   const f=clamp(q.hp/V.hp,0,1), dt=clamp(t-(q.tagT??t),0,0.1); q.tagT=t;
@@ -485,12 +485,13 @@ function drawTag(q,t){
     ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fillRect(x,-sh/2,sw,sh);
     if(g>k){ ctx.fillStyle='#fff4e6'; ctx.fillRect(x,-sh/2,sw*g,sh); }
     if(k>0){ ctx.fillStyle=tn.mid; ctx.fillRect(x,-sh/2,sw*k,sh); ctx.fillStyle=tn.hi; ctx.fillRect(x,-sh/2,sw*k,sh*0.38); ctx.fillStyle=tn.lo; ctx.fillRect(x,sh*0.2,sw*k,sh*0.3); } }
-  // the player's number in front, on a disc in the side's colour
+  // the player's number in front (with teams, the vehicle's number in its team), on a disc in the side's colour
   ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,0,br+ow*1.2,0,7); ctx.fill();
   ctx.fillStyle=tn.mid; ctx.beginPath(); ctx.arc(cx,0,br,0,7); ctx.fill();
   ctx.fillStyle=tn.hi; ctx.beginPath(); ctx.arc(cx,0,br,Math.PI*1.05,Math.PI*1.95); ctx.fill();
   ctx.font='700 14px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.strokeStyle=ink; ctx.lineWidth=3.2; ctx.strokeText(String(q.id+1),cx,0.8); ctx.fillStyle='#fff'; ctx.fillText(String(q.id+1),cx,0.8);
+  ctx.strokeStyle=ink; ctx.lineWidth=3.2; const num=String(setup.teamSize>1?q.slot+1:(q.team|0)+1);
+  ctx.strokeText(num,cx,0.8); ctx.fillStyle='#fff'; ctx.fillText(num,cx,0.8);
   // the vehicle's name and HP, centred under the bar
   if(lab){ ctx.font='600 '+TAG_LF+'px Fredoka, sans-serif'; ctx.textAlign='left'; ctx.lineWidth=1.8;
     const a=V.name, b=Math.max(0,Math.ceil(q.hp))+' HP', wa=ctx.measureText(a).width, g=ctx.measureText(' ').width+TAG_LGAP;

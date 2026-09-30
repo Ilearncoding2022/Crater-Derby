@@ -82,7 +82,7 @@ function drawDialArc(p,D,ink){
   const shape=(ri,ro,rc)=>{ ctx.beginPath(); ctx.arc(D.x,D.y,ro,t0,t1,ccw); ctx.arc(e1[0],e1[1],rc,t1,t1+(ccw?-PI:PI),ccw);
     ctx.arc(D.x,D.y,ri,t1,t0,!ccw); ctx.arc(e0[0],e0[1],rc,t0+(ccw?PI:-PI),t0,ccw); ctx.closePath(); };
   ctx.save(); ctx.globalAlpha=DIAL_A;
-  shape(D.R-h,D.R+h,h); ctx.fillStyle=COLORS[p.id]; ctx.fill();
+  shape(D.R-h,D.R+h,h); ctx.fillStyle=COLORS[p.team]; ctx.fill();
   shape(D.R-h-ow/2,D.R+h+ow/2,h+ow/2); ctx.strokeStyle=ink; ctx.lineWidth=ow; ctx.stroke();
   ctx.lineWidth=OW*0.6; ctx.lineCap='butt'; // a tick every 15°
   for(let d=Math.ceil(D.mn/15)*15;d<=D.mx;d+=15){ const th=dialTh(p,d), c=Math.cos(th), s=Math.sin(th);
@@ -90,7 +90,7 @@ function drawDialArc(p,D,ink){
   ctx.restore(); ctx.lineCap='round';
 }
 function drawDialKnob(p,D,ink){
-  const th=dialTh(p,p.angle), c=Math.cos(th), s=Math.sin(th), x=D.x+c*D.R, y=D.y+s*D.R, tc=COLORS[p.id];
+  const th=dialTh(p,p.angle), c=Math.cos(th), s=Math.sin(th), x=D.x+c*D.R, y=D.y+s*D.R, tc=COLORS[p.team];
   ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,D.knob+OW,0,7); ctx.fill();
   ctx.fillStyle=mixHex(tc,'#ffffff',0.7); ctx.beginPath(); ctx.arc(x,y,D.knob,0,7); ctx.fill();
   ctx.fillStyle=tc; ctx.beginPath(); ctx.arc(x,y,D.knob*0.45,0,7); ctx.fill();

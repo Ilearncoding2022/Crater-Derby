@@ -26,11 +26,14 @@ window.addEventListener('resize',drawPreviews);
 function drawResult(){
   const cv=$('#overVeh'), r=cv.getBoundingClientRect(); if(r.width<1) return; // results hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-  const H=overWin?Math.max(150,VEH_BOX[overWin.type].top+102):128; // world units tall: the winner and its flag, or the wrecks
-  const c=cv.getContext('2d'), s=r.height/H; c.setTransform(d*s,0,0,d*s,0,0);
-  const cx=r.width/s/2, gy=H-28, pw=overWin?62:118, B=SCENE.biome, ink=inkColor();
-  const qs=overWin?[{preview:true,id:overWin.id,type:overWin.type,hp:overWin.hp,x:cx,y:gy-8,facing:overWin.id===0?1:-1,angle:startAim(overWin.type),color:COLORS[overWin.id]}]
-    :players.map((p,i)=>({preview:true,id:i,type:p.type,hp:0,dead:true,deathT:9,deathSpin:i?1:-1,x:cx+(i?58:-58),y:gy-8,facing:i?-1:1,angle:45,color:COLORS[i]}));
+  // the winners in a row facing the way their team started, each with its tag, or every wreck (team 0's on the left)
+  const ws=overWin||players, n=ws.length, step=overWin?140:n<=2?116:88; // (winners far enough apart for their tags; two wrecks keep their old spacing)
+  const H0=overWin?Math.max(150,...ws.map(q=>VEH_BOX[q.type].top+102)):128; // world units tall: the winners and their tags, or the wrecks
+  const pw=overWin?62+(n-1)*step/2:Math.max(118,(n-1)*step/2+60), W0=2*pw+20, s=Math.min(r.height/H0,r.width/W0), H=r.height/s;
+  const c=cv.getContext('2d'); c.setTransform(d*s,0,0,d*s,0,0);
+  const cx=r.width/s/2, gy=H-28, B=SCENE.biome, ink=inkColor(), at=i=>cx+(i-(n-1)/2)*step;
+  const qs=overWin?ws.map((q,i)=>({preview:true,id:q.id,team:q.team,slot:q.slot,type:q.type,hp:q.hp,x:at(i),y:gy-8,facing:q.team?-1:1,angle:startAim(q.type)}))
+    :ws.map((p,i)=>({preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,hp:0,dead:true,deathT:9,deathSpin:p.team?1:-1,x:at(i),y:gy-8,facing:p.team?-1:1,angle:45}));
   const P=new Path2D(); P.moveTo(cx-pw-2,gy); P.lineTo(cx+pw+2,gy); P.quadraticCurveTo(cx+pw+5,gy+4,cx+pw-5,gy+9); P.lineTo(cx+pw*0.35,gy+16);
   P.quadraticCurveTo(cx,gy+20,cx-pw*0.35,gy+16); P.lineTo(cx-pw+5,gy+9); P.quadraticCurveTo(cx-pw-5,gy+4,cx-pw-2,gy); P.closePath();
   c.lineJoin='round'; c.strokeStyle=ink; c.lineWidth=OW*2; c.stroke(P);

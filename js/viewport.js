@@ -86,11 +86,12 @@ function toWorld(px,py){
 function camTarget(){
   let tx=cam.x, ty=worldH/2, tz=cam.zu, r=4;
   const vw=VIEW_W/cam.zu; // the view's width at the player's zoom
-  const p=players[cur], o=players[1-cur];
-  if(phase==='over'){ // the ending (match.js): close in a little above the winner, or settle between both wrecks for a draw
-    const [a,b]=players; r=reduceMotion?Infinity:2.2; // reduced motion: the ending cuts to its framing
-    if(overWin){ tz=END_Z; tx=overWin.x; ty=overWin.y-40; }
-    else { tz=1.08; ty=(a.y+b.y)/2-30; tx=Math.abs(a.x-b.x)<VIEW_W*0.7||cam.hitX===null?(a.x+b.x)/2:cam.hitX; } // too far apart for both: the last blast
+  const p=players[cur], o=p&&targetOf(p);
+  if(phase==='over'){ // the ending (match.js): close in a little above the winners, or settle between the wrecks for a draw
+    const qs=overWin||players, x0=Math.min(...qs.map(q=>q.x)), x1=Math.max(...qs.map(q=>q.x)), my=qs.reduce((s,q)=>s+q.y,0)/qs.length;
+    r=reduceMotion?Infinity:2.2; // reduced motion: the ending cuts to its framing
+    if(overWin){ tz=clamp(VIEW_W*0.8/Math.max(1,x1-x0),zoomMin(),END_Z); tx=(x0+x1)/2; ty=my-40; } // widening to take in every winner
+    else { tz=1.08; ty=my-30; tx=x1-x0<VIEW_W*0.7||cam.hitX===null?(x0+x1)/2:cam.hitX; } // too far apart for all: the last blast
   } else if(cam.man!==null){ tx=cam.man; r=14; }
   else if(phase==='flight'&&projectiles.length){
     // the shells' mean position, led along their flight so the view runs ahead of them (firmly held on screen by updateCamera)

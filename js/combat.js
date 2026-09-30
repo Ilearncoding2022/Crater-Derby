@@ -220,7 +220,7 @@ function hopStep(pr){
   const h=pr.hop; pr.px=pr.x; pr.py=pr.y;
   if(h.rest>0){ h.rest--; return 'fly'; }
   if(!h.air){ if(h.left--<=0) return 'hit';
-    const tg=players.find(o=>o!==pr.owner&&o.hp>0), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // once turned back, it keeps going
+    const tg=nearestFoe({team:pr.owner.team,x:pr.x,y:pr.y}), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // toward the enemy nearest it; once turned back, it keeps going
     pr.vx=dir*HOP_VX*(0.9+0.1*(h.left%3)); pr.vy=-HOP_VY; h.air=true; }
   pr.vy+=G; pr.x+=pr.vx; pr.y+=pr.vy;
   if(pr.x<0||pr.x>=WORLD_W||hazardOn()&&pr.y>hazardY()) return 'out';

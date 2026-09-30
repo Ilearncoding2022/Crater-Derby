@@ -3,7 +3,7 @@
 
 const BANNER_TONE={"Time's up":'#e3e8f4','Double damage':TONES.red.mid}; // neutral / warning; turn banners take the team colour
 function banner(t,s,ms){
-  const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[cur];
+  const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[players[cur].team];
   h.textContent=t; h.dataset.t=t; b.querySelector('span').textContent=s||'';
   b.style.setProperty('--bc',c); b.style.setProperty('--bhi',mixHex(c,'#ffffff',0.7)); b.style.setProperty('--bink',inkColor());
   clearTimeout(banner.tm); clearTimeout(banner.tm2);
@@ -25,13 +25,14 @@ function updateArms(){
 function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the player panels (names; health, vehicle and HP float over the vehicles: drawTag in vehicles.js) and the wind gauge
+// the team panels (names; health, vehicle and HP float over the vehicles: drawTag in vehicles.js) and the wind gauge
 function updateHud(){
-  players.forEach((q,i)=>{
-    const h=$('#hud'+i);
-    h.querySelector('.who').textContent=q.name; h.style.setProperty('--tc',COLORS[i]);
-    h.classList.toggle('hot',i===cur); h.classList.toggle('dead',q.hp<=0);
-  });
+  if(!players.length) return;
+  for(const t of [0,1]){
+    const h=$('#hud'+t);
+    h.querySelector('.who').textContent=teamName(t); h.style.setProperty('--tc',COLORS[t]);
+    h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
+  }
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
   // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
   const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), k=clamp(a/10,0,1), col=k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1);

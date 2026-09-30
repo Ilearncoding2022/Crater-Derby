@@ -2,24 +2,42 @@
 'use strict';
 
 /* ---------- match ---------- */
+// the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}. Each team's first is the
+// menu's pick for that side (the computer's may be random); any more come from setup.slots. Against the computer, its whole team is computer-driven
+function roster(){
+  const ai=setup.mode==='ai', vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
+  for(let t=0;t<2;t++) for(let s=0;s<n;s++){
+    const S=s?setup.slots[t][s]||{rnd:true,cpu:true}:{veh:setup.pick[t],rnd:ai&&t===1&&setup.cpuRnd,cpu:false};
+    R.push({team:t, slot:s, type:S.rnd||!VEH[S.veh]?any():S.veh, human:!(ai&&t===1||S.cpu)});
+  }
+  return R;
+}
 function newMatch(){
-  unpause(); showScreen('play'); resize(); genTerrain();
-  const isAI=setup.mode==='ai', vk=Object.keys(VEH), pick=[setup.pick[0],isAI&&setup.cpuRnd?vk[Math.floor(Math.random()*vk.length)]:setup.pick[1]];
-  const xs=terra.spawns; // one in each half, fairly placed (pickSpawns in terrain.js)
-  players=[0,1].map(i=>{
-    const V=VEH[pick[i]], x=xs[i];
-    return {id:i, type:pick[i], hp:V.hp, x, y:restY({type:pick[i]},x), facing:i===0?1:-1, angle:startAim(pick[i]), moves:V.move,
-            isAI:isAI&&i===1, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
+  unpause(); showScreen('play'); resize();
+  const R=roster(); genTerrain(R.length);
+  const xs=terra.spawns; // one start point per vehicle (pickSpawns in terrain.js); with one each, team 0 starts on the left
+  players=R.map((r,i)=>{
+    const V=VEH[r.type], x=xs[i];
+    return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
+            isAI:!r.human, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); // no prop stands where a vehicle starts
-  cur=Math.random()<0.5?0:1; nextTurn(); // nextTurn flips cur, so either side may open
+  turnTeam=Math.random()<0.5?0:1; teamAt[0]=teamAt[1]=0; nextTurn(); // nextTurn hands the turn to the other team, so either may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
   updateHud();
 }
+// a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (CPU) when the computer drives it for a player
+function vehLabel(p){
+  if(setup.teamSize<=1) return VEH[p.type].name;
+  return VEH[p.type].name+' '+(p.slot+1)+(p.isAI&&players.some(q=>q.team===p.team&&!q.isAI)?' (CPU)':'');
+}
 function nextTurn(){
-  cur=1-cur; const p=players[cur];
+  // the other team moves (the match is over before either runs out), with its next living vehicle in slot order
+  turnTeam=1-turnTeam; const T=players.filter(q=>q.team===turnTeam);
+  let p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
+  teamAt[turnTeam]=(p.slot+1)%T.length; cur=p.id;
   wind=Math.round((Math.random()*2-1)*10);
   p.moves=VEH[p.type].move; p.turns++;
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
@@ -31,14 +49,16 @@ function nextTurn(){
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
-  const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':VEH[p.type].name+' · aim and fire';
-  banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+news);
+  const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
+  const news=who+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':(who?'':VEH[p.type].name+' · ')+'aim and fire');
+  const mine=setup.mode==='ai'&&p.team===0; // against the computer: your vehicle, or one of your team's the computer drives
+  banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
   const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
   updateHud();
 }
-function faceFoe(q){ const o=players[1-q.id]; if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
+function faceFoe(q){ const o=nearestFoe(q); if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
 function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); } }
 function playing(){ return !$('#play').classList.contains('hidden'); }
@@ -137,8 +157,7 @@ function update(dt){
     endT-=dt;
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
-      const dead=players.filter(q=>q.hp<=0);
-      if(dead.length){ gameOver(); } else nextTurn();
+      if(!teamAlive(0)||!teamAlive(1)) gameOver(); else nextTurn(); // a team wiped out (or both: a draw)
     }
   } else if(phase==='over') tickEnding(dt);
   tickEffects(dt); tickStorms(dt);
@@ -146,31 +165,33 @@ function update(dt){
 }
 function gameOver(){
   phase='over'; overT=0;
-  const alive=players.filter(q=>q.hp>0), w=overWin=alive.length===1?alive[0]:null;
-  const c=w?COLORS[w.id]:'#c7ccd9', o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title= w?(setup.mode==='ai'?(w.id===0?'You win':'Computer wins'):w.name+' wins'):'Both destroyed';
-  const stat=(v,l)=>`<span><b>${v}</b>${l}</span>`;
+  const alive=[0,1].filter(teamAlive), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
+  const w=overWin=wt===null?null:players.filter(q=>q.team===wt&&q.hp>0), mine=wt===null?[]:players.filter(q=>q.team===wt);
+  const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
+  const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins';
+  const stat=(v,l)=>`<span><b>${v}</b>${l}</span>`, sum=(qs,f)=>qs.reduce((a,q)=>a+f(q),0);
   $('#winner').textContent=$('#winner').dataset.t=title;
-  $('#overSub').textContent=w?VEH[w.type].name+' · '+SCENE.time.label+' '+SCENE.biome.label.toLowerCase():'Nobody left standing. Call it a draw.';
-  $('#overStats').innerHTML=(w?stat(w.hp+'<small>/'+VEH[w.type].hp+'</small>','HP left'):'')+stat(m+':'+(s<10?'0':'')+s,'Match time')+stat(w?w.shots:players[0].shots+players[1].shots,'Shots fired');
+  const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
+  $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
+  $('#overStats').innerHTML=(w?stat(sum(w,q=>q.hp)+'<small>/'+sum(w,q=>VEH[q.type].hp)+'</small>','HP left'):'')+stat(m+':'+(s<10?'0':'')+s,'Match time')+stat(sum(w?mine:players,q=>q.shots),'Shots fired');
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
   [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));
   o.classList.toggle('draw',!w);
 }
 
 /* ---------- ending ---------- */
-// A few seconds on the battlefield before the results: the camera eases in on the winner (viewport.js) while the wreck
-// smokes, then confetti bursts over the winner. A draw gets no confetti. Runs on the game clock; any tap or key skips it.
-const END_S=3, END_POPS=[[0.45,64],[1.1,44]]; // confetti bursts: [seconds in, pieces]
-let overWin=null, overT=0;
+// A few seconds on the battlefield before the results: the camera eases in on the winners (viewport.js) while the wrecks
+// smoke, then confetti bursts over each winner. A draw gets no confetti. Runs on the game clock; any tap or key skips it.
+const END_S=3, END_POPS=[[0.45,64],[1.1,44]]; // confetti bursts: [seconds in, pieces, shared among the winners]
+let overWin=null, overT=0; // the winning team's survivors, or null for a draw
 function tickEnding(dt){
   const t0=overT; overT+=dt;
-  if(overWin) for(const [t,n] of END_POPS) if(t0<t&&overT>=t) confetti(overWin,n);
+  if(overWin) for(const [t,n] of END_POPS) if(t0<t&&overT>=t) for(const q of overWin) confetti(q,Math.round(n/Math.sqrt(overWin.length)));
   if(overT>=END_S) showResults();
 }
 // flat paper quads and ribbons in the team's tones plus white, each with a darker back (flutter() in effects.js moves them)
 function confetti(w,n){
-  const T=TEAM[w.id], cols=[[T.hi,T.mid],[T.mid,T.lo],[T.lo,mixHex(T.lo,'#1c1c24',0.3)],['#ffffff','#d3d8e6']];
+  const T=TEAM[w.team], cols=[[T.hi,T.mid],[T.mid,T.lo],[T.lo,mixHex(T.lo,'#1c1c24',0.3)],['#ffffff','#d3d8e6']];
   const z=Math.sqrt(Math.max(1,1.2/scale)); // a little bigger where the world is drawn small (phones), so the bits still read
   for(let i=0;i<n;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.0, sp=reduceMotion?0:3+Math.random()*5, c=cols[i%4]; // reduced motion: no burst, a gentle shower
     particles.push({kind:'confetti',x:w.x+(Math.random()*2-1)*(reduceMotion?70:8),y:w.y-(reduceMotion?80+Math.random()*60:60),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:9,s:(2.4+Math.random()*1.4)*z,rib:Math.random()<0.3,c:c[0],b:c[1],

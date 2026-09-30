@@ -21,7 +21,7 @@ function thinkAI(){
 // Weather events fly in it too (advance); charged: the shell crossed lightning on the way, and brings a bolt down where it lands
 function simulate(p,ang,pw,w){
   const save=p.angle; p.angle=ang; const pr=spawn(p,pw); p.angle=save; pr.splits=0;
-  const tgt=players[1-p.id];
+  const tgt=targetOf(p);
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
     if(r==='out'||r==='gone') return null;
@@ -33,7 +33,7 @@ function simulate(p,ang,pw,w){
 }
 // which weapon to take this turn: the ultimate about half the time once it's ready, else the second weapon where it suits
 function pickArm(p){
-  const tgt=players[1-p.id], R=Math.random;
+  const tgt=targetOf(p), R=Math.random;
   if(ultReady(p)&&R()<0.55) return 2;
   if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
@@ -58,7 +58,8 @@ function safeLand(l){
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 function* planAI(p){
-  const [mn,mx]=aimRange(p.type), tgt=players[1-p.id]; // aims from the hull, like the player's
+  p.tgt=nearestFoe(p); p.facing=Math.sign(p.tgt.x-p.x)||p.facing; // shoots its way (spawn fires along facing)
+  const [mn,mx]=aimRange(p.type), tgt=p.tgt; // aims from the hull, like the player's
   const rnd=(a,b)=>a+Math.random()*(b-a);
   p.wpn=pickArm(p); updateArms();
   // the computer misreads the wind, sometimes badly
