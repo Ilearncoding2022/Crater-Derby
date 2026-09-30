@@ -94,7 +94,7 @@ function drawRocket(x,y,h,k,burning,body,nose,ink,lx,ly){
 }
 // steel slug along its flight with a team driving band, lit on the sun side; long > 1 stretches it into a sabot dart
 function drawSlug(pr,ink,lx,ly,long){
-  const r=pr.r, h=Math.atan2(pr.vy,pr.vx), s=-Math.sin(h)*lx+Math.cos(h)*ly<0?-1:1, tm=TEAM[pr.owner.id]||TEAM[0], T=SHELL_T.slug, n=1.25*long, b=-1.1*long;
+  const r=pr.r, h=Math.atan2(pr.vy,pr.vx), s=-Math.sin(h)*lx+Math.cos(h)*ly<0?-1:1, tm=TEAM[pr.owner.team]||TEAM[0], T=SHELL_T.slug, n=1.25*long, b=-1.1*long;
   ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
   ctx.beginPath(); ctx.moveTo(b*r,-0.7*r); ctx.lineTo(0.15*r,-0.7*r); ctx.quadraticCurveTo(n*0.96*r,-0.62*r,n*r,0); ctx.quadraticCurveTo(n*0.96*r,0.62*r,0.15*r,0.7*r); ctx.lineTo(b*r,0.7*r); ctx.closePath();
   ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=T.mid; ctx.fill(); ctx.save(); ctx.clip();
@@ -258,7 +258,7 @@ function drawShells(glows,ink){
       drawFuseBall(pr,ink,lx,ly);
     } else if(L==='roller'){ // iron ball with two white bands, turning as it rolls
       celBall(pr.x,pr.y,pr.r,SHELL_T.iron,ink,lx,ly);
-      const a=pr.spin||pr.age*0.2; ctx.save(); ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r,0,7); ctx.clip();
+      const a=pr.rollA||pr.age*0.2; ctx.save(); ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r,0,7); ctx.clip();
       ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1.3; ctx.beginPath();
       for(const d of [0,Math.PI]){ const c=Math.cos(a+d), s=Math.sin(a+d); ctx.moveTo(pr.x-s*pr.r+c*2.2,pr.y+c*pr.r+s*2.2); ctx.lineTo(pr.x+s*pr.r+c*2.2,pr.y-c*pr.r+s*2.2); } ctx.stroke();
       ctx.restore();
@@ -275,13 +275,13 @@ function drawShells(glows,ink){
     } else if(L==='slug'||L==='sabot') drawSlug(pr,ink,lx,ly,L==='sabot'?1.6:1);
     else {
       // hot shells keep a soft halo behind the cel body so they read against any sky
-      const cool=L==='bomblet', glow=ctx.createRadialGradient(pr.x,pr.y,0,pr.x,pr.y,pr.r*3);
-      glow.addColorStop(0,cool?'rgba(200,240,255,.6)':'rgba(255,220,140,.5)'); glow.addColorStop(0.45,cool?'rgba(120,200,255,.22)':'rgba(255,160,80,.2)'); glow.addColorStop(1,'rgba(255,150,80,0)');
-      ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r*3,0,7); ctx.fill();
+      const cool=L==='bomblet';
+      stampGlow(ctx,cool?glowSprite('haloCool',32,[[0,'rgba(200,240,255,.6)'],[0.45,'rgba(120,200,255,.22)'],[1,'rgba(255,150,80,0)']])
+        :glowSprite('haloHot',32,[[0,'rgba(255,220,140,.5)'],[0.45,'rgba(255,160,80,.2)'],[1,'rgba(255,150,80,0)']]),pr.x,pr.y,pr.r*3); // (fx.js)
       if(cool) celBall(pr.x,pr.y,pr.r,SHELL_T.hot,ink,lx,ly);
       else if(L==='pellet') celBall(pr.x,pr.y,pr.r,SHELL_T.pellet,ink,lx,ly);
       else { // cluster canister in team colours, seamed where it splits
-        const tm=TEAM[pr.owner.id]||TEAM[0]; celBall(pr.x,pr.y,pr.r,tm,ink,lx,ly);
+        const tm=TEAM[pr.owner.team]||TEAM[0]; celBall(pr.x,pr.y,pr.r,tm,ink,lx,ly);
         ctx.strokeStyle=ink; ctx.lineWidth=OW*0.55; ctx.beginPath(); ctx.moveTo(pr.x-pr.r,pr.y); ctx.lineTo(pr.x+pr.r,pr.y); ctx.stroke();
       }
     }

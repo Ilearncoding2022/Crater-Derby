@@ -6,12 +6,17 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The battlefield is WORLD_W world units wide, cached in MAP_K tiles of TILE_W (the last one may run past the end); its size
-// is picked per map (setMapSize). The view shows VIEW_W units across at
+// is picked per map (setMapSize), a size up for big teams. The view shows VIEW_W units across at
 // zoom 1, VIEW_ZOOM_OUT times a tile, and the camera scrolls along the rest
 const TILE_W=960, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
 const MAP_SIZES={tiny:0.4, small:0.75, medium:1, large:1.25}, MAP_SIZE_NAMES={tiny:'Tiny', small:'Small', medium:'Medium', large:'Large'}; // widths against medium's 4 tiles
 let WORLD_W=TILE_W*4, MAP_K=4;
-function setMapSize(k){ WORLD_W=Math.round(TILE_W*4*MAP_SIZES[k]); MAP_K=Math.ceil(WORLD_W/TILE_W); }
+// Teams of 3 or 4 get the next size up, so up to eight vehicles have room (large grows to MAP_BIG): mapWidthK is the width
+// against medium for size k with n vehicles a team
+const MAP_UP={tiny:'small', small:'medium', medium:'large'}, MAP_BIG=1.5;
+const mapWidthK=(k,n=1)=>n<3?MAP_SIZES[k]:MAP_UP[k]?MAP_SIZES[MAP_UP[k]]:MAP_BIG;
+const mapGrownName=k=>MAP_UP[k]?MAP_SIZE_NAMES[MAP_UP[k]]:'Extra large'; // what size k becomes for teams of 3 or 4
+function setMapSize(k,n=1){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=Math.ceil(WORLD_W/TILE_W); }
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
@@ -88,10 +93,10 @@ const VEH_BOX={tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},
   rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
-const COLORS=['#ff5a4f','#4a9bff'];
+const COLORS=['#ff5a4f','#4a9bff']; // per team (q.team), like TEAM below
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
 const OW=1.6; // outline weight, world units
-// team colours: red and blue, worn by the flag floating over each vehicle (the vehicles themselves wear their own paint)
+// team colours: red and blue, worn by the health tag over each vehicle (the vehicles themselves wear their own paint)
 const TEAM=[{hi:'#ffb0a3',mid:'#ec4a40',lo:'#a8242b',ink:'#2a1418'},{hi:'#a9d6ff',mid:'#3f8ff0',lo:'#1f56b8',ink:'#121c3a'}];
 const VEH_INK='#211b27'; // vehicle outlines, the same for both sides
 const TONES={
@@ -122,8 +127,22 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // cpuRnd: the computer picks its vehicle at random. map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+// teamSize: vehicles per team, 1..TEAM_MAX. slots[team][slot]: {veh, rnd: picked at random instead, cpu: the computer drives it,
+// cpuRnd: rnd for the computer's own team in a match against it (so its Random and a second player's pick are kept apart)}
+const slotDef=veh=>({veh,rnd:false,cpu:false,cpuRnd:true});
+const setup={mode:'hotseat', teamSize:1, slots:[['tank','mortar','rocket','oak'].map(v=>slotDef(v)),['buggy','drifter','frog','tank'].map(v=>slotDef(v))], map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
+// Teams: players holds team 0's vehicles then team 1's, each in slot order, and id is the index (it also seeds animations).
+// The teams take turns, each moving through its own living vehicles in slot order (nextTurn in match.js).
+const TEAM_MAX=4;
+let turnTeam=0; const teamAt=[0,0]; // the team whose turn it is, and the slot each team moves next
+const teamAlive=t=>players.some(q=>q.team===t&&q.hp>0);
+const foes=q=>players.filter(o=>o.team!==q.team&&o.hp>0); // q's living enemies
+function nearestFoe(q){ let b=null, bd=Infinity; for(const o of foes(q)){ const d=Math.hypot(o.x-q.x,o.y-q.y); if(d<bd){ bd=d; b=o; } } return b; }
+// the enemy q is shooting at: the one the computer picked for it this turn (planAI in ai.js), else the nearest
+const targetOf=q=>q.tgt&&q.tgt.hp>0?q.tgt:nearestFoe(q);
+// what a team is called: in a match against the computer, You and Computer; with two players, Player 1 and Player 2
+const teamName=t=>setup.mode==='ai'?(t?'Computer':'You'):'Player '+(t+1);
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
 const holds={left:false,right:false,up:false,down:false}, holdPtr={};

@@ -4,6 +4,21 @@
 const FX={post:true}; // menu toggle for the post-processing pass
 let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null, vignetteCv=null;
 
+// Soft round glows (sparks, blast flashes, shell halos, the bloom's lights) are painted once per look, rad pixels in radius,
+// and then stamped with drawImage and globalAlpha, instead of building a fresh radial gradient for each of them every frame
+// (a busy explosion has hundreds). stops: [offset, colour] as for a gradient. The looks come from a short fixed list (ember glows are held
+// to a few steps of their cooling), so the cache stays small; a runaway set of looks just starts it over.
+const glowSprites=new Map();
+function glowSprite(key,rad,stops){
+  let cv=glowSprites.get(key); if(cv) return cv;
+  if(glowSprites.size>=96) glowSprites.clear();
+  cv=document.createElement('canvas'); cv.width=cv.height=rad*2;
+  const c=cv.getContext('2d'), g=c.createRadialGradient(rad,rad,0,rad,rad,rad); for(const [o,col] of stops) g.addColorStop(o,col);
+  c.fillStyle=g; c.fillRect(0,0,rad*2,rad*2); glowSprites.set(key,cv); return cv;
+}
+// stamps glow sprite cv at (x,y), r in radius, on c (in whatever space c is drawing in)
+function stampGlow(c,cv,x,y,r){ c.drawImage(cv,x-r,y-r,r*2,r*2); }
+
 function drawEffects(glows,ink){
   const W=canvas.width, H=canvas.height;
   // smoke behind, then chunks, then flash and ring on top. Smoke is cartoon puffs: outline, base, lit top-left.
@@ -39,16 +54,15 @@ function drawEffects(glows,ink){
       else ctx.rect(-k,-k*0.65,k*2,k*1.3);
       ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
     } else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
-    } else { const g2=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s); g2.addColorStop(0,'#fff6d0'); g2.addColorStop(0.5,q.c); g2.addColorStop(1,'rgba(255,150,60,0)');
-      ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.fill(); }
+    } else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
   }
   ctx.globalAlpha=1;
   const nk=SCENE.time.inkNight/0.55; // 0 at noon, 1 at night: flash and ring stay subtle by day, and read after dark without blowing out to white
   for(const e of effects){
     const f=clamp(e.life/e.max,0,1);
-    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f*(0.8-0.25*nk)}); const fg=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
-      fg.addColorStop(0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${f*(0.85+0.15*nk)})`); fg.addColorStop(0.35,`rgba(255,190,90,${f*0.8})`); fg.addColorStop(1,'rgba(255,120,50,0)');
-      ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,7); ctx.fill(); }
+    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f*(0.8-0.25*nk)});
+      const fg=glowSprite('flash'+nk,128,[[0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${0.85+0.15*nk})`],[0.35,'rgba(255,190,90,0.8)'],[1,'rgba(255,120,50,0)']]);
+      ctx.globalAlpha=f; stampGlow(ctx,fg,e.x,e.y,r); ctx.globalAlpha=1; }
     else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
       ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
     else if(e.kind==='zap'){ // a thunderhead's bolt: ink edge, blue halo, white core, flickering out
@@ -65,8 +79,9 @@ function postFX(glows,W,H){
   const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
   if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
   const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
-  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */ const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
-    b.fillStyle=rg; b.beginPath(); b.arc(g.x,g.y,g.r,0,7); b.fill(); }
+  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
+    b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); }
+  b.globalAlpha=1;
   // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
   let src=bloomCv;
   if('filter' in b){
@@ -135,7 +150,7 @@ function drawEmbers(glows,ink,t){
       ctx.globalAlpha=a; ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(s.x,y,r+OW*0.7,0,7); ctx.fill();
       ctx.fillStyle=`rgb(${cs})`; ctx.beginPath(); ctx.arc(s.x,y,r,0,7); ctx.fill(); }
     ctx.globalAlpha=1;
-    const gy=surfAt(e.x,e.y); if(f<0.6&&gy<Infinity) glows.push({x:e.x,y:gy,r:e.R*1.1,c,a:0.5*(1-f/0.6)});
+    const gy=surfAt(e.x,e.y); if(f<0.6&&gy<Infinity) glows.push({x:e.x,y:gy,r:e.R*1.1,c:emberRGB(Math.round(f*20)/20),a:0.5*(1-f/0.6)}); // cools in steps, so the bloom keeps few looks
   }
 }
 // Warm light from blasts (and a little from fiery smoke) on the ground and on the vehicle sides facing it. It adds the

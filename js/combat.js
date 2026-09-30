@@ -110,9 +110,9 @@ function advance(pr,w=wind){
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
-    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.spin=0; return 'fly'; }
+    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.rollA=pr.rollA||0; return 'fly'; }
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
-    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
+    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
     if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
     return 'hit';
   }
@@ -125,6 +125,15 @@ function reflect(pr,k){
   return {vx:(pr.vx-2*d*nx)*k, vy:(pr.vy-2*d*ny)*k};
 }
 // the Bouncer's small bombs, thrown out of its blast in a fan along its bounce (or up and back off a vehicle it struck).
+// a splitting shell's three bomblets (at the top of its arc); a Cluster Storm's split once more a moment later, a little tighter.
+// Free of effects and randomness: the computer's aim simulation runs it too (simulateAll in ai.js), as it does burstOf
+// where an airstrike flare plants: the ground under where it came down, or right there with no ground under it (it struck a
+// vehicle hovering over a gap)
+function plantY(pr){ const g=surfAt(pr.x,pr.y); return g<Infinity?g-2:pr.y; }
+function splitOf(pr){
+  const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
+  return [-dv,0,dv].map(d=>({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]}));
+}
 // Each carries a share of its blast, starts a fresh flight, and blows where it lands
 function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
@@ -149,14 +158,14 @@ function grind(pr){
       s.t-=GRIND_T;
     } else if(!(s.owed>=1)) continue;
     const n=Math.floor(s.owed); if(!n) continue;
-    s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx);
+    s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx,pr.owner);
   }
 }
 // a Roller on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment
 function rollStep(pr){
   const cy=pr.y+pr.r, s=slopeAt(pr.x,cy); // dy/dx under where it touches: positive falls away to the right
   pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*0.98;
-  pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.spin+=pr.rv/pr.r;
+  pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.rollA+=pr.rv/pr.r; // (its turn, for drawing: pr.spin is a cyclone's hold on it)
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
   const g=surfAt(pr.x,cy); if(g-cy>pr.r*3){ pr.rolling=false; pr.vx=pr.rv; pr.vy=0; return 'fly'; } // off an edge: it drops until it lands again
   pr.y=g-pr.r;
@@ -220,7 +229,7 @@ function hopStep(pr){
   const h=pr.hop; pr.px=pr.x; pr.py=pr.y;
   if(h.rest>0){ h.rest--; return 'fly'; }
   if(!h.air){ if(h.left--<=0) return 'hit';
-    const tg=players.find(o=>o!==pr.owner&&o.hp>0), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // once turned back, it keeps going
+    const tg=nearestFoe({team:pr.owner.team,x:pr.x,y:pr.y}), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // toward the enemy nearest it; once turned back, it keeps going
     pr.vx=dir*HOP_VX*(0.9+0.1*(h.left%3)); pr.vy=-HOP_VY; h.air=true; }
   pr.vy+=G; pr.x+=pr.vx; pr.y+=pr.vy;
   if(pr.x<0||pr.x>=WORLD_W||hazardOn()&&pr.y>hazardY()) return 'out';
@@ -287,10 +296,7 @@ function stepProjectiles(){
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
       if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
-    if(r==='split'){ // each split three ways; a Cluster Storm's bomblets split once more a moment later, a little tighter
-      const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
-      for(const d of [-dv,0,dv]) next.push({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]});
-      puff(pr.x,pr.y,'#ffffff',8);
+    if(r==='split'){ next.push(...splitOf(pr)); puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
@@ -315,7 +321,7 @@ function stepProjectiles(){
     else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.tun&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
-    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
+    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
     if(pr.charged&&!pr.bolted&&(hit||r==='hatch')){ pr.bolted=true; next.push(chargeBolt(pr)); } // it lands charged: its bolt follows
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
@@ -343,7 +349,7 @@ function impact(pr){
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const raw=base*Math.max(0,1-d/splash);
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
     if(!pr.arm.anchor&&!pr.arm.tongue&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
@@ -385,7 +391,9 @@ function groundPuff(x,y,n){
 }
 // bx: blast x, for the knockback shove (fall damage has none). tx: a running total from an earlier call (a Roller's grind
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
-function damage(q,amt,color,bx,tx){
+// by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos)
+function damage(q,amt,color,bx,tx,by){
+  if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
   q.hp=Math.max(0,q.hp-amt);
   const y=q.y-VEH_BOX[q.type].top-6;
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }

@@ -43,7 +43,7 @@ button:active{filter:brightness(1.12)}
 button.disabled,button:disabled{opacity:.45;pointer-events:none}
 </style>
 <style>/* css/menu.css */
-/* Setup menu: mode switch, pickers and vehicle cards, map options and preview, start row */
+/* Setup menu: mode and team size, the teams' vehicle rows and the cards, the Battlefield dropdown (map options and preview), start row */
 /* menu */
 #menu{padding:20px 18px;gap:16px;overflow:auto;justify-content:flex-start}
 #menu h1{font-size:44px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px}
@@ -52,20 +52,34 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .seg button{flex:1;padding:12px 8px;background:transparent;border-radius:10px;font-weight:500}
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
-/* pickers: whose pick the next card tap sets, in that side's colour */
+/* setup row: the mode, and how many vehicles a team */
+.setupRow{display:flex;flex-direction:column;gap:10px}
+.sizeRow{display:flex;align-items:center;gap:10px}
+.sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
+.sizeRow .seg{flex:1}
+.sizeRow .seg button{padding:10px 0;font-weight:600}
+/* teams: a column per team, a row per vehicle: whose pick the next card tap sets (ringed in the team's colour), Random, and who drives */
 .vehicles{display:flex;flex-direction:column;gap:12px}
-.pickers{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.picker{display:flex;align-items:center;gap:10px;padding:8px 18px 8px 14px;background:var(--panel);border:3px solid transparent;border-radius:14px;text-align:left;line-height:1.2}
-.picker b{width:12px;height:12px;border-radius:50%;flex:none}
-.picker .who{display:block;font-size:17px;font-weight:500}
-.picker .what{display:block;font-size:13px;color:var(--muted)}
-.picker[data-side="0"] b{background:var(--p1)} .picker[data-side="1"] b{background:var(--p2)}
-.picker.on[data-side="0"]{border-color:var(--p1)} .picker.on[data-side="1"]{border-color:var(--p2)}
-#cpuRndSeg button{display:flex;align-items:center;gap:8px;padding:12px 14px}
-#cpuRndSeg button::before{content:'';width:16px;height:16px;border-radius:5px;border:2px solid var(--muted);flex:none} /* a tick box, so on and off read apart */
-#cpuRndSeg button.on::before{border-color:var(--p2);background:var(--p2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}
-.pickers .hint{margin:0;font-size:14px;color:var(--muted)}
-/* cards: a ring and a tag per side that picked it (both: the second ring inside the first) */
+.teams{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.team{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:var(--panel2)}
+.team h3{display:flex;align-items:center;gap:8px;margin:0 2px 2px;font-size:16px;font-weight:500}
+.team h3 b{width:12px;height:12px;border-radius:50%;flex:none}
+.team[data-team="0"] h3 b{background:var(--p1)} .team[data-team="1"] h3 b{background:var(--p2)}
+.slot{display:flex;gap:6px;align-items:stretch}
+.slot button{padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel);border:3px solid transparent;line-height:1.2}
+.slot .pick{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-width:0}
+.slot .pick i{font-style:normal;font-weight:600;font-size:13px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.team[data-team="0"] .pick i{background:var(--p1)} .team[data-team="1"] .pick i{background:var(--p2)}
+.teams.solo .pick i{display:none}
+.slot .pick .what{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team[data-team="0"] .slot.on .pick{border-color:var(--p1)} .team[data-team="1"] .slot.on .pick{border-color:var(--p2)}
+.slot .rnd,.slot .who{flex:none;color:var(--muted)}
+.slot .rnd.on{color:var(--text);font-weight:600;box-shadow:inset 0 0 0 2px var(--muted)}
+.slot .who{min-width:52px}
+.slot .who.cpu{color:var(--text);font-weight:600}
+.slot .who:disabled{cursor:default;opacity:.7}
+#pickHint{margin:0;font-size:14px;color:var(--muted)}
+/* cards: a ring and a tag per team that picked it (both: the second ring inside the first), the tag counting when it's more than one */
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .card{position:relative;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel);border:3px solid transparent;line-height:1.3}
 .card.p0{border-color:var(--p1)} .card.p1{border-color:var(--p2)} .card.p0.p1{border-color:var(--p1);box-shadow:inset 0 0 0 3px var(--p2)}
@@ -79,12 +93,25 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .card .arms{margin-top:6px;font-size:12px;line-height:1.35;color:var(--muted)}
 .card .arms b{color:var(--text);font-weight:600}
 #start{padding:16px;font-size:20px;font-weight:600;background:var(--fire);color:var(--firetext);border-radius:16px}
-.fx{font-size:15px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.fx{font-size:15px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:8px}
 .fx input{width:18px;height:18px}
-.rules{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
+.rules{font-size:14px;color:var(--muted);line-height:1.45}
+.rules summary{cursor:pointer;font-size:15px;width:max-content}
+.rules p{margin:8px 0 0}
 
-/* map options: time of day, ground, hills, next to a preview of the map they make */
-#mapOpts{display:grid;gap:14px}
+/* map options: one dropdown, Battlefield, that shows a line of what's picked; open, a preview of the map beside time of day, ground,
+   terrain, layout, size and hills */
+.drop{border-radius:16px;background:var(--panel2)}
+.drop summary{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;border-radius:16px}
+.drop summary::-webkit-details-marker{display:none}
+.drop summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.drop .sumText{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.drop .sumText b{font-size:17px;font-weight:500}
+.drop #mapSum{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drop .chev{width:12px;height:12px;border-right:3px solid var(--muted);border-bottom:3px solid var(--muted);transform:rotate(45deg);margin:-6px 4px 0;flex:none;transition:transform .15s}
+.drop[open] .chev{transform:rotate(-135deg);margin-top:6px}
+.dropBody{display:grid;gap:14px;padding:0 16px 16px}
+.drop .seg,.drop .slider .ticks,.drop .slider .ticks i{background-color:var(--bg)} /* (the options sit on the dropdown's own panel) */
 .mapView{position:relative;aspect-ratio:2/1;border-radius:14px;overflow:hidden;background:var(--panel2)}
 .mapView canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .mapView .tag{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);font-size:12px;padding:3px 8px;border-radius:8px;background:rgba(10,14,30,.6);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -107,14 +134,15 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
+@media (min-width:560px){ .teams{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (min-width:600px){ .cards{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* landscape: the map preview beside its options */
 @media (min-width:760px){
   #menu{padding:24px 28px;gap:22px}
   .top{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:auto} /* auto margins centre it but still scroll when tall */
   .foot{margin-bottom:auto}
-  .top .seg{flex:0 1 460px}
-  #mapOpts{grid-template-columns:minmax(0,1fr) min(620px,58%);gap:28px}
+  .setupRow{flex:0 1 560px}
+  .dropBody{grid-template-columns:minmax(0,1fr) min(620px,58%);gap:28px}
   .mapView{aspect-ratio:auto;min-height:220px}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
@@ -134,6 +162,17 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 /* active player: team-coloured name and dot (--tc set by updateHud) */
 .pl.hot .who{color:color-mix(in srgb,var(--tc) 55%,#fff)}
 .pl.hot .who::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 1.5px rgba(10,8,24,.6),0 0 6px var(--tc);vertical-align:1px}
+/* with teams, a chip per vehicle under the name (updateHud): its number on a team-coloured disc, its health as a bar, a ring
+   round the one to move, faded once it's gone */
+.roster{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#hud1 .roster{justify-content:flex-end}
+.roster .c{--hp:1;display:flex;align-items:center;gap:4px;padding:2px 6px 2px 2px;border-radius:9px;background:rgba(8,10,26,.35);font-style:normal}
+.roster .c b{width:15px;height:15px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;box-shadow:0 0 0 1.5px rgba(10,8,24,.55)}
+.roster .c s{position:relative;display:block;width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+.roster .c s::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--hp)*100%);background:color-mix(in srgb,var(--tc) 70%,#fff);border-radius:3px}
+.roster .c.hot{box-shadow:0 0 0 2px #fff}
+.roster .c.dead{opacity:.35}
+.roster .c.dead s{background:rgba(255,255,255,.12)}
 .mid{text-align:center;min-width:88px}
 /* wind: a pill ringed in the wind's colour (--wc, set by updateHud); .alert pops it up over the battlefield and blinks it */
 #wind{--wc:#fff;position:relative;z-index:2;font-weight:700;font-size:28px;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;
@@ -238,6 +277,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 /* phones held upright: a slimmer HUD and controls, so the battlefield gets the height */
 @media (max-width:759px){
   #hud{padding:6px 10px 5px;gap:8px}
+  .roster{flex-wrap:nowrap;gap:3px;margin-top:3px}
+  .roster .c{flex-direction:column;gap:2px;padding:2px 2px 3px} /* the bar under the number, so four fit a narrow panel */
+  .roster .c s{width:15px;height:3px}
   #wind{font-size:22px;padding:2px 10px 2px 6px;gap:4px}
   #wind svg{width:60px;height:27px}
   #controls{padding:6px 10px 8px;gap:6px}
@@ -258,6 +300,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
   #hud{padding:4px 12px 3px;gap:10px}
   .pl{padding:2px 8px 4px;margin:-2px -8px -4px}
   .pl .nm{font-size:12px}
+  .pl{display:flex;align-items:center;gap:8px} #hud1{flex-direction:row-reverse}
+  .roster{margin-top:0;flex-wrap:nowrap}
+  .roster .c s{width:18px}
   .mid{display:flex;align-items:center;gap:8px}
   #wind{font-size:18px;gap:4px;padding:1px 9px 1px 5px}
   #wind svg{width:48px;height:22px}
@@ -321,6 +366,19 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .stats span{display:flex;flex-direction:column;align-items:center;min-width:96px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.24);font-size:13px;color:rgba(255,255,255,.7)}
 .stats b{font-size:24px;font-weight:600;line-height:1.15;color:#fff}
 .stats small{font-size:15px;font-weight:400;color:rgba(255,255,255,.6)}
+/* with teams: a line per vehicle, in its team's colour (--tc), the wrecks faded */
+.roll{width:100%;max-width:520px;border-radius:14px;background:rgba(0,0,0,.24);padding:6px 10px;overflow-x:auto}
+.roll table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.roll th{font-size:12px;font-weight:600;letter-spacing:.03em;color:rgba(255,255,255,.6);padding:4px 6px;text-align:right}
+.roll th:first-child,.roll td:first-child{text-align:left}
+.roll td{padding:5px 6px;text-align:right;border-top:1px solid rgba(255,255,255,.08)}
+.roll td:first-child{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.roll td b{width:20px;height:20px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:12px;flex:none}
+.roll td small{font-size:12px;color:rgba(255,255,255,.55)}
+.roll tr.gone td{opacity:.45}
+#over.teams .hero{width:min(420px,80vw)} /* a smaller picture, so the table and the buttons still fit */
+#over.teams .res{gap:10px}
+@media (max-width:420px){ .roll td small{display:none} .roll{padding:4px 6px} .roll td,.roll th{padding:4px 4px} }
 #over .btns{display:flex;gap:10px;width:100%;max-width:380px;margin-top:8px}
 #over .btns button{flex:1;padding:14px;font-size:17px;font-weight:600}
 #over #menuBtn{background:rgba(255,255,255,.14);color:#fff}
@@ -337,18 +395,18 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 <section id="menu" class="screen">
   <div class="top">
   <h1>Crater Derby<span>Turn-based artillery. Aim, charge, mind the wind.</span></h1>
+  <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="hotseat" class="on">2 players, one phone</button>
     <button data-mode="ai">Versus computer</button>
   </div>
+  <div class="sizeRow"><span class="lab" id="sizeLab">Vehicles per team</span>
+  <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLab"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
+  </div>
   </div>
   <div class="vehicles">
-    <div class="pickers">
-      <button class="picker on" data-side="0"><b></b><span><span class="who">Player 1</span><small class="what"></small></span></button>
-      <button class="picker" data-side="1"><b></b><span><span class="who">Player 2</span><small class="what"></small></span></button>
-      <div class="seg hidden" id="cpuRndSeg"><button id="cpuRnd" class="on">Computer picks at random</button></div>
-      <p class="hint" id="pickHint"></p>
-    </div>
+    <div class="teams" id="teams"></div>
+    <p class="hint" id="pickHint"></p>
     <div class="cards">
       <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
       <button class="card" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
@@ -359,7 +417,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
       <button class="card" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></button>
     </div>
   </div>
-  <div id="mapOpts">
+  <details id="mapOpts" class="drop">
+    <summary><span class="sumText"><b>Battlefield</b><span id="mapSum">Everything random</span></span><i class="chev" aria-hidden="true"></i></summary>
+    <div class="dropBody">
     <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
     <div class="opts">
     <div class="opt"><h2>Time of day</h2>
@@ -386,19 +446,20 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
       </div>
     </div>
     </div>
-  </div>
+    </div>
+  </details>
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Last team standing wins.</p></details>
   </div>
 </section>
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div></div>
+    <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
     <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Double damage</div></div>
-    <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div></div>
+    <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
@@ -442,6 +503,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
     <h2 id="winner">Player 1 wins</h2>
     <p id="overSub"></p>
     <div id="overStats" class="stats"></div>
+    <div id="overRoll" class="roll hidden"></div>
     <div class="btns"><button id="menuBtn">Change setup</button><button id="rematch" class="go">Rematch</button></div>
   </div>
 </section>
@@ -458,12 +520,17 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The battlefield is WORLD_W world units wide, cached in MAP_K tiles of TILE_W (the last one may run past the end); its size
-// is picked per map (setMapSize). The view shows VIEW_W units across at
+// is picked per map (setMapSize), a size up for big teams. The view shows VIEW_W units across at
 // zoom 1, VIEW_ZOOM_OUT times a tile, and the camera scrolls along the rest
 const TILE_W=960, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
 const MAP_SIZES={tiny:0.4, small:0.75, medium:1, large:1.25}, MAP_SIZE_NAMES={tiny:'Tiny', small:'Small', medium:'Medium', large:'Large'}; // widths against medium's 4 tiles
 let WORLD_W=TILE_W*4, MAP_K=4;
-function setMapSize(k){ WORLD_W=Math.round(TILE_W*4*MAP_SIZES[k]); MAP_K=Math.ceil(WORLD_W/TILE_W); }
+// Teams of 3 or 4 get the next size up, so up to eight vehicles have room (large grows to MAP_BIG): mapWidthK is the width
+// against medium for size k with n vehicles a team
+const MAP_UP={tiny:'small', small:'medium', medium:'large'}, MAP_BIG=1.5;
+const mapWidthK=(k,n=1)=>n<3?MAP_SIZES[k]:MAP_UP[k]?MAP_SIZES[MAP_UP[k]]:MAP_BIG;
+const mapGrownName=k=>MAP_UP[k]?MAP_SIZE_NAMES[MAP_UP[k]]:'Extra large'; // what size k becomes for teams of 3 or 4
+function setMapSize(k,n=1){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=Math.ceil(WORLD_W/TILE_W); }
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
@@ -540,10 +607,10 @@ const VEH_BOX={tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},
   rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
-const COLORS=['#ff5a4f','#4a9bff'];
+const COLORS=['#ff5a4f','#4a9bff']; // per team (q.team), like TEAM below
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
 const OW=1.6; // outline weight, world units
-// team colours: red and blue, worn by the flag floating over each vehicle (the vehicles themselves wear their own paint)
+// team colours: red and blue, worn by the health tag over each vehicle (the vehicles themselves wear their own paint)
 const TEAM=[{hi:'#ffb0a3',mid:'#ec4a40',lo:'#a8242b',ink:'#2a1418'},{hi:'#a9d6ff',mid:'#3f8ff0',lo:'#1f56b8',ink:'#121c3a'}];
 const VEH_INK='#211b27'; // vehicle outlines, the same for both sides
 const TONES={
@@ -574,8 +641,22 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // cpuRnd: the computer picks its vehicle at random. map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+// teamSize: vehicles per team, 1..TEAM_MAX. slots[team][slot]: {veh, rnd: picked at random instead, cpu: the computer drives it,
+// cpuRnd: rnd for the computer's own team in a match against it (so its Random and a second player's pick are kept apart)}
+const slotDef=veh=>({veh,rnd:false,cpu:false,cpuRnd:true});
+const setup={mode:'hotseat', teamSize:1, slots:[['tank','mortar','rocket','oak'].map(v=>slotDef(v)),['buggy','drifter','frog','tank'].map(v=>slotDef(v))], map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
+// Teams: players holds team 0's vehicles then team 1's, each in slot order, and id is the index (it also seeds animations).
+// The teams take turns, each moving through its own living vehicles in slot order (nextTurn in match.js).
+const TEAM_MAX=4;
+let turnTeam=0; const teamAt=[0,0]; // the team whose turn it is, and the slot each team moves next
+const teamAlive=t=>players.some(q=>q.team===t&&q.hp>0);
+const foes=q=>players.filter(o=>o.team!==q.team&&o.hp>0); // q's living enemies
+function nearestFoe(q){ let b=null, bd=Infinity; for(const o of foes(q)){ const d=Math.hypot(o.x-q.x,o.y-q.y); if(d<bd){ bd=d; b=o; } } return b; }
+// the enemy q is shooting at: the one the computer picked for it this turn (planAI in ai.js), else the nearest
+const targetOf=q=>q.tgt&&q.tgt.hp>0?q.tgt:nearestFoe(q);
+// what a team is called: in a match against the computer, You and Computer; with two players, Player 1 and Player 2
+const teamName=t=>setup.mode==='ai'?(t?'Computer':'You'):'Player '+(t+1);
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
 const holds={left:false,right:false,up:false,down:false}, holdPtr={};
@@ -866,8 +947,8 @@ let cols=null;
 const RS=4, PILE_MAX=13, SPOIL=0.24; // numbers per run; tallest heap of loose debris, and the share of a crater's area its chunks put back
 // How this map is built (genTerrain): float, its lowest ground floats instead of reaching down to the world's bottom; layout,
 // 'one', 'islands' or 'tiers' (makeLayout); hazard, the hazard (hazard.js) lies under its gaps and floating ground; spawns, where
-// the two vehicles start
-const terra={float:false, layout:'one', hazard:false, spawns:null, pieces:[]}; // pieces: makeLayout's, as generated (for the soil's strata)
+// the vehicles start, one x per vehicle
+const terra={float:false, layout:'one', hazard:false, spawns:null, spawnHow:'strict', pieces:[]}; // pieces: makeLayout's, as generated (for the soil's strata); spawnHow: how layoutWithSpawns found the start points
 
 /* ---------- terrain ---------- */
 // the menu's hills slider, very mountainous (0) to very flat (4): how tall the waves are, against the middle setting
@@ -947,35 +1028,75 @@ function makeLayout(lv,H,W,rnd,float,layout){
   }
   return {pieces:P,hazard:true};
 }
-// Where the two vehicles start, as [left, right], or null: on ground open to the sky, one in each half, 900-2600 apart on a
-// medium map (in proportion on others), each at least 160 in from any drop and 150 from the world's edge, on ground gentle
-// enough to sit on. Fair, unless loose: about as high as each other, with about as much room to move and about as far from a drop
-function pickSpawns(L,H,W,rnd,loose){
-  const sky=new Float32Array(W).fill(Infinity), own=new Int16Array(W).fill(-1), f=W/(TILE_W*4);
+// Where the vehicles start. A spot is safe when the vehicle's whole footprint (SPAWN_HW either side) lies on one piece's
+// surface with nothing overhead anywhere across it, rising at most SPAWN_RISE across it and gently enough at its middle to
+// sit on, at least SPAWN_EDGE in from any drop (a piece's end against the world's wall doesn't count) and 150 from the world's
+// edges. Loose: 120 from a drop and 1.5 times the rise. Returns the safe spots {x,y,edge,room}, every 16 units.
+const SPAWN_GAP=150, SPAWN_HW=44, SPAWN_RISE=40, SPAWN_EDGE=160;
+function skyOf(L,W){ // the topmost surface at each x, and which piece it belongs to (-1 over open air)
+  const sky=new Float32Array(W).fill(Infinity), own=new Int16Array(W).fill(-1);
   L.pieces.forEach((p,k)=>{ for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; if(t<sky[x]){ sky[x]=t; own[x]=k; } } });
-  const C=[[],[]];
-  for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||own[x-10]!==k||own[x+10]!==k||Math.abs(sky[x+10]-sky[x-10])>16) continue;
+  return {sky,own};
+}
+function spawnSpots(L,W,loose){
+  const {sky,own}=skyOf(L,W), all=[];
+  for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||Math.abs(sky[x+10]-sky[x-10])>16) continue;
+    let lo=Infinity, hi=-Infinity, ok=true;
+    for(let d=-SPAWN_HW;d<=SPAWN_HW&&ok;d+=4){ const y=sky[x+d]; ok=own[x+d]===k; lo=Math.min(lo,y); hi=Math.max(hi,y); }
+    if(!ok||hi-lo>SPAWN_RISE*(loose?1.5:1)) continue;
     const p=L.pieces[k], edge=Math.min(p.wallL?Infinity:x-p.xa,p.wallR?Infinity:p.xb-x);
-    if(edge<(loose?120:160)) continue;
-    const c={x,y:sky[x],edge:Math.min(edge,600),room:Math.min(p.xb-p.xa,1400)};
-    if(x<W/2-150*f) C[0].push(c); else if(x>W/2+150*f) C[1].push(c); }
+    if(edge<(loose?120:SPAWN_EDGE)) continue;
+    all.push({x,y:sky[x],edge:Math.min(edge,600),room:Math.min(p.xb-p.xa,1400)}); }
+  return all;
+}
+// For two vehicles, [left, right] or null: one in each half, 900-2600 apart on a medium map (in proportion on others). Fair,
+// unless loose: about as high as each other, with about as much room to move and about as far from a drop.
+// For more (teams), n start points anywhere, both teams mixed, in random order, each at least SPAWN_GAP from the others
+// (120 when loose), with no fairness checks
+function pickSpawns(L,H,W,rnd,loose,n=2){
+  const f=W/(TILE_W*4), all=spawnSpots(L,W,loose);
+  if(n>2){ const gap=loose?120:SPAWN_GAP;
+    for(let t=0;t<30;t++){ const pool=all.slice(), got=[];
+      while(got.length<n&&pool.length){ const x=pool.splice(Math.floor(rnd()*pool.length),1)[0].x; if(got.every(g=>Math.abs(g-x)>=gap)) got.push(x); }
+      if(got.length===n) return got; }
+    return null; }
+  const C=[[],[]];
+  for(const c of all){ if(c.x<W/2-150*f) C[0].push(c); else if(c.x>W/2+150*f) C[1].push(c); }
   const fair=(a,b)=>loose||Math.abs(a.y-b.y)<=H*0.12&&Math.min(a.room,b.room)/Math.max(a.room,b.room)>=0.55&&Math.min(a.edge,b.edge)/Math.max(a.edge,b.edge)>=0.5;
   for(let t=0;t<30&&C[0].length;t++){ const a=C[0][Math.floor(rnd()*C[0].length)];
     const ok=C[1].filter(b=>b.x-a.x>=(loose?600:900)*f&&b.x-a.x<=2600*f&&fair(a,b));
     if(ok.length) return [a.x,ok[Math.floor(rnd()*ok.length)].x]; }
   return null;
 }
-function genTerrain(){
+// Last resort, when no layout had enough safe spots: spread along the map, each on the nearest ground open to the sky and
+// clear of the others where it can be (teams shuffled, so they still mix; two stay left then right)
+function anySpawns(L,W,n){
+  const {own}=skyOf(L,W), ok=[], got=[];
+  for(let x=60;x<W-60;x+=8) if(own[x]>=0&&own[x-10]===own[x]&&own[x+10]===own[x]) ok.push(x);
+  for(let i=0;i<n;i++){ const want=W*(i+0.5)/n; let best=want, bd=Infinity;
+    for(const x of ok){ const d=Math.abs(x-want)+(got.some(g=>Math.abs(g-x)<100)?1e6:0); if(d<bd){ bd=d; best=x; } }
+    got.push(best); }
+  if(n>2) for(let i=n-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [got[i],got[j]]=[got[j],got[i]]; }
+  return got;
+}
+// A layout and its start points: new layouts until one has safe spots for all n (a fair pair, for two), then looser limits on
+// a few more, then anySpawns on the last. how: 'strict', 'loose' or 'any' (for tests)
+function layoutWithSpawns(lv,n){
+  const make=()=>makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout);
+  let L=null, xs=null, how='strict';
+  for(let i=0;i<12&&!xs;i++){ L=make(); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false,n); }
+  if(!xs){ how='loose'; for(let i=0;i<6&&!xs;i++){ if(i) L=make(); xs=pickSpawns(L,worldH,WORLD_W,Math.random,true,n); } }
+  if(!xs){ how='any'; xs=anySpawns(L,WORLD_W,n); }
+  return {L,xs,how};
+}
+function genTerrain(n=2){ // n: how many vehicles need a start point (two teams of n/2)
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
-  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)]);
+  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],Math.ceil(n/2)); buildLattices();
   const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
   terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
-  // balanced random: a new layout until one gives a fair pair of start points (then any pair at all will do)
-  let L=null, xs=null;
-  for(let i=0;i<12&&!xs;i++){ L=makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false); }
-  if(!xs) xs=pickSpawns(L,worldH,WORLD_W,Math.random,true)||[WORLD_W*0.25,WORLD_W*0.75];
-  terra.hazard=L.hazard; terra.spawns=xs;
+  const {L,xs,how}=layoutWithSpawns(lv,n);
+  terra.hazard=L.hazard; terra.spawns=xs; terra.spawnHow=how;
   // the pieces into columns of runs, top down
   cols=Array.from({length:WORLD_W},()=>[]);
   for(const p of L.pieces) for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; cols[x].push(t,p.bot[x-p.xa],0,t); }
@@ -1160,7 +1281,9 @@ function paintTerrain(){
   terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
   if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
   buildGeo();
-  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px); if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i]); }
+  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px);
+    if(T.key!==key){ T.key=key; paintTile(T,soilTiles[i]); } // never painted for this map and size: all of it
+    else if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],a,b); }
   dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
 }
 
@@ -1226,26 +1349,36 @@ function topsPath(a,b,dy=0){
 let CH=null;
 const cy=x=>CH.y[clamp(x,CH.a,CH.b)-CH.a], cp=x=>CH.p[clamp(x,CH.a,CH.b)-CH.a], cL=x=>CH.L[clamp(x,CH.a,CH.b)-CH.a];
 
-// points along x at irregular steps, fixed for the whole world so repainting part of it never shifts them
+// points along x at irregular steps, fixed for the whole world so repainting part of it never shifts them. Laid out again for
+// each map (genTerrain), as far as its width reaches
 function xLattice(x0,step){ const a=[]; for(let x=x0;x<WORLD_W;x+=step(x)) a.push(x); return a; }
-const DRIP_X=xLattice(6,x=>17+((x*7)%11)), CLOD_X=xLattice(5,x=>9+(x*13)%9), FLECK_X=xLattice(1,x=>3+(x*7)%4), TOOTH_X=xLattice(9,x=>19+((x*7)%17)), ROOT_X=xLattice(13,x=>31+((x*11)%23));
+let DRIP_X, CLOD_X, FLECK_X, TOOTH_X, ROOT_X;
+function buildLattices(){ DRIP_X=xLattice(6,x=>17+((x*7)%11)); CLOD_X=xLattice(5,x=>9+(x*13)%9); FLECK_X=xLattice(1,x=>3+(x*7)%4); TOOTH_X=xLattice(9,x=>19+((x*7)%17)); ROOT_X=xLattice(13,x=>31+((x*11)%23)); }
+buildLattices();
 function firstAt(A,v){ let l=0,h=A.length; while(l<h){ const m=(l+h)>>1; if(A[m]<v) l=m+1; else h=m; } return l; } // first index with A[i]>=v
 // what hangs under floating ground in each biome: rock teeth in the soil's colours, icicles, crystals
 function toothTones(B){ return B===BIOMES.snow?{hi:'#ffffff',mid:'#d7eaf8',lo:'#9dbcdc'}:B.crystal?B.crystal:{hi:B.soil.mid,mid:B.soil.deep,lo:mixHex(B.soil.deep,'#10121e',0.35)}; }
-function paintTile(T,S){
-  const c=T.cv.getContext('2d'), px=T.px, lo=Math.max(0,Math.ceil(T.x0/2)*2), hi=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
-  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,T.cv.width,T.cv.height); c.setTransform(px,0,0,px,-T.x0*px,0);
+// Repaints world x da..db of the tile (all of it by default). Only those canvas columns, on whole device pixels, are cleared and
+// drawn; what is drawn is everything that reaches into them (TILE_M covers the widest stroke and taper), on the same even-x
+// lattice as a whole repaint, so the new strip meets the pixels either side of it seamlessly.
+function paintTile(T,S,da=-Infinity,db=Infinity){
+  const c=T.cv.getContext('2d'), px=T.px, L0=Math.max(0,Math.ceil(T.x0/2)*2), H0=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
+  const p0=Math.max(0,Math.floor((da-T.x0)*px)), p1=Math.min(T.cv.width,Math.ceil((db-T.x0)*px)); if(p1<=p0) return;
+  const lo=Math.max(L0,Math.floor((T.x0+p0/px-TILE_M)/2)*2), hi=Math.min(H0,Math.ceil((T.x0+p1/px+TILE_M)/2)*2);
+  const from=C=>{ const a=Math.max(C.a,L0-2); return a+Math.max(0,(lo-2-a)&~1); }; // where a whole repaint's stroke along C would pass lo-2
+  c.setTransform(1,0,0,1,0,0); c.clearRect(p0,0,p1-p0,T.cv.height); c.save(); c.beginPath(); c.rect(p0,0,p1-p0,T.cv.height); c.clip();
+  c.setTransform(px,0,0,px,-T.x0*px,0);
   const cut=R=>R.filter(([a,b])=>b>=lo&&a<=hi).map(([a,b])=>[Math.max(a,lo),Math.min(b,hi)]); // this tile's share of each run
   const B=SCENE.biome, T0=SCENE.time, ink=inkColor();
   const tops=geo.tops.filter(C=>C.b>=lo-2&&C.a<=hi+2), bots=geo.bots.filter(C=>C.b>=lo-2&&C.a<=hi+2);
-  c.save(); c.clip(fillPath(Math.max(0,Math.floor(T.x0)-1),Math.min(WORLD_W-1,Math.ceil(T.x0+T.w)+1)));
+  c.save(); c.clip(fillPath(Math.max(0,(lo>L0?lo:Math.floor(T.x0))-1),Math.min(WORLD_W-1,(hi<H0?hi:Math.ceil(T.x0+T.w))+1)));
   c.drawImage(S.cv,S.x0,0,S.w,S.h);
   c.lineJoin='round'; c.lineCap='round';
   // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
   const nt=T0.moon?0.4:1, P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
   const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,-1,22); shadeSteps(c,a,b,-2,12); c.globalAlpha=1; };
   // undersides: a band of deep soil going darker toward the edge, in the shade whatever the sun does
-  for(const C of bots){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a>b) continue;
+  for(const C of bots){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a>b) continue;
     c.strokeStyle=P.deep; c.lineWidth=26; strokeSurface(c,a,b); c.globalAlpha=0.55; c.strokeStyle=shade; c.lineWidth=12; strokeSurface(c,a,b); c.globalAlpha=1; }
   // freshly dug ground gets a dark rim; untouched ground keeps its top layer, in flat bands, with drips
   for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[1])){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
@@ -1303,8 +1436,8 @@ function paintTile(T,S){
   }
   // the ink outline: surfaces, undersides and the sides between them
   c.strokeStyle=ink; c.lineWidth=OW*2; c.lineJoin='round';
-  for(const C of tops){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
-  for(const C of bots){ CH=C; const a=Math.max(C.a,lo-2), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
+  for(const C of tops){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
+  for(const C of bots){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a<=b) strokeSurface(c,a,b,true); }
   c.beginPath(); for(let i=0;i<geo.sides.length;i+=3){ const x=geo.sides[i]; if(x<lo-4||x>hi+4) continue; c.moveTo(x,geo.sides[i+1]); c.lineTo(x,geo.sides[i+2]); } c.stroke();
   // clods resting on the loose heaps, placed by x so repaints don't shuffle them
   c.lineWidth=OW*1.2; const cc=B.chunks.map(fgColor);
@@ -1314,6 +1447,7 @@ function paintTile(T,S){
     c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x+ux-uy*0.5,y+uy+ux*0.5); c.lineTo(x-ux*0.5-uy*0.7,y-uy*0.5+ux*0.7); c.closePath();
     c.fillStyle=cc[(x*7)%3]; c.stroke(); c.fill();
     c.fillStyle='rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(Bq[0],Bq[1]); c.lineTo(x,y); c.fill(); } }
+  c.restore();
 }
 // draws the cached terrain for world x xa..xb onto c (already in world space). Each tile gives only its own core, clipped
 // at seams snapped to whole device pixels so no background shows through a half-covered column. (A clip, not a source
@@ -1628,11 +1762,12 @@ function toWorld(px,py){
 function camTarget(){
   let tx=cam.x, ty=worldH/2, tz=cam.zu, r=4;
   const vw=VIEW_W/cam.zu; // the view's width at the player's zoom
-  const p=players[cur], o=players[1-cur];
-  if(phase==='over'){ // the ending (match.js): close in a little above the winner, or settle between both wrecks for a draw
-    const [a,b]=players; r=reduceMotion?Infinity:2.2; // reduced motion: the ending cuts to its framing
-    if(overWin){ tz=END_Z; tx=overWin.x; ty=overWin.y-40; }
-    else { tz=1.08; ty=(a.y+b.y)/2-30; tx=Math.abs(a.x-b.x)<VIEW_W*0.7||cam.hitX===null?(a.x+b.x)/2:cam.hitX; } // too far apart for both: the last blast
+  const p=players[cur], o=p&&targetOf(p);
+  if(phase==='over'){ // the ending (match.js): close in a little above the winners, or settle between the wrecks for a draw
+    const qs=overWin||players, x0=Math.min(...qs.map(q=>q.x)), x1=Math.max(...qs.map(q=>q.x)), my=qs.reduce((s,q)=>s+q.y,0)/qs.length;
+    r=reduceMotion?Infinity:2.2; // reduced motion: the ending cuts to its framing
+    if(overWin){ tz=clamp(VIEW_W*0.8/Math.max(1,x1-x0),zoomMin(),END_Z); tx=(x0+x1)/2; ty=my-40; } // widening to take in every winner
+    else { tz=1.08; ty=my-30; tx=x1-x0<VIEW_W*0.7||cam.hitX===null?(x0+x1)/2:cam.hitX; } // too far apart for all: the last blast
   } else if(cam.man!==null){ tx=cam.man; r=14; }
   else if(phase==='flight'&&projectiles.length){
     // the shells' mean position, led along their flight so the view runs ahead of them (firmly held on screen by updateCamera)
@@ -1854,9 +1989,9 @@ function advance(pr,w=wind){
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
-    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.spin=0; return 'fly'; }
+    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.rollA=pr.rollA||0; return 'fly'; }
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
-    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
+    if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
     if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
     return 'hit';
   }
@@ -1869,6 +2004,15 @@ function reflect(pr,k){
   return {vx:(pr.vx-2*d*nx)*k, vy:(pr.vy-2*d*ny)*k};
 }
 // the Bouncer's small bombs, thrown out of its blast in a fan along its bounce (or up and back off a vehicle it struck).
+// a splitting shell's three bomblets (at the top of its arc); a Cluster Storm's split once more a moment later, a little tighter.
+// Free of effects and randomness: the computer's aim simulation runs it too (simulateAll in ai.js), as it does burstOf
+// where an airstrike flare plants: the ground under where it came down, or right there with no ground under it (it struck a
+// vehicle hovering over a gap)
+function plantY(pr){ const g=surfAt(pr.x,pr.y); return g<Infinity?g-2:pr.y; }
+function splitOf(pr){
+  const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
+  return [-dv,0,dv].map(d=>({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]}));
+}
 // Each carries a share of its blast, starts a fresh flight, and blows where it lands
 function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
@@ -1893,14 +2037,14 @@ function grind(pr){
       s.t-=GRIND_T;
     } else if(!(s.owed>=1)) continue;
     const n=Math.floor(s.owed); if(!n) continue;
-    s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx);
+    s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx,pr.owner);
   }
 }
 // a Roller on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment
 function rollStep(pr){
   const cy=pr.y+pr.r, s=slopeAt(pr.x,cy); // dy/dx under where it touches: positive falls away to the right
   pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*0.98;
-  pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.spin+=pr.rv/pr.r;
+  pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.rollA+=pr.rv/pr.r; // (its turn, for drawing: pr.spin is a cyclone's hold on it)
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
   const g=surfAt(pr.x,cy); if(g-cy>pr.r*3){ pr.rolling=false; pr.vx=pr.rv; pr.vy=0; return 'fly'; } // off an edge: it drops until it lands again
   pr.y=g-pr.r;
@@ -1964,7 +2108,7 @@ function hopStep(pr){
   const h=pr.hop; pr.px=pr.x; pr.py=pr.y;
   if(h.rest>0){ h.rest--; return 'fly'; }
   if(!h.air){ if(h.left--<=0) return 'hit';
-    const tg=players.find(o=>o!==pr.owner&&o.hp>0), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // once turned back, it keeps going
+    const tg=nearestFoe({team:pr.owner.team,x:pr.x,y:pr.y}), dir=h.dir||Math.sign((tg?tg.x:pr.x+pr.owner.facing)-pr.x)||pr.owner.facing; // toward the enemy nearest it; once turned back, it keeps going
     pr.vx=dir*HOP_VX*(0.9+0.1*(h.left%3)); pr.vy=-HOP_VY; h.air=true; }
   pr.vy+=G; pr.x+=pr.vx; pr.y+=pr.vy;
   if(pr.x<0||pr.x>=WORLD_W||hazardOn()&&pr.y>hazardY()) return 'out';
@@ -2031,10 +2175,7 @@ function stepProjectiles(){
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
       if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
-    if(r==='split'){ // each split three ways; a Cluster Storm's bomblets split once more a moment later, a little tighter
-      const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
-      for(const d of [-dv,0,dv]) next.push({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]});
-      puff(pr.x,pr.y,'#ffffff',8);
+    if(r==='split'){ next.push(...splitOf(pr)); puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
@@ -2059,7 +2200,7 @@ function stepProjectiles(){
     else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.tun&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
-    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
+    if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
     if(pr.charged&&!pr.bolted&&(hit||r==='hatch')){ pr.bolted=true; next.push(chargeBolt(pr)); } // it lands charged: its bolt follows
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
@@ -2087,7 +2228,7 @@ function impact(pr){
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const raw=base*Math.max(0,1-d/splash);
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
+    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } }
     if(!pr.arm.anchor&&!pr.arm.tongue&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
@@ -2129,7 +2270,9 @@ function groundPuff(x,y,n){
 }
 // bx: blast x, for the knockback shove (fall damage has none). tx: a running total from an earlier call (a Roller's grind
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
-function damage(q,amt,color,bx,tx){
+// by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos)
+function damage(q,amt,color,bx,tx,by){
+  if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
   q.hp=Math.max(0,q.hp-amt);
   const y=q.y-VEH_BOX[q.type].top-6;
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
@@ -2217,8 +2360,9 @@ function sinkVehicle(q){
 'use strict';
 
 // Each kind forms on its own: at the start of a turn (after the first WX_T0 turns), one not already up forms with WX_P,
-// at least WX_CLEAR from either vehicle (past its own half-width). It stays WX_LIFE turns (each player's turn counts),
+// at least WX_CLEAR from every living vehicle (past its own half-width). It stays WX_LIFE turns (each player's turn counts),
 // sliding WX_DRIFT world units downwind per unit of wind at every turn change, and fades once spent or off the map.
+// With teams, a "turn" here is one per vehicle in a team (stormTick), so events come and go at the same pace per round of play.
 const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 // lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
 // lands; HP a vehicle standing in the column loses, once a turn
@@ -2230,35 +2374,38 @@ let storms=[], stormN=0; // live columns: {id,kind:'bolt'|'cyclone',x,w,left,dx,
 
 function resetStorms(){ storms=[]; updateStormHud(); }
 const stormTurn=()=>players.reduce((s,q)=>s+q.turns,0); // turns played so far, both sides
+const stormTick=()=>stormTurn()%Math.max(1,setup.teamSize)===0; // this turn change ages, drifts and forms weather (every turn in 1v1)
 const liveStorms=()=>storms.filter(c=>!c.dying);
 function newStorm(kind,x,w){
   const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(Math.random()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:Math.random()<0.5?-1:1,ph:Math.random()*100};
   storms.push(c); return c;
 }
-// somewhere on the map clear of both vehicles, or null if nowhere is (a tiny map)
+// somewhere on the map clear of every living vehicle, or null if nowhere is (a tiny or crowded map)
 function stormSpot(w){
   for(let i=0;i<30;i++){ const x=w/2+20+Math.random()*(WORLD_W-w-40);
-    if(players.every(q=>Math.abs(q.x-x)>=WX_CLEAR+w/2)) return x; }
+    if(players.every(q=>q.hp<=0||Math.abs(q.x-x)>=WX_CLEAR+w/2)) return x; }
   return null;
 }
 // at each turn change (nextTurn, after the new wind): age and drift what's up, maybe form new ones, then act on the vehicle
 // about to move. Returns the banner's news ('' for none)
 function stormsTurn(p){
   const news=[];
-  for(const c of storms){ if(c.dying) continue;
-    if(--c.left<=0){ c.dying=true; continue; }
-    c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
-  if(stormTurn()>WX_T0) for(const kind of ['bolt','cyclone']){
-    if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
-    const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
-    if(x!==null){ newStorm(kind,x,w); news.push(kind==='bolt'?'Lightning storm rolls in':'A cyclone forms'); } }
+  if(stormTick()){
+    for(const c of storms){ if(c.dying) continue;
+      if(--c.left<=0){ c.dying=true; continue; }
+      c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
+    if(stormTurn()/Math.max(1,setup.teamSize)>WX_T0) for(const kind of ['bolt','cyclone']){
+      if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
+      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
+      if(x!==null){ newStorm(kind,x,w); news.push(kind==='bolt'?'Lightning storm rolls in':'A cyclone forms'); } }
+  }
   stormVehicle(p); updateStormHud();
   return news.join(' · ');
 }
-// test hook for screenshot scripts: a column of that kind at x (default: between the vehicles)
+// test hook for screenshot scripts: a column of that kind at x (default: amid the living vehicles)
 function stormForce(kind,x,w){
   storms=storms.filter(c=>c.kind!==kind);
-  const c=newStorm(kind,x??(players[0].x+players[1].x)/2,kind==='bolt'?BOLT_W:w||80); c.a=1; updateStormHud(); return c;
+  const live=players.filter(q=>q.hp>0), c=newStorm(kind,x??live.reduce((s,q)=>s+q.x,0)/Math.max(1,live.length),kind==='bolt'?BOLT_W:w||80); c.a=1; updateStormHud(); return c;
 }
 function tickStorms(dt){
   const e=1-Math.exp(-dt*3);
@@ -2410,22 +2557,61 @@ function thinkAI(){
 
 // where the picked weapon's main shell does its work: where it lands (after rolling or digging in), where the airstrike's flare
 // plants, or where the thunderhead's first bolt comes down. Splits are ignored: the middle bomblet falls where the shell would.
-// Weather events fly in it too (advance); charged: the shell crossed lightning on the way, and brings a bolt down where it lands
+// Weather events fly in it too (advance); charged: the shell crossed lightning on the way, and brings a bolt down where it lands.
+// A shell stops on the first vehicle in its way, as in flight (its own once clear of the barrel, unless it's the frog leaping):
+// hit is that vehicle. splash: its blast's reach
 function simulate(p,ang,pw,w){
   const save=p.angle; p.angle=ang; const pr=spawn(p,pw); p.angle=save; pr.splits=0;
-  const tgt=players[1-p.id];
+  return flySim(p,pr,w,players.filter(q=>q.hp>0&&!q.sunk));
+}
+// flies shell pr (fired by p) through wind w until it does its work, among vehicles vs. kind: 'split' where a splitting shell
+// comes apart (only when its splits are left on), 'call' for an airstrike's flare
+function flySim(p,pr,w,vs){
+  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash});
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
     if(r==='out'||r==='gone') return null;
-    if(r==='hit'||r==='call'||r==='hatch') return {x:pr.x,y:pr.y,charged:!!pr.charged};
-    if(r==='zap') return {x:pr.x,y:gSky(pr.x)};
-    if(pr.age>OWN_AGE&&!pr.cloud&&!pr.tun){ const c=nearOnPath(pr,tgt.x,tgt.y-VEH_BOX[tgt.type].cy); if(vehHit(tgt,c.x,c.y)) return {...c,charged:!!pr.charged}; }
+    if(r==='split') return at({x:pr.x,y:pr.y,kind:'split'});
+    if(r==='hit'||r==='call'||r==='hatch') return at({x:pr.x,y:pr.y,kind:r});
+    if(r==='zap') return at({x:pr.x,y:gSky(pr.x)});
+    if(pr.cloud||pr.tun) continue;
+    for(const q of vs){ if(q===p&&(pr.age<=OWN_AGE||pr.arm.leap)) continue;
+      const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)) return at({...c,hit:q}); }
   }
   return null;
 }
+// everywhere one trigger pull does its work: each shell of a volley (pellets, a salvo, a swarm), each bomblet a split makes, a
+// bouncer's two small bombs, and an airstrike's missiles (spread round the flare, as stepProjectiles drops them, less their jitter)
+function simulateAll(p,ang,pw,w){
+  const save=p.angle; p.angle=ang; const q=volleyOf(p,pw); p.angle=save;
+  const vs=players.filter(o=>o.hp>0&&!o.sunk), out=[];
+  for(const pr of q) pr.wait=0;
+  for(let n=0;q.length&&n<40;n++){ const pr=q.pop(), l=flySim(p,pr,w,vs); if(!l) continue;
+    if(l.kind==='split'){ q.push(...splitOf(pr)); continue; }
+    out.push(l);
+    if(pr.arm.burst&&!pr.small) q.push(...burstOf(pr));
+    if(l.kind==='call') for(let i=0;i<pr.arm.flare;i++){ const x=pr.x+(i-(pr.arm.flare-1)/2)*60; out.push({x,y:gSky(x),splash:pr.splash,spread:12}); } }
+  return out;
+}
+// would a shot doing its work at l hurt p's own side: striking a teammate (or itself), or going off where its blast reaches
+// one (with room for a long flight's bigger blast, a hull's width and l's own spread). A leaping frog lands there itself, so it doesn't count.
+// selfOk: only its teammates count (a last resort, when every shot at the enemy would catch itself too)
+function hurtsTeam(p,l,selfOk){
+  if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
+  const R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!ARMS[p.type][p.wpn].leap;
+  return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
+}
+// may the computer drive on in dir: not over a drop or into the hazard, and not right up to the enemy it's after (away: backing
+// off from one too close to shoot at safely, until it's AI_CLOSE off)
+const AI_CLOSE=500;
+function aiCanDrive(p,dir,away){
+  const t=targetOf(p); if(t){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
+  for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false; }
+  return true;
+}
 // which weapon to take this turn: the ultimate about half the time once it's ready, else the second weapon where it suits
 function pickArm(p){
-  const tgt=players[1-p.id], R=Math.random;
+  const tgt=targetOf(p), R=Math.random;
   if(ultReady(p)&&R()<0.55) return 2;
   if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
@@ -2449,26 +2635,56 @@ function safeLand(l){
 }
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
+// Which enemy: it keeps working on the one it shot at last while its misses are closing in and it hasn't moved; otherwise
+// it tries the nearest three with a coarse solve and takes the one it can hit best, leaning toward the weaker and the last.
+// AI_REACH: a best miss wider than this means that enemy is out of reach from here; AI_HIT: close enough for its blast to tell
+const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
-  const [mn,mx]=aimRange(p.type), tgt=players[1-p.id]; // aims from the hull, like the player's
-  const rnd=(a,b)=>a+Math.random()*(b-a);
-  p.wpn=pickArm(p); updateArms();
+  const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
   // the computer misreads the wind, sometimes badly
   let perceived=wind+rnd(-4,4); if(Math.random()<0.1) perceived=-wind;
+  const leap=()=>!!ARMS[p.type][p.wpn].leap, okLand=l=>!leap()||safeLand(l); // a leap only where it can land safely
+  const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
+  // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
+  // every st degrees and st power. With all, its AI_KEEP best, best first
+  function* solve(tg,ok,st=5,all,selfOk){ const top=[];
+    for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield;
+      if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) continue; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*0.4)-(l.charged?30:0);
+      if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } }
+    return all?top:top[0]||null; }
+  // is the shot safe for its own side, every piece of it, whichever way the wind it misread really blows: anywhere within its
+  // misreading (every 2), or the other way entirely
+  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=simulateAll(p,a,w,wd); yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
+  let selfOk=false; // (set below when every shot that could hurt the enemy would catch itself too)
+  const last=p.lastShot, land=p.lastLand, lt=last&&players[last.tid];
+  let tgt, reach=0, others=[];
+  if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
+  else {
+    const hpF=q=>q.hp/VEH[q.type].hp, cand=foes(p).sort((a,b)=>Math.abs(a.x-p.x)+hpF(a)*400-Math.abs(b.x-p.x)-hpF(b)*400).slice(0,3);
+    p.wpn=Math.max(0,ARMS[p.type].findIndex((A,i)=>!A.ult&&armOK(p,i))); // judged with its standard shot
+    let best=null;
+    for(const t of cand){ face(t); const b=yield* solve(t,okLand,10), e=b?b.e:1e9, sc=e+hpF(t)*60*AI_K-(t===lt?30*AI_K:0);
+      if(!best||sc<best.sc) best={t,sc,e}; }
+    tgt=best.t; reach=best.e; others=cand;
+  }
+  p.tgt=tgt; face(tgt);
+  // too close to hit without catching itself (a mortar can't lob that short)? Its best safe shot doesn't come within AI_HIT
+  const close=Math.abs(tgt.x-p.x)<AI_CLOSE; let tooClose=false;
+  if(close){ const b=yield* solve(tgt,okLand,10); tooClose=!b||b.e>AI_HIT; }
+  // drive first (once a turn), then think again from where it stops (match.js): toward an enemy it can't reach from here, or
+  // back off from one too close; if it can't back off, it takes a shot that may catch itself (never its teammates)
+  if(!p.drove&&p.moves>0){
+    if(!close&&reach>AI_REACH&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
+    if(tooClose&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; }
+  selfOk=tooClose;
+  p.wpn=pickArm(p); updateArms();
   let ang, pw;
-  const land=p.lastLand, last=p.lastShot, leap=()=>!!ARMS[p.type][p.wpn].leap;
-  const angs=[]; for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=5) angs.push(a); // its whole range, downward shots included
-  // the shot landing closest to the target (of those ok() accepts): a rough solve over the whole range
-  function* solve(ok){ let best=null;
-    for(const a of angs) for(let w=15;w<=100;w+=5){ const l=simulate(p,a,w,perceived); yield;
-      if(!l||!ok(l)) continue; const e=Math.hypot(l.x-tgt.x,(l.y-tgt.y)*0.4)-(l.charged?30:0); if(!best||e<best.e) best={a,w,e}; }
-    return best; }
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
-  // a different weapon flies differently: start over rather than correct from the last one's miss
-  const fresh=!last||!land||last.wpn!==p.wpn||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
+  // a different weapon or target flies differently: start over rather than correct from the last one's miss
+  const fresh=selfOk||!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
-    let best=yield* solve(l=>!leap()||safeLand(l)); // a leap only where it can land safely
+    let best=(yield* solve(tgt,okLand,5,false,selfOk))||(yield* solve(tgt,okLand,5,false,true)); // with no safe shot, one that may catch itself
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14);
   } else {
@@ -2485,14 +2701,19 @@ function* planAI(p){
   }
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=rnd(10,20)*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
-  ang=clamp(Math.round(ang),mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(pw,5,96);
+  const fit=b=>{ ang=clamp(b.a,mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(b.w,5,96); };
+  fit({a:Math.round(ang),w:pw});
   // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
-  // none, the tongue
+  // none, the tongue. And never fires where it would hurt its own side (as it reads the wind): the nearest safe shot instead
   if(leap()){ const l=simulate(p,ang,pw,perceived); yield;
-    if(!l||!safeLand(l)){ let b=yield* solve(safeLand);
-      if(!b){ p.wpn=ARMS[p.type].findIndex((A,i)=>!A.leap&&armOK(p,i)); if(p.wpn<0) p.wpn=0; updateArms(); b=yield* solve(()=>true); }
-      if(b){ ang=clamp(b.a,mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(b.w,5,96); } } }
-  p.lastShot={ang,pw,tx:tgt.x,px:p.x,wpn:p.wpn}; p.lastLand=null;
+    if(!l||!safeLand(l)){ let b=yield* solve(tgt,safeLand);
+      if(!b){ p.wpn=ARMS[p.type].findIndex((A,i)=>!A.leap&&armOK(p,i)); if(p.wpn<0) p.wpn=0; updateArms(); b=yield* solve(tgt,()=>true); }
+      if(b) fit(b); } }
+  // not safe: its next best shots at this target, then at the others it looked at; with none safe, it takes its chances
+  if(!(yield* safe(ang,pw))) search: for(const t of [tgt,...others.filter(o=>o!==tgt&&o.hp>0)]){ face(t);
+    for(const b of yield* solve(t,okLand,5,true,selfOk)) if(yield* safe(b.a,b.w)){ fit(b); tgt=p.tgt=t; break search; } }
+  face(tgt);
+  p.lastShot={ang,pw,tx:tgt.x,tid:tgt.id,px:p.x,wpn:p.wpn}; p.lastLand=null;
   return {ang,pw,t:0,charging:false};
 }
 </script>
@@ -2502,7 +2723,7 @@ function* planAI(p){
 
 const BANNER_TONE={"Time's up":'#e3e8f4','Double damage':TONES.red.mid}; // neutral / warning; turn banners take the team colour
 function banner(t,s,ms){
-  const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[cur];
+  const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[players[cur].team];
   h.textContent=t; h.dataset.t=t; b.querySelector('span').textContent=s||'';
   b.style.setProperty('--bc',c); b.style.setProperty('--bhi',mixHex(c,'#ffffff',0.7)); b.style.setProperty('--bink',inkColor());
   clearTimeout(banner.tm); clearTimeout(banner.tm2);
@@ -2524,13 +2745,18 @@ function updateArms(){
 function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the player panels (names; health, vehicle and HP float over the vehicles: drawTag in vehicles.js) and the wind gauge
+// the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
+// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge
 function updateHud(){
-  players.forEach((q,i)=>{
-    const h=$('#hud'+i);
-    h.querySelector('.who').textContent=q.name; h.style.setProperty('--tc',COLORS[i]);
-    h.classList.toggle('hot',i===cur); h.classList.toggle('dead',q.hp<=0);
-  });
+  if(!players.length) return;
+  for(const t of [0,1]){
+    const h=$('#hud'+t), T=players.filter(q=>q.team===t);
+    h.querySelector('.who').textContent=teamName(t); h.style.setProperty('--tc',COLORS[t]);
+    h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
+    const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
+    if(T.length>1) R.innerHTML=T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
+      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join('');
+  }
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
   // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
   const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), k=clamp(a/10,0,1), col=k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1);
@@ -2562,27 +2788,46 @@ function tickHud(p){
 'use strict';
 
 /* ---------- match ---------- */
+// the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}, from the menu's slots
+// (setup.slots). Against the computer, its whole team is computer-driven
+const slotCPU=(t,s)=>setup.mode==='ai'&&t===1||setup.slots[t][s].cpu; // who drives it
+const slotRnd=(t,s)=>{ const S=setup.slots[t][s]; return setup.mode==='ai'&&t===1?S.cpuRnd:S.rnd; }; // whether its vehicle is picked at random
+function roster(){
+  const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
+  for(let t=0;t<2;t++) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
+    R.push({team:t, slot:s, type:slotRnd(t,s)||!VEH[S.veh]?any():S.veh, human:!slotCPU(t,s)}); }
+  return R;
+}
 function newMatch(){
-  unpause(); showScreen('play'); resize(); genTerrain();
-  const isAI=setup.mode==='ai', vk=Object.keys(VEH), pick=[setup.pick[0],isAI&&setup.cpuRnd?vk[Math.floor(Math.random()*vk.length)]:setup.pick[1]];
-  const xs=terra.spawns; // one in each half, fairly placed (pickSpawns in terrain.js)
-  players=[0,1].map(i=>{
-    const V=VEH[pick[i]], x=xs[i];
-    return {id:i, type:pick[i], hp:V.hp, x, y:restY({type:pick[i]},x), facing:i===0?1:-1, angle:startAim(pick[i]), moves:V.move,
-            isAI:isAI&&i===1, aiShots:0, shots:0, wpn:0, turns:0, ults:0, name: isAI?(i===0?'You':'Computer'):('Player '+(i+1)), color:COLORS[i]};
+  unpause(); showScreen('play'); resize();
+  const R=roster(); genTerrain(R.length);
+  const xs=terra.spawns; // one start point per vehicle (pickSpawns in terrain.js); with one each, team 0 starts on the left
+  players=R.map((r,i)=>{
+    const V=VEH[r.type], x=xs[i];
+    return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
+            isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); // no prop stands where a vehicle starts
-  cur=Math.random()<0.5?0:1; nextTurn(); // nextTurn flips cur, so either side may open
+  turnTeam=Math.random()<0.5?0:1; teamAt[0]=teamAt[1]=0; nextTurn(); // nextTurn hands the turn to the other team, so either may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
   updateHud();
 }
+// a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (CPU) when the computer drives it for a player
+function vehLabel(p){
+  if(setup.teamSize<=1) return VEH[p.type].name;
+  return VEH[p.type].name+' '+(p.slot+1)+(p.isAI&&players.some(q=>q.team===p.team&&!q.isAI)?' (CPU)':'');
+}
 function nextTurn(){
-  cur=1-cur; const p=players[cur];
+  // the other team moves (the match is over before either runs out), with its next living vehicle in slot order
+  turnTeam=1-turnTeam; const T=players.filter(q=>q.team===turnTeam);
+  let p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
+  teamAt[turnTeam]=(p.slot+1)%T.length; cur=p.id;
   wind=Math.round((Math.random()*2-1)*10);
   p.moves=VEH[p.type].move; p.turns++;
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
+  p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
   const earned=p.turns%ULT_EVERY===0&&p.ults<ULT_MAX; if(earned) p.ults++;
   if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
@@ -2591,14 +2836,26 @@ function nextTurn(){
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
-  const ult=ARMS[p.type][2], news=earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':VEH[p.type].name+' · aim and fire';
-  banner(p.name==='You'?'Your turn':p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+news);
+  const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
+  const news=who+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':(who?'':VEH[p.type].name+' · ')+'aim and fire');
+  const mine=setup.mode==='ai'&&p.team===0; // against the computer: your vehicle, or one of your team's the computer drives
+  banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
   const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
   updateHud();
 }
-function faceFoe(q){ const o=players[1-q.id]; if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
+// one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
+// world's end, or it's falling or being knocked back). Going over a drop starts a fall
+function driveStep(p,dir,k){
+  if(p.moves<=0||p.fall||p.shove) return false;
+  const step=Math.min(MOVE_SPEED*k,p.moves), nx=clamp(p.x+dir*step,20,WORLD_W-20);
+  const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
+  if(!(uphill<5||VEH[p.type].hover)||nx===p.x) return false;
+  p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p);
+  return true;
+}
+function faceFoe(q){ const o=nearestFoe(q); if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
 function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); } }
 function playing(){ return !$('#play').classList.contains('hidden'); }
@@ -2666,7 +2923,9 @@ function update(dt){
   } else if(phase==='aim'){
     if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
     else if(p.isAI){
-      if(ai){ // null while still thinking (finishes within a frame or two of the banner)
+      if(ai&&ai.drive){ // out of reach (or too close): it drives toward its target (or away), then thinks again from there (planAI)
+        ai.t+=dt; if(ai.t>0.4){ if(aiCanDrive(p,ai.drive,ai.away)&&driveStep(p,ai.drive,dt*60)) stormVehicle(p); else { p.drove=true; ai=null; startAI(p); } }
+      } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
       if(ai.t>0.5){ p.angle+= Math.sign(ai.ang-p.angle)*Math.min(Math.abs(ai.ang-p.angle), 60*dt); }
       if(ai.t>1.2 && !ai.charging && Math.abs(ai.ang-p.angle)<0.5){ ai.charging=true; charging=true; chargeStart=performance.now(); }
@@ -2679,12 +2938,7 @@ function update(dt){
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
-      if((holds.left||holds.right) && p.moves>0 && !charging && !p.fall && !p.shove){
-        const dir=holds.left?-1:1; const step=Math.min(MOVE_SPEED*k,p.moves);
-        const nx=clamp(p.x+dir*step,20,WORLD_W-20);
-        const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
-        if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
-      }
+      if((holds.left||holds.right) && !charging) driveStep(p,holds.left?-1:1,k);
       if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
       stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
@@ -2697,8 +2951,7 @@ function update(dt){
     endT-=dt;
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
-      const dead=players.filter(q=>q.hp<=0);
-      if(dead.length){ gameOver(); } else nextTurn();
+      if(!teamAlive(0)||!teamAlive(1)) gameOver(); else nextTurn(); // a team wiped out (or both: a draw)
     }
   } else if(phase==='over') tickEnding(dt);
   tickEffects(dt); tickStorms(dt);
@@ -2706,31 +2959,39 @@ function update(dt){
 }
 function gameOver(){
   phase='over'; overT=0;
-  const alive=players.filter(q=>q.hp>0), w=overWin=alive.length===1?alive[0]:null;
-  const c=w?COLORS[w.id]:'#c7ccd9', o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title= w?(setup.mode==='ai'?(w.id===0?'You win':'Computer wins'):w.name+' wins'):'Both destroyed';
-  const stat=(v,l)=>`<span><b>${v}</b>${l}</span>`;
+  const alive=[0,1].filter(teamAlive), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
+  const w=overWin=wt===null?null:players.filter(q=>q.team===wt&&q.hp>0), mine=wt===null?[]:players.filter(q=>q.team===wt);
+  const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
+  const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins';
+  const stat=(v,l)=>`<span><b>${v}</b>${l}</span>`, sum=(qs,f)=>qs.reduce((a,q)=>a+f(q),0);
   $('#winner').textContent=$('#winner').dataset.t=title;
-  $('#overSub').textContent=w?VEH[w.type].name+' · '+SCENE.time.label+' '+SCENE.biome.label.toLowerCase():'Nobody left standing. Call it a draw.';
-  $('#overStats').innerHTML=(w?stat(w.hp+'<small>/'+VEH[w.type].hp+'</small>','HP left'):'')+stat(m+':'+(s<10?'0':'')+s,'Match time')+stat(w?w.shots:players[0].shots+players[1].shots,'Shots fired');
+  const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
+  $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
+  $('#overStats').innerHTML=(w?stat(sum(w,q=>q.hp)+'<small>/'+sum(w,q=>VEH[q.type].hp)+'</small>','HP left'):'')+stat(m+':'+(s<10?'0':'')+s,'Match time')+stat(sum(w?mine:players,q=>q.shots),'Shots fired');
+  // with teams, a line per vehicle, the winners' team first: its number and kind, HP left, shots, damage it dealt to the enemy, KOs
+  const roll=$('#overRoll'); roll.classList.toggle('hidden',setup.teamSize<2);
+  if(setup.teamSize>1) roll.innerHTML='<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+
+    (wt===1?[1,0]:[0,1]).map(t=>players.filter(q=>q.team===t).map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
+      return `<tr class="${q.hp>0?'':'gone'}" style="--tc:${COLORS[t]}"><td><b>${q.slot+1}</b>${VEH[q.type].name}<small>${teamName(t)}${cpu?' · CPU':''}</small></td>`+
+        `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')).join('')+'</tbody></table>';
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
   [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));
-  o.classList.toggle('draw',!w);
+  o.classList.toggle('draw',!w); o.classList.toggle('teams',setup.teamSize>1);
 }
 
 /* ---------- ending ---------- */
-// A few seconds on the battlefield before the results: the camera eases in on the winner (viewport.js) while the wreck
-// smokes, then confetti bursts over the winner. A draw gets no confetti. Runs on the game clock; any tap or key skips it.
-const END_S=3, END_POPS=[[0.45,64],[1.1,44]]; // confetti bursts: [seconds in, pieces]
-let overWin=null, overT=0;
+// A few seconds on the battlefield before the results: the camera eases in on the winners (viewport.js) while the wrecks
+// smoke, then confetti bursts over each winner. A draw gets no confetti. Runs on the game clock; any tap or key skips it.
+const END_S=3, END_POPS=[[0.45,64],[1.1,44]]; // confetti bursts: [seconds in, pieces, shared among the winners]
+let overWin=null, overT=0; // the winning team's survivors, or null for a draw
 function tickEnding(dt){
   const t0=overT; overT+=dt;
-  if(overWin) for(const [t,n] of END_POPS) if(t0<t&&overT>=t) confetti(overWin,n);
+  if(overWin) for(const [t,n] of END_POPS) if(t0<t&&overT>=t) for(const q of overWin) confetti(q,Math.round(n/Math.sqrt(overWin.length)));
   if(overT>=END_S) showResults();
 }
 // flat paper quads and ribbons in the team's tones plus white, each with a darker back (flutter() in effects.js moves them)
 function confetti(w,n){
-  const T=TEAM[w.id], cols=[[T.hi,T.mid],[T.mid,T.lo],[T.lo,mixHex(T.lo,'#1c1c24',0.3)],['#ffffff','#d3d8e6']];
+  const T=TEAM[w.team], cols=[[T.hi,T.mid],[T.mid,T.lo],[T.lo,mixHex(T.lo,'#1c1c24',0.3)],['#ffffff','#d3d8e6']];
   const z=Math.sqrt(Math.max(1,1.2/scale)); // a little bigger where the world is drawn small (phones), so the bits still read
   for(let i=0;i<n;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.0, sp=reduceMotion?0:3+Math.random()*5, c=cols[i%4]; // reduced motion: no burst, a gentle shower
     particles.push({kind:'confetti',x:w.x+(Math.random()*2-1)*(reduceMotion?70:8),y:w.y-(reduceMotion?80+Math.random()*60:60),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:9,s:(2.4+Math.random()*1.4)*z,rib:Math.random()<0.3,c:c[0],b:c[1],
@@ -3092,7 +3353,7 @@ function drawRocket(x,y,h,k,burning,body,nose,ink,lx,ly){
 }
 // steel slug along its flight with a team driving band, lit on the sun side; long > 1 stretches it into a sabot dart
 function drawSlug(pr,ink,lx,ly,long){
-  const r=pr.r, h=Math.atan2(pr.vy,pr.vx), s=-Math.sin(h)*lx+Math.cos(h)*ly<0?-1:1, tm=TEAM[pr.owner.id]||TEAM[0], T=SHELL_T.slug, n=1.25*long, b=-1.1*long;
+  const r=pr.r, h=Math.atan2(pr.vy,pr.vx), s=-Math.sin(h)*lx+Math.cos(h)*ly<0?-1:1, tm=TEAM[pr.owner.team]||TEAM[0], T=SHELL_T.slug, n=1.25*long, b=-1.1*long;
   ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
   ctx.beginPath(); ctx.moveTo(b*r,-0.7*r); ctx.lineTo(0.15*r,-0.7*r); ctx.quadraticCurveTo(n*0.96*r,-0.62*r,n*r,0); ctx.quadraticCurveTo(n*0.96*r,0.62*r,0.15*r,0.7*r); ctx.lineTo(b*r,0.7*r); ctx.closePath();
   ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=T.mid; ctx.fill(); ctx.save(); ctx.clip();
@@ -3256,7 +3517,7 @@ function drawShells(glows,ink){
       drawFuseBall(pr,ink,lx,ly);
     } else if(L==='roller'){ // iron ball with two white bands, turning as it rolls
       celBall(pr.x,pr.y,pr.r,SHELL_T.iron,ink,lx,ly);
-      const a=pr.spin||pr.age*0.2; ctx.save(); ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r,0,7); ctx.clip();
+      const a=pr.rollA||pr.age*0.2; ctx.save(); ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r,0,7); ctx.clip();
       ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1.3; ctx.beginPath();
       for(const d of [0,Math.PI]){ const c=Math.cos(a+d), s=Math.sin(a+d); ctx.moveTo(pr.x-s*pr.r+c*2.2,pr.y+c*pr.r+s*2.2); ctx.lineTo(pr.x+s*pr.r+c*2.2,pr.y-c*pr.r+s*2.2); } ctx.stroke();
       ctx.restore();
@@ -3273,13 +3534,13 @@ function drawShells(glows,ink){
     } else if(L==='slug'||L==='sabot') drawSlug(pr,ink,lx,ly,L==='sabot'?1.6:1);
     else {
       // hot shells keep a soft halo behind the cel body so they read against any sky
-      const cool=L==='bomblet', glow=ctx.createRadialGradient(pr.x,pr.y,0,pr.x,pr.y,pr.r*3);
-      glow.addColorStop(0,cool?'rgba(200,240,255,.6)':'rgba(255,220,140,.5)'); glow.addColorStop(0.45,cool?'rgba(120,200,255,.22)':'rgba(255,160,80,.2)'); glow.addColorStop(1,'rgba(255,150,80,0)');
-      ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r*3,0,7); ctx.fill();
+      const cool=L==='bomblet';
+      stampGlow(ctx,cool?glowSprite('haloCool',32,[[0,'rgba(200,240,255,.6)'],[0.45,'rgba(120,200,255,.22)'],[1,'rgba(255,150,80,0)']])
+        :glowSprite('haloHot',32,[[0,'rgba(255,220,140,.5)'],[0.45,'rgba(255,160,80,.2)'],[1,'rgba(255,150,80,0)']]),pr.x,pr.y,pr.r*3); // (fx.js)
       if(cool) celBall(pr.x,pr.y,pr.r,SHELL_T.hot,ink,lx,ly);
       else if(L==='pellet') celBall(pr.x,pr.y,pr.r,SHELL_T.pellet,ink,lx,ly);
       else { // cluster canister in team colours, seamed where it splits
-        const tm=TEAM[pr.owner.id]||TEAM[0]; celBall(pr.x,pr.y,pr.r,tm,ink,lx,ly);
+        const tm=TEAM[pr.owner.team]||TEAM[0]; celBall(pr.x,pr.y,pr.r,tm,ink,lx,ly);
         ctx.strokeStyle=ink; ctx.lineWidth=OW*0.55; ctx.beginPath(); ctx.moveTo(pr.x-pr.r,pr.y); ctx.lineTo(pr.x+pr.r,pr.y); ctx.stroke();
       }
     }
@@ -3292,6 +3553,21 @@ function drawShells(glows,ink){
 
 const FX={post:true}; // menu toggle for the post-processing pass
 let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null, vignetteCv=null;
+
+// Soft round glows (sparks, blast flashes, shell halos, the bloom's lights) are painted once per look, rad pixels in radius,
+// and then stamped with drawImage and globalAlpha, instead of building a fresh radial gradient for each of them every frame
+// (a busy explosion has hundreds). stops: [offset, colour] as for a gradient. The looks come from a short fixed list (ember glows are held
+// to a few steps of their cooling), so the cache stays small; a runaway set of looks just starts it over.
+const glowSprites=new Map();
+function glowSprite(key,rad,stops){
+  let cv=glowSprites.get(key); if(cv) return cv;
+  if(glowSprites.size>=96) glowSprites.clear();
+  cv=document.createElement('canvas'); cv.width=cv.height=rad*2;
+  const c=cv.getContext('2d'), g=c.createRadialGradient(rad,rad,0,rad,rad,rad); for(const [o,col] of stops) g.addColorStop(o,col);
+  c.fillStyle=g; c.fillRect(0,0,rad*2,rad*2); glowSprites.set(key,cv); return cv;
+}
+// stamps glow sprite cv at (x,y), r in radius, on c (in whatever space c is drawing in)
+function stampGlow(c,cv,x,y,r){ c.drawImage(cv,x-r,y-r,r*2,r*2); }
 
 function drawEffects(glows,ink){
   const W=canvas.width, H=canvas.height;
@@ -3328,16 +3604,15 @@ function drawEffects(glows,ink){
       else ctx.rect(-k,-k*0.65,k*2,k*1.3);
       ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
     } else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
-    } else { const g2=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.s); g2.addColorStop(0,'#fff6d0'); g2.addColorStop(0.5,q.c); g2.addColorStop(1,'rgba(255,150,60,0)');
-      ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.fill(); }
+    } else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
   }
   ctx.globalAlpha=1;
   const nk=SCENE.time.inkNight/0.55; // 0 at noon, 1 at night: flash and ring stay subtle by day, and read after dark without blowing out to white
   for(const e of effects){
     const f=clamp(e.life/e.max,0,1);
-    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f*(0.8-0.25*nk)}); const fg=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
-      fg.addColorStop(0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${f*(0.85+0.15*nk)})`); fg.addColorStop(0.35,`rgba(255,190,90,${f*0.8})`); fg.addColorStop(1,'rgba(255,120,50,0)');
-      ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,7); ctx.fill(); }
+    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f*(0.8-0.25*nk)});
+      const fg=glowSprite('flash'+nk,128,[[0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${0.85+0.15*nk})`],[0.35,'rgba(255,190,90,0.8)'],[1,'rgba(255,120,50,0)']]);
+      ctx.globalAlpha=f; stampGlow(ctx,fg,e.x,e.y,r); ctx.globalAlpha=1; }
     else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
       ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
     else if(e.kind==='zap'){ // a thunderhead's bolt: ink edge, blue halo, white core, flickering out
@@ -3354,8 +3629,9 @@ function postFX(glows,W,H){
   const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
   if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
   const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
-  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */ const rg=b.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r); rg.addColorStop(0,`rgba(${g.c},${g.a})`); rg.addColorStop(0.5,`rgba(${g.c},${g.a*0.35})`); rg.addColorStop(1,`rgba(${g.c},0)`);
-    b.fillStyle=rg; b.beginPath(); b.arc(g.x,g.y,g.r,0,7); b.fill(); }
+  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
+    b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); }
+  b.globalAlpha=1;
   // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
   let src=bloomCv;
   if('filter' in b){
@@ -3424,7 +3700,7 @@ function drawEmbers(glows,ink,t){
       ctx.globalAlpha=a; ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(s.x,y,r+OW*0.7,0,7); ctx.fill();
       ctx.fillStyle=`rgb(${cs})`; ctx.beginPath(); ctx.arc(s.x,y,r,0,7); ctx.fill(); }
     ctx.globalAlpha=1;
-    const gy=surfAt(e.x,e.y); if(f<0.6&&gy<Infinity) glows.push({x:e.x,y:gy,r:e.R*1.1,c,a:0.5*(1-f/0.6)});
+    const gy=surfAt(e.x,e.y); if(f<0.6&&gy<Infinity) glows.push({x:e.x,y:gy,r:e.R*1.1,c:emberRGB(Math.round(f*20)/20),a:0.5*(1-f/0.6)}); // cools in steps, so the bloom keeps few looks
   }
 }
 // Warm light from blasts (and a little from fiery smoke) on the ground and on the vehicle sides facing it. It adds the
@@ -3587,7 +3863,7 @@ function drawDialArc(p,D,ink){
   const shape=(ri,ro,rc)=>{ ctx.beginPath(); ctx.arc(D.x,D.y,ro,t0,t1,ccw); ctx.arc(e1[0],e1[1],rc,t1,t1+(ccw?-PI:PI),ccw);
     ctx.arc(D.x,D.y,ri,t1,t0,!ccw); ctx.arc(e0[0],e0[1],rc,t0+(ccw?PI:-PI),t0,ccw); ctx.closePath(); };
   ctx.save(); ctx.globalAlpha=DIAL_A;
-  shape(D.R-h,D.R+h,h); ctx.fillStyle=COLORS[p.id]; ctx.fill();
+  shape(D.R-h,D.R+h,h); ctx.fillStyle=COLORS[p.team]; ctx.fill();
   shape(D.R-h-ow/2,D.R+h+ow/2,h+ow/2); ctx.strokeStyle=ink; ctx.lineWidth=ow; ctx.stroke();
   ctx.lineWidth=OW*0.6; ctx.lineCap='butt'; // a tick every 15°
   for(let d=Math.ceil(D.mn/15)*15;d<=D.mx;d+=15){ const th=dialTh(p,d), c=Math.cos(th), s=Math.sin(th);
@@ -3595,7 +3871,7 @@ function drawDialArc(p,D,ink){
   ctx.restore(); ctx.lineCap='round';
 }
 function drawDialKnob(p,D,ink){
-  const th=dialTh(p,p.angle), c=Math.cos(th), s=Math.sin(th), x=D.x+c*D.R, y=D.y+s*D.R, tc=COLORS[p.id];
+  const th=dialTh(p,p.angle), c=Math.cos(th), s=Math.sin(th), x=D.x+c*D.R, y=D.y+s*D.R, tc=COLORS[p.team];
   ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,D.knob+OW,0,7); ctx.fill();
   ctx.fillStyle=mixHex(tc,'#ffffff',0.7); ctx.beginPath(); ctx.arc(x,y,D.knob,0,7); ctx.fill();
   ctx.fillStyle=tc; ctx.beginPath(); ctx.arc(x,y,D.knob*0.45,0,7); ctx.fill();
@@ -3659,19 +3935,19 @@ function drawMinimap(){
   ctx.globalAlpha=1;
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
-  for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.id]:TONES.dead.mid);
+  for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.team]:TONES.dead.mid);
   for(const pr of projectiles) if(!pr.skyBolt) dot(mx(pr.x),my(pr.y),1.7,'#fff');
   ctx.restore();
 }
-// aiming with the enemy off screen: a team-coloured arrow on that edge, level with it, pointing its way
+// aiming with the enemy off screen (the one it's shooting at: targetOf in core.js): a team-coloured arrow on that edge, level with it, pointing its way
 function drawEnemyArrow(){
   if(phase!=='aim'||!players.length) return;
-  const o=players[1-cur], [v0,v1]=viewSpan(); if(o.hp<=0||(o.x>v0+12&&o.x<v1-12)) return;
+  const o=targetOf(players[cur]), [v0,v1]=viewSpan(); if(!o||(o.x>v0+12&&o.x<v1-12)) return;
   const W=canvas.width/dpr, H=canvas.height/dpr, s=o.x<v0?-1:1, R=miniRect(), z=cam.z*(1+cam.bump);
   const y=clamp(scale*(worldH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);
   ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.translate(x,y); ctx.scale(s*k,k);
   ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-6,-10); ctx.quadraticCurveTo(-9,-11,-8,-7); ctx.lineTo(-3,0); ctx.lineTo(-8,7); ctx.quadraticCurveTo(-9,11,-6,10); ctx.closePath();
-  ctx.lineJoin='round'; ctx.strokeStyle=inkColor(); ctx.lineWidth=3.5; ctx.stroke(); ctx.fillStyle=COLORS[o.id]; ctx.fill();
+  ctx.lineJoin='round'; ctx.strokeStyle=inkColor(); ctx.lineWidth=3.5; ctx.stroke(); ctx.fillStyle=COLORS[o.team]; ctx.fill();
   ctx.restore();
 }
 </script>
@@ -4139,7 +4415,7 @@ const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=1.2, TAG
 const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the bar and extra gap between name and HP: 5 and 3 world units
 function drawTag(q,t){
   if(q.sunk&&q.sinkT>0.6) return; // gone under
-  const T=TEAM[q.id]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
+  const T=TEAM[q.team]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
   const hot=!dead&&q===players[cur]&&(phase==='aim'||phase==='banner');
   // the pale ghost of health just lost: snaps on a new vehicle or a heal, holds after a hit, then drains to the bar
   const f=clamp(q.hp/V.hp,0,1), dt=clamp(t-(q.tagT??t),0,0.1); q.tagT=t;
@@ -4163,12 +4439,13 @@ function drawTag(q,t){
     ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fillRect(x,-sh/2,sw,sh);
     if(g>k){ ctx.fillStyle='#fff4e6'; ctx.fillRect(x,-sh/2,sw*g,sh); }
     if(k>0){ ctx.fillStyle=tn.mid; ctx.fillRect(x,-sh/2,sw*k,sh); ctx.fillStyle=tn.hi; ctx.fillRect(x,-sh/2,sw*k,sh*0.38); ctx.fillStyle=tn.lo; ctx.fillRect(x,sh*0.2,sw*k,sh*0.3); } }
-  // the player's number in front, on a disc in the side's colour
+  // the player's number in front (with teams, the vehicle's number in its team), on a disc in the side's colour
   ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,0,br+ow*1.2,0,7); ctx.fill();
   ctx.fillStyle=tn.mid; ctx.beginPath(); ctx.arc(cx,0,br,0,7); ctx.fill();
   ctx.fillStyle=tn.hi; ctx.beginPath(); ctx.arc(cx,0,br,Math.PI*1.05,Math.PI*1.95); ctx.fill();
   ctx.font='700 14px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.strokeStyle=ink; ctx.lineWidth=3.2; ctx.strokeText(String(q.id+1),cx,0.8); ctx.fillStyle='#fff'; ctx.fillText(String(q.id+1),cx,0.8);
+  ctx.strokeStyle=ink; ctx.lineWidth=3.2; const num=String(setup.teamSize>1?q.slot+1:(q.team|0)+1);
+  ctx.strokeText(num,cx,0.8); ctx.fillStyle='#fff'; ctx.fillText(num,cx,0.8);
   // the vehicle's name and HP, centred under the bar
   if(lab){ ctx.font='600 '+TAG_LF+'px Fredoka, sans-serif'; ctx.textAlign='left'; ctx.lineWidth=1.8;
     const a=V.name, b=Math.max(0,Math.ceil(q.hp))+' HP', wa=ctx.measureText(a).width, g=ctx.measureText(' ').width+TAG_LGAP;
@@ -4210,11 +4487,14 @@ window.addEventListener('resize',drawPreviews);
 function drawResult(){
   const cv=$('#overVeh'), r=cv.getBoundingClientRect(); if(r.width<1) return; // results hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-  const H=overWin?Math.max(150,VEH_BOX[overWin.type].top+102):128; // world units tall: the winner and its flag, or the wrecks
-  const c=cv.getContext('2d'), s=r.height/H; c.setTransform(d*s,0,0,d*s,0,0);
-  const cx=r.width/s/2, gy=H-28, pw=overWin?62:118, B=SCENE.biome, ink=inkColor();
-  const qs=overWin?[{preview:true,id:overWin.id,type:overWin.type,hp:overWin.hp,x:cx,y:gy-8,facing:overWin.id===0?1:-1,angle:startAim(overWin.type),color:COLORS[overWin.id]}]
-    :players.map((p,i)=>({preview:true,id:i,type:p.type,hp:0,dead:true,deathT:9,deathSpin:i?1:-1,x:cx+(i?58:-58),y:gy-8,facing:i?-1:1,angle:45,color:COLORS[i]}));
+  // the winners in a row facing the way their team started, each with its tag, or every wreck (team 0's on the left)
+  const ws=overWin||players, n=ws.length, step=overWin?140:n<=2?116:88; // (winners far enough apart for their tags; two wrecks keep their old spacing)
+  const H0=overWin?Math.max(150,...ws.map(q=>VEH_BOX[q.type].top+102)):128; // world units tall: the winners and their tags, or the wrecks
+  const pw=overWin?62+(n-1)*step/2:Math.max(118,(n-1)*step/2+60), W0=2*pw+20, s=Math.min(r.height/H0,r.width/W0), H=r.height/s;
+  const c=cv.getContext('2d'); c.setTransform(d*s,0,0,d*s,0,0);
+  const cx=r.width/s/2, gy=(H+H0)/2-28, B=SCENE.biome, ink=inkColor(), at=i=>cx+(i-(n-1)/2)*step;
+  const qs=overWin?ws.map((q,i)=>({preview:true,id:q.id,team:q.team,slot:q.slot,type:q.type,hp:q.hp,x:at(i),y:gy-8,facing:q.team?-1:1,angle:startAim(q.type)}))
+    :ws.map((p,i)=>({preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,hp:0,dead:true,deathT:9,deathSpin:p.team?1:-1,x:at(i),y:gy-8,facing:p.team?-1:1,angle:45}));
   const P=new Path2D(); P.moveTo(cx-pw-2,gy); P.lineTo(cx+pw+2,gy); P.quadraticCurveTo(cx+pw+5,gy+4,cx+pw-5,gy+9); P.lineTo(cx+pw*0.35,gy+16);
   P.quadraticCurveTo(cx,gy+20,cx-pw*0.35,gy+16); P.lineTo(cx-pw+5,gy+9); P.quadraticCurveTo(cx-pw-5,gy+4,cx-pw-2,gy); P.closePath();
   c.lineJoin='round'; c.strokeStyle=ink; c.lineWidth=OW*2; c.stroke(P);
@@ -4227,36 +4507,63 @@ function drawResult(){
 window.addEventListener('resize',()=>{ if(!$('#over').classList.contains('hidden')) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
-/* ---------- vehicle picks ---------- */
-// One set of cards for both sides: a tap gives the card to whoever's picker is active, and the card wears that side's ring
-// and tag (both, when both picked it). In hotseat Player 1's pick hands the picker to Player 2; against the computer the
-// picker goes back to you, and picking for the computer switches off its Random.
-let picking=0;
+/* ---------- teams and vehicle picks ---------- */
+// Each team has setup.teamSize slots, each a row: its number and vehicle (tap it to pick for it), a Random switch and a player /
+// CPU switch (against the computer, its whole team is CPU). One set of cards for everyone: a tap gives the card to the slot being
+// picked for (switching its Random off), then moves on to the next slot, team 0's then team 1's, past the computer's random ones.
+// A card wears a ring in the colour of each team that picked it, and that side's tag, with a count when it has it more than once.
+let picking={t:0,s:0};
+const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
+function buildTeams(){
+  $('#teams').innerHTML=[0,1].map(t=>`<div class="team" data-team="${t}"><h3><b></b><span></span></h3>`+
+    Array.from({length:TEAM_MAX},(_,s)=>`<div class="slot" data-s="${s}"><button class="pick"><i>${s+1}</i><span class="what"></span></button>`+
+      `<button class="rnd">Random</button><button class="who"></button></div>`).join('')+'</div>').join('');
+  $$('#teams .slot').forEach(row=>{ const t=+row.closest('.team').dataset.team, s=+row.dataset.s, S=setup.slots[t][s], ai=()=>setup.mode==='ai'&&t===1;
+    row.querySelector('.pick').addEventListener('click',()=>{ picking={t,s}; showPicks(); });
+    row.querySelector('.rnd').addEventListener('click',()=>{ if(ai()) S.cpuRnd=!S.cpuRnd; else S.rnd=!S.rnd; picking={t,s}; showPicks(); });
+    row.querySelector('.who').addEventListener('click',()=>{ if(!ai()){ S.cpu=!S.cpu; showPicks(); } }); });
+}
 function showPicks(){
-  const ai=setup.mode==='ai', names=ai?['You','Computer']:['Player 1','Player 2'], tags=ai?['You','CPU']:['P1','P2'], cpuRnd=ai&&setup.cpuRnd;
-  $$('.card').forEach(c=>{ c.classList.toggle('p0',setup.pick[0]===c.dataset.veh); c.classList.toggle('p1',!cpuRnd&&setup.pick[1]===c.dataset.veh);
-    c.querySelectorAll('.tags i').forEach((t,i)=>t.textContent=tags[i]); });
-  $$('.picker').forEach((p,i)=>{ p.classList.toggle('on',i===picking); p.setAttribute('aria-pressed',i===picking);
-    p.querySelector('.who').textContent=names[i]; p.querySelector('.what').textContent=i&&cpuRnd?'Random':VEH[setup.pick[i]].name; });
-  $('#cpuRndSeg').classList.toggle('hidden',!ai); $('#cpuRnd').classList.toggle('on',setup.cpuRnd); $('#cpuRnd').setAttribute('aria-pressed',setup.cpuRnd);
-  $('#pickHint').textContent='Tap a vehicle for '+(ai&&!picking?'yourself':names[picking]);
+  const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags(), cnt=[{},{}];
+  for(let t=0;t<2;t++) for(let s=0;s<n;s++) if(!slotRnd(t,s)){ const v=setup.slots[t][s].veh; cnt[t][v]=(cnt[t][v]||0)+1; }
+  $$('.card').forEach(c=>{ const v=c.dataset.veh; for(const t of [0,1]){ const k=cnt[t][v]||0; c.classList.toggle('p'+t,k>0); c.querySelector('.tags .t'+t).textContent=tags[t]+(k>1?' ×'+k:''); } });
+  $('#teams').classList.toggle('solo',n===1);
+  $$('#teams .team').forEach(T=>{ const t=+T.dataset.team; T.querySelector('h3 span').textContent=teamName(t);
+    T.querySelectorAll('.slot').forEach(row=>{ const s=+row.dataset.s, S=setup.slots[t][s], on=picking.t===t&&picking.s===s, rnd=slotRnd(t,s), cpu=slotCPU(t,s);
+      row.classList.toggle('hidden',s>=n); row.classList.toggle('on',on);
+      const pk=row.querySelector('.pick'), what=rnd?'Random':VEH[S.veh].name;
+      pk.querySelector('.what').textContent=what; pk.setAttribute('aria-pressed',on); pk.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+what+(on?', picking':''));
+      const r=row.querySelector('.rnd'); r.classList.toggle('on',rnd); r.setAttribute('aria-pressed',rnd);
+      const w=row.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
+      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); });
+  const {t,s}=picking;
+  $('#pickHint').textContent=n===1?'Tap a vehicle for '+(ai&&!t?'yourself':teamName(t)):'Tap a card to pick '+(ai&&!t?'your':teamName(t)+"'s")+' vehicle '+(s+1);
+}
+// after a card tap: the next slot in order, team 0's then team 1's, past the computer's random ones
+function nextSlot(){
+  const o=[]; for(let t=0;t<2;t++) for(let s=0;s<setup.teamSize;s++) o.push({t,s});
+  const i=o.findIndex(q=>q.t===picking.t&&q.s===picking.s);
+  for(let k=1;k<=o.length;k++){ const q=o[(i+k)%o.length]; if(!(setup.mode==='ai'&&q.t===1&&slotRnd(q.t,q.s))){ picking=q; return; } }
 }
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  picking=0; showPicks();
+  picking={t:0,s:0}; showPicks();
 }));
-$$('.picker').forEach((p,i)=>p.addEventListener('click',()=>{ picking=i; showPicks(); }));
-$('#cpuRnd').addEventListener('click',()=>{ setup.cpuRnd=!setup.cpuRnd; if(setup.cpuRnd) picking=0; showPicks(); });
+$$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
+  setup.teamSize=+b.dataset.n; $$('#sizeSeg button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',x===b); });
+  if(picking.s>=setup.teamSize) picking={t:picking.t,s:0};
+  showPicks(); showMapView(); // big teams get a bigger map
+}));
 $$('.card').forEach(c=>c.addEventListener('click',()=>{
-  const ai=setup.mode==='ai'; setup.pick[picking]=c.dataset.veh;
-  if(ai&&picking===1) setup.cpuRnd=false;
-  picking=ai?0:1; showPicks();
+  const {t,s}=picking, S=setup.slots[t][s]; S.veh=c.dataset.veh;
+  if(setup.mode==='ai'&&t===1) S.cpuRnd=false; else S.rnd=false;
+  nextSlot(); showPicks();
 }));
-// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per side
+// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per team
 $$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], V=VEH[c.dataset.veh], d=document.createElement('span'); d.className='arms';
   d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${V.aimC}° ± ${V.aimS}°</b> off the hull`; c.appendChild(d);
   const g=document.createElement('span'); g.className='tags'; g.innerHTML='<i class="t0"></i><i class="t1"></i>'; c.appendChild(g); });
-showPicks();
+buildTeams(); showPicks();
 
 /* ---------- map options ---------- */
 // a time of day and a ground (or Random), and the hills slider, whose own Random button it switches off when moved
@@ -4288,16 +4595,25 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size],HILL_NAMES[mapShown.hills]].join(' · ');
+  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
+  $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
   drawMapView();
 }
+// the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
+function mapSummary(){
+  const m=setup.map, big=setup.teamSize>=3, set=v=>v!=='random';
+  const parts=[set(m.time)&&TIMES[m.time].label, set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
+    set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
+  return !parts.length?'Everything random':parts.join(' · ')+(parts.length<6?' · the rest random':'');
+}
+$('#mapOpts').addEventListener('toggle',()=>{ if($('#mapOpts').open) drawMapView(); });
 function drawMapView(){
   const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   // MAPV_H world units tall and as wide as the canvas makes that; past the whole map's width, the top is cropped instead
-  const WW=Math.round(TILE_W*4*MAP_SIZES[mapShown.size]), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
+  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,setup.teamSize)), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
   c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
   const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
   const keep=SCENE; SCENE={time:T,biome:B,stars:[]}; // the colour helpers (fgColor, inkColor, skPal) read the scene
@@ -4354,9 +4670,9 @@ function drawMapView(){
     c.restore();
     // the time of day's grade over it all
     const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
-    // the size: a minimap like the game's, as wide against the preview as this map is against a large one, with the part shown above boxed
+    // the size: a minimap like the game's, as wide against the preview as this map is against a large one (wider when big teams grow it), with the part shown above boxed
     c.setTransform(d,0,0,d,0,0);
-    const mw=r.width*0.4*MAP_SIZES[mapShown.size]/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
+    const mw=r.width*0.4*mapWidthK(mapShown.size,setup.teamSize)/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
     c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
     const m=Math.ceil(mw), gi=i=>Math.min(WW-1,Math.round(i/m*(WW-1)));
     c.beginPath(); for(const p of Ps) for(let i=Math.ceil(p.xa/(WW-1)*m);i<=Math.floor(p.xb/(WW-1)*m);i++){ const k=gi(i)-p.xa; if(k<0||k>p.xb-p.xa) continue; c.rect(mx+i/m*mw,my+p.top[k]/H*mh,mw/m+0.4,(Math.min(p.bot[k],H)-p.top[k])/H*mh); }

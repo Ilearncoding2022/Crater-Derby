@@ -3,8 +3,9 @@
 'use strict';
 
 // Each kind forms on its own: at the start of a turn (after the first WX_T0 turns), one not already up forms with WX_P,
-// at least WX_CLEAR from either vehicle (past its own half-width). It stays WX_LIFE turns (each player's turn counts),
+// at least WX_CLEAR from every living vehicle (past its own half-width). It stays WX_LIFE turns (each player's turn counts),
 // sliding WX_DRIFT world units downwind per unit of wind at every turn change, and fades once spent or off the map.
+// With teams, a "turn" here is one per vehicle in a team (stormTick), so events come and go at the same pace per round of play.
 const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 // lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
 // lands; HP a vehicle standing in the column loses, once a turn
@@ -16,35 +17,38 @@ let storms=[], stormN=0; // live columns: {id,kind:'bolt'|'cyclone',x,w,left,dx,
 
 function resetStorms(){ storms=[]; updateStormHud(); }
 const stormTurn=()=>players.reduce((s,q)=>s+q.turns,0); // turns played so far, both sides
+const stormTick=()=>stormTurn()%Math.max(1,setup.teamSize)===0; // this turn change ages, drifts and forms weather (every turn in 1v1)
 const liveStorms=()=>storms.filter(c=>!c.dying);
 function newStorm(kind,x,w){
   const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(Math.random()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:Math.random()<0.5?-1:1,ph:Math.random()*100};
   storms.push(c); return c;
 }
-// somewhere on the map clear of both vehicles, or null if nowhere is (a tiny map)
+// somewhere on the map clear of every living vehicle, or null if nowhere is (a tiny or crowded map)
 function stormSpot(w){
   for(let i=0;i<30;i++){ const x=w/2+20+Math.random()*(WORLD_W-w-40);
-    if(players.every(q=>Math.abs(q.x-x)>=WX_CLEAR+w/2)) return x; }
+    if(players.every(q=>q.hp<=0||Math.abs(q.x-x)>=WX_CLEAR+w/2)) return x; }
   return null;
 }
 // at each turn change (nextTurn, after the new wind): age and drift what's up, maybe form new ones, then act on the vehicle
 // about to move. Returns the banner's news ('' for none)
 function stormsTurn(p){
   const news=[];
-  for(const c of storms){ if(c.dying) continue;
-    if(--c.left<=0){ c.dying=true; continue; }
-    c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
-  if(stormTurn()>WX_T0) for(const kind of ['bolt','cyclone']){
-    if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
-    const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
-    if(x!==null){ newStorm(kind,x,w); news.push(kind==='bolt'?'Lightning storm rolls in':'A cyclone forms'); } }
+  if(stormTick()){
+    for(const c of storms){ if(c.dying) continue;
+      if(--c.left<=0){ c.dying=true; continue; }
+      c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
+    if(stormTurn()/Math.max(1,setup.teamSize)>WX_T0) for(const kind of ['bolt','cyclone']){
+      if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
+      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
+      if(x!==null){ newStorm(kind,x,w); news.push(kind==='bolt'?'Lightning storm rolls in':'A cyclone forms'); } }
+  }
   stormVehicle(p); updateStormHud();
   return news.join(' · ');
 }
-// test hook for screenshot scripts: a column of that kind at x (default: between the vehicles)
+// test hook for screenshot scripts: a column of that kind at x (default: amid the living vehicles)
 function stormForce(kind,x,w){
   storms=storms.filter(c=>c.kind!==kind);
-  const c=newStorm(kind,x??(players[0].x+players[1].x)/2,kind==='bolt'?BOLT_W:w||80); c.a=1; updateStormHud(); return c;
+  const live=players.filter(q=>q.hp>0), c=newStorm(kind,x??live.reduce((s,q)=>s+q.x,0)/Math.max(1,live.length),kind==='bolt'?BOLT_W:w||80); c.a=1; updateStormHud(); return c;
 }
 function tickStorms(dt){
   const e=1-Math.exp(-dt*3);

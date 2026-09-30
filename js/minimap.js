@@ -48,18 +48,18 @@ function drawMinimap(){
   ctx.globalAlpha=1;
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
-  for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.id]:TONES.dead.mid);
+  for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.team]:TONES.dead.mid);
   for(const pr of projectiles) if(!pr.skyBolt) dot(mx(pr.x),my(pr.y),1.7,'#fff');
   ctx.restore();
 }
-// aiming with the enemy off screen: a team-coloured arrow on that edge, level with it, pointing its way
+// aiming with the enemy off screen (the one it's shooting at: targetOf in core.js): a team-coloured arrow on that edge, level with it, pointing its way
 function drawEnemyArrow(){
   if(phase!=='aim'||!players.length) return;
-  const o=players[1-cur], [v0,v1]=viewSpan(); if(o.hp<=0||(o.x>v0+12&&o.x<v1-12)) return;
+  const o=targetOf(players[cur]), [v0,v1]=viewSpan(); if(!o||(o.x>v0+12&&o.x<v1-12)) return;
   const W=canvas.width/dpr, H=canvas.height/dpr, s=o.x<v0?-1:1, R=miniRect(), z=cam.z*(1+cam.bump);
   const y=clamp(scale*(worldH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);
   ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.translate(x,y); ctx.scale(s*k,k);
   ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-6,-10); ctx.quadraticCurveTo(-9,-11,-8,-7); ctx.lineTo(-3,0); ctx.lineTo(-8,7); ctx.quadraticCurveTo(-9,11,-6,10); ctx.closePath();
-  ctx.lineJoin='round'; ctx.strokeStyle=inkColor(); ctx.lineWidth=3.5; ctx.stroke(); ctx.fillStyle=COLORS[o.id]; ctx.fill();
+  ctx.lineJoin='round'; ctx.strokeStyle=inkColor(); ctx.lineWidth=3.5; ctx.stroke(); ctx.fillStyle=COLORS[o.team]; ctx.fill();
   ctx.restore();
 }
