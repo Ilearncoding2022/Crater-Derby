@@ -1,107 +1,198 @@
-// Setup menu: the vehicle cards both sides pick from, the map options and their preview, plus the results screen's winner drawing
+// Setup menu: the teams' frames and the vehicle gallery they are filled from by dragging, the map options and their preview, plus the results screen's picture of both teams
 'use strict';
 
 /* ---------- menu previews ---------- */
-// each card gets the real in-game vehicle, facing into the arena
+// a vehicle drawn into canvas cv as the menu shows it: the real in-game model on a strip of ground, facing into the arena (facing).
+// 'random' is the tank's shadow with a question mark on it
+let shadowCv=null; // (the spare canvas the shadow is cut from)
+function paintVeh(cv,veh,facing=1){
+  const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // hidden
+  const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
+  const c=cv.getContext('2d'), s=Math.min(r.width/150,r.height/118); // world units shown: the tallest vehicle plus the ground strip
+  c.setTransform(d*s,0,0,d*s,0,0);
+  const w=r.width/s, h=r.height/s, rnd=veh==='random', type=rnd?'tank':veh, muted=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+  const q={preview:true,id:0,type,hp:VEH[type].hp,x:w/2-9*facing,y:h-17,facing,angle:startAim(type)};
+  c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
+  c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
+  const main=ctx;
+  if(!rnd){ ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; } return; }
+  if(!shadowCv) shadowCv=document.createElement('canvas');
+  shadowCv.width=cv.width; shadowCv.height=cv.height; const g=shadowCv.getContext('2d'); g.setTransform(d*s,0,0,d*s,0,0);
+  ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
+  g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-in'; g.fillStyle=muted; g.fillRect(0,0,cv.width,cv.height); g.globalCompositeOperation='source-over';
+  c.save(); c.setTransform(1,0,0,1,0,0); c.globalAlpha=0.4; c.drawImage(shadowCv,0,0); c.restore();
+  c.font='700 58px Fredoka, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round'; c.lineWidth=7; c.strokeStyle=VEH_INK; c.fillStyle='#fff';
+  c.strokeText('?',q.x,q.y-30); c.fillText('?',q.x,q.y-30);
+}
+// every menu canvas: the gallery's cards, and the frames that have a vehicle
 function drawPreviews(){
-  const muted=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
   $$('.cards .card').forEach(card=>{
     let cv=card.querySelector('canvas.veh');
     if(!cv){ cv=document.createElement('canvas'); cv.className='veh'; cv.setAttribute('aria-hidden','true'); card.prepend(cv); }
-    const r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
-    const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-    const c=cv.getContext('2d'); const s=Math.min(r.width/150,r.height/118); // world units the card shows: the tallest vehicle plus the ground strip
-    c.setTransform(d*s,0,0,d*s,0,0);
-    const w=r.width/s, h=r.height/s;
-    const type=card.dataset.veh, V=VEH[type];
-    const q={preview:true,id:0,type,hp:V.hp,x:w/2-9,y:h-17,facing:1,angle:startAim(type),color:COLORS[0]};
-    // a strip of ground to park on
-    c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
-    c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
-    const main=ctx; ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; }
+    paintVeh(cv,card.dataset.veh);
   });
+  paintFrames();
 }
 window.addEventListener('resize',drawPreviews);
-// results screen: the winner under its flag (or both wrecks) on a floating chunk of the battlefield's ground, cel-shaded and outlined like the terrain
+// results screen: each team on its own floating chunk of the battlefield's ground, cel-shaded and outlined like the terrain, team 0's on
+// the left as they started and the winners' a step up. Survivors stand under their tags; wrecks stand grey, untagged and smoking as in the match.
+// The picture runs on the main loop (tickResult) for the smoke and the tags' bob; with reduced motion it is drawn once, the smoke held still.
+const RES_STEP=112, RES_GAP=72, RES_EDGE=10, RES_LIFT=26, RES_K=1.6, RES_MAX=960, RES_SMOKE=3.5; // spacing (clear of the tags), gap between chunks, room at each end, the winners' step up, px per unit wanted, widest px, puffs a second per wreck
+let resView=null; // the picture: its vehicles, smoke (puffs placed from their wreck, so a resize keeps them) and, once laid out, its canvas and scale
+function openResult(){
+  const wt=overWin?overWin[0].team:null;
+  const qs=players.map(p=>{ const q={preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,facing:p.team?-1:1,smokeAcc:Math.random()};
+    return p.hp>0?Object.assign(q,{hp:p.hp,angle:startAim(p.type)}):Object.assign(q,{hp:0,dead:true,deathT:9,deathSpin:0,angle:45}); });
+  resView={wt,qs,puffs:[],t:0};
+  for(let i=0;i<90;i++) resSmoke(1/30); // open on columns of smoke already up
+  drawResult();
+}
 function drawResult(){
-  const cv=$('#overVeh'), r=cv.getBoundingClientRect(); if(r.width<1) return; // results hidden
+  const R=resView; if(!R) return;
+  const hero=$('#over .hero'), cv=$('#overVeh'), n=Math.max(...[0,1].map(t=>R.qs.filter(q=>q.team===t).length));
+  const pw=62+(n-1)*RES_STEP/2, W0=4*pw+RES_GAP+2*RES_EDGE, lift=R.wt===null?0:RES_LIFT; // pw: a chunk's half width
+  const H0=Math.max(110,...R.qs.map(q=>VEH_BOX[q.type].top+(q.dead?20:102)))+lift+30; // world units tall: the tags, wrecks and smoke over the lower chunk, the step, the chunks' depth
+  const ar=Math.max(2,W0/H0); hero.style.aspectRatio=ar; hero.style.width=Math.min(W0*RES_K,RES_MAX,innerWidth-36,Math.max(180,innerHeight*0.34)*ar)+'px'; // (a third of the screen tall at most, so the table and buttons fit)
+  const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // results hidden (its layout size: the opening pop scales it)
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-  // the winners in a row facing the way their team started, each with its tag, or every wreck (team 0's on the left)
-  const ws=overWin||players, n=ws.length, step=overWin?140:n<=2?116:88; // (winners far enough apart for their tags; two wrecks keep their old spacing)
-  const H0=overWin?Math.max(150,...ws.map(q=>VEH_BOX[q.type].top+102)):128; // world units tall: the winners and their tags, or the wrecks
-  const pw=overWin?62+(n-1)*step/2:Math.max(118,(n-1)*step/2+60), W0=2*pw+20, s=Math.min(r.height/H0,r.width/W0), H=r.height/s;
-  const c=cv.getContext('2d'); c.setTransform(d*s,0,0,d*s,0,0);
-  const cx=r.width/s/2, gy=(H+H0)/2-28, B=SCENE.biome, ink=inkColor(), at=i=>cx+(i-(n-1)/2)*step;
-  const qs=overWin?ws.map((q,i)=>({preview:true,id:q.id,team:q.team,slot:q.slot,type:q.type,hp:q.hp,x:at(i),y:gy-8,facing:q.team?-1:1,angle:startAim(q.type)}))
-    :ws.map((p,i)=>({preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,hp:0,dead:true,deathT:9,deathSpin:p.team?1:-1,x:at(i),y:gy-8,facing:p.team?-1:1,angle:45}));
-  const P=new Path2D(); P.moveTo(cx-pw-2,gy); P.lineTo(cx+pw+2,gy); P.quadraticCurveTo(cx+pw+5,gy+4,cx+pw-5,gy+9); P.lineTo(cx+pw*0.35,gy+16);
+  const s=Math.min(r.height/H0,r.width/W0), W=r.width/s, H=r.height/s, gy=(H+H0)/2-28, x0=(W-W0)/2+RES_EDGE+pw;
+  R.chunks=[0,1].map(t=>({cx:x0+t*(2*pw+RES_GAP),gy:gy-(t===R.wt?lift:0),pw}));
+  for(const k of [0,1]){ const T=R.qs.filter(q=>q.team===k), C=R.chunks[k]; T.forEach((q,i)=>{ q.x=C.cx+(i-(T.length-1)/2)*RES_STEP; q.y=C.gy-8; }); }
+  Object.assign(R,{cv,c:cv.getContext('2d'),d,s});
+  // the sunburst sits behind the winners' chunk
+  if(R.wt!==null){ const C=R.chunks[R.wt], O=$('#over'), X=$('#over .rays').style; // (hero.offsetParent is #over)
+    X.setProperty('--wx',hero.offsetLeft+C.cx*s+'px'); X.setProperty('--wy',Math.min(hero.offsetTop+(C.gy-40)*s,O.clientHeight-hero.offsetHeight*0.3)+'px'); X.setProperty('--wr',(2*pw+20)*s*2.6+'px'); }
+  paintResult();
+}
+// a floating chunk of the scene's ground, pw half wide, its top at gy
+function groundChunk(c,cx,gy,pw,ink){
+  const B=SCENE.biome, P=new Path2D(); P.moveTo(cx-pw-2,gy); P.lineTo(cx+pw+2,gy); P.quadraticCurveTo(cx+pw+5,gy+4,cx+pw-5,gy+9); P.lineTo(cx+pw*0.35,gy+16);
   P.quadraticCurveTo(cx,gy+20,cx-pw*0.35,gy+16); P.lineTo(cx-pw+5,gy+9); P.quadraticCurveTo(cx-pw-5,gy+4,cx-pw-2,gy); P.closePath();
   c.lineJoin='round'; c.strokeStyle=ink; c.lineWidth=OW*2; c.stroke(P);
   // cap bands (lit, base, shade), then soil lit on the left and shaded on the right, over a deeper stratum
   c.save(); c.clip(P); const x0=cx-pw-9, W=pw*2+18, band=(col,x,y,w)=>{ c.fillStyle=fgColor(col); c.fillRect(x,gy+y,w,40); };
   band(B.cap.hi,x0,-1,W); band(B.cap.mid,x0,1.2,W); band(B.cap.lo,x0,3.6,W); band(B.soil.base,x0,5.2,W); band(B.soil.mid,cx+pw*0.2,5.2,pw); band(B.soil.deep,x0,13,W);
   c.restore();
-  const main=ctx; ctx=c; try{ for(const q of qs){ drawVehicle(q,0); if(overWin) drawTag(q,0); } } finally{ ctx=main; }
 }
-window.addEventListener('resize',()=>{ if(!$('#over').classList.contains('hidden')) drawResult(); });
+function paintResult(){
+  const R=resView, c=R.c, ink=inkColor(); if(!c) return;
+  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,R.cv.width,R.cv.height); c.setTransform(R.d*R.s,0,0,R.d*R.s,0,0);
+  for(const k of R.chunks) groundChunk(c,k.cx,k.gy,k.pw,ink);
+  // the wrecks' smoke as the match draws it (drawEffects): dark cartoon puffs that shrink away at the end of their life
+  const puffs=R.puffs.map(u=>{ const q=R.qs[u.q], f=1-clamp(u.life/u.max,0,1);
+    return {x:q.x+u.dx,y:q.y+u.dy,r:u.r*(f>0.75?1-(f-0.75)*3.2:1),col:['#6e6a7a','#46424f'],a:Math.min(1,u.life*2)*0.9}; }).filter(u=>u.r>0.3);
+  const main=ctx; ctx=c; try{ for(const q of R.qs) drawVehicle(q,0); drawPuffs(c,puffs,ink); for(const q of R.qs) if(!q.dead) drawTag(q,R.t); } finally{ ctx=main; }
+}
+// the wrecks' smoke over dt seconds, as vehicleSmoke and tickEffects make and move it in the match
+function resSmoke(dt){
+  const R=resView, k=dt*60;
+  R.qs.forEach((q,i)=>{ if(!q.dead) return; q.smokeAcc+=dt*RES_SMOKE;
+    while(q.smokeAcc>=1){ q.smokeAcc-=1; R.puffs.push({q:i,dx:(Math.random()*2-1)*6,dy:-14,r:7+Math.random()*7,vx:(Math.random()*2-1)*0.25,vy:-0.9-Math.random()*0.5,life:2.4+Math.random(),max:3.2}); } });
+  for(const u of R.puffs){ u.life-=dt; u.dx+=(u.vx+wind*0.03)*k; u.dy+=u.vy*k; u.vy*=Math.pow(0.985,k); u.r+=6*dt; }
+  R.puffs=R.puffs.filter(u=>u.life>0);
+}
+function tickResult(dt){ if(!resView||!resView.c||reduceMotion) return; resView.t+=dt; resSmoke(dt); paintResult(); }
+function resultShown(){ return !$('#over').classList.contains('hidden'); }
+window.addEventListener('resize',()=>{ if(resultShown()) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
 /* ---------- teams and vehicle picks ---------- */
-// Each team has setup.teamSize slots, each a row: its number and vehicle (tap it to pick for it), a Random switch and a player /
-// CPU switch (against the computer, its whole team is CPU). One set of cards for everyone: a tap gives the card to the slot being
-// picked for (switching its Random off), then moves on to the next slot, team 0's then team 1's, past the computer's random ones.
-// A card wears a ring in the colour of each team that picked it, and that side's tag, with a count when it has it more than once.
-let picking={t:0,s:0};
+// Each team has a panel beside the gallery with setup.teamSize frames, one per vehicle. Drag a card (or Random) from the gallery into
+// a frame to pick it, a frame's vehicle onto another frame to swap the two, or off the frames to empty its frame. Each frame also has a
+// player / CPU switch (against the computer, its whole team is CPU). Random all fills every frame of its team with a real vehicle, all
+// different (pressing it again picks again). The match can start once every frame is filled.
+// Dragging runs on pointer events, so touch works too. Hovering over a card, focusing it or tapping it shows its details (#vehInfo).
 const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
+const vehName=v=>v==='random'?'Random':VEH[v].name;
 function buildTeams(){
-  $('#teams').innerHTML=[0,1].map(t=>`<div class="team" data-team="${t}"><h3><b></b><span></span></h3>`+
-    Array.from({length:TEAM_MAX},(_,s)=>`<div class="slot" data-s="${s}"><button class="pick"><i>${s+1}</i><span class="what"></span></button>`+
-      `<button class="rnd">Random</button><button class="who"></button></div>`).join('')+'</div>').join('');
-  $$('#teams .slot').forEach(row=>{ const t=+row.closest('.team').dataset.team, s=+row.dataset.s, S=setup.slots[t][s], ai=()=>setup.mode==='ai'&&t===1;
-    row.querySelector('.pick').addEventListener('click',()=>{ picking={t,s}; showPicks(); });
-    row.querySelector('.rnd').addEventListener('click',()=>{ if(ai()) S.cpuRnd=!S.cpuRnd; else S.rnd=!S.rnd; picking={t,s}; showPicks(); });
-    row.querySelector('.who').addEventListener('click',()=>{ if(!ai()){ S.cpu=!S.cpu; showPicks(); } }); });
+  for(const t of [0,1]) $('#team'+t).innerHTML='<h3><b></b><span></span><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
+    `<div class="frame" data-s="${s}"><i>${s+1}</i><canvas class="veh" aria-hidden="true"></canvas><span class="what"></span><button class="who"></button></div>`).join('');
+  $$('.team .frame').forEach(f=>{ const t=+f.closest('.team').dataset.team, s=+f.dataset.s, S=setup.slots[t][s];
+    f.querySelector('.who').addEventListener('click',()=>{ if(!(setup.mode==='ai'&&t===1)){ S.cpu=!S.cpu; showPicks(); } });
+    f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
+  for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{
+    const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
+    setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; }); showPicks(); });
 }
 function showPicks(){
-  const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags(), cnt=[{},{}];
-  for(let t=0;t<2;t++) for(let s=0;s<n;s++) if(!slotRnd(t,s)){ const v=setup.slots[t][s].veh; cnt[t][v]=(cnt[t][v]||0)+1; }
-  $$('.card').forEach(c=>{ const v=c.dataset.veh; for(const t of [0,1]){ const k=cnt[t][v]||0; c.classList.toggle('p'+t,k>0); c.querySelector('.tags .t'+t).textContent=tags[t]+(k>1?' ×'+k:''); } });
-  $('#teams').classList.toggle('solo',n===1);
-  $$('#teams .team').forEach(T=>{ const t=+T.dataset.team; T.querySelector('h3 span').textContent=teamName(t);
-    T.querySelectorAll('.slot').forEach(row=>{ const s=+row.dataset.s, S=setup.slots[t][s], on=picking.t===t&&picking.s===s, rnd=slotRnd(t,s), cpu=slotCPU(t,s);
-      row.classList.toggle('hidden',s>=n); row.classList.toggle('on',on);
-      const pk=row.querySelector('.pick'), what=rnd?'Random':VEH[S.veh].name;
-      pk.querySelector('.what').textContent=what; pk.setAttribute('aria-pressed',on); pk.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+what+(on?', picking':''));
-      const r=row.querySelector('.rnd'); r.classList.toggle('on',rnd); r.setAttribute('aria-pressed',rnd);
-      const w=row.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
-      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); });
-  const {t,s}=picking;
-  $('#pickHint').textContent=n===1?'Tap a vehicle for '+(ai&&!t?'yourself':teamName(t)):'Tap a card to pick '+(ai&&!t?'your':teamName(t)+"'s")+' vehicle '+(s+1);
+  const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags();
+  for(const t of [0,1]){ const T=$('#team'+t); T.querySelector('h3 span').textContent=teamName(t); T.classList.toggle('solo',n===1);
+    T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
+    T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
+      f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
+      f.querySelector('.what').textContent=what||'Drag a vehicle here';
+      f.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+(what||'empty'));
+      const w=f.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
+      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
+  paintFrames();
+  const left=[0,1].reduce((a,t)=>a+setup.slots[t].slice(0,n).filter(S=>!S.veh).length,0);
+  $('#pickHint').textContent=left?'Drag a vehicle into each frame · '+left+' to go':'Every frame is filled. Ready to start!';
+  $('#start').disabled=left>0;
 }
-// after a card tap: the next slot in order, team 0's then team 1's, past the computer's random ones
-function nextSlot(){
-  const o=[]; for(let t=0;t<2;t++) for(let s=0;s<setup.teamSize;s++) o.push({t,s});
-  const i=o.findIndex(q=>q.t===picking.t&&q.s===picking.s);
-  for(let k=1;k<=o.length;k++){ const q=o[(i+k)%o.length]; if(!(setup.mode==='ai'&&q.t===1&&slotRnd(q.t,q.s))){ picking=q; return; } }
+function paintFrames(){
+  $$('.team .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
+    if(S.veh) paintVeh(cv,S.veh,t?-1:1); else cv.width=cv.width; }); // (team 1's face left, into the arena; an empty frame is cleared)
 }
+// back from a match to a fresh setup: every frame empty, every vehicle the players'
+function newGame(){ for(const T of setup.slots) for(const S of T){ S.veh=null; S.cpu=false; } showScreen('menu'); showPicks(); }
+
+// Dragging: from a card (from null) or a frame (from {t,s}). It only counts as a drag, with a floating copy of the model under the
+// pointer, once it has moved a few pixels. Near the menu's top or bottom edge it scrolls the menu along. A touch on a card that lifts
+// without moving is a tap: it shows the card's details (card: the card it started on).
+let drag=null;
+function dragStart(e,veh,from,card){ if(e.button>0||drag) return; drag={veh,from,card,id:e.pointerId,x0:e.clientX,y0:e.clientY,ghost:null}; }
+function frameAt(x,y){ const f=document.elementFromPoint(x,y)?.closest('.frame'); return f&&!f.classList.contains('hidden')?{el:f,t:+f.closest('.team').dataset.team,s:+f.dataset.s}:null; }
+window.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id) return;
+  if(!drag.ghost){ if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6) return;
+    const g=drag.ghost=document.createElement('canvas'); g.className='ghost'; document.body.appendChild(g); paintVeh(g,drag.veh,drag.from?.t?-1:1);
+    hideInfo(); document.body.classList.add('dragging'); if(drag.from) $(`#team${drag.from.t} .frame[data-s="${drag.from.s}"]`).classList.add('lifted'); }
+  drag.ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;
+  const at=frameAt(e.clientX,e.clientY); $$('.frame.over').forEach(f=>{ if(f!==at?.el) f.classList.remove('over'); }); if(at) at.el.classList.add('over');
+  const M=$('#menu'), r=M.getBoundingClientRect(); if(e.clientY<r.top+48) M.scrollTop-=12; else if(e.clientY>r.bottom-48) M.scrollTop+=12;
+});
+function dragEnd(e,drop){
+  if(!drag||e.pointerId!==drag.id) return;
+  const D=drag; drag=null;
+  if(!D.ghost){ if(drop&&D.card&&e.pointerType!=='mouse') showInfo(D.card); return; } // a tap, not a drag
+  D.ghost.remove(); document.body.classList.remove('dragging'); $$('.frame.over,.frame.lifted').forEach(f=>f.classList.remove('over','lifted'));
+  if(!drop) return;
+  const at=frameAt(e.clientX,e.clientY), A=D.from&&setup.slots[D.from.t][D.from.s];
+  if(at){ const B=setup.slots[at.t][at.s]; if(A&&A!==B) A.veh=B.veh; B.veh=D.veh; } // from a frame onto another: the two swap
+  else if(A) A.veh=null; // off the frames: emptied
+  showPicks();
+}
+window.addEventListener('pointerup',e=>dragEnd(e,true)); window.addEventListener('pointercancel',e=>dragEnd(e,false));
+
+// a card's details, beside it: what it does, its other weapon and ultimate (ARMS in core.js) and the angles it can aim at
+function showInfo(card){
+  const v=card.dataset.veh, I=$('#vehInfo'), A=ARMS[v], V=VEH[v];
+  I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+
+    (A?`<span>Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${V.aimC}° ± ${V.aimS}°</b> off the hull</span>`:'');
+  I.classList.remove('hidden');
+  const r=card.getBoundingClientRect(), w=I.offsetWidth, h=I.offsetHeight; let x=r.right+10, y=r.top+r.height/2-h/2;
+  if(x+w>innerWidth-8) x=r.left-10-w;
+  if(x<8){ x=clamp(r.left+r.width/2-w/2,8,innerWidth-8-w); y=r.bottom+8+h>innerHeight-8?r.top-8-h:r.bottom+8; } // no room either side: under it, or over it
+  I.style.left=x+'px'; I.style.top=clamp(y,8,innerHeight-8-h)+'px';
+}
+function hideInfo(){ $('#vehInfo').classList.add('hidden'); }
+$$('.card').forEach(c=>{
+  c.addEventListener('pointerdown',e=>dragStart(e,c.dataset.veh,null,c));
+  c.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse'&&!drag) showInfo(c); });
+  c.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') hideInfo(); });
+  c.addEventListener('focus',()=>showInfo(c)); c.addEventListener('blur',hideInfo);
+});
+window.addEventListener('pointerdown',e=>{ if(!e.target.closest('.card')) hideInfo(); });
+$('#menu').addEventListener('scroll',hideInfo);
+
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  picking={t:0,s:0}; showPicks();
+  showPicks();
 }));
 $$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.teamSize=+b.dataset.n; $$('#sizeSeg button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',x===b); });
-  if(picking.s>=setup.teamSize) picking={t:picking.t,s:0};
   showPicks(); showMapView(); // big teams get a bigger map
 }));
-$$('.card').forEach(c=>c.addEventListener('click',()=>{
-  const {t,s}=picking, S=setup.slots[t][s]; S.veh=c.dataset.veh;
-  if(setup.mode==='ai'&&t===1) S.cpuRnd=false; else S.rnd=false;
-  nextSlot(); showPicks();
-}));
-// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per team
-$$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], V=VEH[c.dataset.veh], d=document.createElement('span'); d.className='arms';
-  d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${V.aimC}° ± ${V.aimS}°</b> off the hull`; c.appendChild(d);
-  const g=document.createElement('span'); g.className='tags'; g.innerHTML='<i class="t0"></i><i class="t1"></i>'; c.appendChild(g); });
 buildTeams(); showPicks();
 
 /* ---------- map options ---------- */
@@ -227,4 +318,4 @@ showMapView();
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
 $('#rematch').addEventListener('click',newMatch);
-$('#menuBtn').addEventListener('click',()=>showScreen('menu'));
+$('#menuBtn').addEventListener('click',newGame);

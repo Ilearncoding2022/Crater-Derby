@@ -12,7 +12,7 @@ To play on a phone without a server, run `node tools/build-single.js`. It writes
 
 | Action | Touch / mouse | Keyboard |
 | --- | --- | --- |
-| Move | ◀ ▶ (limited distance per turn) | ← → or A D |
+| Move | ◀ ▶ (limited distance per turn; the vehicle turns to face the way you press, even with no moves left, and each turn starts facing the nearest enemy) | ← → or A D |
 | Aim | ▼ ▲ (a tap is one degree, hold to turn faster), or drag the dial on the arc in front of your gun | ↓ ↑ or S W |
 | Pick a weapon | Tap one of the three chips above the controls | 1 2 3, or Q E to cycle |
 | Fire | Hold **Fire** to charge, release to shoot | Hold Space, release |
@@ -38,9 +38,9 @@ Everything in the air is affected but the Frog's tongue. The computer sees the w
 
 ## Vehicles
 
-**Vehicles per team** (1 to 4, the same for both sides) sets how many each side fields. Each team (Player 1 in red, Player 2 in blue, or You and the Computer) has a row per vehicle: its number and vehicle, a **Random** switch, and who drives it, a player or the **CPU**, so you can drive one of your four and leave the rest to the computer, or drive them all. Against the computer its whole team is computer-driven, and its rows start on Random. Everyone picks from the same seven cards: tap a row, then a card, and the pick moves on to the next row (team by team, past the computer's random ones). A card shows a ring and a tag in the colour of each team that picked it, with a count when a team has it more than once.
+**Vehicles per team** (1 to 4, the same for both sides) sets how many each side fields. The setup screen has the vehicle gallery in the middle (the seven, A to Z, then **Random**, a shadow with a question mark that becomes any of them when the match starts), with a panel for each team beside it (Player 1 in red, Player 2 in blue, or You and the Computer) holding an empty frame per vehicle. Drag a card into a frame to pick it, or press **Random all** on a team's panel to fill all its frames with different vehicles at random (again for a new set); drag a frame's vehicle onto another frame to swap the two, or off the frames to empty it again. Hover over a card (or tap it) for what it does, its weapons and the angles it aims at. Each frame also says who drives it, a player or the **CPU** (tap to switch), so you can drive one of your four and leave the rest to the computer, or drive them all. Against the computer its whole team is computer-driven. **Start match** unlocks once every frame is filled, and **New game** (on the results and in the pause menu) comes back to empty frames; **Rematch** keeps the picks.
 
-With teams, the two sides take turns and each moves its vehicles in order (red 1, blue 1, red 2, blue 2, …), skipping any that are gone. The vehicles start anywhere on the map, both teams mixed, on safe ground well apart; teams of 3 or 4 get the next map size up. Blasts hurt teammates too, and the computer takes care not to hit its own. The last team with a vehicle left wins. The top bar shows a chip per vehicle under each team's name (its number and health, a ring round the one to move), and the results list every vehicle with its HP left, shots, the damage it did to the other team and its KOs.
+With teams, the two sides take turns and each moves its vehicles in order (red 1, blue 1, red 2, blue 2, …), skipping any that are gone. The vehicles start anywhere on the map, both teams mixed, on safe ground well apart; teams of 3 or 4 get the next map size up. Blasts hurt teammates too, and the computer takes care not to hit its own. The last team with a vehicle left wins. The top bar shows a chip per vehicle under each team's name (its number and health, a ring round the one to move), and the results show both teams on their own chunks of ground, the winners' a step up, with the wrecks grey and smoking, over a table with a column per team listing every vehicle's HP left, shots, the damage it did to the other team and its KOs.
 
 | Vehicle | Style | Aims (off the hull) |
 | --- | --- | --- |
