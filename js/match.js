@@ -2,14 +2,14 @@
 'use strict';
 
 /* ---------- match ---------- */
-// the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}. Each team's first is the
-// menu's pick for that side (the computer's may be random); any more come from setup.slots. Against the computer, its whole team is computer-driven
+// the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}, from the menu's slots
+// (setup.slots). Against the computer, its whole team is computer-driven
+const slotCPU=(t,s)=>setup.mode==='ai'&&t===1||setup.slots[t][s].cpu; // who drives it
+const slotRnd=(t,s)=>{ const S=setup.slots[t][s]; return setup.mode==='ai'&&t===1?S.cpuRnd:S.rnd; }; // whether its vehicle is picked at random
 function roster(){
-  const ai=setup.mode==='ai', vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
-  for(let t=0;t<2;t++) for(let s=0;s<n;s++){
-    const S=s?setup.slots[t][s]||{rnd:true,cpu:true}:{veh:setup.pick[t],rnd:ai&&t===1&&setup.cpuRnd,cpu:false};
-    R.push({team:t, slot:s, type:S.rnd||!VEH[S.veh]?any():S.veh, human:!(ai&&t===1||S.cpu)});
-  }
+  const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
+  for(let t=0;t<2;t++) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
+    R.push({team:t, slot:s, type:slotRnd(t,s)||!VEH[S.veh]?any():S.veh, human:!slotCPU(t,s)}); }
   return R;
 }
 function newMatch(){

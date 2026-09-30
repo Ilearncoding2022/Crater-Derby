@@ -43,7 +43,7 @@ button:active{filter:brightness(1.12)}
 button.disabled,button:disabled{opacity:.45;pointer-events:none}
 </style>
 <style>/* css/menu.css */
-/* Setup menu: mode switch, pickers and vehicle cards, map options and preview, start row */
+/* Setup menu: mode and team size, the teams' vehicle rows and the cards, the Battlefield dropdown (map options and preview), start row */
 /* menu */
 #menu{padding:20px 18px;gap:16px;overflow:auto;justify-content:flex-start}
 #menu h1{font-size:44px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px}
@@ -52,20 +52,34 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .seg button{flex:1;padding:12px 8px;background:transparent;border-radius:10px;font-weight:500}
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
-/* pickers: whose pick the next card tap sets, in that side's colour */
+/* setup row: the mode, and how many vehicles a team */
+.setupRow{display:flex;flex-direction:column;gap:10px}
+.sizeRow{display:flex;align-items:center;gap:10px}
+.sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
+.sizeRow .seg{flex:1}
+.sizeRow .seg button{padding:10px 0;font-weight:600}
+/* teams: a column per team, a row per vehicle: whose pick the next card tap sets (ringed in the team's colour), Random, and who drives */
 .vehicles{display:flex;flex-direction:column;gap:12px}
-.pickers{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.picker{display:flex;align-items:center;gap:10px;padding:8px 18px 8px 14px;background:var(--panel);border:3px solid transparent;border-radius:14px;text-align:left;line-height:1.2}
-.picker b{width:12px;height:12px;border-radius:50%;flex:none}
-.picker .who{display:block;font-size:17px;font-weight:500}
-.picker .what{display:block;font-size:13px;color:var(--muted)}
-.picker[data-side="0"] b{background:var(--p1)} .picker[data-side="1"] b{background:var(--p2)}
-.picker.on[data-side="0"]{border-color:var(--p1)} .picker.on[data-side="1"]{border-color:var(--p2)}
-#cpuRndSeg button{display:flex;align-items:center;gap:8px;padding:12px 14px}
-#cpuRndSeg button::before{content:'';width:16px;height:16px;border-radius:5px;border:2px solid var(--muted);flex:none} /* a tick box, so on and off read apart */
-#cpuRndSeg button.on::before{border-color:var(--p2);background:var(--p2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}
-.pickers .hint{margin:0;font-size:14px;color:var(--muted)}
-/* cards: a ring and a tag per side that picked it (both: the second ring inside the first) */
+.teams{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.team{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:var(--panel2)}
+.team h3{display:flex;align-items:center;gap:8px;margin:0 2px 2px;font-size:16px;font-weight:500}
+.team h3 b{width:12px;height:12px;border-radius:50%;flex:none}
+.team[data-team="0"] h3 b{background:var(--p1)} .team[data-team="1"] h3 b{background:var(--p2)}
+.slot{display:flex;gap:6px;align-items:stretch}
+.slot button{padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel);border:3px solid transparent;line-height:1.2}
+.slot .pick{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-width:0}
+.slot .pick i{font-style:normal;font-weight:600;font-size:13px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.team[data-team="0"] .pick i{background:var(--p1)} .team[data-team="1"] .pick i{background:var(--p2)}
+.teams.solo .pick i{display:none}
+.slot .pick .what{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team[data-team="0"] .slot.on .pick{border-color:var(--p1)} .team[data-team="1"] .slot.on .pick{border-color:var(--p2)}
+.slot .rnd,.slot .who{flex:none;color:var(--muted)}
+.slot .rnd.on{color:var(--text);font-weight:600;box-shadow:inset 0 0 0 2px var(--muted)}
+.slot .who{min-width:52px}
+.slot .who.cpu{color:var(--text);font-weight:600}
+.slot .who:disabled{cursor:default;opacity:.7}
+#pickHint{margin:0;font-size:14px;color:var(--muted)}
+/* cards: a ring and a tag per team that picked it (both: the second ring inside the first), the tag counting when it's more than one */
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .card{position:relative;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel);border:3px solid transparent;line-height:1.3}
 .card.p0{border-color:var(--p1)} .card.p1{border-color:var(--p2)} .card.p0.p1{border-color:var(--p1);box-shadow:inset 0 0 0 3px var(--p2)}
@@ -79,12 +93,25 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .card .arms{margin-top:6px;font-size:12px;line-height:1.35;color:var(--muted)}
 .card .arms b{color:var(--text);font-weight:600}
 #start{padding:16px;font-size:20px;font-weight:600;background:var(--fire);color:var(--firetext);border-radius:16px}
-.fx{font-size:15px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.fx{font-size:15px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:8px}
 .fx input{width:18px;height:18px}
-.rules{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
+.rules{font-size:14px;color:var(--muted);line-height:1.45}
+.rules summary{cursor:pointer;font-size:15px;width:max-content}
+.rules p{margin:8px 0 0}
 
-/* map options: time of day, ground, hills, next to a preview of the map they make */
-#mapOpts{display:grid;gap:14px}
+/* map options: one dropdown, Battlefield, that shows a line of what's picked; open, a preview of the map beside time of day, ground,
+   terrain, layout, size and hills */
+.drop{border-radius:16px;background:var(--panel2)}
+.drop summary{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;border-radius:16px}
+.drop summary::-webkit-details-marker{display:none}
+.drop summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.drop .sumText{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.drop .sumText b{font-size:17px;font-weight:500}
+.drop #mapSum{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drop .chev{width:12px;height:12px;border-right:3px solid var(--muted);border-bottom:3px solid var(--muted);transform:rotate(45deg);margin:-6px 4px 0;flex:none;transition:transform .15s}
+.drop[open] .chev{transform:rotate(-135deg);margin-top:6px}
+.dropBody{display:grid;gap:14px;padding:0 16px 16px}
+.drop .seg,.drop .slider .ticks,.drop .slider .ticks i{background-color:var(--bg)} /* (the options sit on the dropdown's own panel) */
 .mapView{position:relative;aspect-ratio:2/1;border-radius:14px;overflow:hidden;background:var(--panel2)}
 .mapView canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .mapView .tag{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);font-size:12px;padding:3px 8px;border-radius:8px;background:rgba(10,14,30,.6);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -107,14 +134,15 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
+@media (min-width:560px){ .teams{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (min-width:600px){ .cards{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* landscape: the map preview beside its options */
 @media (min-width:760px){
   #menu{padding:24px 28px;gap:22px}
   .top{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:auto} /* auto margins centre it but still scroll when tall */
   .foot{margin-bottom:auto}
-  .top .seg{flex:0 1 460px}
-  #mapOpts{grid-template-columns:minmax(0,1fr) min(620px,58%);gap:28px}
+  .setupRow{flex:0 1 560px}
+  .dropBody{grid-template-columns:minmax(0,1fr) min(620px,58%);gap:28px}
   .mapView{aspect-ratio:auto;min-height:220px}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
@@ -337,18 +365,18 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 <section id="menu" class="screen">
   <div class="top">
   <h1>Crater Derby<span>Turn-based artillery. Aim, charge, mind the wind.</span></h1>
+  <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="hotseat" class="on">2 players, one phone</button>
     <button data-mode="ai">Versus computer</button>
   </div>
+  <div class="sizeRow"><span class="lab" id="sizeLab">Vehicles per team</span>
+  <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLab"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
+  </div>
   </div>
   <div class="vehicles">
-    <div class="pickers">
-      <button class="picker on" data-side="0"><b></b><span><span class="who">Player 1</span><small class="what"></small></span></button>
-      <button class="picker" data-side="1"><b></b><span><span class="who">Player 2</span><small class="what"></small></span></button>
-      <div class="seg hidden" id="cpuRndSeg"><button id="cpuRnd" class="on">Computer picks at random</button></div>
-      <p class="hint" id="pickHint"></p>
-    </div>
+    <div class="teams" id="teams"></div>
+    <p class="hint" id="pickHint"></p>
     <div class="cards">
       <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
       <button class="card" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
@@ -359,7 +387,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
       <button class="card" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></button>
     </div>
   </div>
-  <div id="mapOpts">
+  <details id="mapOpts" class="drop">
+    <summary><span class="sumText"><b>Battlefield</b><span id="mapSum">Everything random</span></span><i class="chev" aria-hidden="true"></i></summary>
+    <div class="dropBody">
     <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
     <div class="opts">
     <div class="opt"><h2>Time of day</h2>
@@ -386,11 +416,12 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
       </div>
     </div>
     </div>
-  </div>
+    </div>
+  </details>
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Last team standing wins.</p></details>
   </div>
 </section>
 
@@ -579,7 +610,10 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-const setup={mode:'hotseat', pick:['tank','buggy'], cpuRnd:true, teamSize:1, slots:[[],[]], map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // cpuRnd: the computer picks its vehicle at random. teamSize: vehicles per team, 1..TEAM_MAX; each team's first comes from pick (and cpuRnd), the rest from slots[team][slot] = {veh, rnd, cpu} (missing: a random computer-driven one). map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+// teamSize: vehicles per team, 1..TEAM_MAX. slots[team][slot]: {veh, rnd: picked at random instead, cpu: the computer drives it,
+// cpuRnd: rnd for the computer's own team in a match against it (so its Random and a second player's pick are kept apart)}
+const slotDef=veh=>({veh,rnd:false,cpu:false,cpuRnd:true});
+const setup={mode:'hotseat', teamSize:1, slots:[['tank','mortar','rocket','oak'].map(v=>slotDef(v)),['buggy','drifter','frog','tank'].map(v=>slotDef(v))], map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 // Teams: players holds team 0's vehicles then team 1's, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns, each moving through its own living vehicles in slot order (nextTurn in match.js).
@@ -2704,14 +2738,14 @@ function tickHud(p){
 'use strict';
 
 /* ---------- match ---------- */
-// the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}. Each team's first is the
-// menu's pick for that side (the computer's may be random); any more come from setup.slots. Against the computer, its whole team is computer-driven
+// the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}, from the menu's slots
+// (setup.slots). Against the computer, its whole team is computer-driven
+const slotCPU=(t,s)=>setup.mode==='ai'&&t===1||setup.slots[t][s].cpu; // who drives it
+const slotRnd=(t,s)=>{ const S=setup.slots[t][s]; return setup.mode==='ai'&&t===1?S.cpuRnd:S.rnd; }; // whether its vehicle is picked at random
 function roster(){
-  const ai=setup.mode==='ai', vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
-  for(let t=0;t<2;t++) for(let s=0;s<n;s++){
-    const S=s?setup.slots[t][s]||{rnd:true,cpu:true}:{veh:setup.pick[t],rnd:ai&&t===1&&setup.cpuRnd,cpu:false};
-    R.push({team:t, slot:s, type:S.rnd||!VEH[S.veh]?any():S.veh, human:!(ai&&t===1||S.cpu)});
-  }
+  const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
+  for(let t=0;t<2;t++) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
+    R.push({team:t, slot:s, type:slotRnd(t,s)||!VEH[S.veh]?any():S.veh, human:!slotCPU(t,s)}); }
   return R;
 }
 function newMatch(){
@@ -4417,36 +4451,63 @@ function drawResult(){
 window.addEventListener('resize',()=>{ if(!$('#over').classList.contains('hidden')) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
-/* ---------- vehicle picks ---------- */
-// One set of cards for both sides: a tap gives the card to whoever's picker is active, and the card wears that side's ring
-// and tag (both, when both picked it). In hotseat Player 1's pick hands the picker to Player 2; against the computer the
-// picker goes back to you, and picking for the computer switches off its Random.
-let picking=0;
+/* ---------- teams and vehicle picks ---------- */
+// Each team has setup.teamSize slots, each a row: its number and vehicle (tap it to pick for it), a Random switch and a player /
+// CPU switch (against the computer, its whole team is CPU). One set of cards for everyone: a tap gives the card to the slot being
+// picked for (switching its Random off), then moves on to the next slot, team 0's then team 1's, past the computer's random ones.
+// A card wears a ring in the colour of each team that picked it, and that side's tag, with a count when it has it more than once.
+let picking={t:0,s:0};
+const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
+function buildTeams(){
+  $('#teams').innerHTML=[0,1].map(t=>`<div class="team" data-team="${t}"><h3><b></b><span></span></h3>`+
+    Array.from({length:TEAM_MAX},(_,s)=>`<div class="slot" data-s="${s}"><button class="pick"><i>${s+1}</i><span class="what"></span></button>`+
+      `<button class="rnd">Random</button><button class="who"></button></div>`).join('')+'</div>').join('');
+  $$('#teams .slot').forEach(row=>{ const t=+row.closest('.team').dataset.team, s=+row.dataset.s, S=setup.slots[t][s], ai=()=>setup.mode==='ai'&&t===1;
+    row.querySelector('.pick').addEventListener('click',()=>{ picking={t,s}; showPicks(); });
+    row.querySelector('.rnd').addEventListener('click',()=>{ if(ai()) S.cpuRnd=!S.cpuRnd; else S.rnd=!S.rnd; picking={t,s}; showPicks(); });
+    row.querySelector('.who').addEventListener('click',()=>{ if(!ai()){ S.cpu=!S.cpu; showPicks(); } }); });
+}
 function showPicks(){
-  const ai=setup.mode==='ai', names=ai?['You','Computer']:['Player 1','Player 2'], tags=ai?['You','CPU']:['P1','P2'], cpuRnd=ai&&setup.cpuRnd;
-  $$('.card').forEach(c=>{ c.classList.toggle('p0',setup.pick[0]===c.dataset.veh); c.classList.toggle('p1',!cpuRnd&&setup.pick[1]===c.dataset.veh);
-    c.querySelectorAll('.tags i').forEach((t,i)=>t.textContent=tags[i]); });
-  $$('.picker').forEach((p,i)=>{ p.classList.toggle('on',i===picking); p.setAttribute('aria-pressed',i===picking);
-    p.querySelector('.who').textContent=names[i]; p.querySelector('.what').textContent=i&&cpuRnd?'Random':VEH[setup.pick[i]].name; });
-  $('#cpuRndSeg').classList.toggle('hidden',!ai); $('#cpuRnd').classList.toggle('on',setup.cpuRnd); $('#cpuRnd').setAttribute('aria-pressed',setup.cpuRnd);
-  $('#pickHint').textContent='Tap a vehicle for '+(ai&&!picking?'yourself':names[picking]);
+  const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags(), cnt=[{},{}];
+  for(let t=0;t<2;t++) for(let s=0;s<n;s++) if(!slotRnd(t,s)){ const v=setup.slots[t][s].veh; cnt[t][v]=(cnt[t][v]||0)+1; }
+  $$('.card').forEach(c=>{ const v=c.dataset.veh; for(const t of [0,1]){ const k=cnt[t][v]||0; c.classList.toggle('p'+t,k>0); c.querySelector('.tags .t'+t).textContent=tags[t]+(k>1?' ×'+k:''); } });
+  $('#teams').classList.toggle('solo',n===1);
+  $$('#teams .team').forEach(T=>{ const t=+T.dataset.team; T.querySelector('h3 span').textContent=teamName(t);
+    T.querySelectorAll('.slot').forEach(row=>{ const s=+row.dataset.s, S=setup.slots[t][s], on=picking.t===t&&picking.s===s, rnd=slotRnd(t,s), cpu=slotCPU(t,s);
+      row.classList.toggle('hidden',s>=n); row.classList.toggle('on',on);
+      const pk=row.querySelector('.pick'), what=rnd?'Random':VEH[S.veh].name;
+      pk.querySelector('.what').textContent=what; pk.setAttribute('aria-pressed',on); pk.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+what+(on?', picking':''));
+      const r=row.querySelector('.rnd'); r.classList.toggle('on',rnd); r.setAttribute('aria-pressed',rnd);
+      const w=row.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
+      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); });
+  const {t,s}=picking;
+  $('#pickHint').textContent=n===1?'Tap a vehicle for '+(ai&&!t?'yourself':teamName(t)):'Tap a card to pick '+(ai&&!t?'your':teamName(t)+"'s")+' vehicle '+(s+1);
+}
+// after a card tap: the next slot in order, team 0's then team 1's, past the computer's random ones
+function nextSlot(){
+  const o=[]; for(let t=0;t<2;t++) for(let s=0;s<setup.teamSize;s++) o.push({t,s});
+  const i=o.findIndex(q=>q.t===picking.t&&q.s===picking.s);
+  for(let k=1;k<=o.length;k++){ const q=o[(i+k)%o.length]; if(!(setup.mode==='ai'&&q.t===1&&slotRnd(q.t,q.s))){ picking=q; return; } }
 }
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  picking=0; showPicks();
+  picking={t:0,s:0}; showPicks();
 }));
-$$('.picker').forEach((p,i)=>p.addEventListener('click',()=>{ picking=i; showPicks(); }));
-$('#cpuRnd').addEventListener('click',()=>{ setup.cpuRnd=!setup.cpuRnd; if(setup.cpuRnd) picking=0; showPicks(); });
+$$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
+  setup.teamSize=+b.dataset.n; $$('#sizeSeg button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',x===b); });
+  if(picking.s>=setup.teamSize) picking={t:picking.t,s:0};
+  showPicks(); showMapView(); // big teams get a bigger map
+}));
 $$('.card').forEach(c=>c.addEventListener('click',()=>{
-  const ai=setup.mode==='ai'; setup.pick[picking]=c.dataset.veh;
-  if(ai&&picking===1) setup.cpuRnd=false;
-  picking=ai?0:1; showPicks();
+  const {t,s}=picking, S=setup.slots[t][s]; S.veh=c.dataset.veh;
+  if(setup.mode==='ai'&&t===1) S.cpuRnd=false; else S.rnd=false;
+  nextSlot(); showPicks();
 }));
-// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per side
+// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per team
 $$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], V=VEH[c.dataset.veh], d=document.createElement('span'); d.className='arms';
   d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${V.aimC}° ± ${V.aimS}°</b> off the hull`; c.appendChild(d);
   const g=document.createElement('span'); g.className='tags'; g.innerHTML='<i class="t0"></i><i class="t1"></i>'; c.appendChild(g); });
-showPicks();
+buildTeams(); showPicks();
 
 /* ---------- map options ---------- */
 // a time of day and a ground (or Random), and the hills slider, whose own Random button it switches off when moved
@@ -4480,9 +4541,18 @@ function showMapView(shuffle){
   }
   const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
+  $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
   drawMapView();
 }
+// the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
+function mapSummary(){
+  const m=setup.map, big=setup.teamSize>=3, set=v=>v!=='random';
+  const parts=[set(m.time)&&TIMES[m.time].label, set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
+    set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
+  return !parts.length?'Everything random':parts.join(' · ')+(parts.length<6?' · the rest random':'');
+}
+$('#mapOpts').addEventListener('toggle',()=>{ if($('#mapOpts').open) drawMapView(); });
 function drawMapView(){
   const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);

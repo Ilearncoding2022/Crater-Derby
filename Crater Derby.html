@@ -17,18 +17,18 @@
 <section id="menu" class="screen">
   <div class="top">
   <h1>Crater Derby<span>Turn-based artillery. Aim, charge, mind the wind.</span></h1>
+  <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="hotseat" class="on">2 players, one phone</button>
     <button data-mode="ai">Versus computer</button>
   </div>
+  <div class="sizeRow"><span class="lab" id="sizeLab">Vehicles per team</span>
+  <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLab"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
+  </div>
   </div>
   <div class="vehicles">
-    <div class="pickers">
-      <button class="picker on" data-side="0"><b></b><span><span class="who">Player 1</span><small class="what"></small></span></button>
-      <button class="picker" data-side="1"><b></b><span><span class="who">Player 2</span><small class="what"></small></span></button>
-      <div class="seg hidden" id="cpuRndSeg"><button id="cpuRnd" class="on">Computer picks at random</button></div>
-      <p class="hint" id="pickHint"></p>
-    </div>
+    <div class="teams" id="teams"></div>
+    <p class="hint" id="pickHint"></p>
     <div class="cards">
       <button class="card" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></button>
       <button class="card" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></button>
@@ -39,7 +39,9 @@
       <button class="card" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></button>
     </div>
   </div>
-  <div id="mapOpts">
+  <details id="mapOpts" class="drop">
+    <summary><span class="sumText"><b>Battlefield</b><span id="mapSum">Everything random</span></span><i class="chev" aria-hidden="true"></i></summary>
+    <div class="dropBody">
     <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
     <div class="opts">
     <div class="opt"><h2>Time of day</h2>
@@ -66,11 +68,12 @@
       </div>
     </div>
     </div>
-  </div>
+    </div>
+  </details>
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <p class="rules">20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. Last vehicle standing wins.</p>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Last team standing wins.</p></details>
   </div>
 </section>
 

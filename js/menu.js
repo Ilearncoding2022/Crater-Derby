@@ -46,36 +46,63 @@ function drawResult(){
 window.addEventListener('resize',()=>{ if(!$('#over').classList.contains('hidden')) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
-/* ---------- vehicle picks ---------- */
-// One set of cards for both sides: a tap gives the card to whoever's picker is active, and the card wears that side's ring
-// and tag (both, when both picked it). In hotseat Player 1's pick hands the picker to Player 2; against the computer the
-// picker goes back to you, and picking for the computer switches off its Random.
-let picking=0;
+/* ---------- teams and vehicle picks ---------- */
+// Each team has setup.teamSize slots, each a row: its number and vehicle (tap it to pick for it), a Random switch and a player /
+// CPU switch (against the computer, its whole team is CPU). One set of cards for everyone: a tap gives the card to the slot being
+// picked for (switching its Random off), then moves on to the next slot, team 0's then team 1's, past the computer's random ones.
+// A card wears a ring in the colour of each team that picked it, and that side's tag, with a count when it has it more than once.
+let picking={t:0,s:0};
+const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
+function buildTeams(){
+  $('#teams').innerHTML=[0,1].map(t=>`<div class="team" data-team="${t}"><h3><b></b><span></span></h3>`+
+    Array.from({length:TEAM_MAX},(_,s)=>`<div class="slot" data-s="${s}"><button class="pick"><i>${s+1}</i><span class="what"></span></button>`+
+      `<button class="rnd">Random</button><button class="who"></button></div>`).join('')+'</div>').join('');
+  $$('#teams .slot').forEach(row=>{ const t=+row.closest('.team').dataset.team, s=+row.dataset.s, S=setup.slots[t][s], ai=()=>setup.mode==='ai'&&t===1;
+    row.querySelector('.pick').addEventListener('click',()=>{ picking={t,s}; showPicks(); });
+    row.querySelector('.rnd').addEventListener('click',()=>{ if(ai()) S.cpuRnd=!S.cpuRnd; else S.rnd=!S.rnd; picking={t,s}; showPicks(); });
+    row.querySelector('.who').addEventListener('click',()=>{ if(!ai()){ S.cpu=!S.cpu; showPicks(); } }); });
+}
 function showPicks(){
-  const ai=setup.mode==='ai', names=ai?['You','Computer']:['Player 1','Player 2'], tags=ai?['You','CPU']:['P1','P2'], cpuRnd=ai&&setup.cpuRnd;
-  $$('.card').forEach(c=>{ c.classList.toggle('p0',setup.pick[0]===c.dataset.veh); c.classList.toggle('p1',!cpuRnd&&setup.pick[1]===c.dataset.veh);
-    c.querySelectorAll('.tags i').forEach((t,i)=>t.textContent=tags[i]); });
-  $$('.picker').forEach((p,i)=>{ p.classList.toggle('on',i===picking); p.setAttribute('aria-pressed',i===picking);
-    p.querySelector('.who').textContent=names[i]; p.querySelector('.what').textContent=i&&cpuRnd?'Random':VEH[setup.pick[i]].name; });
-  $('#cpuRndSeg').classList.toggle('hidden',!ai); $('#cpuRnd').classList.toggle('on',setup.cpuRnd); $('#cpuRnd').setAttribute('aria-pressed',setup.cpuRnd);
-  $('#pickHint').textContent='Tap a vehicle for '+(ai&&!picking?'yourself':names[picking]);
+  const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags(), cnt=[{},{}];
+  for(let t=0;t<2;t++) for(let s=0;s<n;s++) if(!slotRnd(t,s)){ const v=setup.slots[t][s].veh; cnt[t][v]=(cnt[t][v]||0)+1; }
+  $$('.card').forEach(c=>{ const v=c.dataset.veh; for(const t of [0,1]){ const k=cnt[t][v]||0; c.classList.toggle('p'+t,k>0); c.querySelector('.tags .t'+t).textContent=tags[t]+(k>1?' ×'+k:''); } });
+  $('#teams').classList.toggle('solo',n===1);
+  $$('#teams .team').forEach(T=>{ const t=+T.dataset.team; T.querySelector('h3 span').textContent=teamName(t);
+    T.querySelectorAll('.slot').forEach(row=>{ const s=+row.dataset.s, S=setup.slots[t][s], on=picking.t===t&&picking.s===s, rnd=slotRnd(t,s), cpu=slotCPU(t,s);
+      row.classList.toggle('hidden',s>=n); row.classList.toggle('on',on);
+      const pk=row.querySelector('.pick'), what=rnd?'Random':VEH[S.veh].name;
+      pk.querySelector('.what').textContent=what; pk.setAttribute('aria-pressed',on); pk.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+what+(on?', picking':''));
+      const r=row.querySelector('.rnd'); r.classList.toggle('on',rnd); r.setAttribute('aria-pressed',rnd);
+      const w=row.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
+      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); });
+  const {t,s}=picking;
+  $('#pickHint').textContent=n===1?'Tap a vehicle for '+(ai&&!t?'yourself':teamName(t)):'Tap a card to pick '+(ai&&!t?'your':teamName(t)+"'s")+' vehicle '+(s+1);
+}
+// after a card tap: the next slot in order, team 0's then team 1's, past the computer's random ones
+function nextSlot(){
+  const o=[]; for(let t=0;t<2;t++) for(let s=0;s<setup.teamSize;s++) o.push({t,s});
+  const i=o.findIndex(q=>q.t===picking.t&&q.s===picking.s);
+  for(let k=1;k<=o.length;k++){ const q=o[(i+k)%o.length]; if(!(setup.mode==='ai'&&q.t===1&&slotRnd(q.t,q.s))){ picking=q; return; } }
 }
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  picking=0; showPicks();
+  picking={t:0,s:0}; showPicks();
 }));
-$$('.picker').forEach((p,i)=>p.addEventListener('click',()=>{ picking=i; showPicks(); }));
-$('#cpuRnd').addEventListener('click',()=>{ setup.cpuRnd=!setup.cpuRnd; if(setup.cpuRnd) picking=0; showPicks(); });
+$$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
+  setup.teamSize=+b.dataset.n; $$('#sizeSeg button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',x===b); });
+  if(picking.s>=setup.teamSize) picking={t:picking.t,s:0};
+  showPicks(); showMapView(); // big teams get a bigger map
+}));
 $$('.card').forEach(c=>c.addEventListener('click',()=>{
-  const ai=setup.mode==='ai'; setup.pick[picking]=c.dataset.veh;
-  if(ai&&picking===1) setup.cpuRnd=false;
-  picking=ai?0:1; showPicks();
+  const {t,s}=picking, S=setup.slots[t][s]; S.veh=c.dataset.veh;
+  if(setup.mode==='ai'&&t===1) S.cpuRnd=false; else S.rnd=false;
+  nextSlot(); showPicks();
 }));
-// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per side
+// each card lists the vehicle's other weapon, its ultimate (ARMS in core.js) and the angles it can aim at, and has a tag per team
 $$('.card').forEach(c=>{ const A=ARMS[c.dataset.veh], V=VEH[c.dataset.veh], d=document.createElement('span'); d.className='arms';
   d.innerHTML=`Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${V.aimC}° ± ${V.aimS}°</b> off the hull`; c.appendChild(d);
   const g=document.createElement('span'); g.className='tags'; g.innerHTML='<i class="t0"></i><i class="t1"></i>'; c.appendChild(g); });
-showPicks();
+buildTeams(); showPicks();
 
 /* ---------- map options ---------- */
 // a time of day and a ground (or Random), and the hills slider, whose own Random button it switches off when moved
@@ -109,9 +136,18 @@ function showMapView(shuffle){
   }
   const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
+  $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
   drawMapView();
 }
+// the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
+function mapSummary(){
+  const m=setup.map, big=setup.teamSize>=3, set=v=>v!=='random';
+  const parts=[set(m.time)&&TIMES[m.time].label, set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
+    set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
+  return !parts.length?'Everything random':parts.join(' · ')+(parts.length<6?' · the rest random':'');
+}
+$('#mapOpts').addEventListener('toggle',()=>{ if($('#mapOpts').open) drawMapView(); });
 function drawMapView(){
   const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
