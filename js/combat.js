@@ -110,7 +110,7 @@ function advance(pr,w=wind){
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
-    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.spin=0; return 'fly'; }
+    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.rollA=pr.rollA||0; return 'fly'; }
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
     if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=surfAt(pr.x,pr.y)-2; pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
     if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
@@ -156,7 +156,7 @@ function grind(pr){
 function rollStep(pr){
   const cy=pr.y+pr.r, s=slopeAt(pr.x,cy); // dy/dx under where it touches: positive falls away to the right
   pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*0.98;
-  pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.spin+=pr.rv/pr.r;
+  pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.rollA+=pr.rv/pr.r; // (its turn, for drawing: pr.spin is a cyclone's hold on it)
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
   const g=surfAt(pr.x,cy); if(g-cy>pr.r*3){ pr.rolling=false; pr.vx=pr.rv; pr.vy=0; return 'fly'; } // off an edge: it drops until it lands again
   pr.y=g-pr.r;

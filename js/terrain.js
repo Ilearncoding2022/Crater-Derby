@@ -16,7 +16,7 @@ const RS=4, PILE_MAX=13, SPOIL=0.24; // numbers per run; tallest heap of loose d
 // How this map is built (genTerrain): float, its lowest ground floats instead of reaching down to the world's bottom; layout,
 // 'one', 'islands' or 'tiers' (makeLayout); hazard, the hazard (hazard.js) lies under its gaps and floating ground; spawns, where
 // the vehicles start, one x per vehicle
-const terra={float:false, layout:'one', hazard:false, spawns:null, pieces:[]}; // pieces: makeLayout's, as generated (for the soil's strata)
+const terra={float:false, layout:'one', hazard:false, spawns:null, spawnHow:'strict', pieces:[]}; // pieces: makeLayout's, as generated (for the soil's strata); spawnHow: how layoutWithSpawns found the start points
 
 /* ---------- terrain ---------- */
 // the menu's hills slider, very mountainous (0) to very flat (4): how tall the waves are, against the middle setting
@@ -96,20 +96,33 @@ function makeLayout(lv,H,W,rnd,float,layout){
   }
   return {pieces:P,hazard:true};
 }
-// Where two vehicles start, as [left, right], or null: on ground open to the sky, one in each half, 900-2600 apart on a
-// medium map (in proportion on others), each at least 160 in from any drop and 150 from the world's edge, on ground gentle
-// enough to sit on. Fair, unless loose: about as high as each other, with about as much room to move and about as far from a drop
-// With n above 2 (teams), n start points anywhere on the same kind of ground, both teams mixed, in random order, each at
-// least SPAWN_GAP from the others (120 when loose), with no fairness checks
-const SPAWN_GAP=150;
-function pickSpawns(L,H,W,rnd,loose,n=2){
-  const sky=new Float32Array(W).fill(Infinity), own=new Int16Array(W).fill(-1), f=W/(TILE_W*4);
+// Where the vehicles start. A spot is safe when the vehicle's whole footprint (SPAWN_HW either side) lies on one piece's
+// surface with nothing overhead anywhere across it, rising at most SPAWN_RISE across it and gently enough at its middle to
+// sit on, at least SPAWN_EDGE in from any drop (a piece's end against the world's wall doesn't count) and 150 from the world's
+// edges. Loose: 120 from a drop and 1.5 times the rise. Returns the safe spots {x,y,edge,room}, every 16 units.
+const SPAWN_GAP=150, SPAWN_HW=44, SPAWN_RISE=40, SPAWN_EDGE=160;
+function skyOf(L,W){ // the topmost surface at each x, and which piece it belongs to (-1 over open air)
+  const sky=new Float32Array(W).fill(Infinity), own=new Int16Array(W).fill(-1);
   L.pieces.forEach((p,k)=>{ for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; if(t<sky[x]){ sky[x]=t; own[x]=k; } } });
-  const all=[];
-  for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||own[x-10]!==k||own[x+10]!==k||Math.abs(sky[x+10]-sky[x-10])>16) continue;
+  return {sky,own};
+}
+function spawnSpots(L,W,loose){
+  const {sky,own}=skyOf(L,W), all=[];
+  for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||Math.abs(sky[x+10]-sky[x-10])>16) continue;
+    let lo=Infinity, hi=-Infinity, ok=true;
+    for(let d=-SPAWN_HW;d<=SPAWN_HW&&ok;d+=4){ const y=sky[x+d]; ok=own[x+d]===k; lo=Math.min(lo,y); hi=Math.max(hi,y); }
+    if(!ok||hi-lo>SPAWN_RISE*(loose?1.5:1)) continue;
     const p=L.pieces[k], edge=Math.min(p.wallL?Infinity:x-p.xa,p.wallR?Infinity:p.xb-x);
-    if(edge<(loose?120:160)) continue;
+    if(edge<(loose?120:SPAWN_EDGE)) continue;
     all.push({x,y:sky[x],edge:Math.min(edge,600),room:Math.min(p.xb-p.xa,1400)}); }
+  return all;
+}
+// For two vehicles, [left, right] or null: one in each half, 900-2600 apart on a medium map (in proportion on others). Fair,
+// unless loose: about as high as each other, with about as much room to move and about as far from a drop.
+// For more (teams), n start points anywhere, both teams mixed, in random order, each at least SPAWN_GAP from the others
+// (120 when loose), with no fairness checks
+function pickSpawns(L,H,W,rnd,loose,n=2){
+  const f=W/(TILE_W*4), all=spawnSpots(L,W,loose);
   if(n>2){ const gap=loose?120:SPAWN_GAP;
     for(let t=0;t<30;t++){ const pool=all.slice(), got=[];
       while(got.length<n&&pool.length){ const x=pool.splice(Math.floor(rnd()*pool.length),1)[0].x; if(got.every(g=>Math.abs(g-x)>=gap)) got.push(x); }
@@ -123,17 +136,35 @@ function pickSpawns(L,H,W,rnd,loose,n=2){
     if(ok.length) return [a.x,ok[Math.floor(rnd()*ok.length)].x]; }
   return null;
 }
-function genTerrain(n=2){ // n: how many vehicles need a start point
+// Last resort, when no layout had enough safe spots: spread along the map, each on the nearest ground open to the sky and
+// clear of the others where it can be (teams shuffled, so they still mix; two stay left then right)
+function anySpawns(L,W,n){
+  const {own}=skyOf(L,W), ok=[], got=[];
+  for(let x=60;x<W-60;x+=8) if(own[x]>=0&&own[x-10]===own[x]&&own[x+10]===own[x]) ok.push(x);
+  for(let i=0;i<n;i++){ const want=W*(i+0.5)/n; let best=want, bd=Infinity;
+    for(const x of ok){ const d=Math.abs(x-want)+(got.some(g=>Math.abs(g-x)<100)?1e6:0); if(d<bd){ bd=d; best=x; } }
+    got.push(best); }
+  if(n>2) for(let i=n-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [got[i],got[j]]=[got[j],got[i]]; }
+  return got;
+}
+// A layout and its start points: new layouts until one has safe spots for all n (a fair pair, for two), then looser limits on
+// a few more, then anySpawns on the last. how: 'strict', 'loose' or 'any' (for tests)
+function layoutWithSpawns(lv,n){
+  const make=()=>makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout);
+  let L=null, xs=null, how='strict';
+  for(let i=0;i<12&&!xs;i++){ L=make(); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false,n); }
+  if(!xs){ how='loose'; for(let i=0;i<6&&!xs;i++){ if(i) L=make(); xs=pickSpawns(L,worldH,WORLD_W,Math.random,true,n); } }
+  if(!xs){ how='any'; xs=anySpawns(L,WORLD_W,n); }
+  return {L,xs,how};
+}
+function genTerrain(n=2){ // n: how many vehicles need a start point (two teams of n/2)
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
-  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)]);
+  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],Math.ceil(n/2)); buildLattices();
   const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
   terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
-  // balanced random: a new layout until one gives a fair pair of start points, or enough for the teams (then any at all will do)
-  let L=null, xs=null;
-  for(let i=0;i<12&&!xs;i++){ L=makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false,n); }
-  if(!xs) xs=pickSpawns(L,worldH,WORLD_W,Math.random,true,n)||Array.from({length:n},(_,i)=>WORLD_W*(i+0.5)/n); // (two: a quarter in from each end)
-  terra.hazard=L.hazard; terra.spawns=xs;
+  const {L,xs,how}=layoutWithSpawns(lv,n);
+  terra.hazard=L.hazard; terra.spawns=xs; terra.spawnHow=how;
   // the pieces into columns of runs, top down
   cols=Array.from({length:WORLD_W},()=>[]);
   for(const p of L.pieces) for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; cols[x].push(t,p.bot[x-p.xa],0,t); }
@@ -386,9 +417,12 @@ function topsPath(a,b,dy=0){
 let CH=null;
 const cy=x=>CH.y[clamp(x,CH.a,CH.b)-CH.a], cp=x=>CH.p[clamp(x,CH.a,CH.b)-CH.a], cL=x=>CH.L[clamp(x,CH.a,CH.b)-CH.a];
 
-// points along x at irregular steps, fixed for the whole world so repainting part of it never shifts them
+// points along x at irregular steps, fixed for the whole world so repainting part of it never shifts them. Laid out again for
+// each map (genTerrain), as far as its width reaches
 function xLattice(x0,step){ const a=[]; for(let x=x0;x<WORLD_W;x+=step(x)) a.push(x); return a; }
-const DRIP_X=xLattice(6,x=>17+((x*7)%11)), CLOD_X=xLattice(5,x=>9+(x*13)%9), FLECK_X=xLattice(1,x=>3+(x*7)%4), TOOTH_X=xLattice(9,x=>19+((x*7)%17)), ROOT_X=xLattice(13,x=>31+((x*11)%23));
+let DRIP_X, CLOD_X, FLECK_X, TOOTH_X, ROOT_X;
+function buildLattices(){ DRIP_X=xLattice(6,x=>17+((x*7)%11)); CLOD_X=xLattice(5,x=>9+(x*13)%9); FLECK_X=xLattice(1,x=>3+(x*7)%4); TOOTH_X=xLattice(9,x=>19+((x*7)%17)); ROOT_X=xLattice(13,x=>31+((x*11)%23)); }
+buildLattices();
 function firstAt(A,v){ let l=0,h=A.length; while(l<h){ const m=(l+h)>>1; if(A[m]<v) l=m+1; else h=m; } return l; } // first index with A[i]>=v
 // what hangs under floating ground in each biome: rock teeth in the soil's colours, icicles, crystals
 function toothTones(B){ return B===BIOMES.snow?{hi:'#ffffff',mid:'#d7eaf8',lo:'#9dbcdc'}:B.crystal?B.crystal:{hi:B.soil.mid,mid:B.soil.deep,lo:mixHex(B.soil.deep,'#10121e',0.35)}; }

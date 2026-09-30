@@ -258,7 +258,7 @@ function drawShells(glows,ink){
       drawFuseBall(pr,ink,lx,ly);
     } else if(L==='roller'){ // iron ball with two white bands, turning as it rolls
       celBall(pr.x,pr.y,pr.r,SHELL_T.iron,ink,lx,ly);
-      const a=pr.spin||pr.age*0.2; ctx.save(); ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r,0,7); ctx.clip();
+      const a=pr.rollA||pr.age*0.2; ctx.save(); ctx.beginPath(); ctx.arc(pr.x,pr.y,pr.r,0,7); ctx.clip();
       ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1.3; ctx.beginPath();
       for(const d of [0,Math.PI]){ const c=Math.cos(a+d), s=Math.sin(a+d); ctx.moveTo(pr.x-s*pr.r+c*2.2,pr.y+c*pr.r+s*2.2); ctx.lineTo(pr.x+s*pr.r+c*2.2,pr.y-c*pr.r+s*2.2); } ctx.stroke();
       ctx.restore();
