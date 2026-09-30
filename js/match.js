@@ -41,6 +41,7 @@ function nextTurn(){
   wind=Math.round((Math.random()*2-1)*10);
   p.moves=VEH[p.type].move; p.turns++;
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
+  p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
   const earned=p.turns%ULT_EVERY===0&&p.ults<ULT_MAX; if(earned) p.ults++;
   if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
@@ -57,6 +58,16 @@ function nextTurn(){
   startAI(p); // starts thinking during the banner
   const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
   updateHud();
+}
+// one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
+// world's end, or it's falling or being knocked back). Going over a drop starts a fall
+function driveStep(p,dir,k){
+  if(p.moves<=0||p.fall||p.shove) return false;
+  const step=Math.min(MOVE_SPEED*k,p.moves), nx=clamp(p.x+dir*step,20,WORLD_W-20);
+  const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
+  if(!(uphill<5||VEH[p.type].hover)||nx===p.x) return false;
+  p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p);
+  return true;
 }
 function faceFoe(q){ const o=nearestFoe(q); if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
@@ -126,7 +137,9 @@ function update(dt){
   } else if(phase==='aim'){
     if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
     else if(p.isAI){
-      if(ai){ // null while still thinking (finishes within a frame or two of the banner)
+      if(ai&&ai.drive){ // out of reach: it drives toward its target, then thinks again from there (planAI)
+        ai.t+=dt; if(ai.t>0.4){ if(aiCanDrive(p,ai.drive)&&driveStep(p,ai.drive,dt*60)) stormVehicle(p); else { p.drove=true; ai=null; startAI(p); } }
+      } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
       if(ai.t>0.5){ p.angle+= Math.sign(ai.ang-p.angle)*Math.min(Math.abs(ai.ang-p.angle), 60*dt); }
       if(ai.t>1.2 && !ai.charging && Math.abs(ai.ang-p.angle)<0.5){ ai.charging=true; charging=true; chargeStart=performance.now(); }
@@ -139,12 +152,7 @@ function update(dt){
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
-      if((holds.left||holds.right) && p.moves>0 && !charging && !p.fall && !p.shove){
-        const dir=holds.left?-1:1; const step=Math.min(MOVE_SPEED*k,p.moves);
-        const nx=clamp(p.x+dir*step,20,WORLD_W-20);
-        const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
-        if((uphill<5||VEH[p.type].hover) && nx!==p.x){ p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step; faceFoe(p); }
-      }
+      if((holds.left||holds.right) && !charging) driveStep(p,holds.left?-1:1,k);
       if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
       stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }

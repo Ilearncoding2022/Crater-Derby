@@ -125,6 +125,12 @@ function reflect(pr,k){
   return {vx:(pr.vx-2*d*nx)*k, vy:(pr.vy-2*d*ny)*k};
 }
 // the Bouncer's small bombs, thrown out of its blast in a fan along its bounce (or up and back off a vehicle it struck).
+// a splitting shell's three bomblets (at the top of its arc); a Cluster Storm's split once more a moment later, a little tighter.
+// Free of effects and randomness: the computer's aim simulation runs it too (simulateAll in ai.js), as it does burstOf
+function splitOf(pr){
+  const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
+  return [-dv,0,dv].map(d=>({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]}));
+}
 // Each carries a share of its blast, starts a fresh flight, and blows where it lands
 function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
@@ -287,10 +293,7 @@ function stepProjectiles(){
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
       if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
-    if(r==='split'){ // each split three ways; a Cluster Storm's bomblets split once more a moment later, a little tighter
-      const dv=(pr.splitAge?0.75:1.3)*SHOT_K, age=Math.max(20*SHOT_K,pr.age);
-      for(const d of [-dv,0,dv]) next.push({...pr,piece:true,px:pr.x,py:pr.y,vx:pr.vx+d,look:'bomblet',splits:pr.splits-1,splitAge:age+22*SHOT_K,r:pr.splits>1?3.6:3,age,trail:[]});
-      puff(pr.x,pr.y,'#ffffff',8);
+    if(r==='split'){ next.push(...splitOf(pr)); puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another

@@ -68,7 +68,7 @@ The long-flight bonus and double damage apply to every weapon, except that Root 
 
 Each vehicle wears its own paint with steel, brass, wood and glass parts. Over each vehicle floats its health tag: the player's number, then a bar of five segments (20% of its health each) in the side's colour, red for player 1 and blue for player 2, with the vehicle's name and HP under the bar. A hit leaves the lost part pale for a moment before it drains away, and a marker bounces over the tag whose turn it is. Rivets and panel seams only appear where the vehicle is drawn big enough to show them.
 
-The computer never leaps its Frog anywhere it would land near a drop or in the hazard: it picks the nearest safe leap, or lashes its tongue instead.
+The computer never leaps its Frog anywhere it would land near a drop or in the hazard: it picks the nearest safe leap, or lashes its tongue instead. When nothing is in reach of its gun, it drives toward its target first (never over a drop or into the hazard), then fires from where it stops.
 
 Three more vehicles are planned, all animals. The options for each, and the rules a new vehicle follows, are in [docs/new-vehicles.md](docs/new-vehicles.md).
 
