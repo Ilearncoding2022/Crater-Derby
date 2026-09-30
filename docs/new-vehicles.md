@@ -1,18 +1,18 @@
 # New vehicles
 
-Where the roster is heading: what has shipped, the rules a new vehicle follows, and the options for the next three.
+Where the roster is heading: what has been built, the rules a new vehicle follows, and the options for the last Wave 2 slot.
 
 ## Where things stand
 
 - **Wave 1 (shipped):** the **Oak** and the **Frog**. Their rules are in the Vehicles and Weapons tables in the [README](../README.md).
-- **Wave 2 (next):** three animals, one for each role below. None is built yet; this file holds the options.
+- **Wave 2 (in progress):** three animals, one for each role below. The **Skunk** (slot 2) and the **Pistol Shrimp** (slot 3) are built, and their rules are in the README. Slot 1, the trapper, is still open: the Spider or the Octopus below.
 
 ## What a new vehicle has to do
 
 - **Own a play style no other vehicle has.** The first five cover heavy direct fire (Tank), speed and spread (Buggy), high lobs and pits (Mortar), short flat power shots (Rocket), and riding the wind and dragging enemies (Drifter). The Oak outlasts and pins enemies from below, and the Frog uses its own leap as its shot.
 - **Every weapon comes from the creature.** Each shot is something the real animal (or plant) does, so you can guess a card's weapons from its picture.
 - **The animal is the vehicle.** Like the Frog, it wears the game's materials (brass, leather, wood, glass) as gear, and its gun is part of its body, so the aim reads straight off it.
-- **One new system each.** Only two vehicles are ever on the field, so a match only carries two vehicles' rules.
+- **One new system each.** With teams, up to eight vehicles can share the field, of any mix of kinds, so a match can carry many vehicles' rules at once. One new system per vehicle keeps a mixed match readable.
 - **Drawn like the rest.** Each one is a `vehicleParts()` entry in `js/vehicles.js`, with any new materials added to `TONES` in `js/core.js`, drawn by the unchanged `drawVehicle()`.
 
 ## Wave 2: the three roles
@@ -32,7 +32,7 @@ The three plants were dropped in favour of animals, and their drawings were neve
 **Spider (recommended).** A round, fuzzy garden spider with a row of big shiny eyes and a yellow-striped abdomen, in a brass-studded harness. Its front legs swing the silk, so they show the aim.
 
 - **Web Net:** a silk ball that bursts into a web across the ground where it lands, lasting 3 turns. A vehicle that drives into it, or ends its turn on it, gets stuck (no more driving that turn) and takes a little damage. Any blast cuts the web.
-- **Bolas:** a sticky ball on a silk line, the way real bolas spiders hunt. It wraps the vehicle it hits and reels it about 130 units toward the spider, and any web on the way catches it.
+- **Bolas:** a sticky ball on a silk line, the way real bolas spiders hunt. It wraps the vehicle it hits and reels it about 130 units toward the spider, and any web on the way catches it. Like the Grapple Anchor, it can't move an Oak (Deep Roots).
 - **Cocoon (ultimate):** a big silk bomb that does solid damage and locks the target's gun. On its next turn it must fire at the angle it was left at, though it still chooses its power.
 - **Pros:** a web is the easiest trap to read; Web Net then Bolas is a clear combo; a locked aim is a new effect, different from the Oak's no-driving snare.
 - **Cons:** some players dislike spiders (a cute style helps, but won't win everyone over); the Bolas pull is the Drifter's anchor in reverse.
@@ -43,7 +43,7 @@ The three plants were dropped in favour of animals, and their drawings were neve
 - **Ink Blot:** an ink bomb that splats the vehicle it hits or lands next to. On their next turn, that player can't see the wind reading or their aim arc.
 - **Kraken (ultimate):** four giant tentacles burst from the ground round the landing spot and slam down one after another.
 - **Pros:** no spider worries; hiding information is a new kind of effect; the diving bell is a charming vehicle.
-- **Cons:** losing the wind reading can feel unfair and barely affects the computer; the trap is close to the Flytrap's; Kraken repeats the several-hits ultimate that Airstrike and Thunderhead already use.
+- **Cons:** losing the wind reading can feel unfair and barely affects the computer; the trap is close to the Flytrap's; Kraken repeats the several-hits ultimate that Airstrike, Thunderhead and Frogspawn already use.
 
 ### Slot 2: attrition on the wind
 
@@ -97,15 +97,36 @@ These keep the three roles, so the shared systems below serve all of them: thing
 
 ## What Wave 2 needs in the engine
 
-- **Things that stay on the field between turns** (webs, clouds, traps): one list beside `projectiles`, updated at turn changes in `nextTurn()`, cleared by blasts in `impact()`, checked where `update()` drives a vehicle and in `towStep()`, drawn in `render.js` and marked on the minimap.
-- **New status effects:** a locked aim (Spider), a reek that follows a vehicle (Skunk) or a slow (Bumblebee), next to the Oak's snare (`snared` and `snaredNow` on the player).
-- **Straight shots** for the sniper: no gravity or wind, reach set by the charge, drawn growing so the camera has something to follow. Bouncing shots can reuse `reflect()` in `js/combat.js`.
-- **Computer movement:** the computer never drives today (it only aims and fires), so it would sit in clouds and webs. It needs a small "step out of danger" move.
-- **Menu:** ten cards. Today all seven sit in one row from 1200px wide; ten would want two rows of five.
+Built with the Skunk and the Pistol Shrimp unless marked **to do**.
+
+- **Things that stay on the field between turns:** stink clouds are the `stinks` list in `js/stink.js`. `stinkTurn()` runs in `nextTurn()`: clouds age and drift at the same turn changes as the weather (`stormTick()`), then hurt the vehicle about to move if it starts inside. Blasts don't clear them. They're drawn in `render.js` and marked on the minimap. **To do (trapper):** webs or traps can follow the same pattern. Players and the computer both drive through `driveStep()` in `js/match.js`, so that is the one place to check driving into a web, plus `towStep()` for dragged vehicles. Vehicles also move by leaping (Belly Flop), being knocked back (`shove()`), thrown (Uproot) or falling; decide whether a web catches a vehicle that lands in it. A web that any blast cuts would be the first field object cleared in `impact()`.
+- **New status effects:** the reek (`reek` and `reekBy` on the player, set by `reek()` in `js/stink.js`), next to the Oak's snare (`snared` and `snaredNow`). **To do:** a locked aim (Spider).
+- **Damage over time and double damage:** clouds and reek count twice once double damage is on, like the Roller's grind (the Stink Bomb's 10 becomes 20).
+- **Straight shots:** `snapStep()` in `js/combat.js` flies them with no gravity, no wind and no long-flight bonus, at a fixed speed (`SNAP_V`), with the charge setting the reach. The Ricochet Snap bounces with `reflect()`. The Boiling Bubble counts the ground it passes through and `stepProjectiles()` carves its trench, so the computer's simulation never changes the terrain.
+- **Computer movement:** `aiCanDrive()` in `js/ai.js` won't drive into a stink cloud, and `planAI()` drives out of one the vehicle starts its turn in, the nearer way. **To do:** the same for webs.
+- **Computer and teammates:** `hurtsTeam()` counts a stink cloud's half width plus a turn's worst drift around where it lands (`spread` from `flySim()`). That covers the first turn, not a cloud that drifts onto teammates later.
+- **Computer aim for straight shots:** a snap goes where its angle points, whatever the power, so `solve()` tries every degree at full reach and gives it just enough power to arrive (a Snap Shot hits hardest there). Straight shots always solve fresh instead of bracketing from the last miss, wobble ±1.5° rather than ±6°, and switch between Snap Shot and Ricochet Snap when one has no clear line.
+- **Menu:** the gallery's three-column grid now holds nine vehicles and Random (10 cards, 4 rows) and fits beside the team panels on desktop and phone. The trapper makes 11 cards, still 4 rows.
+
+## Wave 2 with teams
+
+Team battles came after these proposals, and blasts hurt teammates. How the Skunk answers each question (the trapper should match):
+
+- **Friendly fire for lingering hazards:** stink clouds and reek hurt every vehicle, teammates too, as blasts do, except Skunks, which are stink-proof (`stinkProof` in `VEH`), whoever's stink it is.
+- **Counting turns:** clouds age at the weather's turn changes, so a Stink Bomb's cloud stays for the other side's next 3 turns (3 turns of each of its vehicles, with teams). Reek counts the soaked vehicle's own turns.
+- **Effects on one vehicle, not one player:** reek sits on the vehicle it soaked. Likewise the Ink Blot (if chosen) should hide the wind and aim arc only on the splatted vehicle's turn, and the Cocoon should lock only that vehicle's gun.
+
+## Wave 2 balance to watch
+
+From computer-against-computer matches (the computer plays both sides, so these say as much about its aim as about the vehicles):
+
+- **Skunk** won about half its one-on-ones (against Tank, Buggy, Drifter and Pistol Shrimp). Its clouds did 50 to 160 damage a match. It rarely uses Musk Spray because matches start further apart than the spray reaches. Two Skunks can only hurt each other with direct hits, so a Skunk mirror runs long.
+- **Pistol Shrimp** beat the Tank 2 of 3 and lost all 3 to the Mortar, which lobs over the hills the shrimp needs a clear line through. The Boiling Bubble is its best weapon (often 80 to 180 a match).
+- **Reach:** snaps reach about 3,000 units at full charge (the Boiling Bubble about 3,400), about as far as a full-power lob. At 1,800 the shrimp couldn't reach across a medium map's opening gap.
 
 ## Wave 1 balance to watch
 
-- **Frogspawn** carries the clutch's long-flight bonus into all four froglets: 76 damage to an Oak in testing, against 56 before the bonus.
+- **Frogspawn** carries the clutch's long-flight bonus into all four froglets: 76 damage to an Oak in testing, against 56 before the bonus. That test was one on one, before teams; re-test with more targets on the field.
 - **Root Snare** travels underground, so it never earns the long-flight bonus; its value is the snare.
 - **Regrowth** is 5 HP a turn. Double damage once every vehicle has had 5 turns limits how long an Oak can drag a match out.
 - The computer's Frog doesn't choose where to land yet: it flops at its target.

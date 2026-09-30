@@ -29,6 +29,7 @@ const POW_MIN=0.53;
 // aim0: the angle it starts a match at (45 if not given).
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
+// stinkProof: stink clouds and reek never hurt it (stink.js).
 // aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
 // the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
@@ -39,7 +40,9 @@ const VEH={
   rocket:{name:'Rocket', hp:200, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
   drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:12, aimS:48},
   oak:{name:'Oak', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
-  frog:{name:'Frog', hp:180, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35}
+  frog:{name:'Frog', hp:180, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
+  skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkProof:true},
+  shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15}
 };
 function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; } // lowest and highest aim, from the hull
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
@@ -48,7 +51,10 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
 // counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks), leap (the vehicle itself
 // is the shell), tongue (a near-straight lash, reach in world units at full charge), spawn (froglets hatched), tunnel (a root's reach under
-// the ground at full charge; it snares), uproot (throws vehicles up). Stats not given come from VEH.
+// the ground at full charge; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
+// {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), reek (what it soaks reeks: stink.js), fan
+// (degrees between pellets), snap (a dead-straight shot: its reach in world units at full charge), peak (a snap hits hardest at the end
+// of its reach), bore (world units of ground a snap boils through, leaving a trench). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -78,7 +84,15 @@ const ARMS={
   frog:[
     {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true},
     {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
-    {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}]
+    {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}],
+  skunk:[
+    {id:'stink',name:'Stink Bomb',tip:'Bursts into a green cloud that drifts with the wind; starting a turn in it hurts',look:'stinkbomb',gas:true,stink:{w:130,turns:6,dmg:10,grow:0}},
+    {id:'musk',name:'Musk Spray',tip:'A short, wide spray: what it soaks reeks, and hurts for two turns wherever it drives',look:'musk',gas:true,dmg:6,splash:22,wind:1.4,speed:0.62*Math.SQRT2,pellets:5,fan:6,reek:true},
+    {id:'bigstink',name:'Big Stink',tip:'One huge cloud that lasts four turns and hurts more each turn',look:'stinkbomb',ult:true,gas:true,dmg:16,splash:50,stink:{w:340,turns:8,dmg:8,grow:3}}],
+  shrimp:[
+    {id:'snap',name:'Snap Shot',tip:'A bubble dead straight, no drop, no wind; charge sets its reach, and it hits hardest at the very end',look:'bubble',snap:3000,peak:true},
+    {id:'rico',name:'Ricochet Snap',tip:'A smaller straight bubble that bounces off the ground twice: bank it round a ridge',look:'bubble',dmg:26,splash:26,crater:10,snap:3000,bounce:2},
+    {id:'boil',name:'Boiling Bubble',tip:'Burns a trench through about 300 units of ground and bursts on the first vehicle beyond',look:'boil',ult:true,dmg:60,splash:50,crater:30,snap:3400,bore:300}]
 };
 function aimClamp(type,a){ const [mn,mx]=aimRange(type); return clamp(a,mn,mx); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
@@ -93,7 +107,8 @@ const VEH_S=1.95, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
 // top = world units from q.y up to the roof (the health tag floats over it)
 const VEH_BOX={tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
-  rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22}};
+  rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
+  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:46,rx:36,ry:20,cy:12}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
 const COLORS=['#ff5a4f','#4a9bff']; // per team (q.team), like TEAM below
@@ -115,7 +130,10 @@ const TONES={
   leaf:{hi:'#b9e27e',mid:'#63a843',lo:'#37703a'}, leafdk:{hi:'#86bd5e',mid:'#4a8a3e',lo:'#2d5a33'}, leaflt:{hi:'#e4f8b4',mid:'#a4d86a',lo:'#7ab552'},
   bark:{hi:'#b89676',mid:'#7c5c43',lo:'#4b3728'}, acorn:{hi:'#f3cd8c',mid:'#c98f4c',lo:'#8a5a2c'}, seed:{hi:'#9a7150',mid:'#5f412e',lo:'#3b281c'},
   frog:{hi:'#d4f08a',mid:'#86c341',lo:'#4a852f'}, spot:{hi:'#6aa23a',mid:'#4d8530',lo:'#386427'}, throat:{hi:'#fffbe0',mid:'#f3e2a0',lo:'#c9ad62'},
-  leather:{hi:'#b48154',mid:'#7a5133',lo:'#4a3020'}, ink:{hi:'#2b2233',mid:'#2b2233',lo:'#2b2233'}
+  leather:{hi:'#b48154',mid:'#7a5133',lo:'#4a3020'}, ink:{hi:'#2b2233',mid:'#2b2233',lo:'#2b2233'},
+  // skunk fur and its stripe, a pink nose; shrimp shell, and the water in its diving helmet
+  fur:{hi:'#5d5870',mid:'#35323f',lo:'#1f1d27'}, furdk:{hi:'#3f3b4c',mid:'#26242e',lo:'#17161d'}, stripe:{hi:'#ffffff',mid:'#eef0f4',lo:'#b9bfcd'}, pink:{hi:'#ffd3dc',mid:'#f39ab0',lo:'#c4607a'},
+  shrimp:{hi:'#ffc9bd',mid:'#f4847c',lo:'#bf4d57'}, water:{hi:'#d9f6ff',mid:'#86d2ef',lo:'#4596c8'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
   const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);
