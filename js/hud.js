@@ -39,7 +39,7 @@ function updateHud(){
   }
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
   // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
-  const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), k=clamp(a/10,0,1), col=k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1);
+  const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), col=windColor(a);
   const dir=wind<0?-1:1, len=10+a*4.4, x0=40-dir*len/2, x1=40+dir*len/2, hx=x1-dir*9;
   const arrow=a===0?`<circle cx="40" cy="16" r="5" fill="#fff" stroke="${ink}" stroke-width="2.4"/>`
     :`<line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${ink}" stroke-width="9" stroke-linecap="round"/><polygon points="${x1+dir*2},16 ${hx},7 ${hx},25" fill="${col}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${col}" stroke-width="4.6" stroke-linecap="round"/>`;
@@ -52,11 +52,29 @@ function updateHud(){
   w._wind=wind; w._m=players[0];
 }
 const WIND_ALERT=3;
+function windColor(a){ const k=clamp(a/10,0,1); return k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1); } // calm white, gold, gale red
+// the last shot's mark on the Fire gauge (#lastTick): where its power was, and a tag on it with the wind it was fired in (an arrow
+// the way it blew and its strength, coloured as on the wind gauge) over the angle it was fired at (the real launch angle, as the dial
+// shows it), turned inward near either end of the gauge so it stays on it
+function lastShotTick(p){
+  const lt=$('#lastTick'); if(p.lastPower===undefined){ lt.classList.add('hidden'); return; }
+  const a=Math.abs(p.lastWind||0), pw=p.lastPower, ang=Math.round(p.lastAngle);
+  lt.style.left=pw+'%'; lt.classList.remove('hidden'); lt.classList.toggle('l',pw<12); lt.classList.toggle('r',pw>88);
+  lt.innerHTML=`<em class="lw" style="--wc:${windColor(a)}"><span class="w${p.lastWind<0?' west':''}">${a?'<svg viewBox="0 0 18 10" aria-hidden="true"><path d="M2 5H15M11 1.5L15.5 5L11 8.5"/></svg>'+a:'calm'}</span><span class="a">${ang}°</span></em>`;
+  lt.title='Last shot: '+Math.round(pw)+'% power, '+ang+'°, wind '+(a?(p.lastWind<0?'← ':'→ ')+a:'calm');
+}
 $('#wind').addEventListener('animationend',e=>{ if(e.animationName===(reduceMotion?'windBlink':'windZoom')) $('#wind').classList.remove('alert'); });
 
+// the moves left as a fuel gauge between the move buttons: full at the vehicle's own move, green, then amber under half and red
+// under a fifth; a crate's boost tops it past full, which shows as a gold glow
+function fuelGauge(p){
+  const f=p.moves/VEH[p.type].move, k=clamp(f,0,1), G=$('#fuel');
+  if(G._k===k&&G._b===f>1) return; G._k=k; G._b=f>1;
+  G.style.setProperty('--fuel',k); G.classList.toggle('low',k<0.5); G.classList.toggle('empty',k<0.2); G.classList.toggle('boost',f>1);
+  G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
+}
 function tickHud(p){
-  $('#angle').textContent=Math.round(worldAim(p))+'°'; // the real launch angle, as on the dial
-  $('#moves').textContent=Math.round(p.moves);
+  fuelGauge(p);
   const ti=$('#timer i'); const frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
   ti.style.width=(frac*100)+'%'; ti.classList.toggle('low',frac<0.34);
   $('#fire i').style.width=(charging?power:0)+'%';

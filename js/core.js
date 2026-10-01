@@ -63,7 +63,7 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
 // quills.js), reach (as VEH reach, for this weapon only), burr (quills its burst throws out in a ring), grow (a roll grows as it
 // goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
-// into). Stats not given come from VEH.
+// into), dig (the share of its crater it actually digs out; its blast, look and knockback keep the full size). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -91,7 +91,7 @@ const ARMS={
     {id:'snare',name:'Root Snare',tip:'Tunnels under the ground as far as you charge; the vehicle it bursts under can\'t drive next turn',look:'root',dmg:16,splash:40,crater:8,tunnel:2400},
     {id:'uproot',name:'Uproot',tip:'Giant roots throw anything in reach into the air',look:'seed',ult:true,dmg:30,splash:55,crater:10,uproot:150}],
   frog:[
-    {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true},
+    {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true,dig:0.1},
     {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
     {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}],
   skunk:[
@@ -184,7 +184,7 @@ let ground=null;
 // its frame on the setup screen is still empty, cpu: the computer drives it for a player}
 const TEAM_MAX=4;
 const slotDef=()=>({veh:null,cpu:false});
-const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{hotseat:['',''], ai:['','']}}; // names: per mode, each team's own name ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 // Teams: players holds team 0's vehicles then team 1's, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns, each moving through its own living vehicles in slot order (nextTurn in match.js).
@@ -194,8 +194,11 @@ const foes=q=>players.filter(o=>o.team!==q.team&&o.hp>0); // q's living enemies
 function nearestFoe(q){ let b=null, bd=Infinity; for(const o of foes(q)){ const d=Math.hypot(o.x-q.x,o.y-q.y); if(d<bd){ bd=d; b=o; } } return b; }
 // the enemy q is shooting at: the one the computer picked for it this turn (planAI in ai.js), else the nearest
 const targetOf=q=>q.tgt&&q.tgt.hp>0?q.tgt:nearestFoe(q);
-// what a team is called: in a match against the computer, You and Computer; with two players, Player 1 and Player 2
-const teamName=t=>setup.mode==='ai'?(t?'Computer':'You'):'Player '+(t+1);
+// what a team is called: the name its player gave it on the setup screen (setup.names, one pair per mode), else in a match against
+// the computer You and Computer, and with two players Player 1 and Player 2
+const defaultTeamName=t=>setup.mode==='ai'?(t?'Computer':'You'):'Player '+(t+1);
+const teamName=t=>setup.names[setup.mode][t]||defaultTeamName(t);
+const escHtml=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // (a typed name going into markup)
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
 const holds={left:false,right:false,up:false,down:false}, holdPtr={};

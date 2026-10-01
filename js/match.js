@@ -58,7 +58,7 @@ function nextTurn(){
   banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
-  const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
+  lastShotTick(p); // its last shot's power, and the wind it was fired in, on the Fire gauge (hud.js)
   updateHud();
 }
 // one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
@@ -75,7 +75,7 @@ function driveStep(p,dir,k){
 }
 function faceFoe(q){ const o=nearestFoe(q); if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
-function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); } }
+function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); placeShots(); demoKick(); } } // (a shot film a match interrupted starts over: demo.js)
 function playing(){ return !$('#play').classList.contains('hidden'); }
 function canAct(){ return phase==='aim' && !players[cur].isAI && !paused && !players[cur].fall; }
 
@@ -120,7 +120,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused
 window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears the canvas: draw the frozen frame again
 
 function fire(p,pw){
-  p.lastPower=pw; p.shots++;
+  p.lastPower=pw; p.lastWind=wind; p.lastAngle=worldAim(p); p.shots++;
   projectiles.push(...volleyOf(p,pw));
   if(armOf(p).ult){ p.ults--; p.wpn=Math.max(0,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); } // back to the classic shot, so the next ultimate is always a choice
   muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
@@ -183,7 +183,7 @@ function gameOver(){
   const alive=[0,1].filter(teamAlive), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
   const w=overWin=wt===null?null:players.filter(q=>q.team===wt&&q.hp>0), mine=wt===null?[]:players.filter(q=>q.team===wt);
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins';
+  const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'&&!setup.names.ai[wt]?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins'; // (a renamed side wins by its name)
   $('#winner').textContent=$('#winner').dataset.t=title;
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
@@ -191,7 +191,7 @@ function gameOver(){
   // a column per team, team 0's on the left as in the picture: its name (and the winners' badge), then a line per vehicle: its number
   // (as on its tag) and kind, HP left, shots, damage it dealt to the enemy, KOs
   $('#overRoll').innerHTML=[0,1].map(t=>{ const T=players.filter(q=>q.team===t);
-    return `<div class="side" style="--tc:${COLORS[t]}"><h3><b></b>${teamName(t)}${t===wt?'<em>'+(T.length>1?'Winners':'Winner')+'</em>':''}</h3>`+
+    return `<div class="side" style="--tc:${COLORS[t]}"><h3><b></b>${escHtml(teamName(t))}${t===wt?'<em>'+(T.length>1?'Winners':'Winner')+'</em>':''}</h3>`+
       '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
       return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>CPU</small>':''}</td>`+
         `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');

@@ -1,4 +1,4 @@
-/* Match screen: HUD, battlefield stage, turn banner, pause button and menu, zoom and full-screen buttons, weapon chips, move/aim/fire controls */
+/* Match screen: HUD, battlefield stage, turn banner, pause button and menu, zoom and full-screen buttons, weapon chips, the move buttons with the fuel gauge of moves left, and Fire */
 /* play */
 #play{--hud1:#3b2f5e;--hud2:#27214a;touch-action:none}
 #hud{overflow:visible;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:10px 12px 8px;background:linear-gradient(180deg,var(--hud1),var(--hud2));color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);position:relative;z-index:1}
@@ -77,12 +77,9 @@
 #pauseMenu button.go{background:var(--fire);color:var(--firetext)}
 #pauseMenu p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.6)}
 #controls{padding:8px 12px 10px;background:linear-gradient(180deg,var(--hud2),var(--hud1));display:flex;flex-direction:column;gap:8px;color:#fff}
-#controls .row button{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.10));color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:0 2px 6px rgba(0,0,0,.25)}
-#controls .lbl{color:rgba(255,255,255,.7)}
-#controls .lbl b{color:#fff}
 /* weapon chips: the picked one lit orange like Fire; the ultimate gold-rimmed, dimmed while locked */
 #arms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#arms button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:6px 6px 5px;line-height:1.15;color:#fff;
+#arms button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:4px 6px 3px;line-height:1.15;color:#fff;
   background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.18);border-radius:12px}
 #arms b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #arms small{font-size:11px;color:rgba(255,255,255,.65);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -97,15 +94,35 @@
 #timer{height:6px;border-radius:4px;background:rgba(0,0,0,.35);overflow:hidden}
 #timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
 #timer i.low{background:var(--danger)}
-.row{display:grid;grid-template-columns:1fr auto 1fr 1fr auto 1fr;gap:8px;align-items:stretch}
-.row button{padding:14px 0;font-size:22px;font-weight:600}
-.row .lbl{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:12px;color:var(--muted);min-width:54px;line-height:1.1}
-.row .lbl b{font-size:18px;color:var(--text);font-weight:600}
+.row{display:flex;align-items:stretch;min-height:30px}
+/* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F with a tick each quarter; the level green, amber under
+   half, red under a fifth, and glowing gold while a crate's boost tops it past full. Held, it drives: its left half left, its right
+   half right (input.js) */
+#fuel{--fuel:1;--fc:#5fd16e;--fc2:#c6f7a8;flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px;cursor:pointer;touch-action:none}
+#fuel span{font-size:13px;font-weight:700;line-height:1;color:rgba(255,255,255,.6)}
+#fuel .tank{position:relative;flex:1;min-width:0;height:18px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.38);box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.2)}
+#fuel .tank i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--fuel)*100%);border-radius:9px;background:linear-gradient(180deg,var(--fc2),var(--fc) 55%);transition:width .1s linear}
+#fuel .tank::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(10,8,24,.35) calc(25% - 1px) 25%)}
+#fuel.low{--fc:#f0b43a;--fc2:#ffe39a}
+#fuel.empty{--fc:#f0524a;--fc2:#ffb3a8}
+#fuel.boost{--fc:#f6c12d;--fc2:#fff3b0}
+#fuel.boost .tank{box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px #ffe08a,0 0 10px rgba(255,210,63,.7)}
 #fire{position:relative;overflow:hidden;padding:18px;font-size:20px;font-weight:700;background:linear-gradient(180deg,#ff9a6a,#ff6a3a 60%,#e5522a);color:#fff;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 #fire i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.35)}
 #fire span{position:relative}
 #fire .tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(0,0,0,.22)}
 #lastTick{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#39e07a;box-shadow:0 0 6px #39e07a}
+/* on it, a dark tag at the top (lastShotTick in hud.js): the wind that shot was fired in (an arrow the way it blew and its strength,
+   in the wind gauge's colour: --wc) over the angle it was fired at; side by side on phones. Near either end of the gauge it hangs
+   inward off the tick (.l, .r) */
+#lastTick .lw{position:absolute;top:5px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;padding:2px 9px;border-radius:10px;
+  background:rgba(22,14,40,.8);box-shadow:0 0 0 1px color-mix(in srgb,var(--wc) 55%,transparent);color:var(--wc);font-size:15px;font-weight:700;font-style:normal;line-height:1.2;white-space:nowrap}
+#lastTick.l .lw{left:4px;transform:none}
+#lastTick.r .lw{left:auto;right:4px;transform:none}
+#lastTick .lw .w{display:flex;align-items:center;gap:4px}
+#lastTick .lw .a{color:#fff}
+#lastTick .lw svg{width:19px;height:11px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#lastTick .lw .west svg{transform:scaleX(-1)}
 #fire small{display:block;font-size:12px;font-weight:400;opacity:.9}
 @media (prefers-reduced-motion:reduce){
   #wind.alert{animation:windBlink .32s step-end 5} /* no pop, just the blink */
@@ -114,12 +131,13 @@
 }
 @keyframes bannerFade{0%{opacity:0}100%{opacity:1}}
 
-/* landscape: Fire sits beside the aim controls */
+/* landscape: Fire sits beside the weapons and the fuel gauge, its label one line along the bottom (the last shot's tag has the top) */
 @media (min-width:760px){
-  #controls{display:grid;grid-template-columns:1fr minmax(220px,34%);column-gap:12px;row-gap:8px}
+  #controls{display:grid;grid-template-columns:minmax(300px,1fr) 2fr;column-gap:12px;row-gap:8px} /* (the weapons and moving a third, Fire's gauge the rest) */
   #timer{grid-column:1/-1}
   #arms,#controls .row{grid-column:1}
-  #fire{grid-column:2;grid-row:2/4}
+  #fire{grid-column:2;grid-row:2/4;display:flex;align-items:flex-end;justify-content:center;padding:0 14px 9px}
+  #fire small{display:inline;margin-left:10px}
 }
 /* phones held upright: a slimmer HUD and controls, so the battlefield gets the height */
 @media (max-width:759px){
@@ -129,18 +147,20 @@
   .roster .c s{width:15px;height:3px}
   #wind{font-size:22px;padding:2px 10px 2px 6px;gap:4px}
   #wind svg{width:60px;height:27px}
-  #controls{padding:6px 10px 8px;gap:6px}
+  #controls{padding:5px 10px 6px;gap:5px}
   #timer{height:4px}
   #arms{gap:6px}
   #arms button{padding:4px 4px 3px;border-radius:10px}
   #arms b{font-size:13px}
   #arms small{font-size:10px}
-  .row{gap:6px}
-  .row button{padding:0;height:40px;font-size:17px;border-radius:12px}
-  .row .lbl{font-size:10px;min-width:42px}
-  .row .lbl b{font-size:16px}
-  #fire{padding:7px;font-size:17px;border-radius:14px}
-  #fire small{font-size:10px}
+  .row{min-height:20px}
+  #fuel{gap:6px;padding:0 2px}
+  #fuel span{font-size:11px}
+  #fuel .tank{height:14px}
+  #fire{padding:23px 7px 6px;font-size:17px;line-height:1.2;border-radius:14px} /* (the top: room for the last shot's tag; the label one line under it) */
+  #fire small{display:inline;margin-left:8px;font-size:10px}
+  #lastTick .lw{top:3px;flex-direction:row;gap:8px;padding:0 8px 0 6px;font-size:14px;border-radius:999px}
+  #lastTick .lw svg{width:16px;height:10px}
 }
 /* phones on their side: a one-line HUD and every control in one thin row under the battlefield (weapons, move and aim, Fire) */
 @media (max-height:500px) and (orientation:landscape){
@@ -156,16 +176,18 @@
   #wind small{display:none}
   #clock,#dbl{margin:0}
   #dbl{font-size:10px;padding:1px 5px}
-  #controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(110px,.6fr);column-gap:8px;row-gap:4px;padding:4px 10px 6px}
+  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr);column-gap:8px;row-gap:3px;padding:3px 10px 4px}
   #timer{grid-column:1/-1;height:3px}
   #arms{grid-column:1;grid-row:2;gap:5px}
-  #controls .row{grid-column:2;grid-row:2;grid-template-columns:38px auto 38px 38px auto 38px;gap:5px}
-  #fire{grid-column:3;grid-row:2;padding:4px;font-size:16px;border-radius:12px}
+  #controls .row{grid-column:2;grid-row:2;min-height:0}
+  #fire{grid-column:3;grid-row:2;padding:14px 4px 1px;font-size:13px;line-height:1.05;border-radius:12px}
+  #lastTick .lw{top:1px;flex-direction:row;gap:6px;padding:0 6px 0 4px;font-size:11px;line-height:1.2;border-radius:999px}
+  #lastTick .lw svg{width:13px;height:8px}
   #fire small{display:none}
-  .row button{padding:0;height:38px;font-size:15px;border-radius:10px}
-  .row .lbl{font-size:9px;min-width:34px}
-  .row .lbl b{font-size:14px}
-  #arms button{padding:2px 4px;border-radius:9px}
+  #fuel{gap:4px;padding:0}
+  #fuel span{font-size:10px}
+  #fuel .tank{height:12px}
+  #arms button{padding:1px 4px;border-radius:9px}
   #arms b{font-size:12px}
   #arms small{font-size:9px}
   #arms .k{display:none}

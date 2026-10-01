@@ -101,22 +101,25 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreview
 // a frame to pick it, a frame's vehicle onto another frame to swap the two, or off the frames to empty its frame. Each frame also has a
 // player / CPU switch (against the computer, its whole team is CPU). Random all fills every frame of its team with a real vehicle, all
 // different (pressing it again picks again). The match can start once every frame is filled.
-// Dragging runs on pointer events, so touch works too. Hovering over a card, focusing it or tapping it shows its details (#vehInfo).
+// Dragging runs on pointer events, so touch works too. Hovering over a card or focusing it shows its details (#vehInfo); tapping it
+// (or Enter) opens its shots under its row (demo.js).
 const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
 const vehName=v=>v==='random'?'Random':VEH[v].name;
 function buildTeams(){
-  for(const t of [0,1]) $('#team'+t).innerHTML='<h3><b></b><span></span><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
+  for(const t of [0,1]) $('#team'+t).innerHTML='<h3><b></b><button class="tname" title="Tap to rename"></button><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
     `<div class="frame" data-s="${s}"><i>${s+1}</i><canvas class="veh" aria-hidden="true"></canvas><span class="what"></span><button class="who"></button></div>`).join('');
   $$('.team .frame').forEach(f=>{ const t=+f.closest('.team').dataset.team, s=+f.dataset.s, S=setup.slots[t][s];
     f.querySelector('.who').addEventListener('click',()=>{ if(!(setup.mode==='ai'&&t===1)){ S.cpu=!S.cpu; showPicks(); } });
     f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
+  for(const t of [0,1]) $(`#team${t} .tname`).addEventListener('click',()=>renameTeam(t));
   for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{
     const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
     setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; }); showPicks(); });
 }
 function showPicks(){
   const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags();
-  for(const t of [0,1]){ const T=$('#team'+t); T.querySelector('h3 span').textContent=teamName(t); T.classList.toggle('solo',n===1);
+  for(const t of [0,1]){ const T=$('#team'+t), nb=T.querySelector('button.tname'); T.classList.toggle('solo',n===1);
+    if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+': rename'); } // (being renamed, it's an input for now)
     T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
@@ -126,19 +129,37 @@ function showPicks(){
       w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
   paintFrames();
   const left=[0,1].reduce((a,t)=>a+setup.slots[t].slice(0,n).filter(S=>!S.veh).length,0);
-  $('#pickHint').textContent=left?'Drag a vehicle into each frame · '+left+' to go':'Every frame is filled. Ready to start!';
+  $('#pickHint').textContent=left?'Drag a vehicle into each frame, tap one to see its shots · '+left+' to go':'Every frame is filled. Ready to start!';
   $('#start').disabled=left>0;
 }
 function paintFrames(){
   $$('.team .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
     if(S.veh) paintVeh(cv,S.veh,t?-1:1); else cv.width=cv.width; }); // (team 1's face left, into the arena; an empty frame is cleared)
 }
+// A team's name: tap it to type a new one. Enter or tapping away keeps it, Esc drops it, and left empty (or as the default) it goes
+// back to the default. Kept for the mode it was given in (setup.names) and remembered in this browser.
+const TEAM_NAME_MAX=16, NAMES_KEY='craterDerby.teamNames';
+try{ const s=JSON.parse(localStorage.getItem(NAMES_KEY)); for(const m of ['hotseat','ai']) if(Array.isArray(s?.[m])) setup.names[m]=[0,1].map(t=>String(s[m][t]||'').slice(0,TEAM_NAME_MAX)); } catch(e){}
+function renameTeam(t){
+  const H=$(`#team${t} h3`), btn=H.querySelector('button.tname'); if(!btn) return;
+  const inp=document.createElement('input'); inp.className='tname'; inp.maxLength=TEAM_NAME_MAX; inp.value=teamName(t);
+  inp.setAttribute('aria-label','Name for '+teamName(t)); inp.setAttribute('enterkeyhint','done'); inp.autocomplete='off'; inp.spellcheck=false;
+  btn.replaceWith(inp); inp.focus(); inp.select();
+  let done=false;
+  const end=(keep,refocus)=>{ if(done) return; done=true;
+    if(keep){ const v=inp.value.trim().replace(/\s+/g,' '); setup.names[setup.mode][t]=v===defaultTeamName(t)?'':v;
+      try{ localStorage.setItem(NAMES_KEY,JSON.stringify(setup.names)); } catch(e){} }
+    inp.replaceWith(btn); showPicks(); if(refocus) btn.focus(); };
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); end(true,true); } else if(e.key==='Escape'){ e.preventDefault(); end(false,true); } });
+  inp.addEventListener('blur',()=>end(true,false));
+}
 // back from a match to a fresh setup: every frame empty, every vehicle the players'
 function newGame(){ for(const T of setup.slots) for(const S of T){ S.veh=null; S.cpu=false; } showScreen('menu'); showPicks(); }
 
 // Dragging: from a card (from null) or a frame (from {t,s}). It only counts as a drag, with a floating copy of the model under the
-// pointer, once it has moved a few pixels. Near the menu's top or bottom edge it scrolls the menu along. A touch on a card that lifts
-// without moving is a tap: it shows the card's details (card: the card it started on).
+// pointer, once it has moved a few pixels. Near the menu's top or bottom edge it scrolls the menu along. A press on a card that lifts
+// without moving is a tap: it opens (or closes) the vehicle's shots under the card's row (demo.js); on Random, a touch shows its
+// details instead (card: the card it started on).
 let drag=null;
 function dragStart(e,veh,from,card){ if(e.button>0||drag) return; drag={veh,from,card,id:e.pointerId,x0:e.clientX,y0:e.clientY,ghost:null}; }
 function frameAt(x,y){ const f=document.elementFromPoint(x,y)?.closest('.frame'); return f&&!f.classList.contains('hidden')?{el:f,t:+f.closest('.team').dataset.team,s:+f.dataset.s}:null; }
@@ -154,7 +175,7 @@ window.addEventListener('pointermove',e=>{
 function dragEnd(e,drop){
   if(!drag||e.pointerId!==drag.id) return;
   const D=drag; drag=null;
-  if(!D.ghost){ if(drop&&D.card&&e.pointerType!=='mouse') showInfo(D.card); return; } // a tap, not a drag
+  if(!D.ghost){ if(drop&&D.card) tapCard(D.card,e.pointerType); return; } // a tap, not a drag
   D.ghost.remove(); document.body.classList.remove('dragging'); $$('.frame.over,.frame.lifted').forEach(f=>f.classList.remove('over','lifted'));
   if(!drop) return;
   const at=frameAt(e.clientX,e.clientY), A=D.from&&setup.slots[D.from.t][D.from.s];
@@ -176,8 +197,14 @@ function showInfo(card){
   I.style.left=x+'px'; I.style.top=clamp(y,8,innerHeight-8-h)+'px';
 }
 function hideInfo(){ $('#vehInfo').classList.add('hidden'); }
+function tapCard(card,how){
+  if(VEH[card.dataset.veh]){ if(how!=='mouse') hideInfo(); toggleShots(card); }
+  else if(how!=='mouse') showInfo(card);
+}
 $$('.card').forEach(c=>{
+  if(VEH[c.dataset.veh]) c.setAttribute('aria-expanded','false');
   c.addEventListener('pointerdown',e=>dragStart(e,c.dataset.veh,null,c));
+  c.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&VEH[c.dataset.veh]){ e.preventDefault(); toggleShots(c); } });
   c.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse'&&!drag) showInfo(c); });
   c.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') hideInfo(); });
   c.addEventListener('focus',()=>showInfo(c)); c.addEventListener('blur',hideInfo);
@@ -317,5 +344,10 @@ showMapView();
 
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
+// Start match: up in the top-right corner over the second team on a wide screen (where the teams sit beside the gallery: menu.css),
+// at the foot under everything else on a narrower one, where it comes after the picks
+const wideMenu=matchMedia('(min-width:1280px)');
+function placeStart(){ const b=$('#start'); if(wideMenu.matches) $('#menu .top').append(b); else $('#menu .foot').prepend(b); }
+wideMenu.addEventListener('change',placeStart); placeStart();
 $('#rematch').addEventListener('click',newMatch);
 $('#menuBtn').addEventListener('click',newGame);

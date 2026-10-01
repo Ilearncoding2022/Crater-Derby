@@ -80,7 +80,7 @@
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
   </div>
 </section>
 
@@ -106,12 +106,7 @@
       <button data-w="2" role="radio" class="ult"><b></b><small></small></button>
     </div>
     <div class="row">
-      <button data-hold="left" aria-label="Move left">◀</button>
-      <div class="lbl">Moves<b id="moves">0</b></div>
-      <button data-hold="right" aria-label="Move right">▶</button>
-      <button data-hold="down" aria-label="Lower angle">▼</button>
-      <div class="lbl">Angle<b id="angle">45°</b></div>
-      <button data-hold="up" aria-label="Raise angle">▲</button>
+      <div id="fuel" role="meter" aria-label="Moves left: hold its left or right half to drive that way" title="Moves left: hold the left or right half to drive that way" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>E</span><div class="tank"><i></i></div><span>F</span></div>
     </div>
     <button id="fire"><i></i><b class="tick" style="left:20%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
   </div>
@@ -167,6 +162,7 @@
 <script src="js/render.js"></script>
 <script src="js/minimap.js"></script>
 <script src="js/vehicles.js"></script>
+<script src="js/demo.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/input.js"></script>
 <script src="js/main.js"></script>
