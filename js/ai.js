@@ -27,12 +27,15 @@ function simulate(p,ang,pw,w){
 }
 // flies shell pr (fired by p) through wind w until it does its work, among vehicles vs. kind: 'split' where a splitting shell
 // comes apart (only when its splits are left on), 'call' for an airstrike's flare
-// A stink cloud reaches past its blast (spread: its half width, plus a turn's drift); a Snap Shot says how far along its reach it
-// did its work (peak, 0..1: it hits hardest at 1)
+// A stink cloud reaches past its blast (spread: its half width, plus a turn's drift), as do a gust (downwind) and Chain Lightning's
+// jumps; a Snap Shot says how far along its reach it did its work (peak, 0..1: it hits hardest at 1); Ball Lightning lists the
+// vehicles it arcs to on the way (arcs)
 function flySim(p,pr,w,vs){
-  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:0,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist});
+  const arcs=[], spread=pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
+  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist,arcs});
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
+    if(pr.arm.arc&&r==='fly') for(const q of vs) if(q!==p&&!arcs.includes(q)&&inArc(pr.x,pr.y,q,w)) arcs.push(q);
     if(r==='out'||r==='gone') return null;
     if(r==='split') return at({x:pr.x,y:pr.y,kind:'split'});
     if(r==='hit'||r==='call'||r==='hatch') return at({x:pr.x,y:pr.y,kind:r});
@@ -53,6 +56,7 @@ function simulateAll(p,ang,pw,w){
     if(l.kind==='split'){ q.push(...splitOf(pr)); continue; }
     out.push(l);
     if(pr.arm.burst&&!pr.small) q.push(...burstOf(pr));
+    if(pr.arm.burr&&!pr.quill) q.push(...burrOf(pr)); // a Burr Bomb's ring of quills
     if(l.kind==='call') for(let i=0;i<pr.arm.flare;i++){ const x=pr.x+(i-(pr.arm.flare-1)/2)*60; out.push({x,y:gSky(x),splash:pr.splash,spread:12}); } }
   return out;
 }
@@ -61,6 +65,7 @@ function simulateAll(p,ang,pw,w){
 // selfOk: only its teammates count (a last resort, when every shot at the enemy would catch itself too)
 function hurtsTeam(p,l,selfOk){
   if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
+  if(l.arcs&&l.arcs.some(q=>q.team===p.team)) return true; // Ball Lightning arcing to a teammate (never its own Thunderbird)
   const R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!ARMS[p.type][p.wpn].leap;
   return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
 }
@@ -84,6 +89,9 @@ function pickArm(p){
   if(p.type==='frog') return p.snaredNow||Math.abs(tgt.x-p.x)<560&&R()<0.75?1:0; // the tongue when it can reach (or can't leap), else flop at it
   if(p.type==='skunk') return Math.abs(tgt.x-p.x)<420&&R()<0.7?1:0; // the musk when it can soak them, else a stink bomb
   if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (its solve finds bank shots for the ricochet)
+  if(p.type==='porcupine') return tgt.quills>=3&&R()<0.8||Math.abs(tgt.x-p.x)>1100||R()<0.2?1:0; // the burr to cash in quills, or past the volley's reach
+  if(p.type==='beetle') return tgt.y-p.y<-30&&R()<0.6||R()<0.25?1:0; // the kick mostly for a target uphill (a dung ball rolls down to one below)
+  if(p.type==='thunderbird') return Math.abs(wind)>=4&&R()<0.6||R()<0.2?1:0; // ball lightning mostly in a good wind, whose arcs reach far
   if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;
 }
@@ -108,8 +116,9 @@ const AI_K=SHOT_K*SHOT_K;
 const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
   const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
-  // the computer misreads the wind, sometimes badly
-  let perceived=wind+rnd(-4,4); if(Math.random()<0.1) perceived=-wind;
+  // the computer misreads the wind, sometimes badly; less so with a vehicle whose shots ride it hard (the Thunderbird), so its misreading
+  // costs it about what it costs a tank
+  const wr=4*Math.min(1,1.5/VEH[p.type].wind); let perceived=wind+rnd(-wr,wr); if(Math.random()<0.1) perceived=-wind;
   const leap=()=>!!ARMS[p.type][p.wpn].leap, okLand=l=>!leap()||safeLand(l); // a leap only where it can land safely
   const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
   // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
@@ -117,7 +126,8 @@ function* planAI(p){
   // A straight snap goes where its angle points whatever the power, which only sets how far it can get: so every degree, each flown
   // at full reach, with the power it needs to just get there (a Snap Shot hits hardest at the end of its reach)
   function* solve(tg,ok,st=5,all,selfOk){ const top=[], S=ARMS[p.type][p.wpn].snap;
-    const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
+    const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
+      if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
     if(S) for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a++){ const l=simulate(p,a,100,perceived); yield; if(l) keep(a,clamp(Math.ceil(l.dist/S*100)+2,12,100),l); }
     else for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield; keep(a,w,l); }

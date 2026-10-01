@@ -29,7 +29,7 @@ function beltP(C){
   return {p,pts,cum};
 }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'scarab'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -320,15 +320,159 @@ function vehicleParts(q,phi,t){
     cl(rrP(6.6,-3.4,1.8,6.8,0.6),'brass'); // wrist band
     P.push({seam:turn(gx,gy,phi,[[12,-0.4],[18.6,-1]])});
     P.gun={x:gx,y:gy,tx:gx+Math.cos(phi)*26,ty:gy+Math.sin(phi)*26,phi};
+  } else if(q.type==='thunderbird'){
+    // a golden eagle hovering on its own wingbeats, in brass flying goggles and a leather chest harness with a brass buckle. Its hooked
+    // beak is the gun: it points along the aim and opens wide to fire (gaping a little as the shot charges). The wings never rest
+    // (q.flap, driveTick): slow beats while it waits, quicker on its turn and quicker again as it moves, wider in a strong wind, and one
+    // big downbeat as it fires. Gold sparks snap off it every so often (more often in wind) and glints run over its feathers.
+    // Previews, reduced motion and wrecks hold one pose, wings raised, with one steady spark (none on a wreck)
+    const still=q.preview||reduceMotion||q.dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0, w=q.preview?0:wind;
+    const up=still?1.2:0.6+0.95*(1+Math.abs(w)*0.03)*Math.sin(ph); // the wing's angle past straight back: + raised, - lowered
+    const wa=Math.PI+up-(still?0:rk*(up+0.45)); // (firing: one big downbeat)
+    // a wing in its own frame, out along +u from the shoulder: a rounded leading edge, then five pointed flight feathers trailing on the -v
+    // side, so they hang back and down as it beats; shaded across its length like the guns
+    const wingPts=[[0,3.2],[5,4.8],[11,5.4],[17,5],[22,3.8],[26,2],[28.6,0.4],[24.6,-1],[26.2,-3.2],[21.6,-2.6],[22.6,-5.2],[18,-4],[18.4,-6.4],[13.8,-4.6],[13.4,-6.6],[9.4,-4.4],[8.4,-5.8],[4.6,-3.8],[0,-3.4]];
+    const wing=(sx,sy,a,k,tone,near)=>{ const W=pts=>turn(sx,sy,a,pts.map(([u,v])=>[u*k,v*k])), pts=W(wingPts), [y0,y1]=yb(pts), wp=polyP(pts);
+      P.push({p:wp,tone,y0,y1,flat:true,ang:a});
+      if(near) P.push({p:polyP(W([[0,3.2],[5,4.8],[11,5.4],[17,5],[22,3.8],[20,1.4],[13,1.8],[6,1.4],[0,0.4]])),tone:'goldlt',flat:true,ang:a,det:true,clip:wp}); // coverts along the leading edge
+      for(const [u,v] of [[24.6,-1],[21.6,-2.6],[18,-4],[13.8,-4.6],[9.4,-4.4]]) P.push({seam:W([[u,v],[u+1,1.4]]),clip:wp}); // the flight feathers' edges
+      return W; };
+    // the far wing, behind everything, a beat behind the near one
+    wing(1.4,-13.4,wa+0.3,0.88,'golddk',false);
+    // the tail fan, then the far leg: a feathered thigh, a yellow shank and dark talons, tucked up under it
+    shape([[-9,-5.6],[-18,-8],[-22.4,-8],[-25,-5.6],[-23.4,-4.6],[-25.6,-2.6],[-23.6,-1.4],[-25,1],[-22.4,2],[-18.6,1.8],[-9,-0.4]],'golddk');
+    seam([-11,-4],[-23.4,-4.6]); seam([-11,-2.4],[-23.6,-1.4]);
+    part(ellR(-3.4,-1.2,3,4,0.25),'golddk',-5.2,2.8); line([[-2.8,2],[-2.4,5]],1.3,'sun'); line([[-4,5.8],[-2.4,5],[-0.8,5.8]],0.8,'gun',{ow:1});
+    // the body, a pale breast, the harness and its buckle
+    const B=ellR(-1,-7,11.6,7.4,-0.28); part(B,'gold',-15.6,1.6,{side:true,gl:[-8.4,-12.8]});
+    part(ellR(5,-6,5.6,5.8,-0.3),'goldlt',-11.8,-0.2,{det:true,clip:B});
+    seam([3,-4.4],[4.6,-3.2],[6.2,-4.4]); seam([4.2,-1.4],[5.8,-0.2],[7.4,-1.4]);
+    part(polyP([[0.6,-15.4],[4,-15.4],[1.6,2],[-1.8,2]]),'leather',-15.4,2,{det:true,clip:B});
+    part(rrP(0.2,-8.8,3.4,3.2,0.7),'brass',-8.8,-5.6,{det:true}); part(rrP(1.2,-7.8,1.4,1.2,0.3),'leather',-7.8,-6.6,{det:true});
+    // neck and head: a swept-back crest, a pale cheek, goggles on a strap (the pupil looks along the aim) and a stern brow
+    const hx=11.6, hy=-16.4;
+    part(ellR(8,-12,4.6,5.4,0.5),'gold',-17.4,-6.6);
+    shape([[hx-3.4,hy-3.6],[hx-9,hy-5],[hx-6.6,hy-2.4],[hx-9.6,hy-1.4],[hx-4.6,hy+0.8]],'gold');
+    const H=circP(hx,hy,5.2); part(H,'gold',hy-5.2,hy+5.2,{side:true,gl:[hx-3.4,hy-4.6]});
+    part(ellP(hx+1.2,hy+2,3.6,2.6),'goldlt',hy-0.6,hy+4.6,{det:true,clip:H});
+    const gx=hx+1.4, gy=hy-1.2;
+    line([[hx-5,hy-1.2],[hx-1.4,hy-2.2],[gx-2,gy-0.6]],1.1,'leather',{det:true});
+    part(circP(gx,gy,2.5),'brass',gy-2.5,gy+2.5); part(circP(gx,gy,1.7),'glass',gy-1.7,gy+1.7,{det:true});
+    part(circP(gx+Math.cos(phi)*0.6,gy+Math.sin(phi)*0.6,0.75),'ink',gy-1,gy+1,{det:true}); part(circP(gx-0.7,gy-0.8,0.42),'ivory',gy-1.2,gy-0.4,{det:true});
+    line([[gx-2.6,gy-3],[gx+2.9,gy-2.2]],0.9,'golddk',{det:true});
+    // the beak, in its own frame along the aim: a yellow cere at its base, the hooked upper bill, and the lower bill hinged at the gape,
+    // opening to fire (a red mouth showing inside)
+    const mine=!still&&q===players[cur], op=still?0.04:Math.max(rk*0.75,mine&&charging?0.12+0.3*power/100:0.04);
+    const bx=hx+3.6, by=hy+0.8, M=at(bx,by,phi), M2=M.translate(-1.6,0.7).rotate(op*180/Math.PI).translate(1.6,-0.7);
+    const bk=(p,m,tone)=>P.push({p:moved(p,m),tone,flat:true,ang:phi});
+    if(op>0.08) bk(polyP([[-1.6,0.7],[6.6,1],turn(-1.6,0.7,op,[[9.8,-0.1]])[0]]),M,'red');
+    bk(polyP([[-2.4,0.6],[3,0.4],[6,0.9],[5.4,2.4],[1.6,2.8],[-2.4,2.4]]),M2,'gun'); // lower bill
+    bk(polyP([[-2.6,-2.4],[2.4,-2.8],[6,-2],[8.6,0.2],[8.4,2.4],[7,1.2],[3,0.4],[-2.6,0.8]]),M,'gun'); // upper bill, hooked
+    bk(rrP(-3,-2.6,3,3.4,1),M,'sun'); // cere
+    P.gun={x:bx,y:by,tx:bx+Math.cos(phi)*9,ty:by+Math.sin(phi)*9,phi};
+    // the near leg, then the near wing over everything
+    part(ellR(2.4,-0.8,3.2,4.2,0.2),'gold',-5,3.4); line([[3,2.4],[3.4,5.2]],1.3,'sun'); line([[2,6],[3.4,5.2],[5,6]],0.8,'gun',{ow:1});
+    const W=wing(-1,-12.4,wa,1,'gold',true);
+    // glints twinkling over its feathers, one after another
+    const glint=(x,y,r)=>part(polyP([[x,y-r],[x+r*0.28,y-r*0.28],[x+r,y],[x+r*0.28,y+r*0.28],[x,y+r],[x-r*0.28,y+r*0.28],[x-r,y],[x-r*0.28,y-r*0.28]]),'ivory',y-r,y+r,{det:true});
+    if(!q.dead) [W([[9,1.6]])[0],W([[19,1.4]])[0],[-5.6,-9.4],[hx-2.2,hy-2.6],[-17.4,-4.4]].forEach(([x,y],i)=>{
+      const r=still?(i%2?0:1.3):1.6*Math.max(0,Math.sin(t*3.1+i*1.9+q.id)*1.4-0.4); if(r>0.3) glint(x,y,r); });
+    // sparks: a forked gold spark snaps off a wingtip, the breast, the back, the tail, the belly or the crest, in three staggered slots,
+    // each lit about a fifth of a second every period (shorter in a strong wind); held still, one steady spark off the wingtip
+    if(!q.dead){
+      const tip=W([[28.6,0.4]])[0], ftip=turn(1.4,-13.4,wa+0.3,[[25,0]])[0];
+      const anchors=[[tip[0],tip[1],Math.cos(wa),Math.sin(wa)],[ftip[0],ftip[1],Math.cos(wa+0.3),Math.sin(wa+0.3)],[9,-5,1,0.3],[-5,-14,-0.4,-1],[-23.4,-2,-1,0.1],[-1,1.4,0.1,1],[hx-8,hy-3,-0.9,-0.6]];
+      const spark=(i,k)=>{ const [x,y,dx,dy]=anchors[i], l=Math.hypot(dx,dy), ux=dx/l, uy=dy/l, nx=-uy, ny=ux, L=7+sHash(k,3)*5, pts=[[x+ux,y+uy]];
+        for(let j=1;j<=3;j++){ const o=(j%2?1:-1)*(1+sHash(k,j)*1.2)*(j<3?1:0.4); pts.push([x+ux*(1+L*j/3)+nx*o,y+uy*(1+L*j/3)+ny*o]); }
+        line(pts,0.95,'spark',{ow:1.1}); const [fx,fy]=pts[1], s=sHash(k,5)<0.5?1:-1; line([[fx,fy],[fx+ux*3+nx*s*2.8,fy+uy*3+ny*s*2.8]],0.7,'spark',{ow:1}); };
+      if(still) spark(0,7);
+      else { const per=1.5/(1+Math.abs(w)*0.08);
+        for(let k=0;k<3;k++){ const u=t/per+k*0.37+q.id*0.21, n=Math.floor(u); if(u-n<0.13) spark(Math.floor(sHash(n,k+11)*anchors.length),n*3+k); } }
+    }
+    // the whole bird hovers BIRD_LIFT clear of the ground, rising and falling a little with its wingbeats
+    moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT+(still?0:Math.cos(ph)*0.7)));
+  } else if(q.type==='porcupine'){
+    // a round, bristly porcupine in a leather saddle with brass buckles, trotting on short legs. A crest of cream, dark-tipped quills stands
+    // out of its back; they thin out as it fires (q.bare) and grow back while it waits (driveTick). Its stubby quilled tail arches up over
+    // its back and is the launcher: it swings with the aim, the next quills loaded at its tip
+    const trot=ph=>Math.sin(roll*0.3+ph)*1.4;
+    const leg=(x,ph,tone)=>{ const s=trot(ph); part(rrP(x-2.4+s*0.4,0,4.8,8,2),tone,0,8,{gnd:true}); part(ellP(x+0.8+s,8.2,3.3,1.3),tone,6.9,9.5,{gnd:true}); };
+    leg(-9,Math.PI,'pfurdk'); leg(6,0,'pfurdk'); leg(-12,0,'pfur'); leg(3,Math.PI,'pfur');
+    // the tail's root, curling up from the rump to the launcher over the back
+    const C=[-8+sway(1.3,0.5,0.4),-19];
+    line([[-15,-3],[-19.5,-10],[-15,-17],C],5,'pfur');
+    // the crest: quills out of the upper back, from the rump round to the shoulders, each a cream spine with a dark tip
+    const bx0=-2, by0=-4.5, ba=15.6, bb=10.4, bare=clamp(q.bare||0,0,1);
+    // (under them, a dark ruff that gives the crest its outline; it shrinks as the quills go)
+    { const k=1-bare*0.55, pts=[]; for(let i=0;i<=12;i++){ const th=-Math.PI*0.99+i/12*Math.PI*0.86, R=(i%2?1.28:1.42)*k+(1-k);
+        pts.push([bx0+Math.cos(th)*ba*R,by0+Math.sin(th)*bb*R*(i%2?1.12:1.3)]); }
+      pts.push([bx0+ba*0.5,by0]); pts.push([bx0-ba*0.8,by0+2]); shape(pts,'pfurdk'); }
+    for(let i=0;i<18;i++){ if(sHash(i,9)<bare*0.9) continue; // fired off, not grown back yet
+      const th=-Math.PI*0.98+i/17*Math.PI*0.84+(sHash(i,2)-0.5)*0.08, x=bx0+Math.cos(th)*ba*0.84, y=by0+Math.sin(th)*bb*0.84;
+      const a=th-0.18+(sHash(i,4)-0.5)*0.3+sway(1.7,i,0.03), L=9+sHash(i,3)*5, c=Math.cos(a), s=Math.sin(a), w=1.25, tx=x+c*L, ty=y+s*L, m=0.62;
+      shape([[x-s*w,y+c*w],[tx,ty],[x+s*w,y-c*w]],'quill',{det:true});
+      shape([[x+c*L*m-s*w*(1-m),y+s*L*m+c*w*(1-m)],[tx,ty],[x+c*L*m+s*w*(1-m),y+s*L*m-c*w*(1-m)]],'qtip',{det:true}); }
+    // the round body, a paler belly, the saddle on its back and the girth strap with its buckle
+    const B=ellP(bx0,by0,ba,bb); part(B,'pfur',by0-bb,by0+bb,{side:true,gl:[-12,-11.4]});
+    part(ellP(2,1.6,11,4.6),'pfurdk',-3,6,{det:true,clip:B});
+    shape([[-9.4,-13.4],[-4,-15.6],[3,-15],[6.4,-12.2],[4,-9.6],[-8.4,-10]],'leather'); seam([-8.4,-11],[4.6,-10.6]); bolts([[-7.6,-12],[-2,-13.4],[3.4,-12.6]]);
+    part(polyP([[-1.4,-10.2],[1.8,-10.2],[2.6,6],[-0.6,6]]),'leather',-10.2,6,{det:true,clip:B});
+    part(rrP(-0.8,-3.4,3.6,3.2,0.7),'brass',-3.4,-0.2,{det:true}); part(rrP(0.2,-2.4,1.6,1.2,0.3),'leather',-2.4,-1.2,{det:true});
+    // the head: a little crest of short quills, a round ear, a tan snout with a dark nose, a bright eye
+    for(let i=0;i<4;i++){ const x=7+i*1.8, a=-Math.PI/2-0.7+i*0.22; shape([[x-1,-6.4],[x+Math.cos(a)*5.5,-6.4+Math.sin(a)*5.5],[x+1,-6.6]],'quill'); }
+    const H=ellR(11,-1,7.4,6.2,0.15); part(H,'pfur',-7.2,5.2,{side:true,gl:[7.4,-5.2]});
+    part(circP(8.6,-6,1.9),'pfurdk',-7.9,-4.1); part(circP(8.7,-6,0.9),'snout',-6.9,-5.1,{det:true});
+    part(ellR(17,1.4,4.8,3.3,0.12),'snout',-1.9,4.7); part(circP(21.4,0.8,1.25),'ink',-0.5,2.1);
+    part(circP(14.4,-2.4,1.05),'ink',-3.5,-1.3,{det:true}); part(circP(14.1,-2.8,0.38),'ivory',-3.2,-2.4,{det:true});
+    line([[16,3.6],[18.6,4.2]],0.5,'ink',{det:true}); // its mouth
+    // the tail launcher, in its own frame along the aim: a stubby club bristling with short quills, a brass band, quills loaded at its tip
+    const M=at(C[0],C[1],phi), tl=(p,tone)=>P.push({p:moved(p,M),tone,flat:true,ang:phi});
+    for(const [u,v,s] of [[2,-3.4,-1],[5,-3.6,-1],[8,-3.4,-1],[3.4,3.4,1],[6.6,3.6,1]]) tl(polyP([[u-1.2,v*0.8],[u-4.6,v+s*4.2],[u+1,v*0.8]]),'quill');
+    tl(rrP(-2.6,-3.4,13.4,6.8,3.2),'pfur');
+    tl(rrP(1.2,-3.7,2,7.4,0.6),'brass');
+    if((q.recoil||0)<1.5) for(const v of [-1.5,0,1.5]){ tl(polyP([[9.4,v-0.7],[17,v],[9.4,v+0.7]]),'quill'); tl(polyP([[14.4,v-0.3],[17,v],[14.4,v+0.3]]),'qtip'); }
+    P.gun={x:C[0],y:C[1],tx:C[0]+Math.cos(phi)*12,ty:C[1]+Math.sin(phi)*12,phi};
+  } else if(q.type==='beetle'){
+    // a glossy bronze-green dung beetle, head down behind a riveted brass horn guard, standing on four legs. Its hind legs reach up over its
+    // back along the aim, holding the next dung ball between their tips (gone a moment as it flings one). Its legs scuttle as it drives
+    const walk=k=>Math.sin(roll*0.45+k*2.1)*1.4;
+    const H=[-11.6,-8.4], dx=Math.cos(phi), dy=Math.sin(phi), nx=-dy, ny=dx; // the hind legs' hips, and along and across the aim
+    const hind=(o,tone)=>{ const h=[H[0]+o,H[1]-o*0.4], k=[h[0]+dx*8-nx*3.6,h[1]+dy*8-ny*3.6], tp=[h[0]+dx*15,h[1]+dy*15];
+      line([h,k,tp],1.6,tone); line([tp,[tp[0]+dx*2.4+nx*1.6,tp[1]+dy*2.4+ny*1.6]],0.9,tone,{ow:1}); };
+    hind(1.6,'legdk'); // the far hind leg
+    // far legs, in shade, then the body: the shell (elytra) tipped nose-down, the pronotum ahead of it, and the head under the horn guard
+    line([[6,1],[9.6,-1.6],[13.4+walk(1),9]],1.3,'legdk'); line([[0,2],[-3,-0.4],[-6.4+walk(2),9]],1.3,'legdk');
+    const E=ellR(-4,-7,12.6,8.2,0.3); part(E,'scarab',-15.6,1.6,{side:true,gl:[-11.6,-12.6]});
+    seam([-15.6,-10.4],[-9,-14.4],[-1,-13.6],[6.6,-8.6]); // where the wing cases meet
+    part(ellR(-5,-11.4,6.2,1.3,0.32),'ivory',-13,-10,{det:true,clip:E}); // the gloss on the shell
+    for(const x of [-10,-5,0]) seam([x,-12.6+(x+10)*0.12],[x+2.4,-2+(x+10)*0.2]); // its ridges
+    const Pn=ellR(7.6,-2.4,6.6,5.6,0.36); part(Pn,'scarab',-8,3.2,{side:true,gl:[4.6,-6.4]});
+    shape([[11,0],[16,1.2],[19.8,4.4],[18.6,6.8],[12.6,6],[9.6,3]],'bronze'); // the head's shovel edge
+    for(const x of [14,16,18]) line([[x,5.8],[x+0.8,7.4]],0.6,'bronze',{ow:0.9});
+    part(circP(13.4,2.6,1),'ink',1.6,3.6,{det:true}); part(circP(13.1,2.2,0.35),'ivory',1.9,2.5,{det:true});
+    for(const s of [0,1]) line([[16.6,5.6],[19.4+s,7.6-s*1.6],[21.4+s*0.6,6.4-s*2.2]],0.55,'bronze',{ow:0.9}); // clubbed antennae
+    shape([[11.6,1.6],[12.8,-3.4],[14.4,-8.6],[13.6,-13.4],[15.8,-12.4],[18,-8.6],[18.8,-3.8],[17.8,1.4]],'brass'); // the riveted brass horn guard
+    seam([13.4,-1.6],[17.6,-1.2]); bolts([[14.4,-0.2],[16.6,0],[15.4,-5.6],[15.6,-9.6]]);
+    // near legs over the body, then the near hind leg and the ball it holds
+    line([[8,2.2],[11.6,-0.2],[15.6+walk(3),9]],1.5,'legdk'); line([[1.6,3],[-1.4,0.6],[-4.4+walk(4),9]],1.5,'legdk');
+    for(const [x,y] of [[11.6,-0.2],[-1.4,0.6]]) part(circP(x,y,0.9),'bronze',y-0.9,y+0.9,{det:true}); // knee joints
+    hind(-0.6,'legdk');
+    const bc=[H[0]-0.6+dx*19.4,H[1]+0.24+dy*19.4], br=4.4;
+    if((q.recoil||0)<0.8){ const D=circP(bc[0],bc[1],br); part(D,'dung',bc[1]-br,bc[1]+br,{side:true});
+      for(let i=0;i<4;i++){ const a=i*1.7+0.4; part(circP(bc[0]+Math.cos(a)*br*0.5,bc[1]+Math.sin(a)*br*0.5,0.55),'seed',bc[1]-br,bc[1]+br,{det:true,clip:D}); } }
+    P.gun={x:H[0],y:H[1],tx:bc[0],ty:bc[1],phi};
   }
   if(ART_K[q.type]) shrinkParts(P,ART_K[q.type]);
   return P;
 }
+const BIRD_LIFT=6; // how far the Thunderbird hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
 // Vehicles drawn smaller than they were sketched: every part scaled by k about the ground line (local y 9), gun and all.
 // Outline weights stay as they are, like the rest
 const ART_K={skunk:0.85,shrimp:0.85};
-function shrinkParts(P,k){
-  const M=new DOMMatrix([k,0,0,k,0,9-9*k]), pt=([x,y])=>[x*k,9+(y-9)*k], Y=y=>9+(y-9)*k, mv=p=>{ const o=new Path2D(); o.addPath(p,M); return o; };
+function shrinkParts(P,k){ moveParts(P,new DOMMatrix([k,0,0,k,0,9-9*k])); }
+// every part moved by M, a scale and a shift (no turn: the lit and shaded bands stay level)
+function moveParts(P,M){
+  const pt=([x,y])=>[M.a*x+M.e,M.d*y+M.f], Y=y=>M.d*y+M.f, k=M.a, mv=p=>{ const o=new Path2D(); o.addPath(p,M); return o; };
   for(const p of P){
     if(p.p) p.p=mv(p.p); if(p.clip) p.clip=mv(p.clip);
     if(p.y0!==undefined){ p.y0=Y(p.y0); p.y1=Y(p.y1); }
@@ -351,13 +495,16 @@ const MUZ={
   oak:{t:0.06,L:12,W:8,n:6,smoke:3,sr:4,rise:0.2,glow:12},
   frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8},
   skunk:{t:0.05,L:0,W:0,n:0,smoke:4,sr:4.5,rise:0.4,glow:0,gas:true},
-  shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14}
+  shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14},
+  thunderbird:{t:0.05,L:9,W:6.5,n:7,smoke:1,sr:2.5,rise:0.2,glow:14,sparks:10}, // sparks: gold sparks thrown off the bird as it fires
+  porcupine:{t:0.04,L:7,W:4.5,n:5,smoke:2,sr:2.5,rise:0.1,glow:8},
+  beetle:{t:0.05,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true} // dust: no flash, only a puff of dust off its legs as they fling
 };
 // the hull's tilt on the canvas (radians, + = nose down when facing right), following the ground under it; a hovering Drifter
 // follows it across the whole stretch it floats over (restY), so a crest or a gully doesn't tip it over. One in the air or a
 // menu preview stays level
 function hullSlope(q){
-  if(!ground||q.preview||q.air) return 0;
+  if(!ground||q.preview||q.air||VEH[q.type].upright) return 0;
   const d=VEH[q.type].hover?HOVER_W:4, xa=clamp(Math.round(q.x-d),0,WORLD_W-1), xb=clamp(Math.round(q.x+d),0,WORLD_W-1);
   const y=q.y+8, c=surfAt(q.x,y); if(!(c<Infinity)||xb<=xa) return 0; // over open air it stays level
   let a=surfAt(xa,y), b=surfAt(xb,y); if(!(a<Infinity)) a=c; if(!(b<Infinity)) b=c; // hanging off an edge: tilt by the side still on ground
@@ -486,18 +633,18 @@ function drawVehicle(q,t){
     for(const p of P) if(p.lamp){ const l=p.lamp, c=p.tone==='red'?'255,90,70':'255,210,110', g=ctx.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r*4.5);
       g.addColorStop(0,`rgba(${c},${0.45*nk*l.L})`); g.addColorStop(1,`rgba(${c},0)`); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(l.x,l.y,l.r*4.5,0,7); ctx.fill(); }
     ctx.globalCompositeOperation='source-over'; }
-  // flat scorch blotches and a glowing crack as HP drops
-  if(frac<0.6||dead){
+  // flat scorch blotches and a glowing crack as HP drops (on the hovering bird's body, up where it flies)
+  if(frac<0.6||dead){ ctx.save(); if(q.type==='thunderbird') ctx.translate(0,-BIRD_LIFT-3);
     const n=dead?6:(frac<0.3?5:3); ctx.fillStyle='rgba(38,24,30,.7)';
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.32,-3-((i*7+q.id*5)%9),2.4+(i%3),1.6+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-9); ctx.stroke(); }
-  }
+    ctx.restore(); }
   // hit flash: the whole silhouette goes white inside its outline for 80 ms (real time, so hit slow-mo doesn't drag it out), then fades
   const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.08)/0.07,0,1)*(reduceMotion?0.45:1); // reduced motion: a soft pale wash, not a white flash
   if(hf>0){ ctx.globalAlpha=hf; ctx.fillStyle=ctx.strokeStyle='#fff';
     for(const p of P){ if(p.seam||p.bolts||p.hide) continue; if(p.gnd) ctx.translate(0,-bob); if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); if(p.gnd) ctx.translate(0,bob); } ctx.globalAlpha=1; }
   const M=MUZ[q.type];
-  if(q.muzT>0&&!dead&&P.gun&&!M.gas){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
+  if(q.muzT>0&&!dead&&P.gun&&M.L>0){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
     drawBurst(M,clamp(q.muzT/M.t,0,1),ink,!reduceMotion&&Math.round(q.muzT*60)%2); ctx.restore(); }
   ctx.restore();
   ctx.restore();
@@ -523,11 +670,15 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8};
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
-// are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback
+// are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback.
+// The Thunderbird's wingbeat phase (q.flap) runs on: about once a second while it waits, faster on its turn, faster again while it moves,
+// and a little faster in wind
 function driveTick(q,d,dt){
   q.drv=d?Math.min(1,(q.drv||0)+dt*10):Math.max(0,(q.drv||0)-dt*6);
+  if(q.type==='porcupine'&&q.bare>0&&q!==players[cur]) q.bare=Math.max(0,q.bare-dt*0.25); // its back quills grow back while it waits
+  if(q.type==='thunderbird'&&!q.dead){ const mine=q===players[cur]&&phase!=='over'; q.flap=((q.flap||0)+dt*2*Math.PI*(1+(mine?0.6:0)+q.drv*1.1+Math.abs(wind)*0.06))%(2*Math.PI*1000); }
   if(q.type!=='buggy'&&q.type!=='tank') return;
   const dir=Math.sign(d)*q.facing, tgt=clamp(wind*0.025*q.facing,-0.25,0.25)-dir*(0.6+Math.sin((q.odo||0)*0.42)*0.15);
   let v=q.antV||0; const k=reduceMotion?0.4:1;
