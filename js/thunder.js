@@ -79,11 +79,15 @@ function chainStep(pr){
 // whirl of wind tearing off downwind and loose gold down. Each piece is a 'tfx' effect (drawTfx, from fx.js). Forks, crawls and the
 // thunderclap's column pick a new path every couple of frames, so they flicker; reduced motion holds them still and drops the crackle
 const TFX_GOLD='#ffd84a', TFX_HALO='rgba(255,196,70,.5)', TFX_CORE='#fffbe8';
+// the lightning's colours: the Thunderbird's gold, and the blue of the weather's and a Drifter's Thunderhead's (stormHit in hits.js,
+// via tfx's pal). line, halo, core: a bolt's body, glow and white heart; glow, sky: bloom and sky-flash 'r,g,b'; orb: the flash's three rings
+const TPAL={gold:{line:TFX_GOLD,halo:TFX_HALO,core:TFX_CORE,glow:'255,205,90',sky:'255,214,130',orb:['255,248,210','255,214,90','255,180,60']},
+  blue:{line:'#dfe8ff',halo:'rgba(140,170,255,.45)',core:'#ffffff',glow:'170,195,255',sky:'170,195,255',orb:['228,238,255','150,185,255','110,140,255']}};
 function tfx(type,x,y,o){ const e=Object.assign({kind:'tfx',type,x,y,life:0.4},o); e.max=e.life; effects.push(e); return e; }
 // n forked bolts bursting from (x,y), about len long and w thick, fanned spread radians round a0: by default up and out (the ground
 // takes the rest)
-function forks(x,y,n,len,w=1,life=0.32,a0=-Math.PI/2,spread=2.6){
-  tfx('forks',x,y,{life,w,bolts:Array.from({length:n},(_,i)=>({a:a0+(n>1?i/(n-1)-0.5:0)*spread+(Math.random()*2-1)*0.25,L:len*(0.6+Math.random()*0.5)}))});
+function forks(x,y,n,len,w=1,life=0.32,a0=-Math.PI/2,spread=2.6,pal){
+  tfx('forks',x,y,{life,w,pal,bolts:Array.from({length:n},(_,i)=>({a:a0+(n>1?i/(n-1)-0.5:0)*spread+(Math.random()*2-1)*0.25,L:len*(0.6+Math.random()*0.5)}))});
 }
 function goldSparks(x,y,n,sp){
   for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, v=sp*(0.35+Math.random());
@@ -142,9 +146,9 @@ function strikeFx(x,y,w){
 }
 
 /* ---------- drawing the hit effects ---------- */
-function tfxLine(P,w,ink){
+function tfxLine(P,w,ink,pal=TPAL.gold){
   const line=(lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
-  line(w*2.6,TFX_HALO); line(w+OW,ink); line(w,TFX_GOLD); line(w*0.42,TFX_CORE);
+  line(w*2.6,pal.halo); line(w+OW,ink); line(w,pal.line); line(w*0.42,pal.core);
 }
 // along the ground from x both ways, about L each side, just over the surface (stopping at a drop or a wall)
 function crawlPaths(e,L){
@@ -154,28 +158,28 @@ function crawlPaths(e,L){
     return pts; });
 }
 function drawTfx(e,glows,ink){
-  const f=clamp(e.life/e.max,0,1), u=1-f, T=e.type;
+  const f=clamp(e.life/e.max,0,1), u=1-f, T=e.type, pal=e.pal||TPAL.gold, O=pal.orb;
   const fk=Math.floor(e.life*30), regen=e.paths===undefined||!reduceMotion&&e.fk!==fk; e.fk=fk; // a new path every couple of frames
   const flick=reduceMotion?1:0.55+0.45*Math.abs(Math.sin(e.life*70));
   ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round';
   if(T==='orb'){ // the plasma flash: swells fast, then fades as it shrinks back
     const r=e.r*(u<0.15?u/0.15:1-(u-0.15)*0.55);
-    ctx.globalAlpha=f; stampGlow(ctx,glowSprite('tOrb',64,[[0,'rgba(255,255,255,1)'],[0.3,'rgba(255,248,210,.95)'],[0.6,'rgba(255,214,90,.6)'],[1,'rgba(255,180,60,0)']]),e.x,e.y,r*1.7);
-    glows.push({x:e.x,y:e.y,r:e.r*3,c:'255,210,110',a:f}); }
+    ctx.globalAlpha=f; stampGlow(ctx,glowSprite('tOrb'+O[0],64,[[0,'rgba(255,255,255,1)'],[0.3,`rgba(${O[0]},.95)`],[0.6,`rgba(${O[1]},.6)`],[1,`rgba(${O[2]},0)`]]),e.x,e.y,r*1.7);
+    glows.push({x:e.x,y:e.y,r:e.r*3,c:pal.glow,a:f}); }
   else if(T==='ring'){ // a gold shock ring racing out, flattened like the blast rings (stretched and carried downwind by a gust)
     const r=e.r*(1-Math.pow(1-u,3)), w=(e.thin?1.8:4.5)*f+1, cx=e.x+(e.dx||0)*u, sx=e.sx||1;
     const ring=(lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); ctx.ellipse(cx,e.y,r*sx,r*0.42,0,0,7); ctx.stroke(); };
-    ctx.globalAlpha=f; ring(w+OW*2,ink); ring(w,TFX_GOLD); ring(w*0.35,TFX_CORE); }
+    ctx.globalAlpha=f; ring(w+OW*2,ink); ring(w,pal.line); ring(w*0.35,pal.core); }
   else if(T==='forks'){ // forked bolts growing out of the flash
     if(regen) e.paths=e.bolts.map(b=>{ const L=b.L, main=arcPath(e.x,e.y,e.x+Math.cos(b.a)*L,e.y+Math.sin(b.a)*L,L*0.16), m=main[Math.floor(main.length/2)], ba=b.a+(Math.random()<0.5?-0.7:0.7);
       return [main,arcPath(m[0],m[1],m[0]+Math.cos(ba)*L*0.45,m[1]+Math.sin(ba)*L*0.45,L*0.08)]; });
     const grow=Math.min(1,u/0.2); ctx.globalAlpha=f*flick;
-    for(const [main,br] of e.paths){ const n=Math.max(2,Math.ceil(main.length*grow)); tfxLine(main.slice(0,n),2.9*e.w,ink); if(grow>0.6) tfxLine(br,1.4*e.w,ink); }
-    glows.push({x:e.x,y:e.y,r:e.bolts[0].L*1.2,c:'255,205,90',a:0.7*f}); }
+    for(const [main,br] of e.paths){ const n=Math.max(2,Math.ceil(main.length*grow)); tfxLine(main.slice(0,n),2.9*e.w,ink,pal); if(grow>0.6) tfxLine(br,1.4*e.w,ink,pal); }
+    glows.push({x:e.x,y:e.y,r:e.bolts[0].L*1.2,c:pal.glow,a:0.7*f}); }
   else if(T==='crawl'){ // arcs crawling out over the ground both ways
     if(regen) e.paths=crawlPaths(e,e.L);
     const grow=Math.min(1,u/0.3); ctx.globalAlpha=f*flick;
-    for(const P of e.paths){ const n=Math.ceil(P.length*grow); if(n>1){ tfxLine(P.slice(0,n),1.3,ink); const [ex,ey]=P[n-1]; glows.push({x:ex,y:ey,r:22,c:'255,205,90',a:0.6*f}); } } }
+    for(const P of e.paths){ const n=Math.ceil(P.length*grow); if(n>1){ tfxLine(P.slice(0,n),1.3,ink,pal); const [ex,ey]=P[n-1]; glows.push({x:ex,y:ey,r:22,c:pal.glow,a:0.6*f}); } } }
   else if(T==='pillar'){ // the thunderclap: lightning leaping up out of the strike into the sky, branching as it goes
     if(regen){ const top=viewTop(), main=boltPath(e.x+(Math.random()*2-1)*40,top,e.x,e.y,18,Math.random), br=[];
       for(let i=0;i<4;i++){ const p=main[1+Math.floor(Math.random()*(main.length-2))], s=Math.random()<0.5?-1:1; br.push(arcPath(p[0],p[1],p[0]+s*(30+Math.random()*50),p[1]-40-Math.random()*60,10)); }
@@ -186,7 +190,7 @@ function drawTfx(e,glows,ink){
   else if(T==='crackle'){ // static crackling on over the blast: tiny sparks of lightning here and there
     if(!reduceMotion){ ctx.globalAlpha=f;
       for(let i=0;i<3;i++){ const cx=e.x+(Math.random()*2-1)*e.r, cy=e.y-Math.random()*e.r*0.8, a=Math.random()*Math.PI*2, L=8+Math.random()*14;
-        tfxLine(arcPath(cx,cy,cx+Math.cos(a)*L,cy+Math.sin(a)*L,4),0.8,ink); } } }
+        tfxLine(arcPath(cx,cy,cx+Math.cos(a)*L,cy+Math.sin(a)*L,4),0.8,ink,pal); } } }
   else if(T==='gust'){ // a whirl of wind streaks spinning off downwind (spreading out where it is, in a calm)
     const cx=e.x+e.d*e.L*(1-Math.pow(1-u,2)), cy=e.y-u*18, w=2.4*f+0.8;
     const arc=(r,a0,lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); ctx.arc(cx,cy,r,a0,a0+2); ctx.stroke(); };
@@ -196,7 +200,7 @@ function drawTfx(e,glows,ink){
       ctx.strokeStyle='#fff8de'; ctx.lineWidth=w*0.8; ctx.globalAlpha=f*0.8; ctx.beginPath(); ctx.moveTo(x0,y); ctx.quadraticCurveTo((x0+x1)/2,y-4,x1,y); ctx.stroke(); } }
   else if(T==='sky'){ // the whole sky flashes gold for an instant
     ctx.setTransform(1,0,0,1,0,0); ctx.globalCompositeOperation='lighter';
-    ctx.fillStyle=`rgba(255,214,130,${(e.a||0.2)*f*f*(reduceMotion?0.3:1)})`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    ctx.fillStyle=`rgba(${pal.sky},${(e.a||0.2)*f*f*(reduceMotion?0.3:1)})`; ctx.fillRect(0,0,canvas.width,canvas.height); }
   ctx.restore();
 }
 // a loose gold feather (plume above), turning over as it flutters: its underside darker

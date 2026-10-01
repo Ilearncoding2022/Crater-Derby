@@ -113,7 +113,7 @@ Built with the Skunk and the Pistol Shrimp unless marked **to do**.
 
 Team battles came after these proposals, and blasts hurt teammates. How the Skunk answers each question (the trapper should match):
 
-- **Friendly fire for lingering hazards:** stink clouds and reek hurt every vehicle, teammates too, as blasts do, except Skunks, which are stink-proof (`stinkProof` in `VEH`), whoever's stink it is.
+- **Friendly fire for lingering hazards:** stink clouds and reek hurt every vehicle, teammates too, as blasts do, except that a Skunk's own stink never hurts it and other Skunks', ally or enemy, cost it only 75% (`stinkK` in `VEH`).
 - **Counting turns:** clouds age at the weather's turn changes, so a Stink Bomb's cloud stays for the other side's next 3 turns (3 turns of each of its vehicles, with teams). Reek counts the soaked vehicle's own turns.
 - **Effects on one vehicle, not one player:** reek sits on the vehicle it soaked. Likewise the Ink Blot (if chosen) should hide the wind and aim arc only on the splatted vehicle's turn, and the Cocoon should lock only that vehicle's gun.
 

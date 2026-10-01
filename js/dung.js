@@ -23,7 +23,7 @@ function boulderPush(pr){
   const dir=Math.sign(pr.rv)||pr.dir;
   for(const q of players){ if(q.hp<=0||q===pr.owner||q.sunk||q.air||q.towed||!vehHitR(q,pr.x,pr.y,pr.r)) continue;
     if(Math.sign(q.x-pr.x)!==dir) continue; // only what's ahead of it
-    if(VEH[q.type].rooted){ pr.rv*=0.6; if(!pr.saidRooted){ pr.saidRooted=true; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); } continue; }
+    if(VEH[q.type].rooted){ pr.rv*=0.6; if(!pr.saidRooted){ pr.saidRooted=true; tagText(q,'Rooted','#c8ffb0',1.2); } continue; }
     if(!q.shove||q.shove.left<3) q.shove={left:Math.abs(pr.rv)*4+4,dir};
     pr.rv*=0.985; }
 }
