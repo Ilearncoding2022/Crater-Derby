@@ -47,7 +47,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
    dropdown (map options and preview); the start row. All of it in one centred column */
 /* menu */
 #menu{padding:20px 18px;gap:16px;overflow:auto;justify-content:flex-start;align-items:center}
-#menu>:not(#vehInfo){width:100%;max-width:1240px}
+#menu>:not(#vehInfo){width:100%;max-width:1560px}
 #menu h1{font-size:48px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px;text-align:center}
 .seg{display:flex;background:var(--panel2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;padding:12px 8px;background:transparent;border-radius:10px;font-weight:500}
@@ -63,13 +63,19 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 /* the teams either side of the gallery (on narrower screens, side by side over it) */
 .vehicles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"t0 t1" "gal gal";gap:12px;align-items:start}
 #team0{grid-area:t0} #team1{grid-area:t1}
-.gallery{grid-area:gal;justify-self:center;width:100%;max-width:600px;display:flex;flex-direction:column;gap:8px}
+.gallery{grid-area:gal;justify-self:center;width:100%;max-width:680px;display:flex;flex-direction:column;gap:8px}
 /* a team: its name, then a frame per vehicle: its number, the model (or, empty, a dashed outline to drop one in) and who drives it */
 .team{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:var(--panel2)}
 .team h3{display:flex;align-items:center;gap:8px;margin:0 2px 2px;font-size:16px;font-weight:500}
 .team h3 b{width:12px;height:12px;border-radius:50%;flex:none}
 .team[data-team="0"]{--tc:var(--p1)} .team[data-team="1"]{--tc:var(--p2)}
 .team h3 b{background:var(--tc)}
+/* the team's name: tap to rename (a pencil says so); renaming, an input in its place */
+.team h3 .tname{min-width:0;font-size:16px;font-weight:500;border-radius:8px}
+.team h3 button.tname{padding:3px 7px;margin:-3px -7px;background:transparent;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+.team h3 button.tname::after{content:'✎';margin-left:6px;font-size:14px;color:var(--muted)}
+.team h3 button.tname:hover{background:var(--panel)}
+.team h3 input.tname{flex:1;max-width:16ch;padding:3px 8px;margin:-5px 0;font-family:inherit;border:2px solid var(--tc);background:var(--panel);color:var(--text);outline:none;user-select:text;-webkit-user-select:text}
 .team .rndAll{margin-left:auto;padding:6px 12px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)}
 .frame{position:relative;display:flex;align-items:center;gap:10px;min-height:78px;padding:6px 8px 6px 6px;border-radius:14px;background:var(--panel);
   border:3px solid transparent;touch-action:none;cursor:grab}
@@ -86,15 +92,38 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
 .frame.lifted canvas.veh{opacity:.3}
 #pickHint{margin:0;font-size:14px;color:var(--muted);text-align:center}
-/* the gallery: a card per vehicle, A to Z, then Random. Dragged into a frame; its details show beside it (#vehInfo) */
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+/* the gallery: a card per vehicle, A to Z, then Random, four across (three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
   touch-action:none;cursor:grab}
 .card:hover{border-color:color-mix(in srgb,var(--muted) 45%,transparent)}
 .card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.card canvas.veh{display:block;width:100%;height:92px;border-radius:10px;background:var(--panel2)}
+.card canvas.veh{display:block;width:100%;height:78px;border-radius:10px;background:var(--panel2)}
 .card strong{font-size:17px;font-weight:600}
 .card small{display:none} /* (the details' text) */
+.card.on{border-color:var(--focus)}
+.card[data-veh="random"]{grid-column:2/4;justify-self:center;width:calc(50% - 5px)} /* alone on the last row: in the middle, a card wide */
+/* a vehicle's shots, opened under its card's row (demo.js): a row per weapon, its stop-motion film beside its name, what it does and
+   its damage, on a panel whose notch points up at the card. It grows open (grid rows 0fr to 1fr) */
+.shots{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
+.shots.open{grid-template-rows:1fr}
+.shotsIn{min-height:0;overflow:hidden;padding-top:9px}
+.shotsBox{position:relative;display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:16px;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.12)}
+.shotsBox::before{content:'';position:absolute;top:-8px;left:calc(var(--cx,50%) - 9px);width:18px;height:18px;border-radius:3px;background:var(--panel);transform:rotate(45deg)}
+.shot{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.film{position:relative;flex:1 1 250px;max-width:380px;aspect-ratio:600/270;border-radius:12px;overflow:hidden;background:var(--panel2)}
+.film canvas{display:block;width:100%;height:100%}
+.film .wait{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--muted);animation:filming 1.2s ease-in-out infinite alternate}
+@keyframes filming{from{opacity:.35}to{opacity:1}}
+.shot .txt{flex:1 1 170px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.shot h4{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:17px;font-weight:600}
+.shot h4 em{font-style:normal;font-size:12px;font-weight:500;padding:1px 8px;border-radius:8px;background:var(--panel2);color:var(--muted)}
+.shot h4 em.ult{background:#f4b52c;color:#3b2a06}
+.shot p{margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
+.shot .dmg{color:var(--text)}
+.shot .dmg b{font-weight:600}
+.shot .dmg span{display:block;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion:reduce){ .shots{transition:none} .film .wait{animation:none} .film canvas{cursor:pointer} }
 body.dragging,body.dragging *{cursor:grabbing !important}
 .ghost{position:fixed;left:0;top:0;z-index:50;width:132px;height:88px;margin:-44px 0 0 -66px;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
 #vehInfo{position:fixed;z-index:40;display:flex;flex-direction:column;gap:5px;width:max-content;max-width:min(290px,calc(100vw - 16px));padding:10px 13px;border-radius:12px;
@@ -149,7 +178,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .frame canvas.veh{width:100%;height:58px}
   .frame .what{font-size:14px}
   .frame .who{min-width:0;padding:6px 8px;font-size:13px}
-  .cards{gap:8px} .card canvas.veh{height:72px}
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .card canvas.veh{height:72px} /* (four across would cut the longer names short) */
+  .card[data-veh="random"]{grid-column:2;width:auto}
+  .film{max-width:none}
 }
 /* landscape: the map preview beside its options */
 @media (min-width:760px){
@@ -161,12 +192,21 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
-/* wide: the teams either side of the gallery */
-@media (min-width:1100px){ .vehicles{grid-template-columns:minmax(250px,1fr) minmax(0,560px) minmax(250px,1fr);grid-template-areas:"t0 gal t1";gap:20px} }
-@media (min-width:1500px){ .card canvas.veh{height:108px} }
+/* wide: the teams either side of the gallery, their tops level with its cards (the hint over the cards gets a row of its own), and
+   Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
+@media (min-width:1280px){
+  .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,646px) minmax(250px,1fr);column-gap:20px}
+  .vehicles{grid-template-areas:". hint ." "t0 cards t1";row-gap:8px}
+  .gallery{display:contents}
+  #pickHint{grid-area:hint} .cards{grid-area:cards}
+  .top{display:grid;grid-template-areas:". title ." ". setup start";row-gap:16px;align-items:start}
+  .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
+  .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}
+}
+@media (min-width:1500px){ .card canvas.veh{height:92px} }
 </style>
 <style>/* css/play.css */
-/* Match screen: HUD, battlefield stage, turn banner, pause button and menu, zoom and full-screen buttons, weapon chips, move/aim/fire controls */
+/* Match screen: HUD, battlefield stage, turn banner, pause button and menu, zoom and full-screen buttons, weapon chips, the move buttons with the fuel gauge of moves left, and Fire */
 /* play */
 #play{--hud1:#3b2f5e;--hud2:#27214a;touch-action:none}
 #hud{overflow:visible;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:10px 12px 8px;background:linear-gradient(180deg,var(--hud1),var(--hud2));color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);position:relative;z-index:1}
@@ -245,12 +285,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #pauseMenu button.go{background:var(--fire);color:var(--firetext)}
 #pauseMenu p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.6)}
 #controls{padding:8px 12px 10px;background:linear-gradient(180deg,var(--hud2),var(--hud1));display:flex;flex-direction:column;gap:8px;color:#fff}
-#controls .row button{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.10));color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:0 2px 6px rgba(0,0,0,.25)}
-#controls .lbl{color:rgba(255,255,255,.7)}
-#controls .lbl b{color:#fff}
 /* weapon chips: the picked one lit orange like Fire; the ultimate gold-rimmed, dimmed while locked */
 #arms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#arms button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:6px 6px 5px;line-height:1.15;color:#fff;
+#arms button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:4px 6px 3px;line-height:1.15;color:#fff;
   background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.18);border-radius:12px}
 #arms b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #arms small{font-size:11px;color:rgba(255,255,255,.65);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -265,15 +302,35 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #timer{height:6px;border-radius:4px;background:rgba(0,0,0,.35);overflow:hidden}
 #timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
 #timer i.low{background:var(--danger)}
-.row{display:grid;grid-template-columns:1fr auto 1fr 1fr auto 1fr;gap:8px;align-items:stretch}
-.row button{padding:14px 0;font-size:22px;font-weight:600}
-.row .lbl{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:12px;color:var(--muted);min-width:54px;line-height:1.1}
-.row .lbl b{font-size:18px;color:var(--text);font-weight:600}
+.row{display:flex;align-items:stretch;min-height:30px}
+/* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F with a tick each quarter; the level green, amber under
+   half, red under a fifth, and glowing gold while a crate's boost tops it past full. Held, it drives: its left half left, its right
+   half right (input.js) */
+#fuel{--fuel:1;--fc:#5fd16e;--fc2:#c6f7a8;flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px;cursor:pointer;touch-action:none}
+#fuel span{font-size:13px;font-weight:700;line-height:1;color:rgba(255,255,255,.6)}
+#fuel .tank{position:relative;flex:1;min-width:0;height:18px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.38);box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.2)}
+#fuel .tank i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--fuel)*100%);border-radius:9px;background:linear-gradient(180deg,var(--fc2),var(--fc) 55%);transition:width .1s linear}
+#fuel .tank::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(10,8,24,.35) calc(25% - 1px) 25%)}
+#fuel.low{--fc:#f0b43a;--fc2:#ffe39a}
+#fuel.empty{--fc:#f0524a;--fc2:#ffb3a8}
+#fuel.boost{--fc:#f6c12d;--fc2:#fff3b0}
+#fuel.boost .tank{box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px #ffe08a,0 0 10px rgba(255,210,63,.7)}
 #fire{position:relative;overflow:hidden;padding:18px;font-size:20px;font-weight:700;background:linear-gradient(180deg,#ff9a6a,#ff6a3a 60%,#e5522a);color:#fff;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 #fire i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.35)}
 #fire span{position:relative}
 #fire .tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(0,0,0,.22)}
 #lastTick{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#39e07a;box-shadow:0 0 6px #39e07a}
+/* on it, a dark tag at the top (lastShotTick in hud.js): the wind that shot was fired in (an arrow the way it blew and its strength,
+   in the wind gauge's colour: --wc) over the angle it was fired at; side by side on phones. Near either end of the gauge it hangs
+   inward off the tick (.l, .r) */
+#lastTick .lw{position:absolute;top:5px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;padding:2px 9px;border-radius:10px;
+  background:rgba(22,14,40,.8);box-shadow:0 0 0 1px color-mix(in srgb,var(--wc) 55%,transparent);color:var(--wc);font-size:15px;font-weight:700;font-style:normal;line-height:1.2;white-space:nowrap}
+#lastTick.l .lw{left:4px;transform:none}
+#lastTick.r .lw{left:auto;right:4px;transform:none}
+#lastTick .lw .w{display:flex;align-items:center;gap:4px}
+#lastTick .lw .a{color:#fff}
+#lastTick .lw svg{width:19px;height:11px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#lastTick .lw .west svg{transform:scaleX(-1)}
 #fire small{display:block;font-size:12px;font-weight:400;opacity:.9}
 @media (prefers-reduced-motion:reduce){
   #wind.alert{animation:windBlink .32s step-end 5} /* no pop, just the blink */
@@ -282,12 +339,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 }
 @keyframes bannerFade{0%{opacity:0}100%{opacity:1}}
 
-/* landscape: Fire sits beside the aim controls */
+/* landscape: Fire sits beside the weapons and the fuel gauge, its label one line along the bottom (the last shot's tag has the top) */
 @media (min-width:760px){
-  #controls{display:grid;grid-template-columns:1fr minmax(220px,34%);column-gap:12px;row-gap:8px}
+  #controls{display:grid;grid-template-columns:minmax(300px,1fr) 2fr;column-gap:12px;row-gap:8px} /* (the weapons and moving a third, Fire's gauge the rest) */
   #timer{grid-column:1/-1}
   #arms,#controls .row{grid-column:1}
-  #fire{grid-column:2;grid-row:2/4}
+  #fire{grid-column:2;grid-row:2/4;display:flex;align-items:flex-end;justify-content:center;padding:0 14px 9px}
+  #fire small{display:inline;margin-left:10px}
 }
 /* phones held upright: a slimmer HUD and controls, so the battlefield gets the height */
 @media (max-width:759px){
@@ -297,18 +355,20 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .roster .c s{width:15px;height:3px}
   #wind{font-size:22px;padding:2px 10px 2px 6px;gap:4px}
   #wind svg{width:60px;height:27px}
-  #controls{padding:6px 10px 8px;gap:6px}
+  #controls{padding:5px 10px 6px;gap:5px}
   #timer{height:4px}
   #arms{gap:6px}
   #arms button{padding:4px 4px 3px;border-radius:10px}
   #arms b{font-size:13px}
   #arms small{font-size:10px}
-  .row{gap:6px}
-  .row button{padding:0;height:40px;font-size:17px;border-radius:12px}
-  .row .lbl{font-size:10px;min-width:42px}
-  .row .lbl b{font-size:16px}
-  #fire{padding:7px;font-size:17px;border-radius:14px}
-  #fire small{font-size:10px}
+  .row{min-height:20px}
+  #fuel{gap:6px;padding:0 2px}
+  #fuel span{font-size:11px}
+  #fuel .tank{height:14px}
+  #fire{padding:23px 7px 6px;font-size:17px;line-height:1.2;border-radius:14px} /* (the top: room for the last shot's tag; the label one line under it) */
+  #fire small{display:inline;margin-left:8px;font-size:10px}
+  #lastTick .lw{top:3px;flex-direction:row;gap:8px;padding:0 8px 0 6px;font-size:14px;border-radius:999px}
+  #lastTick .lw svg{width:16px;height:10px}
 }
 /* phones on their side: a one-line HUD and every control in one thin row under the battlefield (weapons, move and aim, Fire) */
 @media (max-height:500px) and (orientation:landscape){
@@ -324,16 +384,18 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #wind small{display:none}
   #clock,#dbl{margin:0}
   #dbl{font-size:10px;padding:1px 5px}
-  #controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(110px,.6fr);column-gap:8px;row-gap:4px;padding:4px 10px 6px}
+  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr);column-gap:8px;row-gap:3px;padding:3px 10px 4px}
   #timer{grid-column:1/-1;height:3px}
   #arms{grid-column:1;grid-row:2;gap:5px}
-  #controls .row{grid-column:2;grid-row:2;grid-template-columns:38px auto 38px 38px auto 38px;gap:5px}
-  #fire{grid-column:3;grid-row:2;padding:4px;font-size:16px;border-radius:12px}
+  #controls .row{grid-column:2;grid-row:2;min-height:0}
+  #fire{grid-column:3;grid-row:2;padding:14px 4px 1px;font-size:13px;line-height:1.05;border-radius:12px}
+  #lastTick .lw{top:1px;flex-direction:row;gap:6px;padding:0 6px 0 4px;font-size:11px;line-height:1.2;border-radius:999px}
+  #lastTick .lw svg{width:13px;height:8px}
   #fire small{display:none}
-  .row button{padding:0;height:38px;font-size:15px;border-radius:10px}
-  .row .lbl{font-size:9px;min-width:34px}
-  .row .lbl b{font-size:14px}
-  #arms button{padding:2px 4px;border-radius:9px}
+  #fuel{gap:4px;padding:0}
+  #fuel span{font-size:10px}
+  #fuel .tank{height:12px}
+  #arms button{padding:1px 4px;border-radius:9px}
   #arms b{font-size:12px}
   #arms small{font-size:9px}
   #arms .k{display:none}
@@ -478,7 +540,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
   </div>
 </section>
 
@@ -504,12 +566,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       <button data-w="2" role="radio" class="ult"><b></b><small></small></button>
     </div>
     <div class="row">
-      <button data-hold="left" aria-label="Move left">◀</button>
-      <div class="lbl">Moves<b id="moves">0</b></div>
-      <button data-hold="right" aria-label="Move right">▶</button>
-      <button data-hold="down" aria-label="Lower angle">▼</button>
-      <div class="lbl">Angle<b id="angle">45°</b></div>
-      <button data-hold="up" aria-label="Raise angle">▲</button>
+      <div id="fuel" role="meter" aria-label="Moves left: hold its left or right half to drive that way" title="Moves left: hold the left or right half to drive that way" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>E</span><div class="tank"><i></i></div><span>F</span></div>
     </div>
     <button id="fire"><i></i><b class="tick" style="left:20%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
   </div>
@@ -605,7 +662,7 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
 // quills.js), reach (as VEH reach, for this weapon only), burr (quills its burst throws out in a ring), grow (a roll grows as it
 // goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
-// into). Stats not given come from VEH.
+// into), dig (the share of its crater it actually digs out; its blast, look and knockback keep the full size). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -633,7 +690,7 @@ const ARMS={
     {id:'snare',name:'Root Snare',tip:'Tunnels under the ground as far as you charge; the vehicle it bursts under can\'t drive next turn',look:'root',dmg:16,splash:40,crater:8,tunnel:2400},
     {id:'uproot',name:'Uproot',tip:'Giant roots throw anything in reach into the air',look:'seed',ult:true,dmg:30,splash:55,crater:10,uproot:150}],
   frog:[
-    {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true},
+    {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true,dig:0.1},
     {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
     {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}],
   skunk:[
@@ -726,7 +783,7 @@ let ground=null;
 // its frame on the setup screen is still empty, cpu: the computer drives it for a player}
 const TEAM_MAX=4;
 const slotDef=()=>({veh:null,cpu:false});
-const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{hotseat:['',''], ai:['','']}}; // names: per mode, each team's own name ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 // Teams: players holds team 0's vehicles then team 1's, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns, each moving through its own living vehicles in slot order (nextTurn in match.js).
@@ -736,8 +793,11 @@ const foes=q=>players.filter(o=>o.team!==q.team&&o.hp>0); // q's living enemies
 function nearestFoe(q){ let b=null, bd=Infinity; for(const o of foes(q)){ const d=Math.hypot(o.x-q.x,o.y-q.y); if(d<bd){ bd=d; b=o; } } return b; }
 // the enemy q is shooting at: the one the computer picked for it this turn (planAI in ai.js), else the nearest
 const targetOf=q=>q.tgt&&q.tgt.hp>0?q.tgt:nearestFoe(q);
-// what a team is called: in a match against the computer, You and Computer; with two players, Player 1 and Player 2
-const teamName=t=>setup.mode==='ai'?(t?'Computer':'You'):'Player '+(t+1);
+// what a team is called: the name its player gave it on the setup screen (setup.names, one pair per mode), else in a match against
+// the computer You and Computer, and with two players Player 1 and Player 2
+const defaultTeamName=t=>setup.mode==='ai'?(t?'Computer':'You'):'Player '+(t+1);
+const teamName=t=>setup.names[setup.mode][t]||defaultTeamName(t);
+const escHtml=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // (a typed name going into markup)
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
 const holds={left:false,right:false,up:false,down:false}, holdPtr={};
@@ -2466,7 +2526,7 @@ function impact(pr){
   else if(pr.quill) quillThunk(pr); // a quill thuds in: no fire, a puff, and the quill left standing if it found ground (quills.js)
   else if(pr.arm.gust||pr.arm.arc||pr.arm.chain){ carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater,true); shake=Math.max(shake,reduceMotion?0:crater/4); thunderImpact(pr,splash); } // the Thunderbird's: lightning, not fire (thunder.js)
   else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)
-  else { carve(pr.x,pr.y,crater); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
+  else { carve(pr.x,pr.y,crater*(pr.arm.dig??1)); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
   // a Snap Shot hits hardest at the very end of its reach: SNAP_MIN of its damage at the start, rising with the square of how far along it is
   const u=pr.arm.peak?clamp(pr.dist/pr.reach,0,1):0, snapK=SNAP_MIN+(1-SNAP_MIN)*u*u;
   const mult=(doubleOn?2:1)*dmgM;
@@ -2981,7 +3041,15 @@ function tickCrates(dt){
 // any living vehicle touching a crate (driving, shoved, falling, leaping or with one landing on it) claims it
 function crateTouch(){
   for(const c of crates){ if(c.gone) continue;
-    for(const q of players) if(q.hp>0&&!q.sunk&&vehHitR(q,c.x,c.y-CRATE_S,CRATE_S)){ claimCrate(c,q); break; } }
+    for(const q of players) if(q.hp>0&&!q.sunk&&touchesCrate(q,c)){ claimCrate(c,q); break; } }
+}
+// q (standing at x,y) touches crate c. A hovering vehicle rides over the highest ground near it, so a crate in a dip under it sits
+// below its body: it reaches down HOVER_REACH under where it stands (talons, a gondola's ropes) and takes anything there
+const HOVER_REACH=40;
+function touchesCrate(q,c,x=q.x,y=q.y){
+  const b=VEH_BOX[q.type];
+  if(VEH[q.type].hover&&Math.abs(c.x-x)<b.rx+CRATE_S&&c.y-2*CRATE_S<y+HOVER_REACH&&c.y>y-b.top) return true;
+  return vehHitR({type:q.type,x,y},c.x,c.y-CRATE_S,CRATE_S);
 }
 function claimCrate(c,q){
   c.gone=true; const K=CRATE_KINDS[c.kind], y=c.y-CRATE_S;
@@ -3005,24 +3073,27 @@ function shieldBlocks(q){
   if(!q.shield) return false;
   q.shield=false; q.ward=matchT+SHIELD_GRACE;
   const y=q.y-VEH_BOX[q.type].cy; tagText(q,'Blocked','#c8ecff',1.2,0);
-  effects.push({kind:'flash',x:q.x,y,r:VEH_BOX[q.type].rx+20,life:0.3,max:0.3});
-  for(let i=0;i<18;i++){ const a=i/18*6.283, b=VEH_BOX[q.type]; particles.push({x:q.x+Math.cos(a)*(b.rx+6),y:y+Math.sin(a)*(b.ry+8),vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,life:0.4+Math.random()*0.3,s:2+Math.random()*2,kind:'spark',c:i%2?'#c8ecff':'#45b8f5'}); }
+  effects.push({kind:'flash',x:q.x,y,r:shieldR(q)+12,life:0.3,max:0.3});
+  for(let i=0;i<18;i++){ const a=i/18*6.283, r=shieldR(q); particles.push({x:q.x+Math.cos(a)*r,y:y+Math.sin(a)*r,vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,life:0.4+Math.random()*0.3,s:2+Math.random()*2,kind:'spark',c:i%2?'#c8ecff':'#45b8f5'}); }
   shake=Math.max(shake,reduceMotion?0:4);
   return true;
 }
+// the shield bubble's radius: a circle round the body's hit box with room to spare, SHIELD_K over its wider half
+const SHIELD_K=1.15;
+function shieldR(q){ const b=VEH_BOX[q.type]; return Math.max(b.rx+7,b.ry+9)*SHIELD_K; }
 // a see-through bubble round the body, a rim, and a glint sliding round it; it swells in as it's picked up
 function drawShield(q,t,ink){
   if(!q.shield||q.hp<=0||q.sunk) return;
   q.shieldT=Math.min(1,(q.shieldT||0)+1/30); const b=VEH_BOX[q.type], e=1-Math.pow(1-q.shieldT,3), pulse=reduceMotion?0:Math.sin(t*3+q.id)*1.2;
-  const x=q.x, y=q.y-b.cy, rx=(b.rx+7+pulse)*e, ry=(b.ry+9+pulse)*e; if(rx<1) return;
+  const x=q.x, y=q.y-b.cy, r=(shieldR(q)+pulse)*e; if(r<1) return;
   ctx.save();
-  const g=ctx.createRadialGradient(x,y,Math.min(rx,ry)*0.3,x,y,Math.max(rx,ry));
+  const g=ctx.createRadialGradient(x,y,r*0.3,x,y,r);
   g.addColorStop(0,'rgba(120,200,255,0)'); g.addColorStop(0.75,'rgba(120,200,255,.14)'); g.addColorStop(1,'rgba(160,220,255,.38)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,7); ctx.fill();
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
   ctx.lineWidth=OW*1.6; ctx.strokeStyle=ink; ctx.globalAlpha=0.35; ctx.stroke();
   ctx.globalAlpha=0.85; ctx.lineWidth=OW; ctx.strokeStyle='#bfe8ff'; ctx.stroke();
   const a0=reduceMotion?-2.2:t*1.4+q.id; ctx.globalAlpha=0.9; ctx.lineWidth=2.4; ctx.lineCap='round'; ctx.strokeStyle='#ffffff';
-  ctx.beginPath(); ctx.ellipse(x,y,rx*0.86,ry*0.86,0,a0,a0+0.7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x,y,r*0.86,a0,a0+0.7); ctx.stroke();
   ctx.restore();
 }
 
@@ -3037,7 +3108,7 @@ function crateFor(p){
     let y=p.y, ok=true; const climb=V.hover||p.climb;
     for(let d=8;d<dist+8&&ok;d+=8){ const x=p.x+dir*Math.min(d,dist), g=restY({type:p.type,y},x);
       if(!(g<Infinity)||hazardOn()&&g>hazardY()-30||g-y>FALL_STEP||!climb&&y-g>7) ok=false; else y=g; }
-    if(ok&&Math.abs(y+8-c.y)<24) best={c,dir,dist}; }
+    if(ok&&(Math.abs(y+8-c.y)<24||touchesCrate(p,c,c.x,y))) best={c,dir,dist}; }
   return best;
 }
 
@@ -3978,7 +4049,7 @@ function updateHud(){
   }
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
   // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
-  const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), k=clamp(a/10,0,1), col=k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1);
+  const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), col=windColor(a);
   const dir=wind<0?-1:1, len=10+a*4.4, x0=40-dir*len/2, x1=40+dir*len/2, hx=x1-dir*9;
   const arrow=a===0?`<circle cx="40" cy="16" r="5" fill="#fff" stroke="${ink}" stroke-width="2.4"/>`
     :`<line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${ink}" stroke-width="9" stroke-linecap="round"/><polygon points="${x1+dir*2},16 ${hx},7 ${hx},25" fill="${col}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${col}" stroke-width="4.6" stroke-linecap="round"/>`;
@@ -3991,11 +4062,29 @@ function updateHud(){
   w._wind=wind; w._m=players[0];
 }
 const WIND_ALERT=3;
+function windColor(a){ const k=clamp(a/10,0,1); return k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1); } // calm white, gold, gale red
+// the last shot's mark on the Fire gauge (#lastTick): where its power was, and a tag on it with the wind it was fired in (an arrow
+// the way it blew and its strength, coloured as on the wind gauge) over the angle it was fired at (the real launch angle, as the dial
+// shows it), turned inward near either end of the gauge so it stays on it
+function lastShotTick(p){
+  const lt=$('#lastTick'); if(p.lastPower===undefined){ lt.classList.add('hidden'); return; }
+  const a=Math.abs(p.lastWind||0), pw=p.lastPower, ang=Math.round(p.lastAngle);
+  lt.style.left=pw+'%'; lt.classList.remove('hidden'); lt.classList.toggle('l',pw<12); lt.classList.toggle('r',pw>88);
+  lt.innerHTML=`<em class="lw" style="--wc:${windColor(a)}"><span class="w${p.lastWind<0?' west':''}">${a?'<svg viewBox="0 0 18 10" aria-hidden="true"><path d="M2 5H15M11 1.5L15.5 5L11 8.5"/></svg>'+a:'calm'}</span><span class="a">${ang}°</span></em>`;
+  lt.title='Last shot: '+Math.round(pw)+'% power, '+ang+'°, wind '+(a?(p.lastWind<0?'← ':'→ ')+a:'calm');
+}
 $('#wind').addEventListener('animationend',e=>{ if(e.animationName===(reduceMotion?'windBlink':'windZoom')) $('#wind').classList.remove('alert'); });
 
+// the moves left as a fuel gauge between the move buttons: full at the vehicle's own move, green, then amber under half and red
+// under a fifth; a crate's boost tops it past full, which shows as a gold glow
+function fuelGauge(p){
+  const f=p.moves/VEH[p.type].move, k=clamp(f,0,1), G=$('#fuel');
+  if(G._k===k&&G._b===f>1) return; G._k=k; G._b=f>1;
+  G.style.setProperty('--fuel',k); G.classList.toggle('low',k<0.5); G.classList.toggle('empty',k<0.2); G.classList.toggle('boost',f>1);
+  G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
+}
 function tickHud(p){
-  $('#angle').textContent=Math.round(worldAim(p))+'°'; // the real launch angle, as on the dial
-  $('#moves').textContent=Math.round(p.moves);
+  fuelGauge(p);
   const ti=$('#timer i'); const frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
   ti.style.width=(frac*100)+'%'; ti.classList.toggle('low',frac<0.34);
   $('#fire i').style.width=(charging?power:0)+'%';
@@ -4063,7 +4152,7 @@ function nextTurn(){
   banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
-  const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
+  lastShotTick(p); // its last shot's power, and the wind it was fired in, on the Fire gauge (hud.js)
   updateHud();
 }
 // one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
@@ -4080,7 +4169,7 @@ function driveStep(p,dir,k){
 }
 function faceFoe(q){ const o=nearestFoe(q); if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
-function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); } }
+function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); placeShots(); demoKick(); } } // (a shot film a match interrupted starts over: demo.js)
 function playing(){ return !$('#play').classList.contains('hidden'); }
 function canAct(){ return phase==='aim' && !players[cur].isAI && !paused && !players[cur].fall; }
 
@@ -4125,7 +4214,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused
 window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears the canvas: draw the frozen frame again
 
 function fire(p,pw){
-  p.lastPower=pw; p.shots++;
+  p.lastPower=pw; p.lastWind=wind; p.lastAngle=worldAim(p); p.shots++;
   projectiles.push(...volleyOf(p,pw));
   if(armOf(p).ult){ p.ults--; p.wpn=Math.max(0,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); } // back to the classic shot, so the next ultimate is always a choice
   muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
@@ -4188,7 +4277,7 @@ function gameOver(){
   const alive=[0,1].filter(teamAlive), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
   const w=overWin=wt===null?null:players.filter(q=>q.team===wt&&q.hp>0), mine=wt===null?[]:players.filter(q=>q.team===wt);
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins';
+  const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'&&!setup.names.ai[wt]?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins'; // (a renamed side wins by its name)
   $('#winner').textContent=$('#winner').dataset.t=title;
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
@@ -4196,7 +4285,7 @@ function gameOver(){
   // a column per team, team 0's on the left as in the picture: its name (and the winners' badge), then a line per vehicle: its number
   // (as on its tag) and kind, HP left, shots, damage it dealt to the enemy, KOs
   $('#overRoll').innerHTML=[0,1].map(t=>{ const T=players.filter(q=>q.team===t);
-    return `<div class="side" style="--tc:${COLORS[t]}"><h3><b></b>${teamName(t)}${t===wt?'<em>'+(T.length>1?'Winners':'Winner')+'</em>':''}</h3>`+
+    return `<div class="side" style="--tc:${COLORS[t]}"><h3><b></b>${escHtml(teamName(t))}${t===wt?'<em>'+(T.length>1?'Winners':'Winner')+'</em>':''}</h3>`+
       '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
       return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>CPU</small>':''}</td>`+
         `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');
@@ -5320,7 +5409,7 @@ function miniBase(R,ink){
   return {cv:miniCv,P};
 }
 function drawMinimap(){
-  if(!ground||phase==='over') return;
+  if(!ground||phase==='over'||demoOn) return; // (none on a menu shot film: demo.js)
   const R=miniRect(), ink=inkColor(), mx=x=>R.ix+clamp(x/WORLD_W,0,1)*R.iw, my=y=>R.iy+clamp(y/worldH,0,1)*R.ih, M=miniBase(R,ink);
   ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.drawImage(M.cv,R.x-M.P,R.y-M.P,M.cv.width/dpr,M.cv.height/dpr);
@@ -5344,7 +5433,7 @@ function drawMinimap(){
 }
 // aiming with the enemy off screen (the one it's shooting at: targetOf in core.js): a team-coloured arrow on that edge, level with it, pointing its way
 function drawEnemyArrow(){
-  if(phase!=='aim'||!players.length) return;
+  if(phase!=='aim'||!players.length||demoOn) return;
   const o=targetOf(players[cur]), [v0,v1]=viewSpan(); if(!o||(o.x>v0+12&&o.x<v1-12)) return;
   const W=canvas.width/dpr, H=canvas.height/dpr, s=o.x<v0?-1:1, R=miniRect(), z=cam.z*(1+cam.bump);
   const y=clamp(scale*(worldH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);
@@ -6110,6 +6199,290 @@ function drawTag(q,t){
   ctx.restore();
 }
 </script>
+<script>/* js/demo.js */
+// Shot films: tapping a vehicle's card in the menu's gallery opens a panel under its row, a row per weapon: a short stop-motion
+// film of the shot beside its name, what it does and the damage it deals. The films are shot on the spot with the game itself:
+// a small made-up battlefield (noon, grassland), the vehicle firing at a tank with the aim the computer would solve for, a
+// picture every few game frames, played back on a loop at DEMO.FPS. The engine is one shared world, so they're made one at a
+// time, a few milliseconds a slice, and only while the menu is up: a match started meanwhile takes the world over, and the film
+// it interrupted starts again the next time the menu shows. A vehicle's films are kept once made.
+'use strict';
+
+// a picture is W x H px, showing SPAN world units across at zoom 1 (it zooms out as far as ZMIN to keep a high or long shot in);
+// FPS pictures a second of game time; HOLD pictures the last one is held before the film loops; WORLD: the battlefield's width, the
+// vehicle standing at X0; SOIL: world units of ground under the surface at the foot of the picture; MAX_S: seconds a film may run
+const DEMO={W:600,H:270,SPAN:760,ZMIN:0.5,FPS:8,HOLD:10,WORLD:3000,X0:800,SOIL:70,MAX_S:14,SLICE_MS:10,AIM_F:18,MORE:200,FLY_W:12000};
+// each weapon's stage: d, how far off the target tank stands (default 620); ground: flat (a gentle roll), ridge (a narrow crest
+// between them), hill (a broad one), down (the vehicle up a slope, the target at its foot), up (the other way) or ledge (a drop
+// just past the target); wind, blowing toward the target; more: extra tanks further on, DEMO.MORE apart; bank: it has to bounce
+// on the way; linger: seconds more it runs once the dust has settled (a stink cloud spreading)
+const DEMO_SETUP={
+  heavy:{d:640}, sabot:{d:620,ground:'ridge'}, salvo:{d:640},
+  splitter:{d:680}, scatter:{d:300}, cluster:{d:720},
+  bouncer:{d:560}, roller:{d:520,ground:'down'}, buster:{d:560},
+  booster:{d:600}, swarm:{d:560}, airstrike:{d:600},
+  chute:{d:640,wind:5}, anchor:{d:460,ground:'ledge'}, storm:{d:540,wind:3},
+  acorn:{d:620}, snare:{d:540}, uproot:{d:460},
+  flop:{d:500}, tongue:{d:340,ground:'up'}, spawn:{d:520},
+  stink:{d:560,wind:3,linger:1}, musk:{d:300,wind:2}, bigstink:{d:560,wind:2,linger:1.2},
+  snap:{d:600}, rico:{d:560,bank:true}, boil:{d:560,ground:'hill'},
+  feather:{d:600,wind:6}, ball:{d:600,wind:5}, chain:{d:380,wind:7,more:2},
+  volley:{d:400}, burr:{d:560}, qstorm:{d:420},
+  dung:{d:540,ground:'down'}, kick:{d:480,ground:'up'}, boulder:{d:500}
+};
+const realNow=performance.now.bind(performance); // the wall clock (a slice runs the game on its own clock: demoT)
+let demoOn=false, demoT=0; // a slice is running (the minimap and the enemy arrow stay off its pictures); its game clock, in seconds
+const demoCache={}; // per vehicle: {cap: each weapon's long-flight bonus at most (0..1), films: each weapon's {pics, hit}}
+
+/* ---------- the battlefield ---------- */
+// the game canvas, sized for the films: a picture is cropped from its middle, and it shows VIEW_W units across at zoom 1 like the
+// stage does, so it's VIEW_W/SPAN pictures wide (and as many tall). newMatch's resize puts it back
+function demoCanvas(){
+  const A=DEMO.W/DEMO.SPAN; dpr=1; scale=A;
+  const w=Math.round(VIEW_W*A), h=Math.round(w*DEMO.H/DEMO.W); if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
+  worldH=h/A;
+}
+// the ground's top at each x for a stage: base level gy, the vehicle at x0 and its target at x1
+function demoTop(kind,x0,x1,gy,W){
+  const top=new Float32Array(W), bump=(x,c,h,w)=>h*Math.exp(-(((x-c)/w)**2)), ease=u=>{ u=clamp(u,0,1); return u*u*(3-2*u); };
+  for(let x=0;x<W;x++){
+    let y=gy+Math.sin(x/97)*4+Math.sin(x/41+1)*2;
+    if(kind==='ridge') y-=bump(x,(x0+x1)/2,95,38);
+    else if(kind==='hill') y-=bump(x,(x0+x1)/2,80,70);
+    else if(kind==='down') y-=110*(1-ease((x-x0-40)/(x1-x0-140)));
+    else if(kind==='up') y-=90*ease((x-x0-140)/(x1-x0-200));
+    else if(kind==='ledge'&&x>x1+90) y+=150;
+    top[x]=y; }
+  return top;
+}
+// a world of one piece of ground, grounded all the way down, whose top is top[x] (as genTerrain leaves it)
+function demoGround(top){
+  const W=top.length; WORLD_W=W; MAP_K=Math.ceil(W/TILE_W); buildLattices();
+  Object.assign(terra,{float:false,layout:'one',hazard:false,spawnHow:'strict'});
+  cols=Array.from(top,t=>[t,Infinity,0,t]);
+  ground=new Float32Array(W); pile=new Float32Array(W); for(let x=0;x<W;x++) syncCol(x);
+  base0=new Float32Array(W).fill(Infinity); ground0=ground.slice(); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
+  terra.pieces=[{xa:0,xb:W-1,top:Float32Array.from(top),bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true}];
+  terrainSeed=Math.floor(Math.random()*2e9)+1; markTerrain(); // (a new seed repaints the soil, scorch marks and all)
+}
+// grassland at noon, whatever the menu's picks: the game clock starts DEMO_NOON in (the day and the sky both run on it)
+const DEMO_NOON=DAY_STAGE*1.2;
+function demoScene(){
+  const keep=setup.map.biome; setup.map.biome='grass';
+  try{ buildScene(); } finally{ setup.map.biome=keep; }
+  matchT=DEMO_NOON; tickDay();
+}
+function demoVeh(type,team,x,facing){
+  const V=VEH[type];
+  return {id:0,team,slot:0,type,hp:V.hp,x,y:restY({type},x),facing,angle:startAim(type),moves:V.move,isAI:false,aiShots:0,shots:0,dealt:0,kos:0,wpn:0,turns:1,ults:0,name:teamName(team)};
+}
+// a clean turn, as newMatch leaves one
+function demoReset(){
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; acc=0; matchT=DEMO_NOON; doubleOn=false;
+  charging=false; power=0; ai=null; planner=null; resetStorms(); resetStinks(); resetCrates(); clearHolds(); clearProps(players);
+  phase='aim'; endT=0; turnT=TURN_S; cur=0; turnTeam=0;
+}
+
+/* ---------- damage ---------- */
+// the most a weapon's long-flight bonus can add (0..1): flown at full power at every aim it can take over a wide flat world, with
+// impact counting each piece's flight where it does its work (and doing nothing else). A tongue that reaches nothing never does,
+// so then the longest any piece flew counts. No yield while impact is swapped out: a match could start in between
+function* flightCap(type,i){
+  demoCanvas(); demoGround(new Float32Array(DEMO.FLY_W).fill(worldH-150));
+  const p=demoVeh(type,0,400,1), [mn,mx]=aimRange(type), real=impact; let hit=0, air=0;
+  players=[p]; demoReset(); p.wpn=i; p.ults=1;
+  for(let a=Math.max(mn,-20);a<=mx;a+=5){
+    p.angle=a; p.x=400; p.y=restY(p); projectiles=volleyOf(p,100); for(const pr of projectiles) pr.wait=0;
+    impact=pr=>{ hit=Math.max(hit,pr.air); };
+    try{ for(let n=0;projectiles.length&&n<2400;n++){ stepProjectiles(); for(const pr of projectiles) air=Math.max(air,pr.air); } }
+    finally{ impact=real; }
+    particles=[]; effects=[]; texts=[];
+    yield; }
+  projectiles=[];
+  return Math.min(1,(hit||air)*AIR_RATE/T_MAX);
+}
+// a weapon's damage, as the panel words it: {main: the range on a direct hit (short to long flight, a snap's start to the end of
+// its reach, a ball rolled no way to fully grown) and what it's per, more: what else it does}. A pellet fades with distance (to
+// 30%) faster than its flight bonus builds, so its best is close in, unbonused
+function shotDamage(type,i,f){
+  const A=ARMS[type][i], V=VEH[type], d=A.dmg??V.dmg, r=Math.round, more=[];
+  if(A.pellets) f=0;
+  let lo=d, hi=d*(1+f);
+  if(A.peak) lo=d*SNAP_MIN;
+  if(A.pellets) lo=d*0.3;
+  if(A.grow) hi*=1+0.75*(GROW_MAX-1);
+  const [n,unit]=A.pellets?[A.pellets,A.reek?'droplet':'pellet']:A.quills?[A.quills,'quill']:A.salvo?[A.salvo,'shell']:A.swarm?[A.swarm,'pod']:
+    A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.split?[3**A.split,'bomblet']:[1,''];
+  if(A.burst) more.push(`then ${A.burst} small bombs, ${r(d*BURST_DMG)} each`);
+  if(A.roll&&!A.grow&&!A.boulder) more.push(`+${ROLL_DPS} a second rolling through a vehicle`);
+  if(A.boulder) more.push(`+${BOULDER_DPS} a second grinding`);
+  if(A.anchor) more.push('plus the fall, if dragged off a ledge');
+  if(A.uproot) more.push('plus the fall');
+  if(A.tunnel) more.push('snared: no driving next turn');
+  if(A.stink) more.push(`its cloud: ${A.stink.dmg} to a vehicle starting a turn in it${A.stink.grow?', more each turn':''}`);
+  if(A.reek) more.push(`reek: ${REEK_DMG} a turn for ${REEK_TURNS} turns`);
+  if(A.arc) more.push(`+${ARC_DMG} to each vehicle it arcs to`);
+  if(A.chain) more.push(`+${CHAIN_DMG} a jump, up to ${A.chain} jumps`);
+  if(A.quills) more.push(`+${QUILL_DMG} a stuck quill when a blast hits`);
+  if(A.burr) more.push(`then ${A.burr} quills, ${RING_DMG} each`);
+  if(A.gust) more.push('blows vehicles downwind');
+  return {main:(r(lo)===r(hi)?r(lo):r(lo)+' - '+r(hi))+(n>1?` a ${unit} × ${n}`:''), more:more.join(' · ')};
+}
+
+/* ---------- filming ---------- */
+// the shot the computer would take at tgt from p, aimed true: every aim and power it has, coarse then fine, scored like the
+// computer scores them, a direct hit best, and among those the aim nearest the middle of its range. bank: only shots that bounce
+// on the way count (simulate's own flight, keeping the shell to look at). {a, pw, e: how far off}
+function* demoAim(p,tgt,A,bank){
+  const [mn,mx]=aimRange(p.type), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
+  let best={a:startAim(p.type),pw:60,e:Infinity};
+  const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
+    const l=flySim(p,pr,wind,vs); if(!l||bank&&(a>-2||pr.bounces===(A.bounce||0))) return; // (a bank shot aims down, to bounce well clear of the gun)
+    if(S) pw=clamp(Math.ceil(l.dist/S*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
+    const e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
+    if(e<best.e) best={a,pw,e}; };
+  if(S){ for(let a=a0;a<=a1;a++){ take(a,100); if(a%4===0) yield; } return best; }
+  for(let a=a0;a<=a1;a+=3){ for(let w=15;w<=100;w+=5) take(a,w); yield; }
+  const b=best; for(let a=Math.max(a0,b.a-3);a<=Math.min(a1,b.a+3);a++){ for(let w=Math.max(12,b.pw-5);w<=Math.min(100,b.pw+5);w++) take(a,w); yield; }
+  return best;
+}
+// the camera: everything in the shot (vehicles, live shells) in the picture, zoomed out as far as ZMIN for it, the foot of the
+// picture SOIL under the ground's base (or a vehicle that fell lower); eased between pictures. stage: {gy}
+let demoStage=null;
+function demoCam(first){
+  let a=Infinity, b=-Infinity, top=Infinity, bot=demoStage.gy+DEMO.SOIL;
+  for(const q of players){ a=Math.min(a,q.x-80); b=Math.max(b,q.x+80); top=Math.min(top,q.y-VEH_BOX[q.type].top-40); bot=Math.max(bot,q.y+30); }
+  for(const pr of projectiles){ if(pr.wait>0) continue; a=Math.min(a,pr.x-60); b=Math.max(b,pr.x+60); top=Math.min(top,pr.y-50); }
+  const H0=DEMO.SPAN*DEMO.H/DEMO.W;
+  const z=clamp(Math.min(DEMO.SPAN/(b-a),H0/(bot-top)),DEMO.ZMIN,1), k=first?1:0.5;
+  cam.z+=(z-cam.z)*k; cam.x+=((a+b)/2-cam.x)*k; cam.y=bot-H0/(2*cam.z);
+}
+// a picture: the middle of the canvas, as a compressed image (a promise of its blob)
+function demoPic(){
+  const c=document.createElement('canvas'); c.width=DEMO.W; c.height=DEMO.H;
+  c.getContext('2d').drawImage(canvas,(canvas.width-DEMO.W)/2,(canvas.height-DEMO.H)/2,DEMO.W,DEMO.H,0,0,DEMO.W,DEMO.H);
+  return new Promise(res=>c.toBlob(res,'image/webp',0.86));
+}
+// one weapon's film: the stage, the aim, then the turn played out: a moment aiming, the charge (the aim line grows with it), the
+// shot, and on until the dust settles. A stage that needs its ground shape (a ridge to punch through, a ledge to drag off) falls back
+// to flat ground if no good shot can be found on it. {pics: decoded images, hit: the picture where the first damage shows}
+function* filmShot(type,i){
+  const A=ARMS[type][i], S=DEMO_SETUP[A.id]||{}, d=S.d||620, x0=DEMO.X0, x1=x0+d;
+  let p, T, aim;
+  for(const kind of S.ground?[S.ground,'flat']:['flat']){
+    demoCanvas(); demoStage={gy:worldH-150};
+    demoGround(demoTop(kind,x0,x1,demoStage.gy,DEMO.WORLD)); demoScene(); wind=S.wind||0;
+    p=demoVeh(type,0,x0,1); T=[demoVeh('tank',1,x1,-1)]; for(let k=1;k<=(S.more||0);k++) T.push(demoVeh('tank',1,x1+k*DEMO.MORE,-1));
+    players=[p,...T]; players.forEach((q,k)=>{ q.id=k; }); demoReset(); p.wpn=i; p.ults=A.ult?1:0;
+    aim=yield* demoAim(p,T[0],A,S.bank); if(aim.e<60) break; }
+  p.angle=aim.a; demoT=0; demoCam(true);
+  const pics=[], hp0=T.map(q=>q.hp); let f=0, next=0, chargeAt=-1, hit=-1;
+  for(;;){
+    if(phase==='aim'){
+      if(chargeAt<0&&f>=DEMO.AIM_F){ charging=true; chargeStart=performance.now(); chargeAt=f; }
+      if(chargeAt>=0&&(f-chargeAt)/60*1000>=aim.pw/100*CHARGE_MS) fire(p,aim.pw); }
+    const dt=1/60;
+    if(phase==='settle'){ matchT+=dt; stepShoves(dt); stepFalls(dt); endT-=dt; tickEffects(dt); tickStorms(dt); tickStinks(dt); tickCrates(dt); } // (update's own settle would start the next turn)
+    else update(dt);
+    cam.bump*=Math.exp(-6*dt); f++; demoT=f/60;
+    if(hit<0&&T.some((q,k)=>q.hp<hp0[k])) hit=pics.length;
+    if(f>=next){ next+=60/DEMO.FPS; demoCam(false); render(); pics.push(demoPic()); yield; }
+    if(phase==='settle'&&endT<=-(S.linger||0)&&!players.some(q=>q.fall||q.shove)&&!debrisAirborne()||f>DEMO.MAX_S*60) break;
+  }
+  const blobs=(yield Promise.all(pics)).filter(Boolean);
+  const imgs=blobs.map(b=>{ const im=new Image(); im.src=URL.createObjectURL(b); return im; });
+  yield Promise.all(imgs.map(im=>im.decode().catch(()=>{})));
+  return {pics:imgs,hit:hit<0?imgs.length>>1:Math.min(hit,imgs.length-1)};
+}
+function* filmVehicle(type){
+  const C=demoCache[type]||(demoCache[type]={cap:null,films:[]});
+  if(!C.cap){ const cap=[]; for(let i=0;i<3;i++) cap[i]=yield* flightCap(type,i); C.cap=cap; shotsText(type); }
+  for(let i=0;i<3;i++) if(!C.films[i]){ C.films[i]=yield* filmShot(type,i); shotsReady(type,i); }
+}
+// The job in hand: {type, gen, wait: a promise it's waiting on, val: what that gave}. Each slice runs it for SLICE_MS on the game's
+// own clock (render and the charge read performance.now) with teams of one (the tags), and puts all that back after
+let demoJob=null, demoTimer=0;
+const menuUp=()=>!$('#menu').classList.contains('hidden');
+function demoKick(){ if(!demoTimer&&demoJob) demoTimer=setTimeout(demoSlice,0); }
+function demoSlice(){
+  demoTimer=0; const J=demoJob; if(!J||J.wait) return;
+  if(!menuUp()){ J.gen=null; J.val=undefined; return; } // a match has the world: start over when the menu's back (showScreen)
+  if(!J.gen) J.gen=filmVehicle(J.type);
+  const end=realNow()+DEMO.SLICE_MS, was=performance.now, ts=setup.teamSize;
+  performance.now=()=>demoT*1000; setup.teamSize=1; demoOn=true;
+  try{
+    for(;;){ const r=J.gen.next(J.val); J.val=undefined;
+      if(r.done){ if(demoJob===J) demoJob=null; return; }
+      if(r.value instanceof Promise){ J.wait=r.value; r.value.then(v=>{ J.val=v; J.wait=null; if(demoJob===J) demoKick(); }); return; }
+      if(realNow()>=end) break; }
+  } catch(e){ console.error(e); if(demoJob===J) demoJob=null; return; }
+  finally{ performance.now=was; setup.teamSize=ts; demoOn=false; }
+  demoKick();
+}
+
+/* ---------- the panel ---------- */
+// It spans the gallery's grid under the row of the card it's for, a notch pointing up at that card. Tapping the card again closes
+// it; another card moves it there. Each row shows "Filming" until its film is made, then plays it on a loop (with reduced motion it
+// holds on the hit; a tap plays it through once).
+const SHOT_TAGS=['Main shot','Second shot','Ultimate'];
+const shotsEl=document.createElement('div'); shotsEl.className='shots'; shotsEl.setAttribute('role','region');
+let shotsFor=null, shotsCard=null, shotsRows=[], shotsTimer=0;
+function toggleShots(card){ if(shotsCard===card) closeShots(); else openShots(card); }
+function openShots(card){
+  const type=card.dataset.veh; if(!VEH[type]) return;
+  const was=shotsCard; shotsCard?.classList.remove('on'); shotsCard?.setAttribute('aria-expanded','false');
+  shotsCard=card; shotsFor=type; card.classList.add('on'); card.setAttribute('aria-expanded','true');
+  shotsEl.setAttribute('aria-label',VEH[type].name+"'s shots");
+  shotsEl.innerHTML='<div class="shotsIn"><div class="shotsBox">'+ARMS[type].map((A,i)=>
+    `<div class="shot"><div class="film"><canvas width="${DEMO.W}" height="${DEMO.H}" role="img" aria-label="${A.name}: ${A.tip}"></canvas><span class="wait">Filming…</span></div>`+
+    `<div class="txt"><h4>${A.name}<em class="${A.ult?'ult':''}">${SHOT_TAGS[i]}</em></h4><p>${A.tip}</p><p class="dmg"></p></div></div>`).join('')+'</div></div>';
+  const sameRow=was&&shotsEl.isConnected&&Math.abs(was.offsetTop-card.offsetTop)<4;
+  if(!sameRow) shotsEl.classList.remove('open');
+  placeShots();
+  shotsRows=Array.from(shotsEl.querySelectorAll('.shot'),(el,i)=>{ const R={el,cv:el.querySelector('canvas'),k:0,hold:0,once:false};
+    R.cv.addEventListener('click',()=>{ if(reduceMotion){ R.once=true; R.k=0; } }); return R; });
+  shotsText(type); for(let i=0;i<3;i++) if(demoCache[type]?.films[i]) shotsReady(type,i);
+  if(!sameRow) requestAnimationFrame(()=>requestAnimationFrame(()=>{ shotsEl.classList.add('open'); setTimeout(()=>shotsEl.scrollIntoView({block:'nearest',behavior:reduceMotion?'auto':'smooth'}),300); }));
+  if(!shotsTimer) shotsTimer=setInterval(playShots,1000/DEMO.FPS);
+  if(demoJob?.type!==type){ const C=demoCache[type]; demoJob=C&&C.cap&&C.films.filter(Boolean).length===3?null:{type,gen:null}; }
+  demoKick();
+}
+function closeShots(){
+  shotsCard?.classList.remove('on'); shotsCard?.setAttribute('aria-expanded','false');
+  shotsCard=null; shotsFor=null; shotsRows=[]; demoJob=null; clearInterval(shotsTimer); shotsTimer=0;
+  shotsEl.classList.remove('open'); setTimeout(()=>{ if(!shotsCard) shotsEl.remove(); },300);
+}
+// after the last card in the open card's row, the notch over the card
+function placeShots(){
+  const card=shotsCard; if(!card) return;
+  let last=card; for(const c of $$('.cards .card')) if(Math.abs(c.offsetTop-card.offsetTop)<4) last=c;
+  if(last.nextElementSibling!==shotsEl) last.after(shotsEl);
+  shotsEl.style.setProperty('--cx',card.offsetLeft+card.offsetWidth/2-shotsEl.offsetLeft+'px');
+}
+window.addEventListener('resize',placeShots);
+// the damage lines, once the long-flight bonus has been measured
+function shotsText(type){
+  if(shotsFor!==type) return; const C=demoCache[type];
+  shotsRows.forEach((R,i)=>{ const p=R.el.querySelector('.dmg');
+    if(!C?.cap){ p.textContent='Damage range: measuring…'; return; }
+    const D=shotDamage(type,i,C.cap[i]);
+    p.innerHTML=`Damage range: <b>${D.main}</b>`+(D.more?`<span>${D.more}</span>`:''); });
+}
+function shotsReady(type,i){
+  if(shotsFor!==type||!shotsRows[i]) return; const R=shotsRows[i], F=demoCache[type].films[i];
+  R.film=F; R.k=reduceMotion?F.hit:0; R.hold=0; R.el.querySelector('.wait').remove(); drawShot(R);
+}
+function drawShot(R){ const im=R.film.pics[R.k]; if(im&&im.complete) R.cv.getContext('2d').drawImage(im,0,0); }
+// each film on a loop, the last picture held a while; with reduced motion, still on the hit unless tapped to play once
+function playShots(){
+  if(!menuUp()) return;
+  for(const R of shotsRows){ if(!R.film) continue; const n=R.film.pics.length;
+    if(reduceMotion&&!R.once) continue;
+    if(R.k<n-1){ R.k++; drawShot(R); continue; }
+    if(++R.hold<DEMO.HOLD) continue;
+    R.hold=0; if(reduceMotion){ R.once=false; R.k=R.film.hit; } else R.k=0; drawShot(R); }
+}
+</script>
 <script>/* js/menu.js */
 // Setup menu: the teams' frames and the vehicle gallery they are filled from by dragging, the map options and their preview, plus the results screen's picture of both teams
 'use strict';
@@ -6214,22 +6587,25 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreview
 // a frame to pick it, a frame's vehicle onto another frame to swap the two, or off the frames to empty its frame. Each frame also has a
 // player / CPU switch (against the computer, its whole team is CPU). Random all fills every frame of its team with a real vehicle, all
 // different (pressing it again picks again). The match can start once every frame is filled.
-// Dragging runs on pointer events, so touch works too. Hovering over a card, focusing it or tapping it shows its details (#vehInfo).
+// Dragging runs on pointer events, so touch works too. Hovering over a card or focusing it shows its details (#vehInfo); tapping it
+// (or Enter) opens its shots under its row (demo.js).
 const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
 const vehName=v=>v==='random'?'Random':VEH[v].name;
 function buildTeams(){
-  for(const t of [0,1]) $('#team'+t).innerHTML='<h3><b></b><span></span><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
+  for(const t of [0,1]) $('#team'+t).innerHTML='<h3><b></b><button class="tname" title="Tap to rename"></button><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
     `<div class="frame" data-s="${s}"><i>${s+1}</i><canvas class="veh" aria-hidden="true"></canvas><span class="what"></span><button class="who"></button></div>`).join('');
   $$('.team .frame').forEach(f=>{ const t=+f.closest('.team').dataset.team, s=+f.dataset.s, S=setup.slots[t][s];
     f.querySelector('.who').addEventListener('click',()=>{ if(!(setup.mode==='ai'&&t===1)){ S.cpu=!S.cpu; showPicks(); } });
     f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
+  for(const t of [0,1]) $(`#team${t} .tname`).addEventListener('click',()=>renameTeam(t));
   for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{
     const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
     setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; }); showPicks(); });
 }
 function showPicks(){
   const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags();
-  for(const t of [0,1]){ const T=$('#team'+t); T.querySelector('h3 span').textContent=teamName(t); T.classList.toggle('solo',n===1);
+  for(const t of [0,1]){ const T=$('#team'+t), nb=T.querySelector('button.tname'); T.classList.toggle('solo',n===1);
+    if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+': rename'); } // (being renamed, it's an input for now)
     T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
@@ -6239,19 +6615,37 @@ function showPicks(){
       w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
   paintFrames();
   const left=[0,1].reduce((a,t)=>a+setup.slots[t].slice(0,n).filter(S=>!S.veh).length,0);
-  $('#pickHint').textContent=left?'Drag a vehicle into each frame · '+left+' to go':'Every frame is filled. Ready to start!';
+  $('#pickHint').textContent=left?'Drag a vehicle into each frame, tap one to see its shots · '+left+' to go':'Every frame is filled. Ready to start!';
   $('#start').disabled=left>0;
 }
 function paintFrames(){
   $$('.team .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
     if(S.veh) paintVeh(cv,S.veh,t?-1:1); else cv.width=cv.width; }); // (team 1's face left, into the arena; an empty frame is cleared)
 }
+// A team's name: tap it to type a new one. Enter or tapping away keeps it, Esc drops it, and left empty (or as the default) it goes
+// back to the default. Kept for the mode it was given in (setup.names) and remembered in this browser.
+const TEAM_NAME_MAX=16, NAMES_KEY='craterDerby.teamNames';
+try{ const s=JSON.parse(localStorage.getItem(NAMES_KEY)); for(const m of ['hotseat','ai']) if(Array.isArray(s?.[m])) setup.names[m]=[0,1].map(t=>String(s[m][t]||'').slice(0,TEAM_NAME_MAX)); } catch(e){}
+function renameTeam(t){
+  const H=$(`#team${t} h3`), btn=H.querySelector('button.tname'); if(!btn) return;
+  const inp=document.createElement('input'); inp.className='tname'; inp.maxLength=TEAM_NAME_MAX; inp.value=teamName(t);
+  inp.setAttribute('aria-label','Name for '+teamName(t)); inp.setAttribute('enterkeyhint','done'); inp.autocomplete='off'; inp.spellcheck=false;
+  btn.replaceWith(inp); inp.focus(); inp.select();
+  let done=false;
+  const end=(keep,refocus)=>{ if(done) return; done=true;
+    if(keep){ const v=inp.value.trim().replace(/\s+/g,' '); setup.names[setup.mode][t]=v===defaultTeamName(t)?'':v;
+      try{ localStorage.setItem(NAMES_KEY,JSON.stringify(setup.names)); } catch(e){} }
+    inp.replaceWith(btn); showPicks(); if(refocus) btn.focus(); };
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); end(true,true); } else if(e.key==='Escape'){ e.preventDefault(); end(false,true); } });
+  inp.addEventListener('blur',()=>end(true,false));
+}
 // back from a match to a fresh setup: every frame empty, every vehicle the players'
 function newGame(){ for(const T of setup.slots) for(const S of T){ S.veh=null; S.cpu=false; } showScreen('menu'); showPicks(); }
 
 // Dragging: from a card (from null) or a frame (from {t,s}). It only counts as a drag, with a floating copy of the model under the
-// pointer, once it has moved a few pixels. Near the menu's top or bottom edge it scrolls the menu along. A touch on a card that lifts
-// without moving is a tap: it shows the card's details (card: the card it started on).
+// pointer, once it has moved a few pixels. Near the menu's top or bottom edge it scrolls the menu along. A press on a card that lifts
+// without moving is a tap: it opens (or closes) the vehicle's shots under the card's row (demo.js); on Random, a touch shows its
+// details instead (card: the card it started on).
 let drag=null;
 function dragStart(e,veh,from,card){ if(e.button>0||drag) return; drag={veh,from,card,id:e.pointerId,x0:e.clientX,y0:e.clientY,ghost:null}; }
 function frameAt(x,y){ const f=document.elementFromPoint(x,y)?.closest('.frame'); return f&&!f.classList.contains('hidden')?{el:f,t:+f.closest('.team').dataset.team,s:+f.dataset.s}:null; }
@@ -6267,7 +6661,7 @@ window.addEventListener('pointermove',e=>{
 function dragEnd(e,drop){
   if(!drag||e.pointerId!==drag.id) return;
   const D=drag; drag=null;
-  if(!D.ghost){ if(drop&&D.card&&e.pointerType!=='mouse') showInfo(D.card); return; } // a tap, not a drag
+  if(!D.ghost){ if(drop&&D.card) tapCard(D.card,e.pointerType); return; } // a tap, not a drag
   D.ghost.remove(); document.body.classList.remove('dragging'); $$('.frame.over,.frame.lifted').forEach(f=>f.classList.remove('over','lifted'));
   if(!drop) return;
   const at=frameAt(e.clientX,e.clientY), A=D.from&&setup.slots[D.from.t][D.from.s];
@@ -6289,8 +6683,14 @@ function showInfo(card){
   I.style.left=x+'px'; I.style.top=clamp(y,8,innerHeight-8-h)+'px';
 }
 function hideInfo(){ $('#vehInfo').classList.add('hidden'); }
+function tapCard(card,how){
+  if(VEH[card.dataset.veh]){ if(how!=='mouse') hideInfo(); toggleShots(card); }
+  else if(how!=='mouse') showInfo(card);
+}
 $$('.card').forEach(c=>{
+  if(VEH[c.dataset.veh]) c.setAttribute('aria-expanded','false');
   c.addEventListener('pointerdown',e=>dragStart(e,c.dataset.veh,null,c));
+  c.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&VEH[c.dataset.veh]){ e.preventDefault(); toggleShots(c); } });
   c.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse'&&!drag) showInfo(c); });
   c.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') hideInfo(); });
   c.addEventListener('focus',()=>showInfo(c)); c.addEventListener('blur',hideInfo);
@@ -6430,11 +6830,16 @@ showMapView();
 
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
+// Start match: up in the top-right corner over the second team on a wide screen (where the teams sit beside the gallery: menu.css),
+// at the foot under everything else on a narrower one, where it comes after the picks
+const wideMenu=matchMedia('(min-width:1280px)');
+function placeStart(){ const b=$('#start'); if(wideMenu.matches) $('#menu .top').append(b); else $('#menu .foot').prepend(b); }
+wideMenu.addEventListener('change',placeStart); placeStart();
 $('#rematch').addEventListener('click',newMatch);
 $('#menuBtn').addEventListener('click',newGame);
 </script>
 <script>/* js/input.js */
-// Touch, mouse and keyboard controls for aiming (keys or the aim dial), moving, firing and pausing, plus looking around the battlefield (drag, wheel, minimap, zoom)
+// Touch, mouse and keyboard controls for aiming (keys or the aim dial), moving (keys or the fuel gauge), firing and pausing, plus looking around the battlefield (drag, wheel, minimap, zoom)
 'use strict';
 
 $$('[data-hold]').forEach(b=>{
@@ -6444,6 +6849,14 @@ $$('[data-hold]').forEach(b=>{
   b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off); b.addEventListener('pointercancel',off); b.addEventListener('pointerleave',off);
   b.addEventListener('contextmenu',e=>e.preventDefault());
 });
+// The fuel gauge is the move control too: hold its left half to drive left, its right half to drive right; sliding across the middle
+// turns round. Ended like a held button (dropPointer, or clearHolds at the end of the turn, after which a still-moving finger does nothing)
+const fuelEl=$('#fuel');
+const fuelWay=e=>{ const r=fuelEl.getBoundingClientRect(); return e.clientX<r.left+r.width/2?'left':'right'; };
+function fuelDrive(e,k){ const o=k==='left'?'right':'left'; holds[o]=false; delete holdPtr[o]; holds[k]=true; holdPtr[k]=e.pointerId; }
+fuelEl.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!canAct()) return; if(fuelEl.setPointerCapture) fuelEl.setPointerCapture(e.pointerId); fuelDrive(e,fuelWay(e)); });
+fuelEl.addEventListener('pointermove',e=>{ const k=fuelWay(e); if(!holds[k]&&(holdPtr.left===e.pointerId||holdPtr.right===e.pointerId)&&canAct()) fuelDrive(e,k); });
+fuelEl.addEventListener('contextmenu',e=>e.preventDefault());
 // a finger lifted after its button was disabled never reaches the button, so catch it here
 function dropPointer(e){ for(const k in holdPtr) if(holdPtr[k]===e.pointerId){ holds[k]=false; delete holdPtr[k]; } }
 window.addEventListener('pointerup',dropPointer); window.addEventListener('pointercancel',dropPointer);

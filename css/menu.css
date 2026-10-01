@@ -2,7 +2,7 @@
    dropdown (map options and preview); the start row. All of it in one centred column */
 /* menu */
 #menu{padding:20px 18px;gap:16px;overflow:auto;justify-content:flex-start;align-items:center}
-#menu>:not(#vehInfo){width:100%;max-width:1240px}
+#menu>:not(#vehInfo){width:100%;max-width:1560px}
 #menu h1{font-size:48px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px;text-align:center}
 .seg{display:flex;background:var(--panel2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;padding:12px 8px;background:transparent;border-radius:10px;font-weight:500}
@@ -18,13 +18,19 @@
 /* the teams either side of the gallery (on narrower screens, side by side over it) */
 .vehicles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"t0 t1" "gal gal";gap:12px;align-items:start}
 #team0{grid-area:t0} #team1{grid-area:t1}
-.gallery{grid-area:gal;justify-self:center;width:100%;max-width:600px;display:flex;flex-direction:column;gap:8px}
+.gallery{grid-area:gal;justify-self:center;width:100%;max-width:680px;display:flex;flex-direction:column;gap:8px}
 /* a team: its name, then a frame per vehicle: its number, the model (or, empty, a dashed outline to drop one in) and who drives it */
 .team{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:var(--panel2)}
 .team h3{display:flex;align-items:center;gap:8px;margin:0 2px 2px;font-size:16px;font-weight:500}
 .team h3 b{width:12px;height:12px;border-radius:50%;flex:none}
 .team[data-team="0"]{--tc:var(--p1)} .team[data-team="1"]{--tc:var(--p2)}
 .team h3 b{background:var(--tc)}
+/* the team's name: tap to rename (a pencil says so); renaming, an input in its place */
+.team h3 .tname{min-width:0;font-size:16px;font-weight:500;border-radius:8px}
+.team h3 button.tname{padding:3px 7px;margin:-3px -7px;background:transparent;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+.team h3 button.tname::after{content:'✎';margin-left:6px;font-size:14px;color:var(--muted)}
+.team h3 button.tname:hover{background:var(--panel)}
+.team h3 input.tname{flex:1;max-width:16ch;padding:3px 8px;margin:-5px 0;font-family:inherit;border:2px solid var(--tc);background:var(--panel);color:var(--text);outline:none;user-select:text;-webkit-user-select:text}
 .team .rndAll{margin-left:auto;padding:6px 12px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)}
 .frame{position:relative;display:flex;align-items:center;gap:10px;min-height:78px;padding:6px 8px 6px 6px;border-radius:14px;background:var(--panel);
   border:3px solid transparent;touch-action:none;cursor:grab}
@@ -41,15 +47,38 @@
 .frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
 .frame.lifted canvas.veh{opacity:.3}
 #pickHint{margin:0;font-size:14px;color:var(--muted);text-align:center}
-/* the gallery: a card per vehicle, A to Z, then Random. Dragged into a frame; its details show beside it (#vehInfo) */
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+/* the gallery: a card per vehicle, A to Z, then Random, four across (three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
   touch-action:none;cursor:grab}
 .card:hover{border-color:color-mix(in srgb,var(--muted) 45%,transparent)}
 .card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.card canvas.veh{display:block;width:100%;height:92px;border-radius:10px;background:var(--panel2)}
+.card canvas.veh{display:block;width:100%;height:78px;border-radius:10px;background:var(--panel2)}
 .card strong{font-size:17px;font-weight:600}
 .card small{display:none} /* (the details' text) */
+.card.on{border-color:var(--focus)}
+.card[data-veh="random"]{grid-column:2/4;justify-self:center;width:calc(50% - 5px)} /* alone on the last row: in the middle, a card wide */
+/* a vehicle's shots, opened under its card's row (demo.js): a row per weapon, its stop-motion film beside its name, what it does and
+   its damage, on a panel whose notch points up at the card. It grows open (grid rows 0fr to 1fr) */
+.shots{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
+.shots.open{grid-template-rows:1fr}
+.shotsIn{min-height:0;overflow:hidden;padding-top:9px}
+.shotsBox{position:relative;display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:16px;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.12)}
+.shotsBox::before{content:'';position:absolute;top:-8px;left:calc(var(--cx,50%) - 9px);width:18px;height:18px;border-radius:3px;background:var(--panel);transform:rotate(45deg)}
+.shot{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.film{position:relative;flex:1 1 250px;max-width:380px;aspect-ratio:600/270;border-radius:12px;overflow:hidden;background:var(--panel2)}
+.film canvas{display:block;width:100%;height:100%}
+.film .wait{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--muted);animation:filming 1.2s ease-in-out infinite alternate}
+@keyframes filming{from{opacity:.35}to{opacity:1}}
+.shot .txt{flex:1 1 170px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.shot h4{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:17px;font-weight:600}
+.shot h4 em{font-style:normal;font-size:12px;font-weight:500;padding:1px 8px;border-radius:8px;background:var(--panel2);color:var(--muted)}
+.shot h4 em.ult{background:#f4b52c;color:#3b2a06}
+.shot p{margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
+.shot .dmg{color:var(--text)}
+.shot .dmg b{font-weight:600}
+.shot .dmg span{display:block;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion:reduce){ .shots{transition:none} .film .wait{animation:none} .film canvas{cursor:pointer} }
 body.dragging,body.dragging *{cursor:grabbing !important}
 .ghost{position:fixed;left:0;top:0;z-index:50;width:132px;height:88px;margin:-44px 0 0 -66px;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
 #vehInfo{position:fixed;z-index:40;display:flex;flex-direction:column;gap:5px;width:max-content;max-width:min(290px,calc(100vw - 16px));padding:10px 13px;border-radius:12px;
@@ -104,7 +133,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .frame canvas.veh{width:100%;height:58px}
   .frame .what{font-size:14px}
   .frame .who{min-width:0;padding:6px 8px;font-size:13px}
-  .cards{gap:8px} .card canvas.veh{height:72px}
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .card canvas.veh{height:72px} /* (four across would cut the longer names short) */
+  .card[data-veh="random"]{grid-column:2;width:auto}
+  .film{max-width:none}
 }
 /* landscape: the map preview beside its options */
 @media (min-width:760px){
@@ -116,6 +147,15 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
-/* wide: the teams either side of the gallery */
-@media (min-width:1100px){ .vehicles{grid-template-columns:minmax(250px,1fr) minmax(0,560px) minmax(250px,1fr);grid-template-areas:"t0 gal t1";gap:20px} }
-@media (min-width:1500px){ .card canvas.veh{height:108px} }
+/* wide: the teams either side of the gallery, their tops level with its cards (the hint over the cards gets a row of its own), and
+   Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
+@media (min-width:1280px){
+  .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,646px) minmax(250px,1fr);column-gap:20px}
+  .vehicles{grid-template-areas:". hint ." "t0 cards t1";row-gap:8px}
+  .gallery{display:contents}
+  #pickHint{grid-area:hint} .cards{grid-area:cards}
+  .top{display:grid;grid-template-areas:". title ." ". setup start";row-gap:16px;align-items:start}
+  .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
+  .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}
+}
+@media (min-width:1500px){ .card canvas.veh{height:92px} }

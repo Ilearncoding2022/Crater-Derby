@@ -61,7 +61,15 @@ function tickCrates(dt){
 // any living vehicle touching a crate (driving, shoved, falling, leaping or with one landing on it) claims it
 function crateTouch(){
   for(const c of crates){ if(c.gone) continue;
-    for(const q of players) if(q.hp>0&&!q.sunk&&vehHitR(q,c.x,c.y-CRATE_S,CRATE_S)){ claimCrate(c,q); break; } }
+    for(const q of players) if(q.hp>0&&!q.sunk&&touchesCrate(q,c)){ claimCrate(c,q); break; } }
+}
+// q (standing at x,y) touches crate c. A hovering vehicle rides over the highest ground near it, so a crate in a dip under it sits
+// below its body: it reaches down HOVER_REACH under where it stands (talons, a gondola's ropes) and takes anything there
+const HOVER_REACH=40;
+function touchesCrate(q,c,x=q.x,y=q.y){
+  const b=VEH_BOX[q.type];
+  if(VEH[q.type].hover&&Math.abs(c.x-x)<b.rx+CRATE_S&&c.y-2*CRATE_S<y+HOVER_REACH&&c.y>y-b.top) return true;
+  return vehHitR({type:q.type,x,y},c.x,c.y-CRATE_S,CRATE_S);
 }
 function claimCrate(c,q){
   c.gone=true; const K=CRATE_KINDS[c.kind], y=c.y-CRATE_S;
@@ -85,24 +93,27 @@ function shieldBlocks(q){
   if(!q.shield) return false;
   q.shield=false; q.ward=matchT+SHIELD_GRACE;
   const y=q.y-VEH_BOX[q.type].cy; tagText(q,'Blocked','#c8ecff',1.2,0);
-  effects.push({kind:'flash',x:q.x,y,r:VEH_BOX[q.type].rx+20,life:0.3,max:0.3});
-  for(let i=0;i<18;i++){ const a=i/18*6.283, b=VEH_BOX[q.type]; particles.push({x:q.x+Math.cos(a)*(b.rx+6),y:y+Math.sin(a)*(b.ry+8),vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,life:0.4+Math.random()*0.3,s:2+Math.random()*2,kind:'spark',c:i%2?'#c8ecff':'#45b8f5'}); }
+  effects.push({kind:'flash',x:q.x,y,r:shieldR(q)+12,life:0.3,max:0.3});
+  for(let i=0;i<18;i++){ const a=i/18*6.283, r=shieldR(q); particles.push({x:q.x+Math.cos(a)*r,y:y+Math.sin(a)*r,vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,life:0.4+Math.random()*0.3,s:2+Math.random()*2,kind:'spark',c:i%2?'#c8ecff':'#45b8f5'}); }
   shake=Math.max(shake,reduceMotion?0:4);
   return true;
 }
+// the shield bubble's radius: a circle round the body's hit box with room to spare, SHIELD_K over its wider half
+const SHIELD_K=1.15;
+function shieldR(q){ const b=VEH_BOX[q.type]; return Math.max(b.rx+7,b.ry+9)*SHIELD_K; }
 // a see-through bubble round the body, a rim, and a glint sliding round it; it swells in as it's picked up
 function drawShield(q,t,ink){
   if(!q.shield||q.hp<=0||q.sunk) return;
   q.shieldT=Math.min(1,(q.shieldT||0)+1/30); const b=VEH_BOX[q.type], e=1-Math.pow(1-q.shieldT,3), pulse=reduceMotion?0:Math.sin(t*3+q.id)*1.2;
-  const x=q.x, y=q.y-b.cy, rx=(b.rx+7+pulse)*e, ry=(b.ry+9+pulse)*e; if(rx<1) return;
+  const x=q.x, y=q.y-b.cy, r=(shieldR(q)+pulse)*e; if(r<1) return;
   ctx.save();
-  const g=ctx.createRadialGradient(x,y,Math.min(rx,ry)*0.3,x,y,Math.max(rx,ry));
+  const g=ctx.createRadialGradient(x,y,r*0.3,x,y,r);
   g.addColorStop(0,'rgba(120,200,255,0)'); g.addColorStop(0.75,'rgba(120,200,255,.14)'); g.addColorStop(1,'rgba(160,220,255,.38)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,7); ctx.fill();
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
   ctx.lineWidth=OW*1.6; ctx.strokeStyle=ink; ctx.globalAlpha=0.35; ctx.stroke();
   ctx.globalAlpha=0.85; ctx.lineWidth=OW; ctx.strokeStyle='#bfe8ff'; ctx.stroke();
   const a0=reduceMotion?-2.2:t*1.4+q.id; ctx.globalAlpha=0.9; ctx.lineWidth=2.4; ctx.lineCap='round'; ctx.strokeStyle='#ffffff';
-  ctx.beginPath(); ctx.ellipse(x,y,rx*0.86,ry*0.86,0,a0,a0+0.7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x,y,r*0.86,a0,a0+0.7); ctx.stroke();
   ctx.restore();
 }
 
@@ -117,7 +128,7 @@ function crateFor(p){
     let y=p.y, ok=true; const climb=V.hover||p.climb;
     for(let d=8;d<dist+8&&ok;d+=8){ const x=p.x+dir*Math.min(d,dist), g=restY({type:p.type,y},x);
       if(!(g<Infinity)||hazardOn()&&g>hazardY()-30||g-y>FALL_STEP||!climb&&y-g>7) ok=false; else y=g; }
-    if(ok&&Math.abs(y+8-c.y)<24) best={c,dir,dist}; }
+    if(ok&&(Math.abs(y+8-c.y)<24||touchesCrate(p,c,c.x,y))) best={c,dir,dist}; }
   return best;
 }
 

@@ -34,7 +34,7 @@ function miniBase(R,ink){
   return {cv:miniCv,P};
 }
 function drawMinimap(){
-  if(!ground||phase==='over') return;
+  if(!ground||phase==='over'||demoOn) return; // (none on a menu shot film: demo.js)
   const R=miniRect(), ink=inkColor(), mx=x=>R.ix+clamp(x/WORLD_W,0,1)*R.iw, my=y=>R.iy+clamp(y/worldH,0,1)*R.ih, M=miniBase(R,ink);
   ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.drawImage(M.cv,R.x-M.P,R.y-M.P,M.cv.width/dpr,M.cv.height/dpr);
@@ -58,7 +58,7 @@ function drawMinimap(){
 }
 // aiming with the enemy off screen (the one it's shooting at: targetOf in core.js): a team-coloured arrow on that edge, level with it, pointing its way
 function drawEnemyArrow(){
-  if(phase!=='aim'||!players.length) return;
+  if(phase!=='aim'||!players.length||demoOn) return;
   const o=targetOf(players[cur]), [v0,v1]=viewSpan(); if(!o||(o.x>v0+12&&o.x<v1-12)) return;
   const W=canvas.width/dpr, H=canvas.height/dpr, s=o.x<v0?-1:1, R=miniRect(), z=cam.z*(1+cam.bump);
   const y=clamp(scale*(worldH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);

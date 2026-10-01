@@ -1,4 +1,4 @@
-// Touch, mouse and keyboard controls for aiming (keys or the aim dial), moving, firing and pausing, plus looking around the battlefield (drag, wheel, minimap, zoom)
+// Touch, mouse and keyboard controls for aiming (keys or the aim dial), moving (keys or the fuel gauge), firing and pausing, plus looking around the battlefield (drag, wheel, minimap, zoom)
 'use strict';
 
 $$('[data-hold]').forEach(b=>{
@@ -8,6 +8,14 @@ $$('[data-hold]').forEach(b=>{
   b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off); b.addEventListener('pointercancel',off); b.addEventListener('pointerleave',off);
   b.addEventListener('contextmenu',e=>e.preventDefault());
 });
+// The fuel gauge is the move control too: hold its left half to drive left, its right half to drive right; sliding across the middle
+// turns round. Ended like a held button (dropPointer, or clearHolds at the end of the turn, after which a still-moving finger does nothing)
+const fuelEl=$('#fuel');
+const fuelWay=e=>{ const r=fuelEl.getBoundingClientRect(); return e.clientX<r.left+r.width/2?'left':'right'; };
+function fuelDrive(e,k){ const o=k==='left'?'right':'left'; holds[o]=false; delete holdPtr[o]; holds[k]=true; holdPtr[k]=e.pointerId; }
+fuelEl.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!canAct()) return; if(fuelEl.setPointerCapture) fuelEl.setPointerCapture(e.pointerId); fuelDrive(e,fuelWay(e)); });
+fuelEl.addEventListener('pointermove',e=>{ const k=fuelWay(e); if(!holds[k]&&(holdPtr.left===e.pointerId||holdPtr.right===e.pointerId)&&canAct()) fuelDrive(e,k); });
+fuelEl.addEventListener('contextmenu',e=>e.preventDefault());
 // a finger lifted after its button was disabled never reaches the button, so catch it here
 function dropPointer(e){ for(const k in holdPtr) if(holdPtr[k]===e.pointerId){ holds[k]=false; delete holdPtr[k]; } }
 window.addEventListener('pointerup',dropPointer); window.addEventListener('pointercancel',dropPointer);
