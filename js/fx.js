@@ -24,11 +24,12 @@ function drawEffects(glows,ink){
   // smoke behind, then chunks, then flash and ring on top. Smoke is cartoon puffs: outline, base, lit top-left.
   // outline every puff first, then fill them, so a cluster of puffs reads as one cloud
   const puffs=[];
-  for(const e of effects){ if(e.kind!=='smoke') continue; const f=1-clamp(e.life/e.max,0,1);
+  for(const e of effects){ if(e.kind!=='smoke'||e.delay>0) continue; const f=1-clamp(e.life/e.max,0,1);
     const fire=e.fire&&f<0.38;
-    const col=fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:e.gas?['#e6f2a8','#a9c25a']:e.steam?['#ffffff','#dfe9f4']:['#dde0ea','#a3a8be'];
+    const col=e.col&&!fire?e.col:fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:e.gas?['#e6f2a8','#a9c25a']:e.steam?['#ffffff','#dfe9f4']:['#dde0ea','#a3a8be'];
     if(fire) glows.push({x:e.x,y:e.y,r:e.r*1.6,c:'255,170,80',a:0.5*(1-f/0.38)});
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
+  for(const e of effects) if(e.kind==='gwave'&&!(e.delay>0)) wavePuffs(e,puffs);
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
   // so each puff's outline doesn't show through its fill
   const faint=puffs.filter(u=>u.faint);
@@ -43,11 +44,15 @@ function drawEffects(glows,ink){
   ctx.globalAlpha=1;
   for(const q of particles){
     ctx.globalAlpha=clamp(q.life,0,1);
-    if(q.kind==='dirt'){
+    if(q.kind==='dirt'){ // a lumpy clod: six corners at their own reach (from its size, so each keeps its shape), then a lit top
       ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); const k=q.s;
-      ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(k,k*0.5); ctx.lineTo(-k*0.5,k*0.7); ctx.closePath();
+      ctx.beginPath(); for(let i=0;i<6;i++){ const a=i*Math.PI/3, r=k*(0.72+0.4*emberHash(q.s*97,i)); i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r*0.85):ctx.moveTo(r,0); } ctx.closePath();
       ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
-      ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(0,0); ctx.fill(); ctx.restore();
+      ctx.fillStyle='rgba(255,255,255,.3)'; ctx.beginPath(); ctx.ellipse(-k*0.2,-k*0.3,k*0.45,k*0.28,-0.3,0,7); ctx.fill(); ctx.restore();
+    } else if(q.kind==='blade'){ // a grass blade, tumbling (scaleY=cos) as it flutters down
+      const fl=Math.cos(q.fp), L=q.s; ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.scale(1,Math.abs(fl)<0.2?(fl<0?-0.2:0.2):fl);
+      ctx.beginPath(); ctx.moveTo(-L,L*0.2); ctx.quadraticCurveTo(0,-L*0.5,L,-L*0.1); ctx.restore();
+      ctx.lineCap='round'; ctx.strokeStyle=ink; ctx.lineWidth=1.5+OW*2; ctx.stroke(); ctx.strokeStyle=q.c; ctx.lineWidth=1.5; ctx.stroke();
     } else if(q.kind==='confetti'){ // paper bit: spin, flip (scaleY=cos) to show its darker back, then outline at full weight
       const fl=Math.cos(q.fp), k=q.s; ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.scale(1,Math.abs(fl)<0.15?(fl<0?-0.15:0.15):fl); ctx.beginPath();
       if(q.rib){ const b=Math.sin(q.ph*2)*k; ctx.moveTo(-k*1.9,-k*0.35); ctx.quadraticCurveTo(0,b-k*0.35,k*1.9,-k*0.35); ctx.lineTo(k*1.9,k*0.35); ctx.quadraticCurveTo(0,b+k*0.35,-k*1.9,k*0.35); ctx.closePath(); }
@@ -55,17 +60,23 @@ function drawEffects(glows,ink){
       ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
     } else if(q.kind==='plume') drawPlume(q,ink); // a loose gold feather (thunder.js)
     else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
-    } else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
+    } else if(q.bit) drawBit(q,ink); // splinters, leaves, bubbles, goo... (hits.js)
+    else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
   }
   ctx.globalAlpha=1;
   const nk=SCENE.time.inkNight/0.55; // 0 at noon, 1 at night: flash and ring stay subtle by day, and read after dark without blowing out to white
-  for(const e of effects){
+  for(const e of effects){ if(e.delay>0) continue; // (not gone off yet)
     const f=clamp(e.life/e.max,0,1);
-    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f*(0.8-0.25*nk)});
-      const fg=glowSprite('flash'+nk,128,[[0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${0.85+0.15*nk})`],[0.35,'rgba(255,190,90,0.8)'],[1,'rgba(255,120,50,0)']]);
+    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:e.c||'255,210,140',a:f*(0.8-0.25*nk)});
+      const fg=e.c?glowSprite('flash:'+e.c,128,[[0,'rgba(255,255,255,.95)'],[0.35,`rgba(${e.c},.8)`],[1,`rgba(${e.c},0)`]]) // a tinted flash (hits.js)
+        :glowSprite('flash'+nk,128,[[0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${0.85+0.15*nk})`],[0.35,'rgba(255,190,90,0.8)'],[1,'rgba(255,120,50,0)']]);
       ctx.globalAlpha=f; stampGlow(ctx,fg,e.x,e.y,r); ctx.globalAlpha=1; }
-    else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
-      ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
+    else if(e.kind==='ring'){ // a shock ring snapping out fast and easing off, its pale band on a faint ink edge
+      const g=1-f, r=e.r*(0.2+0.8*(1-(1-g)**3)), w=2+5*f, a=f*(0.55+0.3*nk);
+      ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7);
+      ctx.strokeStyle=ink; ctx.globalAlpha=a*0.45; ctx.lineWidth=w+OW*2; ctx.stroke();
+      ctx.strokeStyle=e.col?`rgb(${e.col})`:`rgb(${245+10*nk|0},${228-15*nk|0},${190-30*nk|0})`; ctx.globalAlpha=a; ctx.lineWidth=w; ctx.stroke(); ctx.restore(); ctx.globalAlpha=1; }
+    else if(e.kind==='pop') drawPop(e,f,ink);
     else if(e.kind==='zap'){ // a bolt: ink edge, blue halo, white core, flickering out (the Thunderbird's are gold: thunder.js)
       const a=f*(0.6+0.4*Math.sin(e.life*90)), P=e.pts, line=(w,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
       ctx.lineJoin='round'; ctx.lineCap='round'; ctx.globalAlpha=a;
@@ -75,7 +86,30 @@ function drawEffects(glows,ink){
       const [gx,gy]=P[P.length-1]; glows.push(e.gold?{x:gx,y:gy,r:40*(e.w||1),c:'255,205,90',a:0.85*f}:{x:gx,y:gy-30,r:70,c:'190,205,255',a:0.9*f}); }
     else if(e.kind==='tfx') drawTfx(e,glows,ink); // the Thunderbird's lightning hits (thunder.js)
     else if(e.kind==='qstick') drawQuillStick(e,ink); // a Porcupine's quill standing in the ground (quills.js)
+    else if(e.kind==='hfx') drawHfx(e,f,glows,ink); // the animals' own hits (hits.js)
   }
+}
+// A blast's first instant (blastPop in effects.js): an ink-edged star burst that snaps out past full size and shrinks away,
+// with rays shooting out round it. It gives a small blast the punch a shrunken fireball can't. Fire's is gold; e.pal: [rays, body,
+// core] for another (hits.js), e.sharp: how far in its inner points sit, e.sy: squashed flat
+const POP_PAL=['#fff3c4','#ffd45a','#fffbe8'];
+function drawPop(e,f,ink){
+  const g=1-f, s=g<0.3?0.6+g/0.3*0.55:1.15*(1-(g-0.3)/0.7), R=e.r*s, P=e.pal||POP_PAL, ins=e.sharp||0.48; if(R<0.5) return;
+  ctx.save(); ctx.translate(e.x,e.y); if(e.sy) ctx.scale(1,e.sy); ctx.rotate(e.rot); ctx.lineJoin='round'; ctx.lineCap='round';
+  const r0=e.r*(0.8+0.9*g), r1=r0+e.r*(0.9-0.6*g);
+  for(const pass of [0,1]){ ctx.globalAlpha=f<0.4?f/0.4:1; ctx.strokeStyle=pass?P[0]:ink; ctx.lineWidth=pass?2:2+OW*2; ctx.beginPath();
+    for(let i=0;i<e.n;i++){ const a=(i+0.5)/e.n*Math.PI*2; ctx.moveTo(Math.cos(a)*r0,Math.sin(a)*r0); ctx.lineTo(Math.cos(a)*r1,Math.sin(a)*r1); } ctx.stroke(); }
+  const star=(o,k)=>{ ctx.beginPath(); for(let i=0;i<e.n*2;i++){ const a=i/e.n*Math.PI, r=(i%2?R*ins:R)*k+o; i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r):ctx.moveTo(r,0); } ctx.closePath(); };
+  ctx.globalAlpha=1; ctx.fillStyle=ink; star(OW*1.2,1); ctx.fill(); ctx.fillStyle=P[1]; star(0,1); ctx.fill(); ctx.fillStyle=P[2]; star(0,0.55); ctx.fill();
+  ctx.restore();
+}
+// A blast's dust wave: on each side, three puffs in the ground's own dust colour (or e.col) racing out along the surface and
+// settling. Added to the smoke's puffs (drawEffects), so they share its outline
+function wavePuffs(e,puffs){
+  const g=1-clamp(e.life/e.max,0,1), ez=1-(1-g)**3, a=(g<0.55?1:(1-g)/0.45)*0.85, c=SCENE.biome.chunks[0], col=e.col||[mixHex(c,'#ffffff',0.7),mixHex(c,'#ffffff',0.4)];
+  for(const s of [-1,1]) for(let i=0;i<3;i++){ const px=e.x+s*e.R*(0.7+1.7*ez-i*0.28), py=surfAt(px,e.y-e.R);
+    if(!(py<Infinity)||Math.abs(py-e.y)>e.R) continue;
+    const r=e.R*(0.2-i*0.045)*(0.5+0.9*ez); puffs.push({x:px,y:py-r*0.55,r,col,a,faint:false}); }
 }
 function postFX(glows,W,H){
   // bloom: quarter-res additive pass
@@ -175,7 +209,7 @@ function addOn(cv,dx,dy,dw,dh,k){ // additive, k may exceed 1
 // lights the ground (call right after the terrain is drawn); returns the live lights for vehicleLight, or null
 function groundLight(){
   let L=null;
-  for(const e of effects){ const f=clamp(e.life/e.max,0,1); let r,a,veh=true;
+  for(const e of effects){ if(e.delay>0) continue; const f=clamp(e.life/e.max,0,1); let r,a,veh=true;
     if(e.kind==='light'){ r=e.r*(0.8+0.2*f); a=f*(2-f); }
     else if(e.kind==='flash'&&!e.lit){ r=e.r*2.5; a=f; }
     else if(e.kind==='smoke'&&e.fire&&FX.post){ const g=1-f; if(g>=0.38) continue; r=e.r*2.2; a=0.12*(1-g/0.38); veh=false; }

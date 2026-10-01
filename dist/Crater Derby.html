@@ -438,7 +438,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
         <div class="card" tabindex="0" data-veh="shrimp"><strong>Pistol Shrimp</strong><small>Its claw snaps bubbles dead straight: no drop, no wind. Charge sets the reach; they hit hardest at its very end.</small></div>
         <div class="card" tabindex="0" data-veh="porcupine"><strong>Porcupine</strong><small>Its tail fires fans of quills, flat and short. Quills stick in what they hit, and the next blast drives them home for more.</small></div>
         <div class="card" tabindex="0" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></div>
-        <div class="card" tabindex="0" data-veh="skunk"><strong>Skunk</strong><small>Its tail lobs stink bombs: green clouds that drift with the wind and hurt anyone who starts a turn inside. Stink-proof itself.</small></div>
+        <div class="card" tabindex="0" data-veh="skunk"><strong>Skunk</strong><small>Its tail lobs stink bombs: green clouds that drift with the wind and hurt anyone who starts a turn inside. Other skunks take only 75%.</small></div>
         <div class="card" tabindex="0" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></div>
         <div class="card" tabindex="0" data-veh="thunderbird"><strong>Thunderbird</strong><small>A golden eagle hovering on its wingbeats. Its shots ride the wind hard, and its gold lightning arcs far downwind, so read the wind.</small></div>
         <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the twelve, picked when the match starts.</small></div>
@@ -574,7 +574,7 @@ const POW_MIN=0.53;
 // aim0: the angle it starts a match at (45 if not given).
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
-// stinkProof: stink clouds and reek never hurt it (stink.js).
+// stinkK: stink clouds and reek hurt it only this much (stink.js); a vehicle's own stink never hurts it.
 // upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt), so it aims from the level.
 // aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
 // the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point
@@ -587,7 +587,7 @@ const VEH={
   drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:12, aimS:48},
   oak:{name:'Oak', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
   frog:{name:'Frog', hp:180, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
-  skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkProof:true},
+  skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkK:0.75},
   shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
   thunderbird:{name:'Thunderbird', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
   porcupine:{name:'Porcupine', hp:210, dmg:16, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
@@ -769,15 +769,16 @@ const TIMES={
         grade:['rgba(20,30,90,.28)','rgba(30,40,90,.12)','rgba(60,70,140,.10)'], hud:['#141c3a','#0d1328']}
 };
 // Foreground palettes (terrain cross-section, debris, tufts). soil: base, deeper strata, speckles; cap: the top layer, lit/base/shade. far: skyline tint and its strength.
+// vegCap: the top layer is plant cover, so a blast throws it as grass blades rather than as chunks (explode in effects.js).
 const BIOMES={
   grass:{label:'Grassland', soil:{base:'#8a6440',mid:'#724f33',deep:'#553826',speck:'#654529',speckLight:'#a88058'}, cap:{hi:'#c8ec8a',mid:'#7cc456',lo:'#4d8f3c'},
-         ink:'#2a1c14', scorch:'#3a2618', tuft:['#9ad66a','#6fb04e'], tuftH:1, mote:{c:'255,233,196',s:1,a:0.2,fall:0}, chunks:['#8a6440','#724f33','#7cc456'], far:{c:'#5f8f5c',k:0.9}},
+         ink:'#2a1c14', scorch:'#3a2618', tuft:['#9ad66a','#6fb04e'], tuftH:1, mote:{c:'255,233,196',s:1,a:0.2,fall:0}, chunks:['#8a6440','#724f33','#7cc456'], vegCap:true, far:{c:'#5f8f5c',k:0.9}},
   desert:{label:'Desert', soil:{base:'#d9a863',mid:'#c08a4a',deep:'#96643a',speck:'#b9854a',speckLight:'#f0cd8e'}, cap:{hi:'#fff0bf',mid:'#f2d48c',lo:'#d2a55e'},
          ink:'#3a2414', scorch:'#6e4526', tuft:['#c9b06a','#9c8544'], tuftH:0.7, mote:{c:'255,225,170',s:1.2,a:0.28,fall:0}, chunks:['#d9a863','#c08a4a','#f2d48c'], far:{c:'#cf8a58',k:1.45}},
   snow:{label:'Snowfield', soil:{base:'#9dbfdd',mid:'#80a4cc',deep:'#5c7db1',speck:'#86a8cf',speckLight:'#d8e9f7'}, cap:{hi:'#ffffff',mid:'#e2f0fb',lo:'#b3cbe5'},
          ink:'#15203a', scorch:'#4a5d86', tuft:['#8fa4bd','#6c8098'], tuftH:0.6, mote:{c:'255,255,255',s:2.2,a:0.7,fall:0.35}, chunks:['#e2f0fb','#9dbfdd','#80a4cc'], far:{c:'#a9c0e0',k:0.8}},
   slate:{label:'Slate crater', soil:{base:'#5978a4',mid:'#4a6590',deep:'#364b72',speck:'#3f5883',speckLight:'#7d99c4'}, cap:{hi:'#baf5e3',mid:'#51d2b3',lo:'#2f9c8f'},
-         ink:'#1a2236', scorch:'#28324e', tuft:['#7fe6c9','#3fbfa0'], tuftH:0.9, mote:{c:'200,255,240',s:1,a:0.25,fall:0}, chunks:['#5978a4','#4a6590','#51d2b3'], far:{c:'#485c8e',k:1},
+         ink:'#1a2236', scorch:'#28324e', tuft:['#7fe6c9','#3fbfa0'], tuftH:0.9, mote:{c:'200,255,240',s:1,a:0.25,fall:0}, chunks:['#5978a4','#4a6590','#51d2b3'], vegCap:true, far:{c:'#485c8e',k:1},
          rocks:true, crystal:{hi:'#e2f8ff',mid:'#62c4f5',lo:'#2f73c9'}}
 };
 let SCENE={time:TIMES.dusk, biome:BIOMES.grass, stars:[]};
@@ -1908,28 +1909,62 @@ function wheelDust(q,dt){
 function puff(x,y,c,n){
   for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()*2-1)*5,vy:-Math.random()*7-1,life:0.5+Math.random()*0.6,c,s:2+Math.random()*4,kind:'spark'});
 }
-// gold: the Thunderbird's lightning (thunder.js brings its own flash and rings): no fireball, gold sparks and a little pale smoke
-function explode(x,y,R,gold){
-  const k=R/30, n0=particles.length;
-  if(!gold) effects.push({kind:'flash',x,y,r:R*1.6,life:0.35,max:0.35,lit:true});
-  blastLight(x,y,R); // light on the ground and vehicles, embers in the fresh crater (fx.js)
-  if(!gold) effects.push({kind:'ring',x,y,r:R*2.6,life:0.55,max:0.55});
-  for(let i=0;i<Math.round(14*k)+6;i++){
-    const ang=-Math.PI/2+(Math.random()*2-1)*1.1, sp=4+Math.random()*7*k;
-    particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
-      c:SCENE.biome.chunks[Math.floor(Math.random()*3)]});
+// a grass blade torn loose: it tumbles and flutters down like confetti (flutter) and lies a moment where it lands
+function blade(x,y,vx,vy,c){
+  particles.push({kind:'blade',x,y,vx,vy,life:1.4+Math.random()*0.6,s:4+Math.random()*2.5,c,rot:Math.random()*6,spin:reduceMotion?0:(Math.random()*2-1)*0.25,
+    fp:Math.random()*6,fsp:reduceMotion?0:0.12+Math.random()*0.16,ph:Math.random()*6});
+}
+// The pieces every blast is made of; explode (fire) and the animals' own hits (hits.js) each put together their own set.
+// A pop: the blast's first instant, an ink-edged star burst with rays, r across; o: {n points, pal [rays, body, core], sharp: the
+// inner points' reach (0.48), sy: squashed flat, delay: seconds before it goes}
+function blastPop(x,y,r,o={}){ effects.push({kind:'pop',x,y,r,rot:Math.random()*6,n:o.n||9,pal:o.pal,sharp:o.sharp,sy:o.sy,life:0.1,max:0.1,delay:o.delay}); }
+// a shock ring racing out flat over the blast, r at its widest; col: its colour ('r,g,b'), cream by default
+function blastRing(x,y,r,col,delay){ effects.push({kind:'ring',x,y,r,col,life:0.5,max:0.5,delay}); }
+// a flash of light over the blast, r across; c: its colour ('r,g,b'), the warm fire flash by default
+function blastFlash(x,y,r,c,life=0.35,delay){ effects.push({kind:'flash',x,y,r,c,life,max:life,lit:true,delay}); }
+// a dust wave racing out along the ground both ways, if the blast is on the ground; col: its puffs' [lit, base] colours (the ground's
+// dust by default). Carve has already dug the crater, so its floor is about R under the blast
+function blastWave(x,y,R,col){ const gy=surfAt(x,y-4); if(gy<Infinity&&gy-y<R*1.3) effects.push({kind:'gwave',x,y,R,col,life:0.6,max:0.6}); }
+// n cartoon puffs (drawn as the smoke is) over the blast, about o.r across, rising slowly (o.up), drifting o.dx one way and up to
+// o.vx either way; o.col: their [lit, base] colours, or a smoke look (o.steam, o.dark, o.fire); o.stagger: seconds between them
+function blastPuffs(x,y,R,n,o={}){
+  for(let i=0;i<n;i++) effects.push({kind:'smoke',col:o.col,steam:o.steam,dark:o.dark,fire:o.fire,x:x+(Math.random()*2-1)*R*0.5,y:y-Math.random()*R*0.3,r:(o.r||R*0.3)*(0.8+Math.random()*0.6),
+    vx:(o.dx||0)+(Math.random()*2-1)*(o.vx||0.4),vy:-(o.up??0.5)-Math.random()*0.6,life:(o.life||1.2)*(0.8+Math.random()*0.5),max:(o.life||1.2)*1.3,delay:o.stagger?i*o.stagger:undefined});
+}
+// What the ground throws: soil clods (o.n times as many as a blast of this size throws; o.sp: how hard), sharing the crater's soil
+// (spreadDebris), and where the top layer is plant cover (vegCap) grass blades, not chunks of it, unless the blast is deep in the
+// ground (a tunnel). It also scrubs the grass tufts and props it blew away. o.clods: their colours, the ground's own by default
+function blastDebris(x,y,R,o={}){
+  const k=R/30, n0=particles.length, B=SCENE.biome, clods=o.clods||(B.vegCap?[B.soil.base,B.soil.mid,B.soil.deep]:B.chunks), sp=o.sp||1;
+  for(let i=0;i<Math.round((Math.round(14*k)+6)*(o.n??1));i++){
+    const ang=-Math.PI/2+(Math.random()*2-1)*1.1, v=(4+Math.random()*7*k)*sp;
+    particles.push({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
+      c:clods[Math.floor(Math.random()*clods.length)]});
   }
   spreadDebris(particles.slice(n0),R); // chunks tagged dep land as loose soil
-  for(let i=0;i<Math.round(6*k)+3;i++){
+  const gy=surfAt(x,y-4), top=surfAt(x,y-R*1.5); // top: the surface over it, far above when the blast is deep in the ground
+  if(gy<Infinity&&gy-y<R*1.3&&Math.abs(top-y)<R*1.2) for(let i=0;i<Math.round((5*k+3)*B.tuftH*(o.blades??1));i++){
+    const ang=-Math.PI/2+(Math.random()*2-1)*1.2, v=(4+Math.random()*6*Math.sqrt(k))*sp;
+    blade(x+(Math.random()*2-1)*R*0.5,y,Math.cos(ang)*v,Math.sin(ang)*v,B.tuft[i%2]); }
+  tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05); // grass tufts that lost their ground
+  scrubProps(x,R); // and ground props (props.js)
+}
+// gold: the Thunderbird's lightning (thunder.js brings its own flash and rings): no fireball, gold sparks and a little pale smoke.
+// Fire opens with a pop (bigger for its size on a small blast) and sends a dust wave along the ground both ways. o tunes it for the
+// guns' own hits (hits.js): flash and popK scale the flash and the pop, pop: the pop's options, sparks and smoke: how many of each
+function explode(x,y,R,gold,o={}){
+  const k=R/30;
+  if(!gold){ blastFlash(x,y,R*1.6*(o.flash??1)); blastPop(x,y,clamp(R*0.7,11,26)*(o.popK??1),Object.assign({n:R<22?7:9},o.pop)); }
+  blastLight(x,y,R); // light on the ground and vehicles, embers in the fresh crater (fx.js)
+  if(!gold){ blastRing(x,y,R*2.6); blastWave(x,y,R); }
+  blastDebris(x,y,R);
+  for(let i=0;i<Math.round((6*k+3)*(o.sparks??1));i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*0.9, sp=2+Math.random()*4;
     particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.3+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:gold?'#ffe066':'#ffd166'});
   }
-  for(let i=0;i<Math.round(5*k)+3;i++){
+  for(let i=0;i<Math.round((5*k+3)*(o.smoke??1));i++){
     effects.push({kind:'smoke',fire:!gold,faint:gold&&i%2===1,x:x+(Math.random()*2-1)*R*0.5,y:y-Math.random()*R*0.3,r:R*0.35+Math.random()*R*0.3,vx:(Math.random()*2-1)*0.4,vy:-0.5-Math.random()*0.8,life:1.4+Math.random()*1.2,max:2.2});
   }
-  // scrub grass tufts that lost their ground
-  tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05);
-  scrubProps(x,R); // and ground props (props.js)
 }
 
 // confetti (match.js ending): tumbles and flutters down under strong air drag, drifts with the wind, then lies where it lands and fades
@@ -1944,12 +1979,17 @@ function flutter(q,dt,k){
 function tickEffects(dt){
   const t0=performance.now()/1000;
   const k=dt*60;
-  for(const q of particles){ if(q.kind==='confetti'||q.kind==='plume'){ flutter(q,dt,k); continue; } // (plume: the Thunderbird's loose feathers) q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
+  for(const q of particles){ if(q.stuck){ q.life-=dt; continue; } // goo lying where it splatted (hits.js)
+    if(q.kind==='confetti'||q.kind==='plume'||q.kind==='blade'||q.fl){ flutter(q,dt,k); continue; }
+    if(q.rise){ q.vy=Math.max(-1.4,q.vy-0.05*k); q.vx*=Math.pow(0.92,k); q.x+=(q.vx+Math.sin(t0*7+q.ph)*0.3)*k; q.y+=q.vy*k; q.life-=dt; continue; } // a bubble wobbling up (hits.js)
+    q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k; // (plume: the Thunderbird's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
     if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
     if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; continue; } // swallowed by the hazard
-    if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
+    if((q.kind==='dirt'||q.hard) && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy);
+      if(q.stick){ q.stuck=true; q.life=Math.max(q.life,1.2+Math.random()*0.8); continue; } // (hard: splinters, shards; stick: goo, hits.js)
+      q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
   particles=particles.filter(q=>q.life>0);
-  for(const e of effects){ e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
+  for(const e of effects){ if(e.delay>0){ e.delay-=dt; continue; } e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
   effects=effects.filter(e=>e.life>0);
   for(const m of motes){ m.x+=(wind*0.12+m.vx)*k; m.y+=(Math.sin(t0*m.f+m.ph)*0.15+SCENE.biome.mote.fall)*k; if(m.x>MOTE_W-10) m.x-=MOTE_W; if(m.x<-10) m.x+=MOTE_W; if(m.y>worldH) m.y=-5; }
   for(const t of texts){ t.y-=18*dt; t.life-=dt; } texts=texts.filter(t=>t.life>0);
@@ -2008,6 +2048,7 @@ const ROLL_DPS=14, GRIND_T=0.06; // roller: damage a second to an enemy it rolls
 // it can climb), and its grind's damage a second
 const KICK_MAX=12, BOULDER_V=2.6, BOULDER_MIN=1.1, BOULDER_F=200, BOULDER_DPS=20;
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
+const FLARE_SMOKE=['#ffd6cc','#ee8a7c']; // an airstrike flare's red marker smoke: lit, base
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
 const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast
 const TONGUE_V=9*SHOT_K; // tongue lash: its speed, whatever the charge
@@ -2091,7 +2132,7 @@ function advance(pr,w=wind){
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
     if(pr.arm.roll){ const A=pr.arm; pr.rolling=true; pr.rv=pr.vx*(A.kick?0.8:A.boulder?0.5:0.35); if(A.kick) pr.rv=clamp(pr.rv,-KICK_MAX,KICK_MAX);
-      pr.r0=pr.r0||pr.r; pr.rolled=pr.rolled||0; pr.dir=Math.sign(pr.vx)||pr.owner.facing; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.rollA=pr.rollA||0; return 'fly'; }
+      pr.r0=pr.r0||pr.r; pr.rolled=pr.rolled||0; pr.dir=Math.sign(pr.vx)||pr.owner.facing; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=pr.rollT||0; pr.rollA=pr.rollA||0; return 'fly'; } // (rollT runs on over drops: a ball hopping ledge to ledge still stops)
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
     if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
     if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
@@ -2313,12 +2354,13 @@ function stepProjectiles(){
     if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),3); // the bunker buster spits soil as it digs
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
-      if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
+      if(pr.age%6===0) effects.push({kind:'smoke',col:FLARE_SMOKE,x:pr.x,y:pr.y-8,r:3.5+Math.random()*2.5,vx:(Math.random()*2-1)*0.3,vy:-1.1-Math.random()*0.5,life:1.6,max:2}); }
     if(r==='split'){ next.push(...splitOf(pr)); puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
       const top=cam.y-worldH/(2*cam.z), A=pr.arm;
+      blastPuffs(pr.x,pr.y-14,16,3,{col:FLARE_SMOKE,r:5,up:0.7,vx:0.5,life:2.2,stagger:0.3}); // its red marker smoke drifts on up over the spot
       for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
         next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
           bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(Math.random()*2-1)*0.6,vy:7*SHOT_K}); }
@@ -2359,33 +2401,32 @@ function impact(pr){
   const crater=pr.crater*radM, splash=pr.splash*radM;
   cam.hitX=pr.x; // the settle camera holds here
   if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
-  else if(pr.arm.tongue){ puff(pr.x,pr.y,pr.direct?'#ff9fb1':'#c9a97a',pr.direct?7:4); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast
+  else if(pr.arm.tongue){ tongueHit(pr.x,pr.y,!!pr.direct); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast (hits.js)
   else if(pr.quill) quillThunk(pr); // a quill thuds in: no fire, a puff, and the quill left standing if it found ground (quills.js)
   else if(pr.arm.gust||pr.arm.arc||pr.arm.chain){ carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater,true); shake=Math.max(shake,reduceMotion?0:crater/4); thunderImpact(pr,splash); } // the Thunderbird's: lightning, not fire (thunder.js)
   else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)
-  else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4);
-    if(pr.arm.snap) for(let i=0;i<10;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.3, sp=2+Math.random()*4; // a bubble's water flies
-      particles.push({x:pr.x,y:pr.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.4,s:1.4+Math.random()*1.6,kind:'drop',c:Math.random()<0.5?TONES.water.hi:TONES.water.mid}); } }
-  if(f>0.15||gk>1.15) texts.push({x:pr.x,y:pr.y-crater-10,t:(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
+  else { carve(pr.x,pr.y,crater); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
   // a Snap Shot hits hardest at the very end of its reach: SNAP_MIN of its damage at the start, rising with the square of how far along it is
   const u=pr.arm.peak?clamp(pr.dist/pr.reach,0,1):0, snapK=SNAP_MIN+(1-SNAP_MIN)*u*u;
-  if(pr.arm.peak) texts.push({x:pr.x,y:pr.y-crater-10,t:u>0.95?'Full snap!':'x'+snapK.toFixed(1),life:1.2,c:u>0.95?'#ffe08a':'#bfe9ff'});
   const mult=(doubleOn?2:1)*dmgM;
   // a Gale Feather's gust reaches farther downwind and less far upwind, the more the wind blows, and pushes what it catches downwind
   const gw=pr.arm.gust?wind:0, reachTo=q=>!gw?splash:Math.sign(q.x-pr.x)===Math.sign(gw)?splash*(1+Math.abs(gw)*GUST_DOWN):splash*(1-Math.abs(gw)*GUST_UP);
   // a scattergun pellet hits hardest close to the gun, down to 30% far off
   const base=pr.arm.pellets&&!pr.missile?pr.dmg*clamp(1.25-Math.hypot(pr.x-pr.x0,pr.y-pr.y0)/PELLET_FADE,0.3,1):pr.arm.peak?pr.dmg*snapK:pr.dmg;
+  let hurt=null, most=0; // the vehicle it hurt most, if any: its multiplier labels only show if it hurt something, and over that one
   for(const q of players){
     if(q.hp<=0||pr.arm.leap&&q===pr.owner) continue; // the frog's stomp never hurts the frog
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=base*Math.max(0,1-d/sp);
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); // a quill sticks in if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); }
+    if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.reek) reek(q,pr.owner); } // soaked in musk (stink.js)
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
     else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
+  if(hurt&&(f>0.15||gk>1.15)) tagText(hurt,(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),'#c8ffb0',1.2); // over the vehicle it hurt most
+  if(hurt&&pr.arm.peak) tagText(hurt,u>0.95?'Full snap!':'x'+snapK.toFixed(1),u>0.95?'#ffe08a':'#bfe9ff',1.2);
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   if(pr.arm.tunnel) snare(pr);
   if(pr.arm.stink) addStink(pr); // the cloud stays on the field (stink.js)
@@ -2397,7 +2438,7 @@ function impact(pr){
 function snare(pr){
   for(const q of players){ if(q===pr.owner||q.hp<=0) continue;
     if(Math.abs(q.x-pr.x)>VEH_BOX[q.type].rx*SNARE_W) continue;
-    q.snared=true; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Snared',life:1.4,c:'#c8ffb0'}); }
+    q.snared=true; tagText(q,'Snared','#c8ffb0',1.4); }
 }
 // a grapple anchor catches the enemy it struck, or the nearest one its blast reaches, to drag it k times TOW_D along its flight
 function hook(pr,reach,k){
@@ -2405,7 +2446,7 @@ function hook(pr,reach,k){
   for(const o of players){ if(o===pr.owner||o.hp<=0) continue;
     const d=o===pr.direct?0:Math.max(0,Math.hypot(pr.x-o.x,pr.y-o.y)-12); if(d<qd){ q=o; qd=d; } }
   if(!q) return;
-  if(VEH[q.type].rooted){ texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); return; } // Deep Roots: the anchor only hurts
+  if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
   pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null;
   pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
@@ -2431,11 +2472,10 @@ function groundPuff(x,y,n){
 function damage(q,amt,color,bx,tx,by){
   if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
   q.hp=Math.max(0,q.hp-amt);
-  const y=q.y-VEH_BOX[q.type].top-6;
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
-  if(tx&&texts.includes(tx)){ tx.n+=amt; tx.t='-'+tx.n; tx.x=q.x; tx.y=y; if(tx.max) tx.life=Math.max(tx.life,tx.max-0.2); } // past its pop, it stays up
+  if(tx&&texts.includes(tx)){ tx.n+=amt; tx.t='-'+tx.n; tx.x=q.x; tx.y=tagTextY(q,tx.slot); if(tx.max) tx.life=Math.max(tx.life,tx.max-0.2); } // past its pop, it stays up
   else { if(!tx) q.hitAt=performance.now()/1000; // white hit flash
-    tx={x:q.x,y,t:'-'+amt,n:amt,life:1.1,c:color||'#ffffff'}; texts.push(tx); }
+    tx=tagText(q,'-'+amt,color||'#ffffff',1.1,0); tx.n=amt; }
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
   return tx;
@@ -2452,7 +2492,7 @@ function killVehicle(q){
 // the Oak's Regrowth, at the start of its turn
 function heal(q,amt){
   const n=Math.min(amt,VEH[q.type].hp-q.hp); if(n<=0||q.hp<=0) return;
-  q.hp+=n; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-6,t:'+'+n,life:1.1,c:'#9dffb0'}); updateHud();
+  q.hp+=n; tagText(q,'+'+n,'#9dffb0',1.1,0); updateHud();
 }
 // a fall of drop world units: the first 25 are free; a balloon just sinks
 function fallHurt(q,drop){ if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); }
@@ -2696,7 +2736,7 @@ function drawCyclone(c,t,top,bot){
 <script>/* js/stink.js */
 // The Skunk's gas: stink clouds (Stink Bomb, Big Stink) that stay on the field between turns, drifting with each turn's wind and
 // hurting a vehicle that starts its turn inside, and reek (Musk Spray), which follows the vehicle it soaked and hurts it at the start
-// of its next turns. Skunks are stink-proof (VEH stinkProof); every other vehicle suffers, teammates too, as blasts hurt them.
+// of its next turns. Every vehicle suffers, teammates too, as blasts hurt them, but Skunks less (VEH stinkK), and never from their own.
 'use strict';
 
 // A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, once per vehicle a team with teams),
@@ -2722,20 +2762,20 @@ function addStink(pr){
   const S=pr.arm.stink, h=stinkH(S.w), g=surfAt(pr.x,pr.y-12), y=g<Infinity&&g-pr.y<200?g:pr.y;
   stinks.push({id:++stinkN,x:pr.x,y,w:S.w,h,left:S.turns,age:0,dmg:S.dmg,grow:S.grow,owner:pr.owner,dx:pr.x,dy:y,a:0,dying:false});
 }
-// the cloud q stands in (at x, y), if any; never for a stink-proof vehicle. pad widens every cloud (the computer steers clear by it)
+// the cloud q stands in (at x, y), if any; never one of its own. pad widens every cloud (the computer steers clear by it)
 function stinkAt(q,x=q.x,y=q.y,pad=0){
-  if(VEH[q.type].stinkProof) return null;
-  for(const c of stinks){ if(c.dying) continue;
+  for(const c of stinks){ if(c.dying||c.owner===q) continue;
     if(Math.abs(x-c.x)>=c.w/2+VEH_BOX[q.type].rx*0.5+pad) continue;
     const f=stinkFloorAt(clamp(x,c.x-c.w/2,c.x+c.w/2),c.y,c.h); if(f!==null&&y>f-c.h-pad&&y<f+STINK_UNDER) return c; }
   return null;
 }
-// what a cloud costs a vehicle starting its turn in it: more for each turn it has aged, if it grows, and double once double damage is on
-const stinkDmg=c=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*(doubleOn?2:1));
+// what a cloud costs vehicle q starting its turn in it: more for each turn it has aged, if it grows, less for a Skunk (stinkK), and double once double damage is on
+const stinkK=q=>VEH[q.type].stinkK??1;
+const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1));
 // soaked by Musk Spray: it reeks for its next REEK_TURNS turns (a fresh soaking starts them over)
 function reek(q,by){
-  if(VEH[q.type].stinkProof||q.hp<=0) return;
-  if(!(q.reek>0)) texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-26,t:'Reeking',life:1.4,c:STINK_TXT});
+  if(q===by||q.hp<=0) return; // (its own musk never soaks a Skunk)
+  if(!(q.reek>0)) tagText(q,'Reeking',STINK_TXT,1.4);
   q.reek=REEK_TURNS; q.reekBy=by;
 }
 // at each turn change (nextTurn, after the new wind): clouds age, drift and settle, then the stink and the reek act on the vehicle
@@ -2747,8 +2787,8 @@ function stinkTurn(p){
     if(c.x<-c.w/2||c.x>WORLD_W+c.w/2||hazardOn()&&c.y>=hazardY()) c.dying=true; } // blown off the map, or over the hazard
   const news=[];
   if(p.hp>0){ const c=stinkAt(p);
-    if(c){ damage(p,stinkDmg(c),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
-  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,REEK_DMG*(doubleOn?2:1),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
+    if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
+  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round(REEK_DMG*stinkK(p)*(doubleOn?2:1)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
   return news.join(' · ');
 }
 function tickStinks(dt){
@@ -2894,11 +2934,15 @@ function chainStep(pr){
 // whirl of wind tearing off downwind and loose gold down. Each piece is a 'tfx' effect (drawTfx, from fx.js). Forks, crawls and the
 // thunderclap's column pick a new path every couple of frames, so they flicker; reduced motion holds them still and drops the crackle
 const TFX_GOLD='#ffd84a', TFX_HALO='rgba(255,196,70,.5)', TFX_CORE='#fffbe8';
+// the lightning's colours: the Thunderbird's gold, and the blue of the weather's and a Drifter's Thunderhead's (stormHit in hits.js,
+// via tfx's pal). line, halo, core: a bolt's body, glow and white heart; glow, sky: bloom and sky-flash 'r,g,b'; orb: the flash's three rings
+const TPAL={gold:{line:TFX_GOLD,halo:TFX_HALO,core:TFX_CORE,glow:'255,205,90',sky:'255,214,130',orb:['255,248,210','255,214,90','255,180,60']},
+  blue:{line:'#dfe8ff',halo:'rgba(140,170,255,.45)',core:'#ffffff',glow:'170,195,255',sky:'170,195,255',orb:['228,238,255','150,185,255','110,140,255']}};
 function tfx(type,x,y,o){ const e=Object.assign({kind:'tfx',type,x,y,life:0.4},o); e.max=e.life; effects.push(e); return e; }
 // n forked bolts bursting from (x,y), about len long and w thick, fanned spread radians round a0: by default up and out (the ground
 // takes the rest)
-function forks(x,y,n,len,w=1,life=0.32,a0=-Math.PI/2,spread=2.6){
-  tfx('forks',x,y,{life,w,bolts:Array.from({length:n},(_,i)=>({a:a0+(n>1?i/(n-1)-0.5:0)*spread+(Math.random()*2-1)*0.25,L:len*(0.6+Math.random()*0.5)}))});
+function forks(x,y,n,len,w=1,life=0.32,a0=-Math.PI/2,spread=2.6,pal){
+  tfx('forks',x,y,{life,w,pal,bolts:Array.from({length:n},(_,i)=>({a:a0+(n>1?i/(n-1)-0.5:0)*spread+(Math.random()*2-1)*0.25,L:len*(0.6+Math.random()*0.5)}))});
 }
 function goldSparks(x,y,n,sp){
   for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, v=sp*(0.35+Math.random());
@@ -2957,9 +3001,9 @@ function strikeFx(x,y,w){
 }
 
 /* ---------- drawing the hit effects ---------- */
-function tfxLine(P,w,ink){
+function tfxLine(P,w,ink,pal=TPAL.gold){
   const line=(lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
-  line(w*2.6,TFX_HALO); line(w+OW,ink); line(w,TFX_GOLD); line(w*0.42,TFX_CORE);
+  line(w*2.6,pal.halo); line(w+OW,ink); line(w,pal.line); line(w*0.42,pal.core);
 }
 // along the ground from x both ways, about L each side, just over the surface (stopping at a drop or a wall)
 function crawlPaths(e,L){
@@ -2969,28 +3013,28 @@ function crawlPaths(e,L){
     return pts; });
 }
 function drawTfx(e,glows,ink){
-  const f=clamp(e.life/e.max,0,1), u=1-f, T=e.type;
+  const f=clamp(e.life/e.max,0,1), u=1-f, T=e.type, pal=e.pal||TPAL.gold, O=pal.orb;
   const fk=Math.floor(e.life*30), regen=e.paths===undefined||!reduceMotion&&e.fk!==fk; e.fk=fk; // a new path every couple of frames
   const flick=reduceMotion?1:0.55+0.45*Math.abs(Math.sin(e.life*70));
   ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round';
   if(T==='orb'){ // the plasma flash: swells fast, then fades as it shrinks back
     const r=e.r*(u<0.15?u/0.15:1-(u-0.15)*0.55);
-    ctx.globalAlpha=f; stampGlow(ctx,glowSprite('tOrb',64,[[0,'rgba(255,255,255,1)'],[0.3,'rgba(255,248,210,.95)'],[0.6,'rgba(255,214,90,.6)'],[1,'rgba(255,180,60,0)']]),e.x,e.y,r*1.7);
-    glows.push({x:e.x,y:e.y,r:e.r*3,c:'255,210,110',a:f}); }
+    ctx.globalAlpha=f; stampGlow(ctx,glowSprite('tOrb'+O[0],64,[[0,'rgba(255,255,255,1)'],[0.3,`rgba(${O[0]},.95)`],[0.6,`rgba(${O[1]},.6)`],[1,`rgba(${O[2]},0)`]]),e.x,e.y,r*1.7);
+    glows.push({x:e.x,y:e.y,r:e.r*3,c:pal.glow,a:f}); }
   else if(T==='ring'){ // a gold shock ring racing out, flattened like the blast rings (stretched and carried downwind by a gust)
     const r=e.r*(1-Math.pow(1-u,3)), w=(e.thin?1.8:4.5)*f+1, cx=e.x+(e.dx||0)*u, sx=e.sx||1;
     const ring=(lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); ctx.ellipse(cx,e.y,r*sx,r*0.42,0,0,7); ctx.stroke(); };
-    ctx.globalAlpha=f; ring(w+OW*2,ink); ring(w,TFX_GOLD); ring(w*0.35,TFX_CORE); }
+    ctx.globalAlpha=f; ring(w+OW*2,ink); ring(w,pal.line); ring(w*0.35,pal.core); }
   else if(T==='forks'){ // forked bolts growing out of the flash
     if(regen) e.paths=e.bolts.map(b=>{ const L=b.L, main=arcPath(e.x,e.y,e.x+Math.cos(b.a)*L,e.y+Math.sin(b.a)*L,L*0.16), m=main[Math.floor(main.length/2)], ba=b.a+(Math.random()<0.5?-0.7:0.7);
       return [main,arcPath(m[0],m[1],m[0]+Math.cos(ba)*L*0.45,m[1]+Math.sin(ba)*L*0.45,L*0.08)]; });
     const grow=Math.min(1,u/0.2); ctx.globalAlpha=f*flick;
-    for(const [main,br] of e.paths){ const n=Math.max(2,Math.ceil(main.length*grow)); tfxLine(main.slice(0,n),2.9*e.w,ink); if(grow>0.6) tfxLine(br,1.4*e.w,ink); }
-    glows.push({x:e.x,y:e.y,r:e.bolts[0].L*1.2,c:'255,205,90',a:0.7*f}); }
+    for(const [main,br] of e.paths){ const n=Math.max(2,Math.ceil(main.length*grow)); tfxLine(main.slice(0,n),2.9*e.w,ink,pal); if(grow>0.6) tfxLine(br,1.4*e.w,ink,pal); }
+    glows.push({x:e.x,y:e.y,r:e.bolts[0].L*1.2,c:pal.glow,a:0.7*f}); }
   else if(T==='crawl'){ // arcs crawling out over the ground both ways
     if(regen) e.paths=crawlPaths(e,e.L);
     const grow=Math.min(1,u/0.3); ctx.globalAlpha=f*flick;
-    for(const P of e.paths){ const n=Math.ceil(P.length*grow); if(n>1){ tfxLine(P.slice(0,n),1.3,ink); const [ex,ey]=P[n-1]; glows.push({x:ex,y:ey,r:22,c:'255,205,90',a:0.6*f}); } } }
+    for(const P of e.paths){ const n=Math.ceil(P.length*grow); if(n>1){ tfxLine(P.slice(0,n),1.3,ink,pal); const [ex,ey]=P[n-1]; glows.push({x:ex,y:ey,r:22,c:pal.glow,a:0.6*f}); } } }
   else if(T==='pillar'){ // the thunderclap: lightning leaping up out of the strike into the sky, branching as it goes
     if(regen){ const top=viewTop(), main=boltPath(e.x+(Math.random()*2-1)*40,top,e.x,e.y,18,Math.random), br=[];
       for(let i=0;i<4;i++){ const p=main[1+Math.floor(Math.random()*(main.length-2))], s=Math.random()<0.5?-1:1; br.push(arcPath(p[0],p[1],p[0]+s*(30+Math.random()*50),p[1]-40-Math.random()*60,10)); }
@@ -3001,7 +3045,7 @@ function drawTfx(e,glows,ink){
   else if(T==='crackle'){ // static crackling on over the blast: tiny sparks of lightning here and there
     if(!reduceMotion){ ctx.globalAlpha=f;
       for(let i=0;i<3;i++){ const cx=e.x+(Math.random()*2-1)*e.r, cy=e.y-Math.random()*e.r*0.8, a=Math.random()*Math.PI*2, L=8+Math.random()*14;
-        tfxLine(arcPath(cx,cy,cx+Math.cos(a)*L,cy+Math.sin(a)*L,4),0.8,ink); } } }
+        tfxLine(arcPath(cx,cy,cx+Math.cos(a)*L,cy+Math.sin(a)*L,4),0.8,ink,pal); } } }
   else if(T==='gust'){ // a whirl of wind streaks spinning off downwind (spreading out where it is, in a calm)
     const cx=e.x+e.d*e.L*(1-Math.pow(1-u,2)), cy=e.y-u*18, w=2.4*f+0.8;
     const arc=(r,a0,lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); ctx.arc(cx,cy,r,a0,a0+2); ctx.stroke(); };
@@ -3011,7 +3055,7 @@ function drawTfx(e,glows,ink){
       ctx.strokeStyle='#fff8de'; ctx.lineWidth=w*0.8; ctx.globalAlpha=f*0.8; ctx.beginPath(); ctx.moveTo(x0,y); ctx.quadraticCurveTo((x0+x1)/2,y-4,x1,y); ctx.stroke(); } }
   else if(T==='sky'){ // the whole sky flashes gold for an instant
     ctx.setTransform(1,0,0,1,0,0); ctx.globalCompositeOperation='lighter';
-    ctx.fillStyle=`rgba(255,214,130,${(e.a||0.2)*f*f*(reduceMotion?0.3:1)})`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    ctx.fillStyle=`rgba(${pal.sky},${(e.a||0.2)*f*f*(reduceMotion?0.3:1)})`; ctx.fillRect(0,0,canvas.width,canvas.height); }
   ctx.restore();
 }
 // a loose gold feather (plume above), turning over as it flutters: its underside darker
@@ -3036,7 +3080,7 @@ function stickQuill(q){ if(q.hp>0) q.quills=Math.min(QUILL_MAX,(q.quills||0)+1);
 // flying off and a note of it
 function cashQuills(q){
   const n=q.quills, b=VEH_BOX[q.type]; q.quills=0;
-  texts.push({x:q.x,y:q.y-b.top-28,t:n+(n>1?' quills':' quill')+' +'+n*QUILL_DMG,life:1.4,c:'#f1ead8'});
+  tagText(q,n+(n>1?' quills':' quill')+' +'+n*QUILL_DMG,'#f1ead8',1.4);
   for(let i=0;i<n*2;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.3, sp=2+Math.random()*4;
     particles.push({x:q.x+(Math.random()*2-1)*b.rx*0.5,y:q.y-b.cy-b.ry*0.4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.6+Math.random()*0.5,s:1.4+Math.random(),kind:'dirt',
       rot:Math.random()*6,spin:(Math.random()*2-1)*0.4,c:i%2?TONES.quill.mid:TONES.qtip.mid}); }
@@ -3053,7 +3097,7 @@ function burrOf(pr){
 }
 // a quill thuds in: no fire or crater, a puff, and a quill left standing at the angle it came in, if it found ground and no vehicle
 function quillThunk(pr){
-  puff(pr.x,pr.y,TONES.quill.mid,3);
+  quillHit(pr.x,pr.y,!!pr.direct); // a thwack on a hull, a kick of dust off the ground (hits.js)
   if(pr.direct) return;
   const g=surfAt(pr.x,pr.y-6); if(!(g<Infinity)||Math.abs(g-pr.y)>12) return;
   effects.push({kind:'qstick',x:pr.x,y:g,a:Math.atan2(pr.vy,pr.vx),life:4,max:4});
@@ -3104,9 +3148,343 @@ function boulderPush(pr){
   const dir=Math.sign(pr.rv)||pr.dir;
   for(const q of players){ if(q.hp<=0||q===pr.owner||q.sunk||q.air||q.towed||!vehHitR(q,pr.x,pr.y,pr.r)) continue;
     if(Math.sign(q.x-pr.x)!==dir) continue; // only what's ahead of it
-    if(VEH[q.type].rooted){ pr.rv*=0.6; if(!pr.saidRooted){ pr.saidRooted=true; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); } continue; }
+    if(VEH[q.type].rooted){ pr.rv*=0.6; if(!pr.saidRooted){ pr.saidRooted=true; tagText(q,'Rooted','#c8ffb0',1.2); } continue; }
     if(!q.shove||q.shove.left<3) q.shove={left:Math.abs(pr.rv)*4+4,dir};
     pr.rv*=0.985; }
+}
+</script>
+<script>/* js/hits.js */
+// Signature hits: how each vehicle's shots go off. The animals' are not fire at all; the guns' (Tank, Rocket, Mortar, Buggy) are fire
+// blasts (explode in effects.js), each with its own character: see 'the guns' below.
+// A Pistol Shrimp's bubble collapses in a flash of light and a burst of spray, as a real pistol shrimp's does (a Boiling Bubble's in
+// steam); an Oak's acorn cracks into splinters and leaves, and its roots whip up out of the ground; a Dung Beetle's ball splats,
+// leaving a splat that draws flies, and its Boulder shatters into stone and dust; a Frog's belly flop throws a crown of muddy splash,
+// its tongue smacks and its froglets pop in goo; a Porcupine's quills thwack in and its Burr Bomb bursts in quills and fur; and a
+// Drifter's Thunderhead strikes in blue lightning, like the weather's. Each is put together from the shared pieces (blastPop,
+// blastRing, blastWave, blastDebris, blastPuffs) plus its own bits (particles with bit set, drawn by drawBit) and 'hfx' effects
+// (drawHfx; a splat is drawn on the ground under the vehicles, drawSplats). Called from impact in combat.js, after carve.
+'use strict';
+
+const WATER_POP=['#e9fbff','#7fd3f5','#ffffff'], BUBBLE_FILL='rgba(215,242,255,.35)';
+// the ground's own dust, for puffs: [lit, base]
+function dustCol(){ const c=SCENE.biome.chunks[0]; return [mixHex(c,'#ffffff',0.6),mixHex(c,'#ffffff',0.3)]; }
+function hfx(type,x,y,o){ const e=Object.assign({kind:'hfx',type,x,y},o); e.max=e.life; effects.push(e); return e; }
+// n drops of colours cs thrown out at about speed sp, spread radians either side of a0 (straight up by default), sized s
+function hitSpray(x,y,n,cs,sp,spread=1.1,a0=-Math.PI/2,s=[1.4,3]){
+  for(let i=0;i<n;i++){ const a=a0+(Math.random()*2-1)*spread, v=sp*(0.45+Math.random()*0.75);
+    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.5+Math.random()*0.5,s:s[0]+Math.random()*(s[1]-s[0]),kind:'drop',c:cs[i%cs.length]}); }
+}
+// n bits of a kind thrown out round straight up. o: cs (and bs, their backs) colours; sp: speed; spread: radians either side; s: [min,
+// max] size; life; jx: how far apart they start; and how they move: fl flutters down (a leaf, fur), rise wobbles up (a bubble), hard
+// bounces off the ground like a clod (a splinter, a shard), stick stays where it lands (goo). a0: the way they fly (straight up by
+// default). each(q,i) sets anything else
+function hitBits(kind,x,y,n,o){
+  for(let i=0;i<n;i++){ const a=(o.a0??-Math.PI/2)+(Math.random()*2-1)*(o.spread??1.2), v=(o.sp??4)*(0.4+Math.random()*0.8);
+    const q={bit:true,kind,x:x+(Math.random()*2-1)*(o.jx||0),y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:(o.life||1)*(0.7+Math.random()*0.6),
+      s:o.s[0]+Math.random()*(o.s[1]-o.s[0]),c:o.cs[i%o.cs.length],b:o.bs&&o.bs[i%o.bs.length],rot:Math.random()*6,
+      spin:reduceMotion?0:(Math.random()*2-1)*(o.spin??0.3),hard:o.hard,stick:o.stick,rise:o.rise,ph:Math.random()*6};
+    if(o.fl){ q.fl=true; q.fp=Math.random()*6; q.fsp=reduceMotion?0:0.1+Math.random()*0.15; }
+    if(o.each) o.each(q,i);
+    particles.push(q); }
+}
+const hitBubbles=(x,y,n,s=[1.4,3.6])=>hitBits('bubble',x,y,n,{cs:['#e6f8ff'],sp:2,spread:Math.PI,s,life:1.2,rise:true,jx:6});
+// n streaks of hot metal flying out along a0, give or take spread, at about speed sp
+const hitStreaks=(x,y,n,sp,a0=-Math.PI/2,spread=Math.PI,cs=['#fff3c4','#ffd166','#ffae4a'])=>hitBits('streak',x,y,n,{cs,sp,a0,spread,s:[1.1,1.8],life:0.4});
+
+/* ---------- the hits ---------- */
+// what impact (combat.js) calls once the crater is dug: true if pr's weapon has a hit of its own here (R: its crater's radius,
+// splash: its blast's reach), false for the ordinary fire blast
+function signatureHit(pr,R,splash){
+  const A=pr.arm, x=pr.x, y=pr.y;
+  if(A.cloud) stormHit(x,y,R,splash);
+  else if(pr.froglet) frogletHit(x,y,R);
+  else if(A.leap) bellyFlop(x,y,R,splash);
+  else if(A.snap) (A.bore?boilHit:bubbleHit)(x,y,R);
+  else if(A.id==='acorn') acornHit(x,y,R);
+  else if(A.tunnel||A.uproot) rootHit(x,y,R,splash,!!A.uproot);
+  else if(A.boulder) boulderHit(x,y,R);
+  else if(A.grow) dungHit(x,y,R);
+  else if(A.burr) burrHit(x,y,R);
+  else if(A.id==='heavy'||A.id==='salvo') heavyHit(x,y,R);
+  else if(A.id==='sabot') sabotHit(x,y,R,Math.atan2(pr.vy||0,pr.vx||pr.owner.facing));
+  else if(A.id==='booster'||A.id==='swarm'||pr.missile) rocketHit(x,y,R);
+  else if(A.id==='bouncer'||A.id==='roller') boomHit(x,y,R,!!pr.small);
+  else if(A.id==='buster') busterHit(x,y,R);
+  else if(A.id==='splitter'||A.id==='cluster') junkHit(x,y,R);
+  else if(A.id==='scatter') pelletHit(x,y,R,Math.atan2(pr.vy||0,pr.vx||pr.owner.facing),!!pr.direct);
+  else return false;
+  return true;
+}
+// Pistol Shrimp: the bubble collapses on itself, then a flash of light and a burst of spray, a ring of water and bubbles rising
+function bubbleHit(x,y,R){
+  hfx('implode',x,y,{life:0.12,r:R*1.1});
+  blastFlash(x,y,R*2,'170,225,255',0.3,0.05);
+  blastPop(x,y,clamp(R*1.1,16,28),{n:8,pal:WATER_POP,delay:0.05});
+  blastRing(x,y,R*3.2,'200,240,255',0.05);
+  hitSpray(x,y,22,[TONES.water.hi,TONES.water.mid,'#ffffff'],8,1.05,-Math.PI/2,[1.6,3.6]);
+  hitBubbles(x,y,12);
+  blastPuffs(x,y,R,3,{col:['#f4fcff','#c4e8f7'],r:R*0.35,life:0.8});
+  blastWave(x,y,R,['#eefaff','#bfe3f3']);
+  blastDebris(x,y,R,{n:0.6});
+}
+// a Boiling Bubble: the same collapse, but in a burst of steam and scalding spray
+function boilHit(x,y,R){
+  hfx('implode',x,y,{life:0.14,r:R*0.8});
+  blastFlash(x,y,R*1.6,'255,236,220',0.3,0.06);
+  blastPop(x,y,clamp(R*0.7,14,26),{n:9,pal:['#ffffff','#ffd7cc','#ffffff'],delay:0.06});
+  blastRing(x,y,R*2.8,'255,240,232',0.06);
+  hitSpray(x,y,24,[TONES.water.hi,'#ffffff',TONES.water.mid],8,1.1);
+  hitBubbles(x,y,16,[1.6,4.2]);
+  blastPuffs(x,y,R,9,{steam:true,r:R*0.4,up:1.1,life:1.6});
+  blastWave(x,y,R,['#ffffff','#e3eef7']);
+  blastDebris(x,y,R);
+}
+// Oak's acorn: it cracks open in a burst of sap-green light, wood splinters, its shell and cap, and leaves fluttering down
+function acornHit(x,y,R){
+  blastFlash(x,y,R*1.3,'215,245,140',0.3);
+  blastPop(x,y,clamp(R*0.7,12,26),{n:9,pal:['#fbffd9','#b9dc5a','#fffbe0']});
+  blastRing(x,y,R*2.4,'235,248,200');
+  blastWave(x,y,R);
+  blastDebris(x,y,R);
+  hitBits('splinter',x,y,14,{cs:[TONES.wood.hi,TONES.acorn.mid,TONES.wood.mid],sp:7,s:[4,8],life:1.2,hard:true});
+  hitBits('shell',x,y,3,{cs:[TONES.acorn.mid],sp:6,spread:0.8,s:[4,5],life:1.6,hard:true,each:(q,i)=>{ q.cap=i===0; }});
+  hitBits('leaf',x,y,10,{cs:[TONES.leaf.mid,TONES.leaflt.mid,TONES.leaf.hi],bs:[TONES.leafdk.mid],sp:6,spread:1.1,s:[3.5,5.5],life:2,fl:true});
+  blastPuffs(x,y,R,4,{col:dustCol(),r:R*0.35});
+}
+// Root Snare (and, big, Uproot): roots whip up out of the ground and sink back, in a spray of soil
+function rootHit(x,y,R,splash,big){
+  const g=surfAt(x,y-8), gy=g<Infinity&&Math.abs(g-y)<R*1.5+8?g:y, n=big?7:4;
+  hfx('roots',x,gy,{life:big?0.9:0.7,roots:Array.from({length:n},(_,i)=>({dx:((i+0.5)/n-0.5)*splash*(big?1.4:0.9)+(Math.random()*2-1)*6,
+    h:splash*(big?1.1:0.8)*(0.6+Math.random()*0.5),s:Math.random()<0.5?-1:1,w:(big?5:3.5)*(0.7+Math.random()*0.5),ph:Math.random()*6}))});
+  blastPop(x,y,clamp(R*0.8,12,24),{n:7,pal:['#fff1d6','#c9a26e','#fff8ea'],sharp:0.4});
+  blastRing(x,y,R*(big?3.2:2.4),'240,225,195');
+  blastWave(x,y,big?R*1.6:R);
+  blastDebris(x,y,R,{n:big?1.6:1.2});
+  blastPuffs(x,y,R,big?6:3,{col:dustCol(),r:R*0.45,life:1.3});
+  if(big) hitBits('leaf',x,gy,6,{cs:[TONES.leaf.mid,TONES.leaflt.mid],bs:[TONES.leafdk.mid],sp:6,s:[3.5,5],life:2,fl:true,jx:splash*0.5});
+}
+// Dung Beetle's ball: it splats, throwing dung that sticks where it lands, leaves a splat on the ground and draws a few flies
+function dungHit(x,y,R){
+  const g=surfAt(x,y-8), on=g<Infinity&&g-y<R*1.5;
+  if(on) hfx('splat',x,g,{life:4,blobs:Array.from({length:7},(_,i)=>({dx:(i?(Math.random()*2-1)*R*1.1:0),r:R*(i?0.25+Math.random()*0.2:0.55)}))});
+  blastPop(x,y,clamp(R*0.75,12,26),{n:8,pal:['#f3e3c2','#a07a4c','#f6ead2'],sharp:0.62});
+  blastRing(x,y,R*2.4,'232,214,178');
+  blastWave(x,y,R,[mixHex(TONES.dung.hi,'#ffffff',0.35),TONES.dung.hi]);
+  hitBits('goo',x,y,14,{cs:[TONES.dung.mid,TONES.dung.lo,TONES.dung.hi],sp:6,spread:1.1,s:[2,4.5],life:1.2,hard:true,stick:true});
+  blastDebris(x,y,R,{n:0.6});
+  blastPuffs(x,y,R,4,{col:['#cdb98f','#8f7650'],r:R*0.35,life:1.4});
+  if(on) hfx('flies',x,g-14,{life:3.2,n:3});
+}
+// the Boulder: it shatters into stone in a big cloud of dust
+function boulderHit(x,y,R){
+  blastFlash(x,y,R*1.1,'255,248,235',0.2);
+  blastPop(x,y,clamp(R*0.6,14,26),{n:10,pal:['#ffffff','#d9d3c8','#ffffff'],sharp:0.4});
+  blastRing(x,y,R*2.8,'235,230,222');
+  blastWave(x,y,R*1.3);
+  hitBits('shard',x,y,22,{cs:['#c9c3b9','#9a948b','#76716a'],sp:8,s:[3,7],life:1.4,hard:true});
+  blastDebris(x,y,R,{n:0.7});
+  blastPuffs(x,y,R,10,{col:dustCol(),r:R*0.4,life:1.8,up:0.4,vx:1});
+}
+// Frog's belly flop: a flat thud, a crown of muddy splash out both ways, a big shockwave flattening the grass
+function bellyFlop(x,y,R,splash){
+  const mud=[TONES.water.mid,'#6e9a5a',TONES.water.hi,SCENE.biome.soil.base];
+  blastPop(x,y-4,clamp(R*1.7,24,36),{n:10,pal:['#f4ffd6','#a6d95a','#ffffff'],sy:0.55});
+  blastRing(x,y,splash*2.1,'225,245,200');
+  blastWave(x,y,Math.max(R,splash*0.7));
+  for(const s of [-1,1]) hitSpray(x+s*8,y-2,18,mud,9.5,0.35,-Math.PI/2+s*0.8,[2,4.2]);
+  blastDebris(x,y,R,{n:0.8,blades:2.5});
+  for(const s of [-1,1]) blastPuffs(x+s*R,y,R,3,{col:dustCol(),r:R*0.6,life:1,vx:1.2,up:0.2});
+}
+// Tongue Lash: a pink smack and slime on a vehicle; a little dust off the ground
+function tongueHit(x,y,direct){
+  if(direct){ blastPop(x,y,14,{n:7,pal:['#fff0f4','#f39ab0','#ffffff']}); blastRing(x,y,40,'255,214,226');
+    hitSpray(x,y,8,[TONES.pink.mid,TONES.pink.hi,'#e9fff0'],4,1.4,-Math.PI/2,[1.2,2.4]); }
+  else blastPuffs(x,y,10,2,{col:dustCol(),r:5,life:0.7});
+}
+// a froglet pops in green goo
+function frogletHit(x,y,R){
+  blastPop(x,y,12,{n:7,pal:['#f4ffd6','#9ad04f','#ffffff']});
+  blastRing(x,y,R*3,'215,240,185');
+  hitBits('goo',x,y,8,{cs:[TONES.frog.mid,TONES.frog.hi,TONES.spot.mid],sp:4.5,spread:1.3,s:[1.6,3],life:1,hard:true,stick:true});
+  hitBubbles(x,y,4,[1.2,2.4]);
+  blastDebris(x,y,R,{n:0.5});
+  blastPuffs(x,y,R,2,{col:['#effbd8','#b9dc8a'],r:6,life:0.8});
+}
+// a Porcupine's quill: a thwack and quill splinters on a vehicle; a kick of dust off the ground (quillThunk in quills.js)
+function quillHit(x,y,direct){
+  if(direct){ blastPop(x,y,9,{n:6,pal:['#fffaf0','#e9dcc0','#ffffff']});
+    hitBits('splinter',x,y,3,{cs:[TONES.quill.mid,TONES.qtip.mid],sp:3.5,spread:1.5,s:[2.5,4],life:0.7,hard:true}); }
+  else { blastPuffs(x,y,6,1,{col:dustCol(),r:4,life:0.6}); hitSpray(x,y,3,SCENE.biome.chunks,2.5,0.8,-Math.PI/2,[1,1.8]); }
+}
+// a Burr Bomb: a spiky burst of quills (its ring of quills flies out of it: burrOf in quills.js) and tufts of fur
+function burrHit(x,y,R){
+  blastPop(x,y,clamp(R*1.1,14,24),{n:12,pal:['#fffaf0','#e9dcc0','#ffffff'],sharp:0.32});
+  blastRing(x,y,R*2.6,'245,236,215');
+  blastWave(x,y,R);
+  hitBits('fur',x,y,10,{cs:[TONES.pfur.hi,TONES.pfur.mid],sp:5,spread:1.4,s:[3,5],life:1.8,fl:true});
+  hitBits('splinter',x,y,6,{cs:[TONES.quill.mid,TONES.quill.lo],sp:6,s:[3,5],life:1,hard:true});
+  blastDebris(x,y,R,{n:0.8});
+  blastPuffs(x,y,R,3,{col:dustCol(),r:R*0.4,life:1.1});
+}
+// a Thunderhead's strike: blue lightning bursting out where its bolt comes down, as the Thunderbird's gold does (thunder.js)
+function stormHit(x,y,R,splash){
+  const B=TPAL.blue, g=surfAt(x,y-4);
+  tfx('sky',x,y,{life:0.16,a:0.14,pal:B});
+  tfx('orb',x,y,{life:0.3,r:splash*0.5,pal:B});
+  tfx('ring',x,y,{life:0.5,r:splash*1.3,pal:B});
+  forks(x,y,6,splash,1,0.34,-Math.PI/2,2.6,B);
+  if(g<Infinity&&g-y<40) tfx('crawl',x,g,{life:0.55,L:splash*1.4,pal:B});
+  tfx('crackle',x,y,{life:0.7,r:splash*0.6,pal:B});
+  for(let i=0;i<22;i++){ const a=Math.random()*Math.PI*2, v=6*(0.35+Math.random());
+    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.5,life:0.35+Math.random()*0.45,s:1.6+Math.random()*1.6,kind:'spark',c:Math.random()<0.3?'#ffffff':'#bcd4ff'}); }
+  blastWave(x,y,R,['#eef3ff','#b9c8ea']);
+  blastDebris(x,y,R,{n:0.8});
+  blastPuffs(x,y,R,3,{col:['#e8ecf7','#aab4cf'],r:R*0.4});
+}
+
+/* ---------- the guns ---------- */
+// Tank's Heavy Shell (and each Triple Salvo shell): a white-hot core, then the fireball with streaks of hot shrapnel, then a column
+// of dark smoke rising out of it
+function heavyHit(x,y,R){
+  blastFlash(x,y,R*1.1,'255,255,240',0.12);
+  explode(x,y,R,false,{smoke:0.7,pop:{n:10}});
+  hitStreaks(x,y,10,9);
+  for(let i=0;i<6;i++) effects.push({kind:'smoke',dark:true,x:x+(Math.random()*2-1)*R*0.2,y:y-R*0.3-i*R*0.12,r:R*(0.3+i*0.03),vx:(Math.random()*2-1)*0.2,
+    vy:-1.1-i*0.08,life:2.2,max:2.6,delay:0.15+i*0.06});
+}
+// Sabot Round: no fireball, it's a dart: a cold flash, sparks and metal shards sprayed on along its flight (a), a kick of dust that way
+function sabotHit(x,y,R,a){
+  blastFlash(x,y,R*1.2,'235,242,255',0.15);
+  blastPop(x,y,clamp(R,14,22),{n:6,pal:['#ffffff','#c9d3e6','#ffffff'],sharp:0.3});
+  blastLight(x,y,R*0.6);
+  hitStreaks(x,y,16,10,a,0.55);
+  hitBits('shard',x,y,8,{cs:[TONES.steel.hi,TONES.steel.mid,TONES.gun.mid],sp:7,a0:a,spread:0.7,s:[2,4],life:1,hard:true});
+  blastRing(x,y,R*2,'225,232,245');
+  blastWave(x,y,R);
+  blastDebris(x,y,R,{n:0.8});
+  blastPuffs(x,y,R,4,{col:dustCol(),r:R*0.45,dx:Math.cos(a)*1.4,vx:0.3,up:0.3,life:1});
+}
+// Rocket's Booster and Swarm Pods (and an airstrike's missiles): a fast, bright fuel flash, thin streaks flying far, black oily smoke
+function rocketHit(x,y,R){
+  explode(x,y,R,false,{smoke:0.5,flash:1.25,pop:{n:8,sharp:0.36}});
+  hitStreaks(x,y,14,11,-Math.PI/2,Math.PI*0.9,['#ffffff','#ffe27a','#ff9a3c']);
+  blastPuffs(x,y,R,4,{dark:true,r:R*0.42,up:0.8,life:2,stagger:0.08});
+}
+// Mortar's Bouncer (its small bombs too) and Roller: the cartoon bomb's BOOM, a fat round star and a ring of puffs bursting out
+function boomHit(x,y,R,small){
+  explode(x,y,R,false,{pop:{n:12,sharp:0.64},popK:1.3,smoke:0.6});
+  const n=small?6:9; for(let i=0;i<n;i++){ const a=i/n*Math.PI*2;
+    effects.push({kind:'smoke',col:['#ffffff','#d9dbe6'],x:x+Math.cos(a)*R*0.3,y:y-R*0.2+Math.sin(a)*R*0.2,r:R*(small?0.22:0.28),vx:Math.cos(a)*1.3,vy:Math.sin(a)*0.7-0.3,life:0.9,max:1.1}); }
+}
+// Bunker Buster: a muffled thump deep in the ground, then a column of earth thrown straight up out of the pit and its dust hanging
+function busterHit(x,y,R){
+  const B=SCENE.biome, cl=B.vegCap?[B.soil.base,B.soil.mid,B.soil.deep]:B.chunks;
+  blastFlash(x,y,R*0.9,undefined,0.3);
+  blastPop(x,y,clamp(R*0.5,14,26),{n:9,pal:['#fff1d6','#b8844f','#ffe0b0'],sharp:0.4});
+  blastLight(x,y,R*0.7);
+  blastRing(x,y,R*2.2,'240,222,190');
+  blastWave(x,y,R*1.4);
+  blastDebris(x,y,R,{n:1.3});
+  for(let i=0;i<26;i++){ const a=-Math.PI/2+(Math.random()*2-1)*0.22, v=8+Math.random()*9;
+    particles.push({x:x+(Math.random()*2-1)*R*0.3,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.2+Math.random()*0.6,s:3+Math.random()*5,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:cl[i%cl.length]}); }
+  for(let i=0;i<7;i++) effects.push({kind:'smoke',col:dustCol(),x:x+(Math.random()*2-1)*R*(0.1+i*0.05),y:y-i*R*(0.3+Math.random()*0.1),r:R*(0.32-i*0.02)*(0.8+Math.random()*0.4),
+    vx:(Math.random()*2-1)*(0.3+i*0.08),vy:-0.6-i*0.15,life:1.8,max:2.2,delay:i*0.05}); // (it billows wider as it goes up)
+  blastPuffs(x,y,R,3,{fire:true,r:R*0.3,life:1.4});
+}
+// Buggy's Splitter and Cluster Storm bomblets: a small fire blast throwing scrap: nuts, bolts and springs
+function junkHit(x,y,R){
+  explode(x,y,R,false,{smoke:0.7});
+  hitBits('junk',x,y,R<12?3:6,{cs:[TONES.steel.hi,TONES.gun.hi,TONES.brass.mid],sp:6,s:[2.4,3.6],life:1.4,hard:true,spin:0.4,each:(q,i)=>{ q.j=i%3; }});
+}
+// a Scattergun pellet: no fireball, it ricochets: sparks glancing off whatever it struck (back off a hull, on and up off the ground,
+// a: the way it flew) and a kick of dust
+function pelletHit(x,y,R,a,direct){
+  const s=Math.sign(Math.cos(a))||1;
+  blastPop(x,y,9,{n:5,pal:['#ffffff','#ffe27a','#ffffff'],sharp:0.3});
+  hitStreaks(x,y,6,7,direct?-Math.PI/2-s*0.9:-Math.PI/2+s*0.7,0.6);
+  blastDebris(x,y,R,{n:direct?0.3:0.6,blades:0.5});
+  if(!direct) blastPuffs(x,y,R,2,{col:dustCol(),r:5,life:0.7,dx:s*0.6});
+}
+
+/* ---------- drawing ---------- */
+// one bit (drawEffects in fx.js, with its fade already set)
+function drawBit(q,ink){
+  const K=q.kind, k=q.s;
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  if(K==='streak'){ // hot metal: a line along its flight, its colour round a white core
+    const v=Math.hypot(q.vx,q.vy)||1, L=Math.min(14,v*2), x1=q.x-q.vx/v*L, y1=q.y-q.vy/v*L;
+    ctx.beginPath(); ctx.moveTo(q.x,q.y); ctx.lineTo(x1,y1); ctx.strokeStyle=q.c; ctx.lineWidth=k*1.8; ctx.stroke(); ctx.strokeStyle='#ffffff'; ctx.lineWidth=k*0.6; ctx.stroke(); return; }
+  if(K==='junk'){ // scrap off a Buggy's bomblet: a nut, a bolt or a spring
+    ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot);
+    if(q.j===2){ ctx.beginPath(); for(let i=0;i<=6;i++){ const px=-k+i*k/3, py=i%2?-k*0.45:k*0.45; i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+      ctx.strokeStyle=ink; ctx.lineWidth=1.3+OW*2; ctx.stroke(); ctx.strokeStyle=q.c; ctx.lineWidth=1.3; ctx.stroke(); }
+    else { ctx.beginPath(); if(q.j===0) for(let i=0;i<6;i++){ const a=i*Math.PI/3; i?ctx.lineTo(Math.cos(a)*k,Math.sin(a)*k):ctx.moveTo(k,0); }
+      else { ctx.rect(-k*0.6,-k*0.22,k*1.6,k*0.44); ctx.rect(-k*1.1,-k*0.55,k*0.5,k*1.1); }
+      ctx.closePath(); ctx.strokeStyle=ink; ctx.lineWidth=OW*1.2; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
+      if(q.j===0){ ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(0,0,k*0.38,0,7); ctx.fill(); } }
+    ctx.restore(); return; }
+  if(K==='bubble'){ // a see-through bubble with a white glint
+    ctx.beginPath(); ctx.arc(q.x,q.y,k,0,7); ctx.fillStyle=BUBBLE_FILL; ctx.fill(); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke();
+    ctx.strokeStyle='#ffffff'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.arc(q.x,q.y,k*0.68,-2.7,-1.3); ctx.stroke(); return; }
+  if(K==='leaf'||K==='fur'){ // turning over as it flutters (scaleY=cos), then outlined at full weight
+    const fl=Math.cos(q.fp); ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.scale(1,Math.abs(fl)<0.2?(fl<0?-0.2:0.2):fl); ctx.beginPath();
+    if(K==='leaf'){ ctx.moveTo(-k,0); ctx.quadraticCurveTo(0,-k*0.75,k,0); ctx.quadraticCurveTo(0,k*0.75,-k,0); ctx.restore();
+      ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0&&q.b?q.b:q.c; ctx.fill(); }
+    else { ctx.moveTo(-k,0); ctx.bezierCurveTo(-k*0.3,-k*0.9,k*0.3,k*0.9,k,0); ctx.restore();
+      ctx.strokeStyle=ink; ctx.lineWidth=1.8+OW*2; ctx.stroke(); ctx.strokeStyle=q.c; ctx.lineWidth=1.8; ctx.stroke(); }
+    return; }
+  ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.stuck?0:q.rot); ctx.beginPath();
+  if(K==='splinter'){ ctx.moveTo(-k,0); ctx.lineTo(-k*0.2,-k*0.17); ctx.lineTo(k,-k*0.04); ctx.lineTo(k*0.1,k*0.15); ctx.closePath(); }
+  else if(K==='shard'){ for(let i=0;i<4;i++){ const a=i*Math.PI/2+emberHash(q.s*53,i)*0.9, r=k*(0.55+0.5*emberHash(q.s*31,i)); i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r):ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r); } ctx.closePath(); }
+  else if(K==='goo'){ if(q.stuck) ctx.ellipse(0,-k*0.35,k*1.35,k*0.5,0,0,7); else ctx.ellipse(0,0,k,k*0.85,0,0,7); }
+  else if(K==='shell'){ if(q.cap) ctx.arc(0,0,k,Math.PI,0); else ctx.ellipse(0,0,k*0.62,k,0,-Math.PI/2,Math.PI/2); ctx.closePath(); }
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*1.2; ctx.stroke(); ctx.fillStyle=K==='shell'&&q.cap?TONES.bark.mid:q.c; ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); // a lit spot
+  if(K==='goo') ctx.ellipse(-k*0.3,q.stuck?-k*0.55:-k*0.3,k*0.35,k*0.2,0,0,7);
+  else if(K==='shell'&&q.cap){ ctx.arc(-k*0.35,-k*0.45,k*0.16,0,7); ctx.arc(k*0.3,-k*0.5,k*0.16,0,7); }
+  else ctx.ellipse(-k*0.2,-k*0.12,k*0.4,k*0.1,0,0,7);
+  ctx.fill(); ctx.restore();
+}
+// a hit effect (drawEffects in fx.js): f runs 1 down to 0 over its life
+function drawHfx(e,f,glows,ink){
+  const u=1-f, T=e.type;
+  ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round';
+  if(T==='implode'){ // the bubble collapsing on itself, faster and faster
+    const r=e.r*Math.sqrt(f); if(r>0.5){ ctx.beginPath(); ctx.arc(e.x,e.y,r,0,7); ctx.fillStyle=BUBBLE_FILL; ctx.fill();
+      ctx.lineWidth=1.6+OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.lineWidth=1.6; ctx.strokeStyle='#ffffff'; ctx.stroke(); }
+    glows.push({x:e.x,y:e.y,r:e.r*1.4,c:'170,225,255',a:0.5*u}); }
+  else if(T==='roots'){ // roots whipping up out of the ground, curling at their tips, then sinking back: tapering, in bark
+    const g=u<0.25?u/0.25:u<0.65?1:1-(u-0.65)/0.35, gr=1-(1-g)**2; ctx.globalAlpha=Math.min(1,f*4);
+    const paths=[];
+    for(const r of e.roots){ const bx=e.x+r.dx, by=surfAt(bx,e.y-30); if(!(by<Infinity)||Math.abs(by-e.y)>40) continue;
+      const h=r.h*gr, ex=bx+r.s*r.h*0.35*(0.6+0.4*Math.sin(u*9+r.ph)), ey=by-h, cx=bx-r.s*r.h*0.15, cy=by-h*0.6, P=[];
+      for(let i=0;i<=6;i++){ const t=i/6, m=1-t; P.push([m*m*bx+2*m*t*cx+t*t*ex,m*m*by+2*m*t*cy+t*t*ey]); }
+      paths.push({P,w:r.w}); }
+    for(const pass of [0,1,2]) for(const {P,w} of paths) for(let i=0;i<6;i++){ const lw=w*(1-i/6*0.75);
+      if(pass===2&&i<2) continue; // the lit edge only near the tip
+      ctx.strokeStyle=pass===0?ink:pass===1?TONES.bark.mid:TONES.bark.hi; ctx.lineWidth=pass===0?lw+OW*2:pass===1?lw:lw*0.35;
+      ctx.beginPath(); ctx.moveTo(P[i][0],P[i][1]); ctx.lineTo(P[i+1][0],P[i+1][1]); ctx.stroke(); } }
+  else if(T==='flies'){ // a few flies buzzing round a splat
+    const tt=e.max-e.life; ctx.globalAlpha=f<0.3?f/0.3:1;
+    for(let i=0;i<e.n;i++){ const a=tt*(5+i)*(i%2?1:-1)+i*2.1, fx=e.x+Math.cos(a)*18*(1+0.3*Math.sin(tt*3+i)), fy=e.y+Math.sin(a*1.3)*8;
+      const wf=reduceMotion?1:0.4+0.6*Math.abs(Math.sin(tt*70+i));
+      ctx.fillStyle='rgba(255,255,255,.8)'; ctx.strokeStyle=ink; ctx.lineWidth=OW*0.6; ctx.beginPath();
+      ctx.ellipse(fx-1.8,fy-2.2,2.4,1.6*wf,-0.5,0,7); ctx.moveTo(fx+4.2,fy-2.2); ctx.ellipse(fx+1.8,fy-2.2,2.4,1.6*wf,0.5,0,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.ellipse(fx,fy,2.4,1.8,0,0,7); ctx.fill(); } }
+  ctx.restore(); // (a splat is drawn on the ground: drawSplats)
+}
+// splats on the ground, before the vehicles (render.js): blobs of dung lying along the surface, spreading out at once, fading at the end
+function drawSplats(ink){
+  let any=false; for(const e of effects) if(e.kind==='hfx'&&e.type==='splat'){ any=true; break; } if(!any) return;
+  for(const e of effects){ if(e.kind!=='hfx'||e.type!=='splat') continue;
+    const f=clamp(e.life/e.max,0,1), grow=Math.min(1,(e.max-e.life)/0.1), pts=[];
+    for(const b of e.blobs){ const px=e.x+b.dx, py=surfAt(px,e.y-20); if(py<Infinity&&Math.abs(py-e.y)<30) pts.push([px,py,b.r*grow]); }
+    ctx.globalAlpha=f<0.3?f/0.3:1;
+    for(const pass of [0,1,2]){ ctx.fillStyle=pass===0?ink:pass===1?TONES.dung.mid:TONES.dung.hi; ctx.beginPath();
+      for(const [px,py,r] of pts){ if(pass===2){ ctx.moveTo(px-r*0.2+r*0.4,py-r*0.25); ctx.ellipse(px-r*0.2,py-r*0.25,r*0.4,r*0.12,0,0,7); }
+        else { const o=pass?0:OW; ctx.moveTo(px+r+o,py-1); ctx.ellipse(px,py-1,r+o,r*0.42+o,0,0,7); } }
+      ctx.fill(); }
+    ctx.globalAlpha=1; }
 }
 </script>
 <script>/* js/ai.js */
@@ -4282,11 +4660,12 @@ function drawEffects(glows,ink){
   // smoke behind, then chunks, then flash and ring on top. Smoke is cartoon puffs: outline, base, lit top-left.
   // outline every puff first, then fill them, so a cluster of puffs reads as one cloud
   const puffs=[];
-  for(const e of effects){ if(e.kind!=='smoke') continue; const f=1-clamp(e.life/e.max,0,1);
+  for(const e of effects){ if(e.kind!=='smoke'||e.delay>0) continue; const f=1-clamp(e.life/e.max,0,1);
     const fire=e.fire&&f<0.38;
-    const col=fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:e.gas?['#e6f2a8','#a9c25a']:e.steam?['#ffffff','#dfe9f4']:['#dde0ea','#a3a8be'];
+    const col=e.col&&!fire?e.col:fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:e.gas?['#e6f2a8','#a9c25a']:e.steam?['#ffffff','#dfe9f4']:['#dde0ea','#a3a8be'];
     if(fire) glows.push({x:e.x,y:e.y,r:e.r*1.6,c:'255,170,80',a:0.5*(1-f/0.38)});
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
+  for(const e of effects) if(e.kind==='gwave'&&!(e.delay>0)) wavePuffs(e,puffs);
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
   // so each puff's outline doesn't show through its fill
   const faint=puffs.filter(u=>u.faint);
@@ -4301,11 +4680,15 @@ function drawEffects(glows,ink){
   ctx.globalAlpha=1;
   for(const q of particles){
     ctx.globalAlpha=clamp(q.life,0,1);
-    if(q.kind==='dirt'){
+    if(q.kind==='dirt'){ // a lumpy clod: six corners at their own reach (from its size, so each keeps its shape), then a lit top
       ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); const k=q.s;
-      ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(k,k*0.5); ctx.lineTo(-k*0.5,k*0.7); ctx.closePath();
+      ctx.beginPath(); for(let i=0;i<6;i++){ const a=i*Math.PI/3, r=k*(0.72+0.4*emberHash(q.s*97,i)); i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r*0.85):ctx.moveTo(r,0); } ctx.closePath();
       ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
-      ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(-k,-k*0.6); ctx.lineTo(k*0.8,-k*0.8); ctx.lineTo(0,0); ctx.fill(); ctx.restore();
+      ctx.fillStyle='rgba(255,255,255,.3)'; ctx.beginPath(); ctx.ellipse(-k*0.2,-k*0.3,k*0.45,k*0.28,-0.3,0,7); ctx.fill(); ctx.restore();
+    } else if(q.kind==='blade'){ // a grass blade, tumbling (scaleY=cos) as it flutters down
+      const fl=Math.cos(q.fp), L=q.s; ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.scale(1,Math.abs(fl)<0.2?(fl<0?-0.2:0.2):fl);
+      ctx.beginPath(); ctx.moveTo(-L,L*0.2); ctx.quadraticCurveTo(0,-L*0.5,L,-L*0.1); ctx.restore();
+      ctx.lineCap='round'; ctx.strokeStyle=ink; ctx.lineWidth=1.5+OW*2; ctx.stroke(); ctx.strokeStyle=q.c; ctx.lineWidth=1.5; ctx.stroke();
     } else if(q.kind==='confetti'){ // paper bit: spin, flip (scaleY=cos) to show its darker back, then outline at full weight
       const fl=Math.cos(q.fp), k=q.s; ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.scale(1,Math.abs(fl)<0.15?(fl<0?-0.15:0.15):fl); ctx.beginPath();
       if(q.rib){ const b=Math.sin(q.ph*2)*k; ctx.moveTo(-k*1.9,-k*0.35); ctx.quadraticCurveTo(0,b-k*0.35,k*1.9,-k*0.35); ctx.lineTo(k*1.9,k*0.35); ctx.quadraticCurveTo(0,b+k*0.35,-k*1.9,k*0.35); ctx.closePath(); }
@@ -4313,17 +4696,23 @@ function drawEffects(glows,ink){
       ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
     } else if(q.kind==='plume') drawPlume(q,ink); // a loose gold feather (thunder.js)
     else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
-    } else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
+    } else if(q.bit) drawBit(q,ink); // splinters, leaves, bubbles, goo... (hits.js)
+    else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
   }
   ctx.globalAlpha=1;
   const nk=SCENE.time.inkNight/0.55; // 0 at noon, 1 at night: flash and ring stay subtle by day, and read after dark without blowing out to white
-  for(const e of effects){
+  for(const e of effects){ if(e.delay>0) continue; // (not gone off yet)
     const f=clamp(e.life/e.max,0,1);
-    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:'255,210,140',a:f*(0.8-0.25*nk)});
-      const fg=glowSprite('flash'+nk,128,[[0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${0.85+0.15*nk})`],[0.35,'rgba(255,190,90,0.8)'],[1,'rgba(255,120,50,0)']]);
+    if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:e.c||'255,210,140',a:f*(0.8-0.25*nk)});
+      const fg=e.c?glowSprite('flash:'+e.c,128,[[0,'rgba(255,255,255,.95)'],[0.35,`rgba(${e.c},.8)`],[1,`rgba(${e.c},0)`]]) // a tinted flash (hits.js)
+        :glowSprite('flash'+nk,128,[[0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${0.85+0.15*nk})`],[0.35,'rgba(255,190,90,0.8)'],[1,'rgba(255,120,50,0)']]);
       ctx.globalAlpha=f; stampGlow(ctx,fg,e.x,e.y,r); ctx.globalAlpha=1; }
-    else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
-      ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
+    else if(e.kind==='ring'){ // a shock ring snapping out fast and easing off, its pale band on a faint ink edge
+      const g=1-f, r=e.r*(0.2+0.8*(1-(1-g)**3)), w=2+5*f, a=f*(0.55+0.3*nk);
+      ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7);
+      ctx.strokeStyle=ink; ctx.globalAlpha=a*0.45; ctx.lineWidth=w+OW*2; ctx.stroke();
+      ctx.strokeStyle=e.col?`rgb(${e.col})`:`rgb(${245+10*nk|0},${228-15*nk|0},${190-30*nk|0})`; ctx.globalAlpha=a; ctx.lineWidth=w; ctx.stroke(); ctx.restore(); ctx.globalAlpha=1; }
+    else if(e.kind==='pop') drawPop(e,f,ink);
     else if(e.kind==='zap'){ // a bolt: ink edge, blue halo, white core, flickering out (the Thunderbird's are gold: thunder.js)
       const a=f*(0.6+0.4*Math.sin(e.life*90)), P=e.pts, line=(w,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
       ctx.lineJoin='round'; ctx.lineCap='round'; ctx.globalAlpha=a;
@@ -4333,7 +4722,30 @@ function drawEffects(glows,ink){
       const [gx,gy]=P[P.length-1]; glows.push(e.gold?{x:gx,y:gy,r:40*(e.w||1),c:'255,205,90',a:0.85*f}:{x:gx,y:gy-30,r:70,c:'190,205,255',a:0.9*f}); }
     else if(e.kind==='tfx') drawTfx(e,glows,ink); // the Thunderbird's lightning hits (thunder.js)
     else if(e.kind==='qstick') drawQuillStick(e,ink); // a Porcupine's quill standing in the ground (quills.js)
+    else if(e.kind==='hfx') drawHfx(e,f,glows,ink); // the animals' own hits (hits.js)
   }
+}
+// A blast's first instant (blastPop in effects.js): an ink-edged star burst that snaps out past full size and shrinks away,
+// with rays shooting out round it. It gives a small blast the punch a shrunken fireball can't. Fire's is gold; e.pal: [rays, body,
+// core] for another (hits.js), e.sharp: how far in its inner points sit, e.sy: squashed flat
+const POP_PAL=['#fff3c4','#ffd45a','#fffbe8'];
+function drawPop(e,f,ink){
+  const g=1-f, s=g<0.3?0.6+g/0.3*0.55:1.15*(1-(g-0.3)/0.7), R=e.r*s, P=e.pal||POP_PAL, ins=e.sharp||0.48; if(R<0.5) return;
+  ctx.save(); ctx.translate(e.x,e.y); if(e.sy) ctx.scale(1,e.sy); ctx.rotate(e.rot); ctx.lineJoin='round'; ctx.lineCap='round';
+  const r0=e.r*(0.8+0.9*g), r1=r0+e.r*(0.9-0.6*g);
+  for(const pass of [0,1]){ ctx.globalAlpha=f<0.4?f/0.4:1; ctx.strokeStyle=pass?P[0]:ink; ctx.lineWidth=pass?2:2+OW*2; ctx.beginPath();
+    for(let i=0;i<e.n;i++){ const a=(i+0.5)/e.n*Math.PI*2; ctx.moveTo(Math.cos(a)*r0,Math.sin(a)*r0); ctx.lineTo(Math.cos(a)*r1,Math.sin(a)*r1); } ctx.stroke(); }
+  const star=(o,k)=>{ ctx.beginPath(); for(let i=0;i<e.n*2;i++){ const a=i/e.n*Math.PI, r=(i%2?R*ins:R)*k+o; i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r):ctx.moveTo(r,0); } ctx.closePath(); };
+  ctx.globalAlpha=1; ctx.fillStyle=ink; star(OW*1.2,1); ctx.fill(); ctx.fillStyle=P[1]; star(0,1); ctx.fill(); ctx.fillStyle=P[2]; star(0,0.55); ctx.fill();
+  ctx.restore();
+}
+// A blast's dust wave: on each side, three puffs in the ground's own dust colour (or e.col) racing out along the surface and
+// settling. Added to the smoke's puffs (drawEffects), so they share its outline
+function wavePuffs(e,puffs){
+  const g=1-clamp(e.life/e.max,0,1), ez=1-(1-g)**3, a=(g<0.55?1:(1-g)/0.45)*0.85, c=SCENE.biome.chunks[0], col=e.col||[mixHex(c,'#ffffff',0.7),mixHex(c,'#ffffff',0.4)];
+  for(const s of [-1,1]) for(let i=0;i<3;i++){ const px=e.x+s*e.R*(0.7+1.7*ez-i*0.28), py=surfAt(px,e.y-e.R);
+    if(!(py<Infinity)||Math.abs(py-e.y)>e.R) continue;
+    const r=e.R*(0.2-i*0.045)*(0.5+0.9*ez); puffs.push({x:px,y:py-r*0.55,r,col,a,faint:false}); }
 }
 function postFX(glows,W,H){
   // bloom: quarter-res additive pass
@@ -4433,7 +4845,7 @@ function addOn(cv,dx,dy,dw,dh,k){ // additive, k may exceed 1
 // lights the ground (call right after the terrain is drawn); returns the live lights for vehicleLight, or null
 function groundLight(){
   let L=null;
-  for(const e of effects){ const f=clamp(e.life/e.max,0,1); let r,a,veh=true;
+  for(const e of effects){ if(e.delay>0) continue; const f=clamp(e.life/e.max,0,1); let r,a,veh=true;
     if(e.kind==='light'){ r=e.r*(0.8+0.2*f); a=f*(2-f); }
     else if(e.kind==='flash'&&!e.lit){ r=e.r*2.5; a=f; }
     else if(e.kind==='smoke'&&e.fire&&FX.post){ const g=1-f; if(g>=0.38) continue; r=e.r*2.2; a=0.12*(1-g/0.38); veh=false; }
@@ -4491,7 +4903,7 @@ function rimLight(q,lx,ly,s,t){
 }
 </script>
 <script>/* js/render.js */
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, weather events, vehicles and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, vehicles and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
 'use strict';
 
 function render(){
@@ -4522,6 +4934,7 @@ function render(){
   for(const m of motes) for(let x=m.x+Math.ceil((v0-5-m.x)/MOTE_W)*MOTE_W;x<=v1+5;x+=MOTE_W) for(let y=m.y;y>=mTop-5;y-=mH){ ctx.globalAlpha=m.a; ctx.beginPath(); ctx.arc(x,y,m.s,0,7); ctx.fill(); if(!SCENE.biome.mote.fall) break; }
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
+  drawSplats(ink); // dung splats lying on the ground (hits.js)
   drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
   // vehicles, then the blast light on their facing sides
   for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); }
@@ -5309,8 +5722,9 @@ function drawVehicle(q,t){
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.32,-3-((i*7+q.id*5)%9),2.4+(i%3),1.6+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-9); ctx.stroke(); }
     ctx.restore(); }
-  // hit flash: the whole silhouette goes white inside its outline for 80 ms (real time, so hit slow-mo doesn't drag it out), then fades
-  const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.08)/0.07,0,1)*(reduceMotion?0.45:1); // reduced motion: a soft pale wash, not a white flash
+  // hit flash: the whole silhouette goes white inside its outline for 30 ms (real time, so hit slow-mo doesn't drag it out), then
+  // fades over 80 ms, never quite opaque: brief enough that the blast over it still reads
+  const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.03)/0.08,0,1)*(reduceMotion?0.45:0.9); // reduced motion: a soft pale wash, not a white flash
   if(hf>0){ ctx.globalAlpha=hf; ctx.fillStyle=ctx.strokeStyle='#fff';
     for(const p of P){ if(p.seam||p.bolts||p.hide) continue; if(p.gnd) ctx.translate(0,-bob); if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); if(p.gnd) ctx.translate(0,bob); } ctx.globalAlpha=1; }
   const M=MUZ[q.type];
@@ -5368,6 +5782,13 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=2.4, TAG_LF=6; // drain: shares of full health per second; LF: label font
 const MARK_GOLD=['#ffc933','#fff1b0'], MARK_CREAM='#fff6e0'; // the marker's gold (body, highlight) and the cream it passes on the way
 const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the bar and extra gap between name and HP: 5 and 3 world units
+// the bar's height and the badge's radius, and how far the tag reaches below its middle with its label (in its own units)
+const TAG_SH=8.8, TAG_BR=9.6, TAG_BOT=Math.max(TAG_BR,TAG_SH/2+2+TAG_LF*0.55+TAG_LDROP+TAG_LF*0.6);
+// Floating text over q stacks above its tag, clear of it, a line per slot: damage and heal numbers start in slot 0, words (a
+// blast's multiplier, Snared, Reeking...) in slot 1, each taking the first slot up from there that no live text over q holds
+const tagTextY=(q,k)=>q.y-VEH_BOX[q.type].top-TAG_UP-(TAG_BOT+TAG_BR)*TAG_S-13-k*22;
+function tagSlot(q,k){ while(texts.some(x=>x.over===q&&x.slot===k)) k++; return k; }
+function tagText(q,t,c,life,k0=1){ const k=tagSlot(q,k0), tx={x:q.x,y:tagTextY(q,k),t,c,life,over:q,slot:k}; texts.push(tx); return tx; }
 function drawTag(q,t){
   if(q.sunk&&q.sinkT>0.6) return; // gone under
   const T=TEAM[q.team]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
@@ -5378,8 +5799,8 @@ function drawTag(q,t){
   else if(q.hp<q.tagHp) q.tagHold=TAG_HOLD;
   q.tagHp=q.hp;
   if(q.tagHold>0) q.tagHold-=dt; else q.tagG=Math.max(f,q.tagG-TAG_DRAIN*dt);
-  const sw=6, gap=1.2, sh=8.8, br=9.6, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
-  const lab=!q.preview, ly=sh/2+2+TAG_LF*0.55+TAG_LDROP, bot=lab?Math.max(br,ly+TAG_LF*0.6):br; // label's middle; the tag's lowest reach
+  const sw=6, gap=1.2, sh=TAG_SH, br=TAG_BR, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
+  const lab=!q.preview, ly=sh/2+2+TAG_LF*0.55+TAG_LDROP, bot=lab?TAG_BOT:br; // label's middle; the tag's lowest reach
   // while it aims, the tag rises clear of the aim dial and the angle riding on it (render.js), easing up and back down
   let y=q.y-VEH_BOX[q.type].top-TAG_UP-bot*TAG_S, lift=0;
   if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(bot+2)*TAG_S; lift=Math.max(0,y-top); }

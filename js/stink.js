@@ -1,6 +1,6 @@
 // The Skunk's gas: stink clouds (Stink Bomb, Big Stink) that stay on the field between turns, drifting with each turn's wind and
 // hurting a vehicle that starts its turn inside, and reek (Musk Spray), which follows the vehicle it soaked and hurts it at the start
-// of its next turns. Skunks are stink-proof (VEH stinkProof); every other vehicle suffers, teammates too, as blasts hurt them.
+// of its next turns. Every vehicle suffers, teammates too, as blasts hurt them, but Skunks less (VEH stinkK), and never from their own.
 'use strict';
 
 // A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, once per vehicle a team with teams),
@@ -26,20 +26,20 @@ function addStink(pr){
   const S=pr.arm.stink, h=stinkH(S.w), g=surfAt(pr.x,pr.y-12), y=g<Infinity&&g-pr.y<200?g:pr.y;
   stinks.push({id:++stinkN,x:pr.x,y,w:S.w,h,left:S.turns,age:0,dmg:S.dmg,grow:S.grow,owner:pr.owner,dx:pr.x,dy:y,a:0,dying:false});
 }
-// the cloud q stands in (at x, y), if any; never for a stink-proof vehicle. pad widens every cloud (the computer steers clear by it)
+// the cloud q stands in (at x, y), if any; never one of its own. pad widens every cloud (the computer steers clear by it)
 function stinkAt(q,x=q.x,y=q.y,pad=0){
-  if(VEH[q.type].stinkProof) return null;
-  for(const c of stinks){ if(c.dying) continue;
+  for(const c of stinks){ if(c.dying||c.owner===q) continue;
     if(Math.abs(x-c.x)>=c.w/2+VEH_BOX[q.type].rx*0.5+pad) continue;
     const f=stinkFloorAt(clamp(x,c.x-c.w/2,c.x+c.w/2),c.y,c.h); if(f!==null&&y>f-c.h-pad&&y<f+STINK_UNDER) return c; }
   return null;
 }
-// what a cloud costs a vehicle starting its turn in it: more for each turn it has aged, if it grows, and double once double damage is on
-const stinkDmg=c=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*(doubleOn?2:1));
+// what a cloud costs vehicle q starting its turn in it: more for each turn it has aged, if it grows, less for a Skunk (stinkK), and double once double damage is on
+const stinkK=q=>VEH[q.type].stinkK??1;
+const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1));
 // soaked by Musk Spray: it reeks for its next REEK_TURNS turns (a fresh soaking starts them over)
 function reek(q,by){
-  if(VEH[q.type].stinkProof||q.hp<=0) return;
-  if(!(q.reek>0)) texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-26,t:'Reeking',life:1.4,c:STINK_TXT});
+  if(q===by||q.hp<=0) return; // (its own musk never soaks a Skunk)
+  if(!(q.reek>0)) tagText(q,'Reeking',STINK_TXT,1.4);
   q.reek=REEK_TURNS; q.reekBy=by;
 }
 // at each turn change (nextTurn, after the new wind): clouds age, drift and settle, then the stink and the reek act on the vehicle
@@ -51,8 +51,8 @@ function stinkTurn(p){
     if(c.x<-c.w/2||c.x>WORLD_W+c.w/2||hazardOn()&&c.y>=hazardY()) c.dying=true; } // blown off the map, or over the hazard
   const news=[];
   if(p.hp>0){ const c=stinkAt(p);
-    if(c){ damage(p,stinkDmg(c),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
-  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,REEK_DMG*(doubleOn?2:1),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
+    if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
+  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round(REEK_DMG*stinkK(p)*(doubleOn?2:1)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
   return news.join(' · ');
 }
 function tickStinks(dt){

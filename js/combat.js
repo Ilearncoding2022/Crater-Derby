@@ -44,6 +44,7 @@ const ROLL_DPS=14, GRIND_T=0.06; // roller: damage a second to an enemy it rolls
 // it can climb), and its grind's damage a second
 const KICK_MAX=12, BOULDER_V=2.6, BOULDER_MIN=1.1, BOULDER_F=200, BOULDER_DPS=20;
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
+const FLARE_SMOKE=['#ffd6cc','#ee8a7c']; // an airstrike flare's red marker smoke: lit, base
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
 const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast
 const TONGUE_V=9*SHOT_K; // tongue lash: its speed, whatever the charge
@@ -127,7 +128,7 @@ function advance(pr,w=wind){
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
     if(pr.arm.roll){ const A=pr.arm; pr.rolling=true; pr.rv=pr.vx*(A.kick?0.8:A.boulder?0.5:0.35); if(A.kick) pr.rv=clamp(pr.rv,-KICK_MAX,KICK_MAX);
-      pr.r0=pr.r0||pr.r; pr.rolled=pr.rolled||0; pr.dir=Math.sign(pr.vx)||pr.owner.facing; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.rollA=pr.rollA||0; return 'fly'; }
+      pr.r0=pr.r0||pr.r; pr.rolled=pr.rolled||0; pr.dir=Math.sign(pr.vx)||pr.owner.facing; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=pr.rollT||0; pr.rollA=pr.rollA||0; return 'fly'; } // (rollT runs on over drops: a ball hopping ledge to ledge still stops)
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
     if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
     if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
@@ -349,12 +350,13 @@ function stepProjectiles(){
     if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),3); // the bunker buster spits soil as it digs
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
-      if(pr.age%6===0) effects.push({kind:'smoke',x:pr.x,y:pr.y-8,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.2,vy:-0.9-Math.random()*0.5,life:1.2,max:1.6}); }
+      if(pr.age%6===0) effects.push({kind:'smoke',col:FLARE_SMOKE,x:pr.x,y:pr.y-8,r:3.5+Math.random()*2.5,vx:(Math.random()*2-1)*0.3,vy:-1.1-Math.random()*0.5,life:1.6,max:2}); }
     if(r==='split'){ next.push(...splitOf(pr)); puff(pr.x,pr.y,'#ffffff',8);
       continue;
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
       const top=cam.y-worldH/(2*cam.z), A=pr.arm;
+      blastPuffs(pr.x,pr.y-14,16,3,{col:FLARE_SMOKE,r:5,up:0.7,vx:0.5,life:2.2,stagger:0.3}); // its red marker smoke drifts on up over the spot
       for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
         next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
           bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(Math.random()*2-1)*0.6,vy:7*SHOT_K}); }
@@ -395,33 +397,32 @@ function impact(pr){
   const crater=pr.crater*radM, splash=pr.splash*radM;
   cam.hitX=pr.x; // the settle camera holds here
   if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
-  else if(pr.arm.tongue){ puff(pr.x,pr.y,pr.direct?'#ff9fb1':'#c9a97a',pr.direct?7:4); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast
+  else if(pr.arm.tongue){ tongueHit(pr.x,pr.y,!!pr.direct); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast (hits.js)
   else if(pr.quill) quillThunk(pr); // a quill thuds in: no fire, a puff, and the quill left standing if it found ground (quills.js)
   else if(pr.arm.gust||pr.arm.arc||pr.arm.chain){ carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater,true); shake=Math.max(shake,reduceMotion?0:crater/4); thunderImpact(pr,splash); } // the Thunderbird's: lightning, not fire (thunder.js)
   else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)
-  else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4);
-    if(pr.arm.snap) for(let i=0;i<10;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.3, sp=2+Math.random()*4; // a bubble's water flies
-      particles.push({x:pr.x,y:pr.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.4,s:1.4+Math.random()*1.6,kind:'drop',c:Math.random()<0.5?TONES.water.hi:TONES.water.mid}); } }
-  if(f>0.15||gk>1.15) texts.push({x:pr.x,y:pr.y-crater-10,t:(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
+  else { carve(pr.x,pr.y,crater); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
   // a Snap Shot hits hardest at the very end of its reach: SNAP_MIN of its damage at the start, rising with the square of how far along it is
   const u=pr.arm.peak?clamp(pr.dist/pr.reach,0,1):0, snapK=SNAP_MIN+(1-SNAP_MIN)*u*u;
-  if(pr.arm.peak) texts.push({x:pr.x,y:pr.y-crater-10,t:u>0.95?'Full snap!':'x'+snapK.toFixed(1),life:1.2,c:u>0.95?'#ffe08a':'#bfe9ff'});
   const mult=(doubleOn?2:1)*dmgM;
   // a Gale Feather's gust reaches farther downwind and less far upwind, the more the wind blows, and pushes what it catches downwind
   const gw=pr.arm.gust?wind:0, reachTo=q=>!gw?splash:Math.sign(q.x-pr.x)===Math.sign(gw)?splash*(1+Math.abs(gw)*GUST_DOWN):splash*(1-Math.abs(gw)*GUST_UP);
   // a scattergun pellet hits hardest close to the gun, down to 30% far off
   const base=pr.arm.pellets&&!pr.missile?pr.dmg*clamp(1.25-Math.hypot(pr.x-pr.x0,pr.y-pr.y0)/PELLET_FADE,0.3,1):pr.arm.peak?pr.dmg*snapK:pr.dmg;
+  let hurt=null, most=0; // the vehicle it hurt most, if any: its multiplier labels only show if it hurt something, and over that one
   for(const q of players){
     if(q.hp<=0||pr.arm.leap&&q===pr.owner) continue; // the frog's stomp never hurts the frog
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=base*Math.max(0,1-d/sp);
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); // a quill sticks in if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); }
+    if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.reek) reek(q,pr.owner); } // soaked in musk (stink.js)
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
     else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
+  if(hurt&&(f>0.15||gk>1.15)) tagText(hurt,(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),'#c8ffb0',1.2); // over the vehicle it hurt most
+  if(hurt&&pr.arm.peak) tagText(hurt,u>0.95?'Full snap!':'x'+snapK.toFixed(1),u>0.95?'#ffe08a':'#bfe9ff',1.2);
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   if(pr.arm.tunnel) snare(pr);
   if(pr.arm.stink) addStink(pr); // the cloud stays on the field (stink.js)
@@ -433,7 +434,7 @@ function impact(pr){
 function snare(pr){
   for(const q of players){ if(q===pr.owner||q.hp<=0) continue;
     if(Math.abs(q.x-pr.x)>VEH_BOX[q.type].rx*SNARE_W) continue;
-    q.snared=true; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Snared',life:1.4,c:'#c8ffb0'}); }
+    q.snared=true; tagText(q,'Snared','#c8ffb0',1.4); }
 }
 // a grapple anchor catches the enemy it struck, or the nearest one its blast reaches, to drag it k times TOW_D along its flight
 function hook(pr,reach,k){
@@ -441,7 +442,7 @@ function hook(pr,reach,k){
   for(const o of players){ if(o===pr.owner||o.hp<=0) continue;
     const d=o===pr.direct?0:Math.max(0,Math.hypot(pr.x-o.x,pr.y-o.y)-12); if(d<qd){ q=o; qd=d; } }
   if(!q) return;
-  if(VEH[q.type].rooted){ texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); return; } // Deep Roots: the anchor only hurts
+  if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
   pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k,ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null;
   pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
@@ -467,11 +468,10 @@ function groundPuff(x,y,n){
 function damage(q,amt,color,bx,tx,by){
   if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
   q.hp=Math.max(0,q.hp-amt);
-  const y=q.y-VEH_BOX[q.type].top-6;
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
-  if(tx&&texts.includes(tx)){ tx.n+=amt; tx.t='-'+tx.n; tx.x=q.x; tx.y=y; if(tx.max) tx.life=Math.max(tx.life,tx.max-0.2); } // past its pop, it stays up
+  if(tx&&texts.includes(tx)){ tx.n+=amt; tx.t='-'+tx.n; tx.x=q.x; tx.y=tagTextY(q,tx.slot); if(tx.max) tx.life=Math.max(tx.life,tx.max-0.2); } // past its pop, it stays up
   else { if(!tx) q.hitAt=performance.now()/1000; // white hit flash
-    tx={x:q.x,y,t:'-'+amt,n:amt,life:1.1,c:color||'#ffffff'}; texts.push(tx); }
+    tx=tagText(q,'-'+amt,color||'#ffffff',1.1,0); tx.n=amt; }
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
   return tx;
@@ -488,7 +488,7 @@ function killVehicle(q){
 // the Oak's Regrowth, at the start of its turn
 function heal(q,amt){
   const n=Math.min(amt,VEH[q.type].hp-q.hp); if(n<=0||q.hp<=0) return;
-  q.hp+=n; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-6,t:'+'+n,life:1.1,c:'#9dffb0'}); updateHud();
+  q.hp+=n; tagText(q,'+'+n,'#9dffb0',1.1,0); updateHud();
 }
 // a fall of drop world units: the first 25 are free; a balloon just sinks
 function fallHurt(q,drop){ if(drop>25 && q.hp>0 && !VEH[q.type].hover) damage(q,Math.round((drop-25)/6)+3,'#ff9b9b'); }

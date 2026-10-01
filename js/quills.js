@@ -12,7 +12,7 @@ function stickQuill(q){ if(q.hp>0) q.quills=Math.min(QUILL_MAX,(q.quills||0)+1);
 // flying off and a note of it
 function cashQuills(q){
   const n=q.quills, b=VEH_BOX[q.type]; q.quills=0;
-  texts.push({x:q.x,y:q.y-b.top-28,t:n+(n>1?' quills':' quill')+' +'+n*QUILL_DMG,life:1.4,c:'#f1ead8'});
+  tagText(q,n+(n>1?' quills':' quill')+' +'+n*QUILL_DMG,'#f1ead8',1.4);
   for(let i=0;i<n*2;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.3, sp=2+Math.random()*4;
     particles.push({x:q.x+(Math.random()*2-1)*b.rx*0.5,y:q.y-b.cy-b.ry*0.4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.6+Math.random()*0.5,s:1.4+Math.random(),kind:'dirt',
       rot:Math.random()*6,spin:(Math.random()*2-1)*0.4,c:i%2?TONES.quill.mid:TONES.qtip.mid}); }
@@ -29,7 +29,7 @@ function burrOf(pr){
 }
 // a quill thuds in: no fire or crater, a puff, and a quill left standing at the angle it came in, if it found ground and no vehicle
 function quillThunk(pr){
-  puff(pr.x,pr.y,TONES.quill.mid,3);
+  quillHit(pr.x,pr.y,!!pr.direct); // a thwack on a hull, a kick of dust off the ground (hits.js)
   if(pr.direct) return;
   const g=surfAt(pr.x,pr.y-6); if(!(g<Infinity)||Math.abs(g-pr.y)>12) return;
   effects.push({kind:'qstick',x:pr.x,y:g,a:Math.atan2(pr.vy,pr.vx),life:4,max:4});

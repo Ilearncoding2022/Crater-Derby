@@ -639,8 +639,9 @@ function drawVehicle(q,t){
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.32,-3-((i*7+q.id*5)%9),2.4+(i%3),1.6+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-9); ctx.stroke(); }
     ctx.restore(); }
-  // hit flash: the whole silhouette goes white inside its outline for 80 ms (real time, so hit slow-mo doesn't drag it out), then fades
-  const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.08)/0.07,0,1)*(reduceMotion?0.45:1); // reduced motion: a soft pale wash, not a white flash
+  // hit flash: the whole silhouette goes white inside its outline for 30 ms (real time, so hit slow-mo doesn't drag it out), then
+  // fades over 80 ms, never quite opaque: brief enough that the blast over it still reads
+  const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.03)/0.08,0,1)*(reduceMotion?0.45:0.9); // reduced motion: a soft pale wash, not a white flash
   if(hf>0){ ctx.globalAlpha=hf; ctx.fillStyle=ctx.strokeStyle='#fff';
     for(const p of P){ if(p.seam||p.bolts||p.hide) continue; if(p.gnd) ctx.translate(0,-bob); if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); if(p.gnd) ctx.translate(0,bob); } ctx.globalAlpha=1; }
   const M=MUZ[q.type];
@@ -698,6 +699,13 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=2.4, TAG_LF=6; // drain: shares of full health per second; LF: label font
 const MARK_GOLD=['#ffc933','#fff1b0'], MARK_CREAM='#fff6e0'; // the marker's gold (body, highlight) and the cream it passes on the way
 const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the bar and extra gap between name and HP: 5 and 3 world units
+// the bar's height and the badge's radius, and how far the tag reaches below its middle with its label (in its own units)
+const TAG_SH=8.8, TAG_BR=9.6, TAG_BOT=Math.max(TAG_BR,TAG_SH/2+2+TAG_LF*0.55+TAG_LDROP+TAG_LF*0.6);
+// Floating text over q stacks above its tag, clear of it, a line per slot: damage and heal numbers start in slot 0, words (a
+// blast's multiplier, Snared, Reeking...) in slot 1, each taking the first slot up from there that no live text over q holds
+const tagTextY=(q,k)=>q.y-VEH_BOX[q.type].top-TAG_UP-(TAG_BOT+TAG_BR)*TAG_S-13-k*22;
+function tagSlot(q,k){ while(texts.some(x=>x.over===q&&x.slot===k)) k++; return k; }
+function tagText(q,t,c,life,k0=1){ const k=tagSlot(q,k0), tx={x:q.x,y:tagTextY(q,k),t,c,life,over:q,slot:k}; texts.push(tx); return tx; }
 function drawTag(q,t){
   if(q.sunk&&q.sinkT>0.6) return; // gone under
   const T=TEAM[q.team]||TEAM[0], ink=VEH_INK, dead=!!q.dead, still=reduceMotion||dead, V=VEH[q.type];
@@ -708,8 +716,8 @@ function drawTag(q,t){
   else if(q.hp<q.tagHp) q.tagHold=TAG_HOLD;
   q.tagHp=q.hp;
   if(q.tagHold>0) q.tagHold-=dt; else q.tagG=Math.max(f,q.tagG-TAG_DRAIN*dt);
-  const sw=6, gap=1.2, sh=8.8, br=9.6, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
-  const lab=!q.preview, ly=sh/2+2+TAG_LF*0.55+TAG_LDROP, bot=lab?Math.max(br,ly+TAG_LF*0.6):br; // label's middle; the tag's lowest reach
+  const sw=6, gap=1.2, sh=TAG_SH, br=TAG_BR, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
+  const lab=!q.preview, ly=sh/2+2+TAG_LF*0.55+TAG_LDROP, bot=lab?TAG_BOT:br; // label's middle; the tag's lowest reach
   // while it aims, the tag rises clear of the aim dial and the angle riding on it (render.js), easing up and back down
   let y=q.y-VEH_BOX[q.type].top-TAG_UP-bot*TAG_S, lift=0;
   if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(bot+2)*TAG_S; lift=Math.max(0,y-top); }

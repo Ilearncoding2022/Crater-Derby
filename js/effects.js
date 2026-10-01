@@ -24,28 +24,62 @@ function wheelDust(q,dt){
 function puff(x,y,c,n){
   for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()*2-1)*5,vy:-Math.random()*7-1,life:0.5+Math.random()*0.6,c,s:2+Math.random()*4,kind:'spark'});
 }
-// gold: the Thunderbird's lightning (thunder.js brings its own flash and rings): no fireball, gold sparks and a little pale smoke
-function explode(x,y,R,gold){
-  const k=R/30, n0=particles.length;
-  if(!gold) effects.push({kind:'flash',x,y,r:R*1.6,life:0.35,max:0.35,lit:true});
-  blastLight(x,y,R); // light on the ground and vehicles, embers in the fresh crater (fx.js)
-  if(!gold) effects.push({kind:'ring',x,y,r:R*2.6,life:0.55,max:0.55});
-  for(let i=0;i<Math.round(14*k)+6;i++){
-    const ang=-Math.PI/2+(Math.random()*2-1)*1.1, sp=4+Math.random()*7*k;
-    particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
-      c:SCENE.biome.chunks[Math.floor(Math.random()*3)]});
+// a grass blade torn loose: it tumbles and flutters down like confetti (flutter) and lies a moment where it lands
+function blade(x,y,vx,vy,c){
+  particles.push({kind:'blade',x,y,vx,vy,life:1.4+Math.random()*0.6,s:4+Math.random()*2.5,c,rot:Math.random()*6,spin:reduceMotion?0:(Math.random()*2-1)*0.25,
+    fp:Math.random()*6,fsp:reduceMotion?0:0.12+Math.random()*0.16,ph:Math.random()*6});
+}
+// The pieces every blast is made of; explode (fire) and the animals' own hits (hits.js) each put together their own set.
+// A pop: the blast's first instant, an ink-edged star burst with rays, r across; o: {n points, pal [rays, body, core], sharp: the
+// inner points' reach (0.48), sy: squashed flat, delay: seconds before it goes}
+function blastPop(x,y,r,o={}){ effects.push({kind:'pop',x,y,r,rot:Math.random()*6,n:o.n||9,pal:o.pal,sharp:o.sharp,sy:o.sy,life:0.1,max:0.1,delay:o.delay}); }
+// a shock ring racing out flat over the blast, r at its widest; col: its colour ('r,g,b'), cream by default
+function blastRing(x,y,r,col,delay){ effects.push({kind:'ring',x,y,r,col,life:0.5,max:0.5,delay}); }
+// a flash of light over the blast, r across; c: its colour ('r,g,b'), the warm fire flash by default
+function blastFlash(x,y,r,c,life=0.35,delay){ effects.push({kind:'flash',x,y,r,c,life,max:life,lit:true,delay}); }
+// a dust wave racing out along the ground both ways, if the blast is on the ground; col: its puffs' [lit, base] colours (the ground's
+// dust by default). Carve has already dug the crater, so its floor is about R under the blast
+function blastWave(x,y,R,col){ const gy=surfAt(x,y-4); if(gy<Infinity&&gy-y<R*1.3) effects.push({kind:'gwave',x,y,R,col,life:0.6,max:0.6}); }
+// n cartoon puffs (drawn as the smoke is) over the blast, about o.r across, rising slowly (o.up), drifting o.dx one way and up to
+// o.vx either way; o.col: their [lit, base] colours, or a smoke look (o.steam, o.dark, o.fire); o.stagger: seconds between them
+function blastPuffs(x,y,R,n,o={}){
+  for(let i=0;i<n;i++) effects.push({kind:'smoke',col:o.col,steam:o.steam,dark:o.dark,fire:o.fire,x:x+(Math.random()*2-1)*R*0.5,y:y-Math.random()*R*0.3,r:(o.r||R*0.3)*(0.8+Math.random()*0.6),
+    vx:(o.dx||0)+(Math.random()*2-1)*(o.vx||0.4),vy:-(o.up??0.5)-Math.random()*0.6,life:(o.life||1.2)*(0.8+Math.random()*0.5),max:(o.life||1.2)*1.3,delay:o.stagger?i*o.stagger:undefined});
+}
+// What the ground throws: soil clods (o.n times as many as a blast of this size throws; o.sp: how hard), sharing the crater's soil
+// (spreadDebris), and where the top layer is plant cover (vegCap) grass blades, not chunks of it, unless the blast is deep in the
+// ground (a tunnel). It also scrubs the grass tufts and props it blew away. o.clods: their colours, the ground's own by default
+function blastDebris(x,y,R,o={}){
+  const k=R/30, n0=particles.length, B=SCENE.biome, clods=o.clods||(B.vegCap?[B.soil.base,B.soil.mid,B.soil.deep]:B.chunks), sp=o.sp||1;
+  for(let i=0;i<Math.round((Math.round(14*k)+6)*(o.n??1));i++){
+    const ang=-Math.PI/2+(Math.random()*2-1)*1.1, v=(4+Math.random()*7*k)*sp;
+    particles.push({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
+      c:clods[Math.floor(Math.random()*clods.length)]});
   }
   spreadDebris(particles.slice(n0),R); // chunks tagged dep land as loose soil
-  for(let i=0;i<Math.round(6*k)+3;i++){
+  const gy=surfAt(x,y-4), top=surfAt(x,y-R*1.5); // top: the surface over it, far above when the blast is deep in the ground
+  if(gy<Infinity&&gy-y<R*1.3&&Math.abs(top-y)<R*1.2) for(let i=0;i<Math.round((5*k+3)*B.tuftH*(o.blades??1));i++){
+    const ang=-Math.PI/2+(Math.random()*2-1)*1.2, v=(4+Math.random()*6*Math.sqrt(k))*sp;
+    blade(x+(Math.random()*2-1)*R*0.5,y,Math.cos(ang)*v,Math.sin(ang)*v,B.tuft[i%2]); }
+  tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05); // grass tufts that lost their ground
+  scrubProps(x,R); // and ground props (props.js)
+}
+// gold: the Thunderbird's lightning (thunder.js brings its own flash and rings): no fireball, gold sparks and a little pale smoke.
+// Fire opens with a pop (bigger for its size on a small blast) and sends a dust wave along the ground both ways. o tunes it for the
+// guns' own hits (hits.js): flash and popK scale the flash and the pop, pop: the pop's options, sparks and smoke: how many of each
+function explode(x,y,R,gold,o={}){
+  const k=R/30;
+  if(!gold){ blastFlash(x,y,R*1.6*(o.flash??1)); blastPop(x,y,clamp(R*0.7,11,26)*(o.popK??1),Object.assign({n:R<22?7:9},o.pop)); }
+  blastLight(x,y,R); // light on the ground and vehicles, embers in the fresh crater (fx.js)
+  if(!gold){ blastRing(x,y,R*2.6); blastWave(x,y,R); }
+  blastDebris(x,y,R);
+  for(let i=0;i<Math.round((6*k+3)*(o.sparks??1));i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*0.9, sp=2+Math.random()*4;
     particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.3+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:gold?'#ffe066':'#ffd166'});
   }
-  for(let i=0;i<Math.round(5*k)+3;i++){
+  for(let i=0;i<Math.round((5*k+3)*(o.smoke??1));i++){
     effects.push({kind:'smoke',fire:!gold,faint:gold&&i%2===1,x:x+(Math.random()*2-1)*R*0.5,y:y-Math.random()*R*0.3,r:R*0.35+Math.random()*R*0.3,vx:(Math.random()*2-1)*0.4,vy:-0.5-Math.random()*0.8,life:1.4+Math.random()*1.2,max:2.2});
   }
-  // scrub grass tufts that lost their ground
-  tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05);
-  scrubProps(x,R); // and ground props (props.js)
 }
 
 // confetti (match.js ending): tumbles and flutters down under strong air drag, drifts with the wind, then lies where it lands and fades
@@ -60,12 +94,17 @@ function flutter(q,dt,k){
 function tickEffects(dt){
   const t0=performance.now()/1000;
   const k=dt*60;
-  for(const q of particles){ if(q.kind==='confetti'||q.kind==='plume'){ flutter(q,dt,k); continue; } // (plume: the Thunderbird's loose feathers) q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
+  for(const q of particles){ if(q.stuck){ q.life-=dt; continue; } // goo lying where it splatted (hits.js)
+    if(q.kind==='confetti'||q.kind==='plume'||q.kind==='blade'||q.fl){ flutter(q,dt,k); continue; }
+    if(q.rise){ q.vy=Math.max(-1.4,q.vy-0.05*k); q.vx*=Math.pow(0.92,k); q.x+=(q.vx+Math.sin(t0*7+q.ph)*0.3)*k; q.y+=q.vy*k; q.life-=dt; continue; } // a bubble wobbling up (hits.js)
+    q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k; // (plume: the Thunderbird's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
     if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
     if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; continue; } // swallowed by the hazard
-    if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
+    if((q.kind==='dirt'||q.hard) && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy);
+      if(q.stick){ q.stuck=true; q.life=Math.max(q.life,1.2+Math.random()*0.8); continue; } // (hard: splinters, shards; stick: goo, hits.js)
+      q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
   particles=particles.filter(q=>q.life>0);
-  for(const e of effects){ e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
+  for(const e of effects){ if(e.delay>0){ e.delay-=dt; continue; } e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
   effects=effects.filter(e=>e.life>0);
   for(const m of motes){ m.x+=(wind*0.12+m.vx)*k; m.y+=(Math.sin(t0*m.f+m.ph)*0.15+SCENE.biome.mote.fall)*k; if(m.x>MOTE_W-10) m.x-=MOTE_W; if(m.x<-10) m.x+=MOTE_W; if(m.y>worldH) m.y=-5; }
   for(const t of texts){ t.y-=18*dt; t.life-=dt; } texts=texts.filter(t=>t.life>0);
