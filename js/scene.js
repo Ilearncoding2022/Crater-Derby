@@ -1,4 +1,4 @@
-// Random time-of-day and biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun), each spread over the span its layer can show
+// The time-of-day cycle and random biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun), each spread over the span its layer can show
 'use strict';
 
 let clouds=[];
@@ -31,28 +31,70 @@ const BIOMES={
          ink:'#1a2236', scorch:'#28324e', tuft:['#7fe6c9','#3fbfa0'], tuftH:0.9, mote:{c:'200,255,240',s:1,a:0.25,fall:0}, chunks:['#5978a4','#4a6590','#51d2b3'], vegCap:true, far:{c:'#485c8e',k:1},
          rocks:true, crystal:{hi:'#e2f8ff',mid:'#62c4f5',lo:'#2f73c9'}}
 };
-let SCENE={time:TIMES.dusk, biome:BIOMES.grass, stars:[]};
+let SCENE={time:TIMES.dawn, biome:BIOMES.grass, stars:[]};
+
+/* ---------- the day ---------- */
+// Every match starts at dawn and runs dawn, noon, dusk, night and round again, DAY_STAGE seconds of game time each (the clock
+// stops while paused). Over the last DAY_BLEND seconds of a stage the next one blends in: the backdrop crossfades smoothly
+// (backdrop.js), while the ground, tufts, props, HUD and light step through DAY_STEPS in-between palettes, since each step
+// repaints the cached terrain. Between blends SCENE.time is one of TIMES; during one, a mix of two (lerpTime).
+const DAY=['dawn','noon','dusk','night'], DAY_STAGE=60, DAY_BLEND=10, DAY_STEPS=10;
+const STAR_A={dawn:1, noon:0, dusk:0, night:1}; // how strongly the stars show
+const sunY=T=>worldH*(T===TIMES.noon?0.16:T.moon?0.24:0.36); // the sun's (or moon's) height; the moon clears the far skyline
+// the day at game time t: stage a, the next stage b, and how far b has blended in (0..1)
+function dayAt(t){ const s=t/DAY_STAGE, n=Math.floor(s), u=(s-n)*DAY_STAGE; return {a:DAY[n%4], b:DAY[(n+1)%4], k:clamp((u-(DAY_STAGE-DAY_BLEND))/DAY_BLEND,0,1)}; }
+// one palette value part way to another: numbers, #hex, rgba(), bare "r,g,b" and arrays of them; anything else switches halfway
+function lerpVal(a,b,k){
+  if(typeof a==='number'&&typeof b==='number') return a+(b-a)*k;
+  if(Array.isArray(a)&&Array.isArray(b)) return a.map((v,i)=>lerpVal(v,b[i],k));
+  if(typeof a==='string'&&typeof b==='string'){
+    if(a[0]==='#'&&b[0]==='#') return mixHex(a,b,k);
+    const na=a.match(/[\d.]+/g), nb=b.match(/[\d.]+/g), rgba=/^rgba?\(/.test(a)&&/^rgba?\(/.test(b), bare=/^[\d.,]+$/.test(a)&&/^[\d.,]+$/.test(b);
+    if((rgba||bare)&&na.length===nb.length){ const v=na.map((x,i)=>{ const m=+x+(nb[i]-x)*k; return i<3?Math.round(m):+m.toFixed(3); }); return rgba?`rgba(${v.join(',')}${v.length<4?',1':''})`:v.join(','); }
+  }
+  return k<0.5?a:b;
+}
+// a time of day k of the way from A to B. fg null is no wash (white, under multiply); nt is how strongly the sun shades the ground
+function lerpTime(A,B,k){
+  const o={}; for(const key in A) o[key]=lerpVal(A[key],B[key],k);
+  o.fg=A.fg||B.fg?mixHex(A.fg||'#ffffff',B.fg||'#ffffff',k):null;
+  o.nt=(A.moon?0.4:1)+((B.moon?0.4:1)-(A.moon?0.4:1))*k;
+  return o;
+}
+let dayKey='', dayVer=0; // the palette step SCENE.time shows, and a count of changes (caches keyed on the scene check it)
+// once a frame (update): move SCENE.time on to the palette step the game clock has reached, and recolour what was painted with the last one
+function tickDay(){
+  const d=dayAt(matchT); let k=Math.round(d.k*DAY_STEPS)/DAY_STEPS, a=d.a, b=d.b; if(k>=1){ a=b; k=0; }
+  const key=a+':'+k; if(key===dayKey) return; dayKey=key;
+  setTime(k?lerpTime(TIMES[a],TIMES[b],k):TIMES[a]);
+}
+function setTime(T){
+  SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
+  for(const tf of tufts) tf.c=fgColor(tf.c0);
+  recolorProps(); recolorWeather(); applyHudTheme(); markTerrain();
+}
+const k2time=T=>TIMES[DAY.find(k=>TIMES[k].label===T.label)]||TIMES.dawn; // the stage a (possibly blended) time is nearest
 
 function buildScene(){
-  // the menu's picks, or 'random' (both draws happen either way, so the rest of the scene keeps its random sequence)
-  const pick=(o,sel)=>{ const ks=Object.keys(o), k=ks[Math.floor(Math.random()*ks.length)]; return sel in o?sel:k; };
-  const tk=pick(TIMES,setup.map.time), bk=pick(BIOMES,setup.map.biome);
-  SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]};
+  // the biome is the menu's pick, or 'random'; the time of day always starts at dawn (tickDay moves it on)
+  const ks=Object.keys(BIOMES), bk=setup.map.biome in BIOMES?setup.map.biome:ks[Math.floor(Math.random()*ks.length)], tk='dawn';
+  SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]}; dayKey=tk+':0'; dayVer++;
   // the sky and the clouds pan less than the ground (backdrop.js), so each only needs its own span, at the old density per view
   const [s0,s1]=layerSpan(SKY_D), [c0,c1]=layerSpan(CLOUD_D);
   // stars fill the upper half of the sky, and on up as high as a drag can look (LOOK_UP, slid by the sky's depth)
   const sUp=SKY_D*LOOK_UP, sH=worldH*0.5+sUp;
-  if(SCENE.time.moon||tk==='dawn') for(let i=0;i<Math.round(70*(s1-s0)/VIEW_W*sH/(worldH*0.5));i++) SCENE.stars.push({x:s0+Math.random()*(s1-s0),y:Math.random()*sH-sUp,s:0.6+Math.random()*1.2,ph:Math.random()*6});
+  for(let i=0;i<Math.round(70*(s1-s0)/VIEW_W*sH/(worldH*0.5));i++) SCENE.stars.push({x:s0+Math.random()*(s1-s0),y:Math.random()*sH-sUp,s:0.6+Math.random()*1.2,ph:Math.random()*6});
   applyHudTheme();
   clouds=[];
   buildSkyline();
   for(let i=0;i<Math.round(4*(c1-c0)/VIEW_W);i++) clouds.push({x:c0+Math.random()*(c1-c0), y:30+Math.random()*worldH*0.28, s:0.7+Math.random()*0.8, sp:0.15+Math.random()*0.2});
-  tufts=[]; for(let x=6;x<WORLD_W-6;x+=8+Math.random()*10) tufts.push({x, h:5+Math.random()*7, ph:Math.random()*6, lean:(Math.random()*2-1)*0.3, c:fgColor(SCENE.biome.tuft[Math.random()>0.5?0:1])});
+  tufts=[]; for(let x=6;x<WORLD_W-6;x+=8+Math.random()*10) tufts.push({x, h:5+Math.random()*7, ph:Math.random()*6, lean:(Math.random()*2-1)*0.3, c0:SCENE.biome.tuft[Math.random()>0.5?0:1]});
+  tufts.forEach(tf=>tf.c=fgColor(tf.c0));
   tufts.forEach(tf=>tf.h*=SCENE.biome.tuftH); tufts=tufts.filter(tf=>ground0[Math.round(tf.x)]<Infinity); // none over open air
   buildProps(); // flowers, cacti, rocks... (props.js)
   // motes live in one view-wide strip that repeats along the world (render.js), so their count and cost stay per view
   motes=[]; const mo=SCENE.biome.mote; for(let i=0;i<(mo.fall?40:26);i++) motes.push({x:Math.random()*MOTE_W, y:mo.fall?Math.random()*worldH:worldH*0.25+Math.random()*worldH*0.5, vx:(Math.random()*2-1)*0.2, f:0.6+Math.random()*1.2, ph:Math.random()*6, s:(1+Math.random()*1.6)*mo.s, a:(0.15+Math.random()*0.25)*mo.a/0.2});
-  SUN.x=s0+(s1-s0)*(0.55+Math.random()*0.2); SUN.y=worldH*(SCENE.time===TIMES.noon?0.16:SCENE.time.moon?0.24:0.36); // the moon clears the far skyline
+  SUN.x=s0+(s1-s0)*(0.55+Math.random()*0.2); SUN.y=sunY(SCENE.time);
   markTerrain();
   resetWeather(); // last: it may draw from Math.random
 }

@@ -20,8 +20,8 @@ function newMatch(){
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
             isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
-  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); // no prop stands where a vehicle starts
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
+  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
   turnTeam=Math.random()<0.5?0:1; teamAt[0]=teamAt[1]=0; nextTurn(); // nextTurn hands the turn to the other team, so either may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
@@ -38,7 +38,8 @@ function nextTurn(){
   let p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
   teamAt[turnTeam]=(p.slot+1)%T.length; cur=p.id;
   wind=Math.round((Math.random()*2-1)*10);
-  p.moves=VEH[p.type].move; p.turns++;
+  for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
+  p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
   p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
@@ -48,12 +49,13 @@ function nextTurn(){
   for(const q of players) faceFoe(q);
   const stink=stinkTurn(p); // stink clouds age and drift, and they and the reek act on p (stink.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
+  const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
   const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
   const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':(who?'':VEH[p.type].name+' · ')+'aim and fire');
   const mine=setup.mode==='ai'&&p.team===0; // against the computer: your vehicle, or one of your team's the computer drives
-  banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+news);
+  banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
   const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
@@ -67,7 +69,7 @@ function driveStep(p,dir,k){
   p.facing=dir; if(p.moves<=0) return false;
   const step=Math.min(MOVE_SPEED*k,p.moves), nx=clamp(p.x+dir*step,20,WORLD_W-20);
   const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
-  if(!(uphill<5||VEH[p.type].hover)||nx===p.x) return false;
+  if(!(uphill<5||VEH[p.type].hover||p.climb)||nx===p.x) return false; // (a crate's boost climbs anything, like a balloon)
   p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step;
   return true;
 }
@@ -127,7 +129,7 @@ function fire(p,pw){
 
 function update(dt){
   const p=players[cur];
-  if(phase!=='over') matchT+=dt;
+  if(phase!=='over'){ matchT+=dt; tickDay(); } // the time of day moves on with the game clock (scene.js)
   stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
@@ -137,7 +139,10 @@ function update(dt){
     if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
     else if(p.isAI){
       if(ai&&ai.drive){ // out of reach (or too close, or in a stink cloud): it drives toward its target (or away, or out), then thinks again from there (planAI)
-        ai.t+=dt; if(ai.t>0.4){ if((!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape)&&driveStep(p,ai.drive,dt*60)) stormVehicle(p); else { p.drove=true; ai=null; startAI(p); } }
+        ai.t+=dt; if(ai.t>0.4){
+          const go=ai.crate?!ai.crate.gone&&aiCanDrive(p,ai.drive,false,true):(!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape);
+          if(go&&driveStep(p,ai.drive,dt*60)) stormVehicle(p);
+          else { if(ai.crate) p.crateSkip=ai.crate; if(!ai.crate||!ai.crate.gone) p.drove=true; ai=null; startAI(p); } } // (with the crate claimed, it may still drive on)
       } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
       if(ai.t>0.5){ p.angle+= Math.sign(ai.ang-p.angle)*Math.min(Math.abs(ai.ang-p.angle), 60*dt); }
@@ -170,7 +175,7 @@ function update(dt){
       else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
-  tickEffects(dt); tickStorms(dt); tickStinks(dt);
+  tickEffects(dt); tickStorms(dt); tickStinks(dt); tickCrates(dt);
   tickHud(p);
 }
 function gameOver(){

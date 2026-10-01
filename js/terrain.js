@@ -443,7 +443,7 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
   c.drawImage(S.cv,S.x0,0,S.w,S.h);
   c.lineJoin='round'; c.lineCap='round';
   // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
-  const nt=T0.moon?0.4:1, P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
+  const nt=T0.nt??(T0.moon?0.4:1), P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
   const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,-1,22); shadeSteps(c,a,b,-2,12); c.globalAlpha=1; };
   // undersides: a band of deep soil going darker toward the edge, in the shade whatever the sun does
   for(const C of bots){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a>b) continue;

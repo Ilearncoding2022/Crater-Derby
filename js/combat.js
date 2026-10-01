@@ -421,6 +421,7 @@ function impact(pr){
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
     else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
+  if(hurt&&1+f>=HIT_STOP_FLIGHT) hitStop(); // a long flight's hit lands hard (viewport.js)
   if(hurt&&(f>0.15||gk>1.15)) tagText(hurt,(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),'#c8ffb0',1.2); // over the vehicle it hurt most
   if(hurt&&pr.arm.peak) tagText(hurt,u>0.95?'Full snap!':'x'+snapK.toFixed(1),u>0.95?'#ffe08a':'#bfe9ff',1.2);
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
@@ -466,6 +467,8 @@ function groundPuff(x,y,n){
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
 // by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos)
 function damage(q,amt,color,bx,tx,by){
+  if(shieldBlocks(q)) return; // a crate's shield soaks it, and whatever else lands in the same moment (crates.js)
+  if(amt>=HIT_STOP_DMG) hitStop(); // a big hit lands hard (viewport.js)
   if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
   q.hp=Math.max(0,q.hp-amt);
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
@@ -478,6 +481,7 @@ function damage(q,amt,color,bx,tx,by){
 }
 function killVehicle(q){
   q.dead=true; q.deathT=0; q.deathSpin=(Math.random()<0.5?-1:1);
+  startKillCam(q); // slow motion in on the wreck (viewport.js)
   effects.push({kind:'flash',x:q.x,y:q.y-8,r:60,life:0.4,max:0.4});
   const V=VEH[q.type];
   for(let i=0;i<14;i++){ const ang=-Math.PI/2+(Math.random()*2-1)*1.2, sp=3+Math.random()*7;

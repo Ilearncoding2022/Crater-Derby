@@ -54,9 +54,6 @@
     <div class="dropBody">
     <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
     <div class="opts">
-    <div class="opt"><h2>Time of day</h2>
-      <div class="seg" data-key="time"><button data-v="random" class="on">Random</button><button data-v="dawn">Dawn</button><button data-v="noon">Noon</button><button data-v="dusk">Dusk</button><button data-v="night">Night</button></div>
-    </div>
     <div class="opt"><h2>Ground</h2>
       <div class="seg" data-key="biome"><button data-v="random" class="on">Random</button><button data-v="grass">Grass</button><button data-v="desert">Desert</button><button data-v="snow">Snow</button><button data-v="slate">Slate</button></div>
     </div>
@@ -83,7 +80,7 @@
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
   </div>
 </section>
 
@@ -155,6 +152,7 @@
 <script src="js/combat.js"></script>
 <script src="js/storms.js"></script>
 <script src="js/stink.js"></script>
+<script src="js/crates.js"></script>
 <script src="js/thunder.js"></script>
 <script src="js/quills.js"></script>
 <script src="js/dung.js"></script>

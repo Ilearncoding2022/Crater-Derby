@@ -4,11 +4,12 @@
 // Depths for the parallax (see camTransform): 1 moves with the ground, smaller moves and zooms less.
 const SKY_D=0.08, CLOUD_D=0.18, STREAK_D=0.8;
 function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6; } // farthest 0.3 .. nearest 0.6
-// What holds still for a whole match is painted once into offscreen layers: the sky gradient, the sun or moon with its halo,
-// and each hill layer (the horizon haze baked into the nearest). Rebuilt when the scene, canvas size or world height changes.
-// Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
-const CAM_ZMAX=Math.max(1.08,END_Z); // the biggest hit bump at zoom 1, or the victory close-up (viewport.js)
-let backScene=null, backKey='', skyStrip=null, sunLayer=null, hillLayers=[], cloudSprites=[], cloudTmp=null;
+// What holds still for a whole stage of the day is painted once into offscreen layers: the sky gradient, the sun or moon with its
+// halo, each hill layer (the horizon haze baked into the nearest) and the cloud sprites. A set of them per time of day (backSets),
+// so while the next stage blends in both sets are drawn, the new one fading in over the old. Rebuilt when the scene, canvas size or
+// world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
+const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, the kill cam or the victory close-up (viewport.js)
+let backScene=null, backSize='', backKey='', backSets={}, cloudTmp=null; // backKey: the build every set must match (scene, size and a count)
 // L: {cv,x,y,w,h}, reused. Paints world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom. cw: fixed pixel width.
 function backLayer(L,x,y,w,h,d,paint,cw){
   // pixels per world unit, capped at 8 Mpx a layer and 8192 px across (wider than a GPU texture, it would be drawn without the GPU)
@@ -20,24 +21,29 @@ function backLayer(L,x,y,w,h,d,paint,cw){
   c.save(); c.setTransform(cw/w,0,0,ch/h,-x*cw/w,-y*ch/h); paint(c); c.restore();
   return L;
 }
-function buildBackdrop(){
-  const T=SCENE.time, P=BACK_PAD, sx=SUN.x, sy=SUN.y, [k0,k1]=layerSpan(SKY_D);
+// the layer set for time of day k (a TIMES key), built on first use (reusing the canvases of an outdated one)
+function backSet(k){ const S=backSets[k]=backSets[k]||{hills:[],clouds:[]}; if(S.key!==backKey){ buildBackdrop(S,TIMES[k]); S.key=backKey; } return S; }
+// paints set S for time of day T. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are swapped to T's for the while
+function buildBackdrop(S,T){
+  const keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=sunY(T); S.T=T; S.sy=SUN.y;
+  try{
+  const P=BACK_PAD, sx=SUN.x, sy=SUN.y, [k0,k1]=layerSpan(SKY_D);
   // sky gradient: it only varies with height, so a thin strip stretched across. It reaches up as far as a drag can look
   // (LOOK_UP, slid by this depth), holding the top colour above the world
   const up=P+SKY_D*LOOK_UP;
-  skyStrip=backLayer(skyStrip,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,c=>{
+  S.sky=backLayer(S.sky,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,c=>{
     const sky=c.createLinearGradient(0,0,0,worldH);
     sky.addColorStop(0,T.sky[0]); sky.addColorStop(0.35,T.sky[1]); sky.addColorStop(0.62,T.sky[2]); sky.addColorStop(0.85,T.sky[3]); sky.addColorStop(1,T.sky[4]);
     c.fillStyle=sky; c.fillRect(k0-P,-up,k1-k0+2*P,worldH+P+up); },4);
   // sun or moon, then its halo slid in behind (destination-over); the moon is a real crescent, its dark side cut away
-  sunLayer=backLayer(sunLayer,sx-172,sy-172,344,344,SKY_D,c=>{
+  S.sun=backLayer(S.sun,sx-172,sy-172,344,344,SKY_D,c=>{
     c.fillStyle=T.sun; c.beginPath(); c.arc(sx,sy,T.moon?20:24,0,7); c.fill();
     if(T.moon){ c.globalCompositeOperation='destination-out'; c.beginPath(); c.arc(sx+8,sy-5,16,0,7); c.fill(); }
     const halo=c.createRadialGradient(sx,sy,10,sx,sy,170);
     halo.addColorStop(0,`rgba(${T.sunGlow},${T.moon?0.45:0.75})`); halo.addColorStop(0.3,`rgba(${T.sunGlow},${T.moon?0.15:0.28})`); halo.addColorStop(1,`rgba(${T.sunGlow},0)`);
     c.globalCompositeOperation='destination-over'; c.fillStyle=halo; c.fillRect(sx-172,sy-172,344,344); c.globalCompositeOperation='source-over'; });
   // hill layers, cropped to where they have paint
-  hillLayers.length=Math.min(hillLayers.length,SKYLINE_COUNT);
+  S.hills.length=Math.min(S.hills.length,SKYLINE_COUNT);
   for(let i=0;i<SKYLINE_COUNT;i++){
     const near=i===SKYLINE_COUNT-1, [x0,x1]=layerSpan(skylineDepth(i));
     const paint=c=>{ paintSkylineLayer(c,i);
@@ -45,10 +51,11 @@ function buildBackdrop(){
         haze.addColorStop(0,`rgba(${T.haze},0)`); haze.addColorStop(1,`rgba(${T.haze},.28)`);
         c.fillStyle=haze; c.fillRect(x0-P,worldH*0.45,x1-x0+2*P,worldH*0.55+P); } };
     const top=paintedTop(paint,x0-P,x1+P);
-    hillLayers[i]=backLayer(hillLayers[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
+    S.hills[i]=backLayer(S.hills[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
   }
-  cloudSprites.length=Math.min(cloudSprites.length,clouds.length);
-  clouds.forEach((cl,i)=>{ cloudSprites[i]=buildCloudSprite(cloudSprites[i],i,cl); });
+  S.clouds.length=Math.min(S.clouds.length,clouds.length);
+  clouds.forEach((cl,i)=>{ S.clouds[i]=buildCloudSprite(S.clouds[i],i,cl); });
+  } finally { SCENE.time=keepT; SUN.y=keepY; }
 }
 // topmost world y a layer paints at within world x x0..x1, found on a coarse probe (8 world units a pixel)
 let probeCv=null;
@@ -70,33 +77,51 @@ function extendEdges(c,P){
   if(bot>0&&bot<cv.height-1) c.drawImage(cv,0,bot,cv.width,1,0,bot+1,cv.width,cv.height-bot-1);
   c.restore();
 }
+// The sky stack at depth: sky, stars, sun or moon, distant lightning, clouds, hills, wind streaks. While the next stage of the day
+// blends in (dayAt: k of the way), its set is drawn over the current one, k opaque: the sky and hills (opaque, and the same shapes)
+// crossfade exactly; the sun and clouds fade one out as the other comes in. A sun turning into the moon (or back) sinks below
+// the hills as the other rises; otherwise one disc glides between the two heights.
+const SUN_DIP=0.45; // how far below its own height (in world heights) a setting sun or moon sinks by the end of a blend
 function drawBackdrop(t,glows){
-  const W=canvas.width, H=canvas.height, T=SCENE.time;
+  const W=canvas.width, H=canvas.height, d=dayAt(matchT);
   const key=[canvas.width,canvas.height,dpr*scale,worldH,SKYLINE_COUNT].join();
-  if(SCENE!==backScene||key!==backKey){ buildBackdrop(); backScene=SCENE; backKey=key; }
+  if(SCENE!==backScene||key!==backSize){ backScene=SCENE; backSize=key; backKey=key+':'+(++backGen); }
+  const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
+  // the next set is built ahead of its blend, at a turn change (a quiet moment) in the last stretch of the stage, else when the blend starts
+  if(!B&&dayLeft()<DAY_BLEND+25&&(phase==='banner'||phase==='settle')) backSet(d.b);
+  for(const s in backSets) if(s!==d.a&&s!==d.b) delete backSets[s]; // only two at once
+  const sets=B?[[A,1-k],[B,k]]:[[A,1]];
+  // where each disc stands: one gliding, or one setting and one rising
+  const swap=B&&A.T.moon!==B.T.moon, glide=B?A.sy+(B.sy-A.sy)*k:A.sy;
+  const discY=S=>!B?S.sy:!swap?glide:S===A?A.sy+k*worldH*SUN_DIP:B.sy+(1-k)*worldH*SUN_DIP;
   // backstop: the layers below already cover the view; this is the colour anything unexpected falls through to
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=T.sky[0]; ctx.fillRect(0,0,W,H); ctx.restore();
-  // sky, stars (twinkling, so live, and hidden behind the moon's dark side), then the sun or moon over them
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=A.T.sky[0]; ctx.fillRect(0,0,W,H); ctx.restore();
+  // sky, stars (twinkling, so live, and hidden behind a moon's dark side), then the sun or moon over them
   camTransform(ctx,1,SKY_D);
-  ctx.drawImage(skyStrip.cv,skyStrip.x,skyStrip.y,skyStrip.w,skyStrip.h);
-  const sx=SUN.x, sy=SUN.y, [s0,s1]=viewSpan(SKY_D);
-  for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||T.moon&&Math.hypot(st.x-sx,st.y-sy)<21) continue;
-    ctx.globalAlpha=0.5+Math.sin(t*1.5+st.ph)*0.4; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
-  ctx.drawImage(sunLayer.cv,sunLayer.x,sunLayer.y,sunLayer.w,sunLayer.h);
-  glows.push({x:sx,y:sy,r:T.moon?45:70,c:T.sunGlow,a:T.moon?0.6:0.9,d:SKY_D});
+  ctx.drawImage(A.sky.cv,A.sky.x,A.sky.y,A.sky.w,A.sky.h);
+  if(B){ ctx.globalAlpha=k; ctx.drawImage(B.sky.cv,B.sky.x,B.sky.y,B.sky.w,B.sky.h); ctx.globalAlpha=1; }
+  const sx=SUN.x, [s0,s1]=viewSpan(SKY_D), sa=STAR_A[d.a]+(STAR_A[d.b]-STAR_A[d.a])*k, moons=sets.filter(([S])=>S.T.moon).map(([S])=>discY(S));
+  if(sa>0.01) for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||moons.some(my=>Math.hypot(st.x-sx,st.y-my)<21)) continue;
+    ctx.globalAlpha=(0.5+Math.sin(t*1.5+st.ph)*0.4)*sa; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
+  for(const [S,a] of sets){ if(a<=0.003) continue; const dy=discY(S)-S.sy, T=S.T;
+    ctx.globalAlpha=a; ctx.drawImage(S.sun.cv,S.sun.x,S.sun.y+dy,S.sun.w,S.sun.h); ctx.globalAlpha=1;
+    glows.push({x:sx,y:S.sy+dy,r:T.moon?45:70,c:T.sunGlow,a:(T.moon?0.6:0.9)*a,d:SKY_D}); }
   drawWeatherBack(t,glows); // distant lightning, behind the clouds and hills (weather.js)
   // clouds (drift with wind)
   camTransform(ctx,1,CLOUD_D);
-  ctx.globalAlpha=T.moon?0.85:0.95; // each a cached sprite (buildCloudSprite)
   const [q0,q1]=viewSpan(CLOUD_D);
-  clouds.forEach((cl,i)=>{ const S=cloudSprites[i]; if(S&&cl.x+(S.x+S.w)*cl.s>q0&&cl.x+S.x*cl.s<q1) ctx.drawImage(S.cv,cl.x+S.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(S.y+16)*cl.s,S.w*cl.s,S.h*cl.s); });
+  for(const [S,a] of sets){ if(a<=0.003) continue; ctx.globalAlpha=(S.T.moon?0.85:0.95)*a; // each a cached sprite (buildCloudSprite)
+    clouds.forEach((cl,i)=>{ const C=S.clouds[i]; if(C&&cl.x+(C.x+C.w)*cl.s>q0&&cl.x+C.x*cl.s<q1) ctx.drawImage(C.cv,cl.x+C.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(C.y+16)*cl.s,C.w*cl.s,C.h*cl.s); }); }
   ctx.globalAlpha=1;
-  // parallax hills, horizon haze baked into the nearest
-  hillLayers.forEach((L,i)=>{ camTransform(ctx,1,skylineDepth(i)); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h); });
+  // parallax hills, horizon haze baked into the nearest: the next stage's over the current one's, layer by layer
+  A.hills.forEach((L,i)=>{ camTransform(ctx,1,skylineDepth(i)); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h);
+    const M=B&&B.hills[i]; if(M){ ctx.globalAlpha=k; ctx.drawImage(M.cv,M.x,M.y,M.w,M.h); ctx.globalAlpha=1; } });
   // wind streaks
   camTransform(ctx,1,STREAK_D);
   drawStreaks(t);
 }
+let backGen=0; // bumped on each rebuild, so every set knows it is out of date
+const dayLeft=()=>DAY_STAGE-matchT%DAY_STAGE; // seconds to the end of this stage of the day
 // stable 0..1 from an integer (cloud shapes and streaks must not draw on Math.random, which lays out the match)
 function hash01(n){ n=Math.imul(n^n>>>16,0x45d9f3b); n=Math.imul(n^n>>>16,0x45d9f3b); return ((n^n>>>16)>>>0)/4294967296; }
 // Clouds: a flat-bottomed cumulus of overlapping lobes, in cloud units (x centred, base at y 0; the cloud's s scales it)

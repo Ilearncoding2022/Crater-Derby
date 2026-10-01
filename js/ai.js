@@ -140,6 +140,8 @@ function* planAI(p){
   // starting its turn in a stink cloud, it first drives out, the nearer way it can (then thinks again from there)
   if(!p.drove&&p.moves>0){ const c=stinkAt(p,p.x,p.y,AI_STINK_PAD);
     if(c){ const d0=Math.sign(p.x-c.x)||-p.facing; for(const d of [d0,-d0]) if(aiCanDrive(p,d,false,true)) return {drive:d,escape:true,t:0}; } }
+  // a supply crate it can drive to this turn, and would use: it goes for it first (crates.js)
+  if(!p.drove&&p.moves>0){ const g=crateFor(p); if(g) return {drive:g.dir,crate:g.c,t:0}; }
   let tgt, reach=0, others=[];
   if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
   else {

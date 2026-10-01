@@ -53,6 +53,23 @@ function setZoom(z,now){
 }
 function updateZoomBtns(){ $('#zoomOut').classList.toggle('off',cam.zu<=zoomMin()+1e-3); $('#zoomIn').classList.toggle('off',cam.zu>=1-1e-3); }
 const END_Z=1.3; // victory close-up zoom; the terrain cache is canvas-sized, so more than this softens its outlines
+// Hit-stop: a hard hit (HIT_STOP_DMG or more damage, or a long-flight bonus of HIT_STOP_FLIGHT or more) freezes the game for
+// HIT_STOP_S with a camera punch. Kill cam: a vehicle knocked out slows the game to KILL_SLOW for KILL_S (wall clock) while the
+// camera closes in on the wreck at KILL_Z, between letterbox bars; any tap or key cuts it short. Reduced motion has neither.
+const HIT_STOP_DMG=50, HIT_STOP_FLIGHT=1.8, HIT_STOP_S=0.12, KILL_S=1.5, KILL_SLOW=0.25, KILL_Z=1.2;
+let hitStopT=0, killCam=null; // seconds of freeze left; {q, t: seconds left}
+function hitStop(){ if(reduceMotion||phase==='over') return; hitStopT=Math.max(hitStopT,HIT_STOP_S); cam.bump=Math.max(cam.bump,0.16); shake=Math.max(shake,8); }
+function startKillCam(q){ if(reduceMotion||phase==='over') return; killCam={q,t:KILL_S}; tagText(q,'K.O.','#ffd23f',1.6); }
+// eased 0..1 for the letterbox bars: in over the first 0.2 s, out over the last 0.25
+const killCamK=()=>killCam?clamp(Math.min((KILL_S-killCam.t)/0.2,killCam.t/0.25),0,1):0;
+function skipKillCam(){ killCam=null; }
+window.addEventListener('pointerdown',skipKillCam); window.addEventListener('keydown',skipKillCam);
+// the letterbox bars, in screen space over everything but the minimap
+function drawKillBars(){
+  const k=killCamK(); if(k<=0) return;
+  const W=canvas.width, H=canvas.height, h=Math.round(H*0.075*k);
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='rgba(8,6,16,.88)'; ctx.fillRect(0,0,W,h); ctx.fillRect(0,H-h,W,h); ctx.restore();
+}
 const BACK_PAD=20; // world units the backdrop layers reach past their span, so shake can't open a gap (max shake is 15)
 function rollShake(){ // one shake offset per frame, shared by every depth layer and the bloom pass
   cam.sx=cam.sy=0; if(shake>0.2){ cam.sx=(Math.random()*2-1)*shake; cam.sy=(Math.random()*2-1)*shake; }
@@ -92,7 +109,8 @@ function camTarget(){
     r=reduceMotion?Infinity:2.2; // reduced motion: the ending cuts to its framing
     if(overWin){ tz=clamp(VIEW_W*0.8/Math.max(1,x1-x0),zoomMin(),END_Z); tx=(x0+x1)/2; ty=my-40; } // widening to take in every winner
     else { tz=1.08; ty=my-30; tx=x1-x0<VIEW_W*0.7||cam.hitX===null?(x0+x1)/2:cam.hitX; } // too far apart for all: the last blast
-  } else if(cam.man!==null){ tx=cam.man; r=14; }
+  } else if(killCam){ const q=killCam.q; tx=q.x; ty=q.y-40; tz=KILL_Z; r=5; } // a knockout: in on the wreck, whatever the player had panned to
+  else if(cam.man!==null){ tx=cam.man; r=14; }
   else if(phase==='flight'&&projectiles.length){
     // the shells' mean position, led along their flight so the view runs ahead of them (firmly held on screen by updateCamera)
     let sx=0,vx=0; for(const pr of projectiles){ sx+=pr.x; vx+=pr.vx; } sx/=projectiles.length; vx/=projectiles.length;
