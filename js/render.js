@@ -1,4 +1,4 @@
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, vehicles and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, crates, vehicles (and shields) and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, the kill cam's bars, then the minimap
 'use strict';
 
 function render(){
@@ -31,8 +31,9 @@ function render(){
   drawEmbers(glows,ink,t); // cooling crater floors
   drawSplats(ink); // dung splats lying on the ground (hits.js)
   drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
+  drawCrates(t,glows,ink); // supply crates, landed or on their way down (crates.js)
   // vehicles, then the blast light on their facing sides
-  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); }
+  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); drawShield(q,t,ink); }
   if(lights) vehicleLight(lights,t);
   drawStinks(t,ink); // stink clouds hanging over the ground, see-through (stink.js)
   drawHazard(t,glows,ink); // the sea, quicksand, icy water or lava under floating ground (hazard.js)
@@ -60,6 +61,7 @@ function render(){
     ctx.fillStyle=tg; ctx.fillText(tx.t,0,0); ctx.restore(); }
   ctx.globalAlpha=1; ctx.textBaseline='alphabetic';
   if(FX.post) postFX(glows,W,H);
+  drawKillBars(); // the kill cam's letterbox (viewport.js)
   drawMinimap(); drawEnemyArrow(); // screen space, after the post pass so neither is bloomed or graded (minimap.js)
 }
 

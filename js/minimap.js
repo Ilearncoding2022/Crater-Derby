@@ -1,4 +1,4 @@
-// Minimap across the top of the stage (the whole battlefield: ground, weather, stink clouds, vehicles, shells and the view) and the edge arrow toward an enemy out of view
+// Minimap across the top of the stage (the whole battlefield: ground, weather, stink clouds, crates, vehicles, shells and the view) and the edge arrow toward an enemy out of view
 'use strict';
 
 let miniCv=null, miniKey='';
@@ -15,7 +15,7 @@ function miniAt(x,y){
 }
 // the panel with the ground's silhouette on it, painted into its own canvas and only again when the terrain, the size or the scene changes
 function miniBase(R,ink){
-  const key=[terrainVer,R.w,R.h,dpr,worldH.toFixed(1),ink,SCENE.time.label,SCENE.biome.label].join(), P=3;
+  const key=[terrainVer,R.w,R.h,dpr,worldH.toFixed(1),ink,dayVer,SCENE.biome.label].join(), P=3;
   if(miniKey!==key){ miniKey=key; miniCv=miniCv||document.createElement('canvas');
     miniCv.width=Math.ceil((R.w+2*P)*dpr); miniCv.height=Math.ceil((R.h+2*P)*dpr);
     const c=miniCv.getContext('2d'), B=SCENE.biome; c.setTransform(dpr,0,0,dpr,(P-R.x)*dpr,(P-R.y)*dpr); c.lineJoin='round';
@@ -49,6 +49,7 @@ function drawMinimap(){
   for(const c of stinks){ ctx.globalAlpha=c.a*0.85; ctx.fillStyle=STINK_C.mid; const w=Math.max(3,c.w/WORLD_W*R.iw), h=Math.max(3,c.h/worldH*R.ih);
     ctx.beginPath(); ctx.ellipse(mx(c.dx),my(c.dy)-h/2,w/2,h/2,0,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
+  drawCratesMini(mx,my,ink); // supply crates (crates.js)
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
   for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.team]:TONES.dead.mid);

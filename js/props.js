@@ -15,9 +15,9 @@ const PROP_KINDS={grass:[['flowers',3],['bush',1,2]], desert:[['saguaro',1.1,2],
 // 6-11 props per view width, spaced out and off steep slopes (clearProps then moves them off the start spots). Seeded
 // from the map, so the match's own random sequence (spawns, wind) is untouched.
 function buildProps(){
-  props=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
+  props=[]; propTones=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
   let r=(terrainSeed*48271)%2147483647||1; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
-  const W=o=>({hi:fgColor(o.hi),mid:fgColor(o.mid),lo:fgColor(o.lo)}), used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
+  const W=o=>{ const T=washTone({src:o}); propTones.push(T); return T; }, used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
   const tiles=WORLD_W/TILE_W, n=(6+Math.floor(rnd()*6))*tiles;
   for(let tries=0;props.length<n&&tries<200*tiles;tries++){
     const x=40+rnd()*(WORLD_W-80);
@@ -28,6 +28,10 @@ function buildProps(){
     PROP_MAKE[k[0]](p,rnd,W,B); props.push(p);
   }
 }
+// a prop tone under the time of day's wash, from its own colours (src); recolorProps washes them again as the day moves on
+function washTone(T){ const o=T.src; T.hi=fgColor(o.hi); T.mid=fgColor(o.mid); T.lo=fgColor(o.lo); return T; }
+let propTones=[]; // every tone the props were given, to wash again
+function recolorProps(){ propTones.forEach(washTone); }
 // each maker fills p.parts (outlined together: {p:Path2D,T} fills and {line,w,T} strokes, base at 0,0, up is -y),
 // p.w (footprint, for scrubbing), p.sway (how much wind bends it), p.tilt (sits along the slope) and p.c (colour of its bits)
 const PROP_MAKE={

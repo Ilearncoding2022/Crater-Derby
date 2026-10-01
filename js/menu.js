@@ -214,9 +214,9 @@ $('#hillsRnd').addEventListener('click',()=>setHills('random'));
 // hazard) on a seeded sequence, so only those settings reshape it.
 // Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
 const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
-const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float'], layout:Object.keys(LAYOUT_NAMES)};
+const MAP_OPTS={biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float'], layout:Object.keys(LAYOUT_NAMES)};
 const BASE_NAMES={ground:'Grounded', float:'Floating'};
-const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const mapShown={time:'dawn', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
@@ -225,7 +225,7 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
+  const names=[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
   $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
@@ -234,9 +234,9 @@ function showMapView(shuffle){
 // the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
 function mapSummary(){
   const m=setup.map, big=setup.teamSize>=3, set=v=>v!=='random';
-  const parts=[set(m.time)&&TIMES[m.time].label, set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
+  const parts=[set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
     set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
-  return !parts.length?'Everything random':parts.join(' · ')+(parts.length<6?' · the rest random':'');
+  return !parts.length?'Everything random':parts.join(' · ')+(parts.length<5?' · the rest random':'');
 }
 $('#mapOpts').addEventListener('toggle',()=>{ if($('#mapOpts').open) drawMapView(); });
 function drawMapView(){

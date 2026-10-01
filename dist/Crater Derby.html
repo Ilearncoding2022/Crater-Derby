@@ -452,9 +452,6 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     <div class="dropBody">
     <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
     <div class="opts">
-    <div class="opt"><h2>Time of day</h2>
-      <div class="seg" data-key="time"><button data-v="random" class="on">Random</button><button data-v="dawn">Dawn</button><button data-v="noon">Noon</button><button data-v="dusk">Dusk</button><button data-v="night">Night</button></div>
-    </div>
     <div class="opt"><h2>Ground</h2>
       <div class="seg" data-key="biome"><button data-v="random" class="on">Random</button><button data-v="grass">Grass</button><button data-v="desert">Desert</button><button data-v="snow">Snow</button><button data-v="slate">Slate</button></div>
     </div>
@@ -481,7 +478,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim with ▼ ▲, ↓/↑ (W/S), or by dragging the dial on the arc in front of your gun. Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
   </div>
 </section>
 
@@ -729,7 +726,7 @@ let ground=null;
 // its frame on the setup screen is still empty, cpu: the computer drives it for a player}
 const TEAM_MAX=4;
 const slotDef=()=>({veh:null,cpu:false});
-const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{time:'random', biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a TIMES / BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}}; // map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 // Teams: players holds team 0's vehicles then team 1's, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns, each moving through its own living vehicles in slot order (nextTurn in match.js).
@@ -748,7 +745,7 @@ const AIM_WAIT=0.3; let aimHeld=-1; // seconds before a held aim button or key t
 let slowT=0; // hit slow-motion timer
 </script>
 <script>/* js/scene.js */
-// Random time-of-day and biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun), each spread over the span its layer can show
+// The time-of-day cycle and random biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun), each spread over the span its layer can show
 'use strict';
 
 let clouds=[];
@@ -781,28 +778,70 @@ const BIOMES={
          ink:'#1a2236', scorch:'#28324e', tuft:['#7fe6c9','#3fbfa0'], tuftH:0.9, mote:{c:'200,255,240',s:1,a:0.25,fall:0}, chunks:['#5978a4','#4a6590','#51d2b3'], vegCap:true, far:{c:'#485c8e',k:1},
          rocks:true, crystal:{hi:'#e2f8ff',mid:'#62c4f5',lo:'#2f73c9'}}
 };
-let SCENE={time:TIMES.dusk, biome:BIOMES.grass, stars:[]};
+let SCENE={time:TIMES.dawn, biome:BIOMES.grass, stars:[]};
+
+/* ---------- the day ---------- */
+// Every match starts at dawn and runs dawn, noon, dusk, night and round again, DAY_STAGE seconds of game time each (the clock
+// stops while paused). Over the last DAY_BLEND seconds of a stage the next one blends in: the backdrop crossfades smoothly
+// (backdrop.js), while the ground, tufts, props, HUD and light step through DAY_STEPS in-between palettes, since each step
+// repaints the cached terrain. Between blends SCENE.time is one of TIMES; during one, a mix of two (lerpTime).
+const DAY=['dawn','noon','dusk','night'], DAY_STAGE=60, DAY_BLEND=10, DAY_STEPS=10;
+const STAR_A={dawn:1, noon:0, dusk:0, night:1}; // how strongly the stars show
+const sunY=T=>worldH*(T===TIMES.noon?0.16:T.moon?0.24:0.36); // the sun's (or moon's) height; the moon clears the far skyline
+// the day at game time t: stage a, the next stage b, and how far b has blended in (0..1)
+function dayAt(t){ const s=t/DAY_STAGE, n=Math.floor(s), u=(s-n)*DAY_STAGE; return {a:DAY[n%4], b:DAY[(n+1)%4], k:clamp((u-(DAY_STAGE-DAY_BLEND))/DAY_BLEND,0,1)}; }
+// one palette value part way to another: numbers, #hex, rgba(), bare "r,g,b" and arrays of them; anything else switches halfway
+function lerpVal(a,b,k){
+  if(typeof a==='number'&&typeof b==='number') return a+(b-a)*k;
+  if(Array.isArray(a)&&Array.isArray(b)) return a.map((v,i)=>lerpVal(v,b[i],k));
+  if(typeof a==='string'&&typeof b==='string'){
+    if(a[0]==='#'&&b[0]==='#') return mixHex(a,b,k);
+    const na=a.match(/[\d.]+/g), nb=b.match(/[\d.]+/g), rgba=/^rgba?\(/.test(a)&&/^rgba?\(/.test(b), bare=/^[\d.,]+$/.test(a)&&/^[\d.,]+$/.test(b);
+    if((rgba||bare)&&na.length===nb.length){ const v=na.map((x,i)=>{ const m=+x+(nb[i]-x)*k; return i<3?Math.round(m):+m.toFixed(3); }); return rgba?`rgba(${v.join(',')}${v.length<4?',1':''})`:v.join(','); }
+  }
+  return k<0.5?a:b;
+}
+// a time of day k of the way from A to B. fg null is no wash (white, under multiply); nt is how strongly the sun shades the ground
+function lerpTime(A,B,k){
+  const o={}; for(const key in A) o[key]=lerpVal(A[key],B[key],k);
+  o.fg=A.fg||B.fg?mixHex(A.fg||'#ffffff',B.fg||'#ffffff',k):null;
+  o.nt=(A.moon?0.4:1)+((B.moon?0.4:1)-(A.moon?0.4:1))*k;
+  return o;
+}
+let dayKey='', dayVer=0; // the palette step SCENE.time shows, and a count of changes (caches keyed on the scene check it)
+// once a frame (update): move SCENE.time on to the palette step the game clock has reached, and recolour what was painted with the last one
+function tickDay(){
+  const d=dayAt(matchT); let k=Math.round(d.k*DAY_STEPS)/DAY_STEPS, a=d.a, b=d.b; if(k>=1){ a=b; k=0; }
+  const key=a+':'+k; if(key===dayKey) return; dayKey=key;
+  setTime(k?lerpTime(TIMES[a],TIMES[b],k):TIMES[a]);
+}
+function setTime(T){
+  SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
+  for(const tf of tufts) tf.c=fgColor(tf.c0);
+  recolorProps(); recolorWeather(); applyHudTheme(); markTerrain();
+}
+const k2time=T=>TIMES[DAY.find(k=>TIMES[k].label===T.label)]||TIMES.dawn; // the stage a (possibly blended) time is nearest
 
 function buildScene(){
-  // the menu's picks, or 'random' (both draws happen either way, so the rest of the scene keeps its random sequence)
-  const pick=(o,sel)=>{ const ks=Object.keys(o), k=ks[Math.floor(Math.random()*ks.length)]; return sel in o?sel:k; };
-  const tk=pick(TIMES,setup.map.time), bk=pick(BIOMES,setup.map.biome);
-  SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]};
+  // the biome is the menu's pick, or 'random'; the time of day always starts at dawn (tickDay moves it on)
+  const ks=Object.keys(BIOMES), bk=setup.map.biome in BIOMES?setup.map.biome:ks[Math.floor(Math.random()*ks.length)], tk='dawn';
+  SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]}; dayKey=tk+':0'; dayVer++;
   // the sky and the clouds pan less than the ground (backdrop.js), so each only needs its own span, at the old density per view
   const [s0,s1]=layerSpan(SKY_D), [c0,c1]=layerSpan(CLOUD_D);
   // stars fill the upper half of the sky, and on up as high as a drag can look (LOOK_UP, slid by the sky's depth)
   const sUp=SKY_D*LOOK_UP, sH=worldH*0.5+sUp;
-  if(SCENE.time.moon||tk==='dawn') for(let i=0;i<Math.round(70*(s1-s0)/VIEW_W*sH/(worldH*0.5));i++) SCENE.stars.push({x:s0+Math.random()*(s1-s0),y:Math.random()*sH-sUp,s:0.6+Math.random()*1.2,ph:Math.random()*6});
+  for(let i=0;i<Math.round(70*(s1-s0)/VIEW_W*sH/(worldH*0.5));i++) SCENE.stars.push({x:s0+Math.random()*(s1-s0),y:Math.random()*sH-sUp,s:0.6+Math.random()*1.2,ph:Math.random()*6});
   applyHudTheme();
   clouds=[];
   buildSkyline();
   for(let i=0;i<Math.round(4*(c1-c0)/VIEW_W);i++) clouds.push({x:c0+Math.random()*(c1-c0), y:30+Math.random()*worldH*0.28, s:0.7+Math.random()*0.8, sp:0.15+Math.random()*0.2});
-  tufts=[]; for(let x=6;x<WORLD_W-6;x+=8+Math.random()*10) tufts.push({x, h:5+Math.random()*7, ph:Math.random()*6, lean:(Math.random()*2-1)*0.3, c:fgColor(SCENE.biome.tuft[Math.random()>0.5?0:1])});
+  tufts=[]; for(let x=6;x<WORLD_W-6;x+=8+Math.random()*10) tufts.push({x, h:5+Math.random()*7, ph:Math.random()*6, lean:(Math.random()*2-1)*0.3, c0:SCENE.biome.tuft[Math.random()>0.5?0:1]});
+  tufts.forEach(tf=>tf.c=fgColor(tf.c0));
   tufts.forEach(tf=>tf.h*=SCENE.biome.tuftH); tufts=tufts.filter(tf=>ground0[Math.round(tf.x)]<Infinity); // none over open air
   buildProps(); // flowers, cacti, rocks... (props.js)
   // motes live in one view-wide strip that repeats along the world (render.js), so their count and cost stay per view
   motes=[]; const mo=SCENE.biome.mote; for(let i=0;i<(mo.fall?40:26);i++) motes.push({x:Math.random()*MOTE_W, y:mo.fall?Math.random()*worldH:worldH*0.25+Math.random()*worldH*0.5, vx:(Math.random()*2-1)*0.2, f:0.6+Math.random()*1.2, ph:Math.random()*6, s:(1+Math.random()*1.6)*mo.s, a:(0.15+Math.random()*0.25)*mo.a/0.2});
-  SUN.x=s0+(s1-s0)*(0.55+Math.random()*0.2); SUN.y=worldH*(SCENE.time===TIMES.noon?0.16:SCENE.time.moon?0.24:0.36); // the moon clears the far skyline
+  SUN.x=s0+(s1-s0)*(0.55+Math.random()*0.2); SUN.y=sunY(SCENE.time);
   markTerrain();
   resetWeather(); // last: it may draw from Math.random
 }
@@ -1460,7 +1499,7 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
   c.drawImage(S.cv,S.x0,0,S.w,S.h);
   c.lineJoin='round'; c.lineCap='round';
   // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
-  const nt=T0.moon?0.4:1, P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
+  const nt=T0.nt??(T0.moon?0.4:1), P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
   const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,-1,22); shadeSteps(c,a,b,-2,12); c.globalAlpha=1; };
   // undersides: a band of deep soil going darker toward the edge, in the shade whatever the sun does
   for(const C of bots){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a>b) continue;
@@ -1653,9 +1692,9 @@ const PROP_KINDS={grass:[['flowers',3],['bush',1,2]], desert:[['saguaro',1.1,2],
 // 6-11 props per view width, spaced out and off steep slopes (clearProps then moves them off the start spots). Seeded
 // from the map, so the match's own random sequence (spawns, wind) is untouched.
 function buildProps(){
-  props=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
+  props=[]; propTones=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
   let r=(terrainSeed*48271)%2147483647||1; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
-  const W=o=>({hi:fgColor(o.hi),mid:fgColor(o.mid),lo:fgColor(o.lo)}), used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
+  const W=o=>{ const T=washTone({src:o}); propTones.push(T); return T; }, used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
   const tiles=WORLD_W/TILE_W, n=(6+Math.floor(rnd()*6))*tiles;
   for(let tries=0;props.length<n&&tries<200*tiles;tries++){
     const x=40+rnd()*(WORLD_W-80);
@@ -1666,6 +1705,10 @@ function buildProps(){
     PROP_MAKE[k[0]](p,rnd,W,B); props.push(p);
   }
 }
+// a prop tone under the time of day's wash, from its own colours (src); recolorProps washes them again as the day moves on
+function washTone(T){ const o=T.src; T.hi=fgColor(o.hi); T.mid=fgColor(o.mid); T.lo=fgColor(o.lo); return T; }
+let propTones=[]; // every tone the props were given, to wash again
+function recolorProps(){ propTones.forEach(washTone); }
 // each maker fills p.parts (outlined together: {p:Path2D,T} fills and {line,w,T} strokes, base at 0,0, up is -y),
 // p.w (footprint, for scrubbing), p.sway (how much wind bends it), p.tilt (sits along the slope) and p.c (colour of its bits)
 const PROP_MAKE={
@@ -1814,6 +1857,23 @@ function setZoom(z,now){
 }
 function updateZoomBtns(){ $('#zoomOut').classList.toggle('off',cam.zu<=zoomMin()+1e-3); $('#zoomIn').classList.toggle('off',cam.zu>=1-1e-3); }
 const END_Z=1.3; // victory close-up zoom; the terrain cache is canvas-sized, so more than this softens its outlines
+// Hit-stop: a hard hit (HIT_STOP_DMG or more damage, or a long-flight bonus of HIT_STOP_FLIGHT or more) freezes the game for
+// HIT_STOP_S with a camera punch. Kill cam: a vehicle knocked out slows the game to KILL_SLOW for KILL_S (wall clock) while the
+// camera closes in on the wreck at KILL_Z, between letterbox bars; any tap or key cuts it short. Reduced motion has neither.
+const HIT_STOP_DMG=50, HIT_STOP_FLIGHT=1.8, HIT_STOP_S=0.12, KILL_S=1.5, KILL_SLOW=0.25, KILL_Z=1.2;
+let hitStopT=0, killCam=null; // seconds of freeze left; {q, t: seconds left}
+function hitStop(){ if(reduceMotion||phase==='over') return; hitStopT=Math.max(hitStopT,HIT_STOP_S); cam.bump=Math.max(cam.bump,0.16); shake=Math.max(shake,8); }
+function startKillCam(q){ if(reduceMotion||phase==='over') return; killCam={q,t:KILL_S}; tagText(q,'K.O.','#ffd23f',1.6); }
+// eased 0..1 for the letterbox bars: in over the first 0.2 s, out over the last 0.25
+const killCamK=()=>killCam?clamp(Math.min((KILL_S-killCam.t)/0.2,killCam.t/0.25),0,1):0;
+function skipKillCam(){ killCam=null; }
+window.addEventListener('pointerdown',skipKillCam); window.addEventListener('keydown',skipKillCam);
+// the letterbox bars, in screen space over everything but the minimap
+function drawKillBars(){
+  const k=killCamK(); if(k<=0) return;
+  const W=canvas.width, H=canvas.height, h=Math.round(H*0.075*k);
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='rgba(8,6,16,.88)'; ctx.fillRect(0,0,W,h); ctx.fillRect(0,H-h,W,h); ctx.restore();
+}
 const BACK_PAD=20; // world units the backdrop layers reach past their span, so shake can't open a gap (max shake is 15)
 function rollShake(){ // one shake offset per frame, shared by every depth layer and the bloom pass
   cam.sx=cam.sy=0; if(shake>0.2){ cam.sx=(Math.random()*2-1)*shake; cam.sy=(Math.random()*2-1)*shake; }
@@ -1853,7 +1913,8 @@ function camTarget(){
     r=reduceMotion?Infinity:2.2; // reduced motion: the ending cuts to its framing
     if(overWin){ tz=clamp(VIEW_W*0.8/Math.max(1,x1-x0),zoomMin(),END_Z); tx=(x0+x1)/2; ty=my-40; } // widening to take in every winner
     else { tz=1.08; ty=my-30; tx=x1-x0<VIEW_W*0.7||cam.hitX===null?(x0+x1)/2:cam.hitX; } // too far apart for all: the last blast
-  } else if(cam.man!==null){ tx=cam.man; r=14; }
+  } else if(killCam){ const q=killCam.q; tx=q.x; ty=q.y-40; tz=KILL_Z; r=5; } // a knockout: in on the wreck, whatever the player had panned to
+  else if(cam.man!==null){ tx=cam.man; r=14; }
   else if(phase==='flight'&&projectiles.length){
     // the shells' mean position, led along their flight so the view runs ahead of them (firmly held on screen by updateCamera)
     let sx=0,vx=0; for(const pr of projectiles){ sx+=pr.x; vx+=pr.vx; } sx/=projectiles.length; vx/=projectiles.length;
@@ -2425,6 +2486,7 @@ function impact(pr){
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
     else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
+  if(hurt&&1+f>=HIT_STOP_FLIGHT) hitStop(); // a long flight's hit lands hard (viewport.js)
   if(hurt&&(f>0.15||gk>1.15)) tagText(hurt,(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),'#c8ffb0',1.2); // over the vehicle it hurt most
   if(hurt&&pr.arm.peak) tagText(hurt,u>0.95?'Full snap!':'x'+snapK.toFixed(1),u>0.95?'#ffe08a':'#bfe9ff',1.2);
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
@@ -2470,6 +2532,8 @@ function groundPuff(x,y,n){
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
 // by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos)
 function damage(q,amt,color,bx,tx,by){
+  if(shieldBlocks(q)) return; // a crate's shield soaks it, and whatever else lands in the same moment (crates.js)
+  if(amt>=HIT_STOP_DMG) hitStop(); // a big hit lands hard (viewport.js)
   if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
   q.hp=Math.max(0,q.hp-amt);
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
@@ -2482,6 +2546,7 @@ function damage(q,amt,color,bx,tx,by){
 }
 function killVehicle(q){
   q.dead=true; q.deathT=0; q.deathSpin=(Math.random()<0.5?-1:1);
+  startKillCam(q); // slow motion in on the wreck (viewport.js)
   effects.push({kind:'flash',x:q.x,y:q.y-8,r:60,life:0.4,max:0.4});
   const V=VEH[q.type];
   for(let i=0;i<14;i++){ const ang=-Math.PI/2+(Math.random()*2-1)*1.2, sp=3+Math.random()*7;
@@ -2850,6 +2915,179 @@ function drawReek(q,t,ink){
   const b=VEH_BOX[q.type], y=q.y-b.cy-b.ry*0.6;
   for(let i=0;i<3;i++){ const ph=reduceMotion?0.4+i*0.2:((t*0.5+i/3+q.id*0.13)%1);
     stinkLine(q.x+(i-1)*b.rx*0.55,y-ph*18,16,Math.sin(ph*Math.PI),t*0.8+i*1.7,ink); }
+}
+</script>
+<script>/* js/crates.js */
+// Supply crates: parachuted in on a fixed beat, each holding what its badge shows (repair, shield, an ultimate charge or a boost),
+// claimed by the first vehicle to touch one; plus the shield a crate gives and the computer's trips to them
+'use strict';
+
+// From the CRATE_T0-th turn on, one drops every CRATE_EVERY turns (counted like the weather: one per round of play with teams),
+// unless CRATE_MAX already lie on the field. It drifts down on the wind (CRATE_DRIFT world units per unit of wind over the drop) under
+// a parachute at CRATE_FALL world units a second, onto safe ground. Shells pass through crates and they never expire, but one whose
+// ground is blown away falls, and is lost to the hazard. CRATE_S: half its size.
+const CRATE_T0=3, CRATE_EVERY=4, CRATE_MAX=3, CRATE_S=15, CRATE_FALL=150, CRATE_DRIFT=14, CRATE_TOP=-60;
+// what they hold: HP a repair gives back; a boost's extra movement (of the vehicle's own) for the turn, climbing any slope; the
+// seconds after a shield breaks that it still soaks the rest of the same hit (a volley, a blast's bolt, a grind: SHIELD_HOLD more per tick)
+const CRATE_HEAL=25, CRATE_MOVE=0.5, SHIELD_GRACE=0.5, SHIELD_HOLD=0.15;
+const CRATE_KINDS={
+  repair:{name:'Repair', c:'#4fd17e', hi:'#c9f7d6', glow:'110,230,150'},
+  shield:{name:'Shield', c:'#45b8f5', hi:'#c8ecff', glow:'120,200,255'},
+  ult:{name:'Ultimate', c:'#f4b52c', hi:'#fff0bf', glow:'255,210,110'},
+  boost:{name:'Boost', c:'#ff6f4f', hi:'#ffd0c2', glow:'255,150,110'}
+};
+let crates=[], crateN=0; // {id,kind,x,y,x0,x1,y0,land,chute,vy,ph,gone}
+
+function resetCrates(){ crates=[]; }
+// at each turn change (nextTurn, after the weather): one drops when due. Returns the banner's news ('' for none)
+function cratesTurn(){
+  if(!stormTick()) return '';
+  const n=stormTurn()/Math.max(1,setup.teamSize);
+  if(n<CRATE_T0||(n-CRATE_T0)%CRATE_EVERY||crates.length>=CRATE_MAX) return '';
+  return dropCrate()?'Supply drop incoming':'';
+}
+// safe ground to land on: the topmost surface at x, clear of the hazard and the map's ends, fairly flat, and apart from other crates
+// and from the vehicles (so nobody gets one for nothing)
+function crateSpot(){
+  for(let i=0;i<40;i++){ const x=80+Math.random()*(WORLD_W-160), g=gAt(x);
+    if(!(g<Infinity)||hazardOn()&&g>hazardY()-30||!(Math.abs(gAt(x-CRATE_S)-gAt(x+CRATE_S))<14)) continue;
+    if(crates.some(c=>Math.abs(c.x1-x)<90)||players.some(q=>q.hp>0&&Math.abs(q.x-x)<120)) continue;
+    return {x,g}; }
+  return null;
+}
+// a crate of kind (random by default) starts down from above the world; null if there's nowhere to land it
+function dropCrate(kind){
+  const s=crateSpot(); if(!s) return null; const ks=Object.keys(CRATE_KINDS);
+  const x0=clamp(s.x-wind*CRATE_DRIFT,CRATE_S,WORLD_W-CRATE_S);
+  const c={id:++crateN, kind:kind||ks[Math.floor(Math.random()*ks.length)], x:x0, y:CRATE_TOP, x0, x1:s.x, y0:CRATE_TOP, land:s.g, chute:true, vy:0, ph:Math.random()*6, gone:false};
+  crates.push(c); return c;
+}
+// the top of the ground under a crate standing (or falling) at y; Infinity over open air
+const crateFloor=c=>surfAt(c.x,c.y-2);
+function tickCrates(dt){
+  for(const c of crates){
+    const f=crateFloor(c);
+    if(c.chute){ // floating down, eased along its drift toward the spot it was aimed at
+      c.y+=CRATE_FALL*dt; c.x=c.x0+(c.x1-c.x0)*clamp((c.y-c.y0)/Math.max(1,c.land-c.y0),0,1);
+      if(c.y>=f){ c.y=f; c.chute=false; groundPuff(c.x,f,6); } }
+    else if(f>c.y+0.5){ c.vy+=900*dt; c.y=Math.min(f,c.y+c.vy*dt); if(c.y>=f){ c.vy=0; groundPuff(c.x,f,5); } } // its ground blown away: it drops
+    else if(f<c.y){ c.y=f; c.vy=0; } // soil heaped over it: it sits on the heap
+    if(hazardOn()&&c.y>=hazardY()-4){ hazardSplash(c.x,0.8); c.gone=true; } // lost to the hazard
+    else if(c.y>worldH+60) c.gone=true;
+  }
+  crateTouch();
+  if(crates.some(c=>c.gone)) crates=crates.filter(c=>!c.gone);
+}
+// any living vehicle touching a crate (driving, shoved, falling, leaping or with one landing on it) claims it
+function crateTouch(){
+  for(const c of crates){ if(c.gone) continue;
+    for(const q of players) if(q.hp>0&&!q.sunk&&vehHitR(q,c.x,c.y-CRATE_S,CRATE_S)){ claimCrate(c,q); break; } }
+}
+function claimCrate(c,q){
+  c.gone=true; const K=CRATE_KINDS[c.kind], y=c.y-CRATE_S;
+  effects.push({kind:'flash',x:c.x,y,r:44,life:0.3,max:0.3});
+  for(let i=0;i<16;i++){ const a=Math.random()*6.283, sp=2+Math.random()*4; particles.push({x:c.x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,life:0.5+Math.random()*0.5,s:2+Math.random()*2.5,kind:'spark',c:i%2?K.c:K.hi}); }
+  for(let i=0;i<8;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.2, sp=2+Math.random()*3; particles.push({x:c.x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.8+Math.random()*0.5,s:2.5+Math.random()*3,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.4,c:TONES.wood.mid}); }
+  if(c.kind==='repair'){ if(q.hp<VEH[q.type].hp) heal(q,CRATE_HEAL); else tagText(q,'Full health','#c9f7d6',1.2,0); }
+  else if(c.kind==='shield'){ q.shield=true; q.shieldT=0; tagText(q,'Shield','#c8ecff',1.3,0); }
+  else if(c.kind==='ult'){ if(q.ults<ULT_MAX){ q.ults++; tagText(q,'Ultimate +1','#ffe08a',1.3,0); } else tagText(q,'Ultimate full','#fff0bf',1.2,0); if(q===players[cur]) updateArms(); }
+  else if(c.kind==='boost'){ const now=q===players[cur]&&(phase==='banner'||phase==='aim');
+    if(now) boost(q); else q.boostNext=true; tagText(q,now?'Boost!':'Boost next turn','#ffd0c2',1.3,0); }
+}
+// a boost: CRATE_MOVE more of the vehicle's own movement this turn, and it climbs any slope (driveStep in match.js)
+function boost(q){ q.moves+=VEH[q.type].move*CRATE_MOVE; q.climb=true; }
+
+/* ---------- shield ---------- */
+// called first thing by damage (combat.js): true when a shield soaks it. The first hit breaks the shield; for SHIELD_GRACE after,
+// the rest of that hit is soaked too, and each piece of it holds that on a little longer, so a grinding roller is soaked whole
+function shieldBlocks(q){
+  if(q.ward>matchT){ q.ward=Math.max(q.ward,matchT+SHIELD_HOLD); return true; }
+  if(!q.shield) return false;
+  q.shield=false; q.ward=matchT+SHIELD_GRACE;
+  const y=q.y-VEH_BOX[q.type].cy; tagText(q,'Blocked','#c8ecff',1.2,0);
+  effects.push({kind:'flash',x:q.x,y,r:VEH_BOX[q.type].rx+20,life:0.3,max:0.3});
+  for(let i=0;i<18;i++){ const a=i/18*6.283, b=VEH_BOX[q.type]; particles.push({x:q.x+Math.cos(a)*(b.rx+6),y:y+Math.sin(a)*(b.ry+8),vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,life:0.4+Math.random()*0.3,s:2+Math.random()*2,kind:'spark',c:i%2?'#c8ecff':'#45b8f5'}); }
+  shake=Math.max(shake,reduceMotion?0:4);
+  return true;
+}
+// a see-through bubble round the body, a rim, and a glint sliding round it; it swells in as it's picked up
+function drawShield(q,t,ink){
+  if(!q.shield||q.hp<=0||q.sunk) return;
+  q.shieldT=Math.min(1,(q.shieldT||0)+1/30); const b=VEH_BOX[q.type], e=1-Math.pow(1-q.shieldT,3), pulse=reduceMotion?0:Math.sin(t*3+q.id)*1.2;
+  const x=q.x, y=q.y-b.cy, rx=(b.rx+7+pulse)*e, ry=(b.ry+9+pulse)*e; if(rx<1) return;
+  ctx.save();
+  const g=ctx.createRadialGradient(x,y,Math.min(rx,ry)*0.3,x,y,Math.max(rx,ry));
+  g.addColorStop(0,'rgba(120,200,255,0)'); g.addColorStop(0.75,'rgba(120,200,255,.14)'); g.addColorStop(1,'rgba(160,220,255,.38)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,7); ctx.fill();
+  ctx.lineWidth=OW*1.6; ctx.strokeStyle=ink; ctx.globalAlpha=0.35; ctx.stroke();
+  ctx.globalAlpha=0.85; ctx.lineWidth=OW; ctx.strokeStyle='#bfe8ff'; ctx.stroke();
+  const a0=reduceMotion?-2.2:t*1.4+q.id; ctx.globalAlpha=0.9; ctx.lineWidth=2.4; ctx.lineCap='round'; ctx.strokeStyle='#ffffff';
+  ctx.beginPath(); ctx.ellipse(x,y,rx*0.86,ry*0.86,0,a0,a0+0.7); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- the computer ---------- */
+// a crate p can drive to this turn and would use, the nearest first: on its own ground (no drop it would fall down, no slope it
+// can't climb, clear of the hazard), within its movement. {c, dir} or null
+function crateFor(p){
+  const V=VEH[p.type], useful=c=>c.kind==='repair'?p.hp<V.hp-8:c.kind==='shield'?!p.shield:c.kind==='ult'?p.ults<ULT_MAX:true;
+  let best=null;
+  for(const c of crates){ if(c.gone||c.chute||c===p.crateSkip||!useful(c)) continue;
+    const dist=Math.abs(c.x-p.x), dir=Math.sign(c.x-p.x)||p.facing; if(dist>p.moves-4||best&&dist>=best.dist) continue;
+    let y=p.y, ok=true; const climb=V.hover||p.climb;
+    for(let d=8;d<dist+8&&ok;d+=8){ const x=p.x+dir*Math.min(d,dist), g=restY({type:p.type,y},x);
+      if(!(g<Infinity)||hazardOn()&&g>hazardY()-30||g-y>FALL_STEP||!climb&&y-g>7) ok=false; else y=g; }
+    if(ok&&Math.abs(y+8-c.y)<24) best={c,dir,dist}; }
+  return best;
+}
+
+/* ---------- drawing ---------- */
+// a planked wooden crate with a round badge on its face (the kind's colour and icon); falling, a striped parachute over it swaying in
+// the wind; landed, a soft glow to find it by. Drawn behind the vehicles
+function drawCrates(t,glows,ink){
+  const [v0,v1]=viewSpan();
+  for(const c of crates){ if(c.x<v0-120||c.x>v1+120) continue;
+    const K=CRATE_KINDS[c.kind], S=CRATE_S, cy=c.y-S;
+    ctx.save(); ctx.translate(c.x,cy);
+    if(c.chute){ const sw=reduceMotion?0:Math.sin(t*1.7+c.ph)*0.12; ctx.translate(0,-S); ctx.rotate(sw-wind*0.015); ctx.translate(0,S); drawChute(K,ink); }
+    else if(!reduceMotion){ const k=0.5+0.5*Math.sin(t*2.4+c.ph); glows.push({x:c.x,y:cy,r:34+k*10,c:K.glow,a:0.35+0.25*k}); }
+    drawCrateBox(K,c.kind,ink);
+    ctx.restore(); }
+}
+function drawChute(K,ink){
+  const S=CRATE_S, top=-S*5.6, w=S*2.8, h=S*1.5;
+  ctx.lineCap='round'; ctx.lineWidth=1; ctx.strokeStyle=ink; ctx.beginPath();
+  for(const f of [-1,-0.35,0.35,1]){ ctx.moveTo(f*S*0.85,-S); ctx.lineTo(f*w*0.92,top); } ctx.stroke();
+  const dome=()=>{ ctx.beginPath(); ctx.moveTo(-w,top); ctx.bezierCurveTo(-w,top-h*1.35,w,top-h*1.35,w,top); ctx.quadraticCurveTo(w*0.5,top-h*0.22,0,top); ctx.quadraticCurveTo(-w*0.5,top-h*0.22,-w,top); ctx.closePath(); };
+  dome(); ctx.lineJoin='round'; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle='#fff6ea'; ctx.fill();
+  ctx.save(); dome(); ctx.clip(); ctx.fillStyle=K.c; for(const x of [-w*0.6,w*0.2]) ctx.fillRect(x,top-h*1.4,w*0.4,h*1.6);
+  ctx.fillStyle='rgba(0,0,0,.16)'; ctx.fillRect(-w,top-h*0.3,w*2,h*0.4); ctx.restore();
+}
+function drawCrateBox(K,kind,ink){
+  const S=CRATE_S, W=TONES.wood;
+  ctx.lineJoin='round';
+  ctx.beginPath(); ctx.rect(-S,-S,2*S,2*S); ctx.lineWidth=OW*2; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=W.mid; ctx.fill();
+  ctx.fillStyle=W.hi; ctx.fillRect(-S,-S,2*S,3); ctx.fillStyle=W.lo; ctx.fillRect(-S,S-3,2*S,3); // lit top, shaded foot
+  ctx.strokeStyle=W.lo; ctx.lineWidth=1.2; ctx.beginPath(); for(const y of [-S/3,S/3]){ ctx.moveTo(-S,y); ctx.lineTo(S,y); } ctx.stroke(); // planks
+  ctx.fillStyle=W.lo; for(const [x,y] of [[-S,-S],[S-4,-S],[-S,S-4],[S-4,S-4]]) ctx.fillRect(x,y,4,4); // corner braces
+  // the badge
+  ctx.beginPath(); ctx.arc(0,0,S*0.62,0,7); ctx.lineWidth=OW*1.4; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=K.c; ctx.fill();
+  ctx.beginPath(); ctx.arc(-S*0.15,-S*0.18,S*0.36,0,7); ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fill();
+  ctx.fillStyle='#ffffff'; ctx.strokeStyle=ink; ctx.lineWidth=1.3; ctx.beginPath(); const u=S*0.12;
+  if(kind==='repair'){ ctx.rect(-u,-3*u,2*u,6*u); ctx.rect(-3*u,-u,6*u,2*u); }
+  else if(kind==='shield'){ ctx.moveTo(0,-3.4*u); ctx.lineTo(2.8*u,-2.3*u); ctx.quadraticCurveTo(2.8*u,2*u,0,3.6*u); ctx.quadraticCurveTo(-2.8*u,2*u,-2.8*u,-2.3*u); ctx.closePath(); }
+  else if(kind==='ult'){ for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?1.5*u:3.6*u; ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r); } ctx.closePath(); }
+  else { for(const y of [0.2,-2.2]){ ctx.moveTo(-3*u,y*u+2*u); ctx.lineTo(0,y*u-0.6*u); ctx.lineTo(3*u,y*u+2*u); ctx.lineTo(3*u,y*u+3.4*u); ctx.lineTo(0,y*u+0.8*u); ctx.lineTo(-3*u,y*u+3.4*u); ctx.closePath(); } } // climbing chevrons
+  ctx.stroke(); ctx.fill();
+}
+// on the minimap: a small square in the crate's colour
+function drawCratesMini(mx,my,ink){
+  for(const c of crates){ const x=mx(c.x), y=my(c.y-CRATE_S); ctx.fillStyle=ink; ctx.fillRect(x-3,y-3,6,6); ctx.fillStyle=CRATE_KINDS[c.kind].c; ctx.fillRect(x-2,y-2,4,4); }
+}
+// test hook for screenshot scripts: a crate of that kind landed at x (default: just ahead of the vehicle to move)
+function crateForce(kind,x){
+  const p=players[cur]; x=x??clamp(p.x+p.facing*120,40,WORLD_W-40); const g=surfAt(x,p.y-40);
+  const c={id:++crateN, kind:kind||'shield', x, y:g, x0:x, x1:x, y0:g, land:g, chute:false, vy:0, ph:0, gone:false}; crates.push(c); return c;
 }
 </script>
 <script>/* js/thunder.js */
@@ -3630,6 +3868,8 @@ function* planAI(p){
   // starting its turn in a stink cloud, it first drives out, the nearer way it can (then thinks again from there)
   if(!p.drove&&p.moves>0){ const c=stinkAt(p,p.x,p.y,AI_STINK_PAD);
     if(c){ const d0=Math.sign(p.x-c.x)||-p.facing; for(const d of [d0,-d0]) if(aiCanDrive(p,d,false,true)) return {drive:d,escape:true,t:0}; } }
+  // a supply crate it can drive to this turn, and would use: it goes for it first (crates.js)
+  if(!p.drove&&p.moves>0){ const g=crateFor(p); if(g) return {drive:g.dir,crate:g.c,t:0}; }
   let tgt, reach=0, others=[];
   if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
   else {
@@ -3785,8 +4025,8 @@ function newMatch(){
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
             isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
-  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); // no prop stands where a vehicle starts
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
+  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
   turnTeam=Math.random()<0.5?0:1; teamAt[0]=teamAt[1]=0; nextTurn(); // nextTurn hands the turn to the other team, so either may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
@@ -3803,7 +4043,8 @@ function nextTurn(){
   let p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
   teamAt[turnTeam]=(p.slot+1)%T.length; cur=p.id;
   wind=Math.round((Math.random()*2-1)*10);
-  p.moves=VEH[p.type].move; p.turns++;
+  for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
+  p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
   p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
@@ -3813,12 +4054,13 @@ function nextTurn(){
   for(const q of players) faceFoe(q);
   const stink=stinkTurn(p); // stink clouds age and drift, and they and the reek act on p (stink.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
+  const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
   const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
   const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':(who?'':VEH[p.type].name+' · ')+'aim and fire');
   const mine=setup.mode==='ai'&&p.team===0; // against the computer: your vehicle, or one of your team's the computer drives
-  banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+news);
+  banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
   const lt=$('#lastTick'); if(p.lastPower!==undefined){ lt.style.left=p.lastPower+'%'; lt.classList.remove('hidden'); } else lt.classList.add('hidden');
@@ -3832,7 +4074,7 @@ function driveStep(p,dir,k){
   p.facing=dir; if(p.moves<=0) return false;
   const step=Math.min(MOVE_SPEED*k,p.moves), nx=clamp(p.x+dir*step,20,WORLD_W-20);
   const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
-  if(!(uphill<5||VEH[p.type].hover)||nx===p.x) return false;
+  if(!(uphill<5||VEH[p.type].hover||p.climb)||nx===p.x) return false; // (a crate's boost climbs anything, like a balloon)
   p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step;
   return true;
 }
@@ -3892,7 +4134,7 @@ function fire(p,pw){
 
 function update(dt){
   const p=players[cur];
-  if(phase!=='over') matchT+=dt;
+  if(phase!=='over'){ matchT+=dt; tickDay(); } // the time of day moves on with the game clock (scene.js)
   stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
@@ -3902,7 +4144,10 @@ function update(dt){
     if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
     else if(p.isAI){
       if(ai&&ai.drive){ // out of reach (or too close, or in a stink cloud): it drives toward its target (or away, or out), then thinks again from there (planAI)
-        ai.t+=dt; if(ai.t>0.4){ if((!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape)&&driveStep(p,ai.drive,dt*60)) stormVehicle(p); else { p.drove=true; ai=null; startAI(p); } }
+        ai.t+=dt; if(ai.t>0.4){
+          const go=ai.crate?!ai.crate.gone&&aiCanDrive(p,ai.drive,false,true):(!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape);
+          if(go&&driveStep(p,ai.drive,dt*60)) stormVehicle(p);
+          else { if(ai.crate) p.crateSkip=ai.crate; if(!ai.crate||!ai.crate.gone) p.drove=true; ai=null; startAI(p); } } // (with the crate claimed, it may still drive on)
       } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
       if(ai.t>0.5){ p.angle+= Math.sign(ai.ang-p.angle)*Math.min(Math.abs(ai.ang-p.angle), 60*dt); }
@@ -3935,7 +4180,7 @@ function update(dt){
       else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
-  tickEffects(dt); tickStorms(dt); tickStinks(dt);
+  tickEffects(dt); tickStorms(dt); tickStinks(dt); tickCrates(dt);
   tickHud(p);
 }
 function gameOver(){
@@ -3989,11 +4234,12 @@ window.addEventListener('pointerdown',skipEnding); window.addEventListener('keyd
 // Depths for the parallax (see camTransform): 1 moves with the ground, smaller moves and zooms less.
 const SKY_D=0.08, CLOUD_D=0.18, STREAK_D=0.8;
 function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6; } // farthest 0.3 .. nearest 0.6
-// What holds still for a whole match is painted once into offscreen layers: the sky gradient, the sun or moon with its halo,
-// and each hill layer (the horizon haze baked into the nearest). Rebuilt when the scene, canvas size or world height changes.
-// Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
-const CAM_ZMAX=Math.max(1.08,END_Z); // the biggest hit bump at zoom 1, or the victory close-up (viewport.js)
-let backScene=null, backKey='', skyStrip=null, sunLayer=null, hillLayers=[], cloudSprites=[], cloudTmp=null;
+// What holds still for a whole stage of the day is painted once into offscreen layers: the sky gradient, the sun or moon with its
+// halo, each hill layer (the horizon haze baked into the nearest) and the cloud sprites. A set of them per time of day (backSets),
+// so while the next stage blends in both sets are drawn, the new one fading in over the old. Rebuilt when the scene, canvas size or
+// world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
+const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, the kill cam or the victory close-up (viewport.js)
+let backScene=null, backSize='', backKey='', backSets={}, cloudTmp=null; // backKey: the build every set must match (scene, size and a count)
 // L: {cv,x,y,w,h}, reused. Paints world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom. cw: fixed pixel width.
 function backLayer(L,x,y,w,h,d,paint,cw){
   // pixels per world unit, capped at 8 Mpx a layer and 8192 px across (wider than a GPU texture, it would be drawn without the GPU)
@@ -4005,24 +4251,29 @@ function backLayer(L,x,y,w,h,d,paint,cw){
   c.save(); c.setTransform(cw/w,0,0,ch/h,-x*cw/w,-y*ch/h); paint(c); c.restore();
   return L;
 }
-function buildBackdrop(){
-  const T=SCENE.time, P=BACK_PAD, sx=SUN.x, sy=SUN.y, [k0,k1]=layerSpan(SKY_D);
+// the layer set for time of day k (a TIMES key), built on first use (reusing the canvases of an outdated one)
+function backSet(k){ const S=backSets[k]=backSets[k]||{hills:[],clouds:[]}; if(S.key!==backKey){ buildBackdrop(S,TIMES[k]); S.key=backKey; } return S; }
+// paints set S for time of day T. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are swapped to T's for the while
+function buildBackdrop(S,T){
+  const keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=sunY(T); S.T=T; S.sy=SUN.y;
+  try{
+  const P=BACK_PAD, sx=SUN.x, sy=SUN.y, [k0,k1]=layerSpan(SKY_D);
   // sky gradient: it only varies with height, so a thin strip stretched across. It reaches up as far as a drag can look
   // (LOOK_UP, slid by this depth), holding the top colour above the world
   const up=P+SKY_D*LOOK_UP;
-  skyStrip=backLayer(skyStrip,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,c=>{
+  S.sky=backLayer(S.sky,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,c=>{
     const sky=c.createLinearGradient(0,0,0,worldH);
     sky.addColorStop(0,T.sky[0]); sky.addColorStop(0.35,T.sky[1]); sky.addColorStop(0.62,T.sky[2]); sky.addColorStop(0.85,T.sky[3]); sky.addColorStop(1,T.sky[4]);
     c.fillStyle=sky; c.fillRect(k0-P,-up,k1-k0+2*P,worldH+P+up); },4);
   // sun or moon, then its halo slid in behind (destination-over); the moon is a real crescent, its dark side cut away
-  sunLayer=backLayer(sunLayer,sx-172,sy-172,344,344,SKY_D,c=>{
+  S.sun=backLayer(S.sun,sx-172,sy-172,344,344,SKY_D,c=>{
     c.fillStyle=T.sun; c.beginPath(); c.arc(sx,sy,T.moon?20:24,0,7); c.fill();
     if(T.moon){ c.globalCompositeOperation='destination-out'; c.beginPath(); c.arc(sx+8,sy-5,16,0,7); c.fill(); }
     const halo=c.createRadialGradient(sx,sy,10,sx,sy,170);
     halo.addColorStop(0,`rgba(${T.sunGlow},${T.moon?0.45:0.75})`); halo.addColorStop(0.3,`rgba(${T.sunGlow},${T.moon?0.15:0.28})`); halo.addColorStop(1,`rgba(${T.sunGlow},0)`);
     c.globalCompositeOperation='destination-over'; c.fillStyle=halo; c.fillRect(sx-172,sy-172,344,344); c.globalCompositeOperation='source-over'; });
   // hill layers, cropped to where they have paint
-  hillLayers.length=Math.min(hillLayers.length,SKYLINE_COUNT);
+  S.hills.length=Math.min(S.hills.length,SKYLINE_COUNT);
   for(let i=0;i<SKYLINE_COUNT;i++){
     const near=i===SKYLINE_COUNT-1, [x0,x1]=layerSpan(skylineDepth(i));
     const paint=c=>{ paintSkylineLayer(c,i);
@@ -4030,10 +4281,11 @@ function buildBackdrop(){
         haze.addColorStop(0,`rgba(${T.haze},0)`); haze.addColorStop(1,`rgba(${T.haze},.28)`);
         c.fillStyle=haze; c.fillRect(x0-P,worldH*0.45,x1-x0+2*P,worldH*0.55+P); } };
     const top=paintedTop(paint,x0-P,x1+P);
-    hillLayers[i]=backLayer(hillLayers[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
+    S.hills[i]=backLayer(S.hills[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
   }
-  cloudSprites.length=Math.min(cloudSprites.length,clouds.length);
-  clouds.forEach((cl,i)=>{ cloudSprites[i]=buildCloudSprite(cloudSprites[i],i,cl); });
+  S.clouds.length=Math.min(S.clouds.length,clouds.length);
+  clouds.forEach((cl,i)=>{ S.clouds[i]=buildCloudSprite(S.clouds[i],i,cl); });
+  } finally { SCENE.time=keepT; SUN.y=keepY; }
 }
 // topmost world y a layer paints at within world x x0..x1, found on a coarse probe (8 world units a pixel)
 let probeCv=null;
@@ -4055,33 +4307,51 @@ function extendEdges(c,P){
   if(bot>0&&bot<cv.height-1) c.drawImage(cv,0,bot,cv.width,1,0,bot+1,cv.width,cv.height-bot-1);
   c.restore();
 }
+// The sky stack at depth: sky, stars, sun or moon, distant lightning, clouds, hills, wind streaks. While the next stage of the day
+// blends in (dayAt: k of the way), its set is drawn over the current one, k opaque: the sky and hills (opaque, and the same shapes)
+// crossfade exactly; the sun and clouds fade one out as the other comes in. A sun turning into the moon (or back) sinks below
+// the hills as the other rises; otherwise one disc glides between the two heights.
+const SUN_DIP=0.45; // how far below its own height (in world heights) a setting sun or moon sinks by the end of a blend
 function drawBackdrop(t,glows){
-  const W=canvas.width, H=canvas.height, T=SCENE.time;
+  const W=canvas.width, H=canvas.height, d=dayAt(matchT);
   const key=[canvas.width,canvas.height,dpr*scale,worldH,SKYLINE_COUNT].join();
-  if(SCENE!==backScene||key!==backKey){ buildBackdrop(); backScene=SCENE; backKey=key; }
+  if(SCENE!==backScene||key!==backSize){ backScene=SCENE; backSize=key; backKey=key+':'+(++backGen); }
+  const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
+  // the next set is built ahead of its blend, at a turn change (a quiet moment) in the last stretch of the stage, else when the blend starts
+  if(!B&&dayLeft()<DAY_BLEND+25&&(phase==='banner'||phase==='settle')) backSet(d.b);
+  for(const s in backSets) if(s!==d.a&&s!==d.b) delete backSets[s]; // only two at once
+  const sets=B?[[A,1-k],[B,k]]:[[A,1]];
+  // where each disc stands: one gliding, or one setting and one rising
+  const swap=B&&A.T.moon!==B.T.moon, glide=B?A.sy+(B.sy-A.sy)*k:A.sy;
+  const discY=S=>!B?S.sy:!swap?glide:S===A?A.sy+k*worldH*SUN_DIP:B.sy+(1-k)*worldH*SUN_DIP;
   // backstop: the layers below already cover the view; this is the colour anything unexpected falls through to
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=T.sky[0]; ctx.fillRect(0,0,W,H); ctx.restore();
-  // sky, stars (twinkling, so live, and hidden behind the moon's dark side), then the sun or moon over them
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=A.T.sky[0]; ctx.fillRect(0,0,W,H); ctx.restore();
+  // sky, stars (twinkling, so live, and hidden behind a moon's dark side), then the sun or moon over them
   camTransform(ctx,1,SKY_D);
-  ctx.drawImage(skyStrip.cv,skyStrip.x,skyStrip.y,skyStrip.w,skyStrip.h);
-  const sx=SUN.x, sy=SUN.y, [s0,s1]=viewSpan(SKY_D);
-  for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||T.moon&&Math.hypot(st.x-sx,st.y-sy)<21) continue;
-    ctx.globalAlpha=0.5+Math.sin(t*1.5+st.ph)*0.4; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
-  ctx.drawImage(sunLayer.cv,sunLayer.x,sunLayer.y,sunLayer.w,sunLayer.h);
-  glows.push({x:sx,y:sy,r:T.moon?45:70,c:T.sunGlow,a:T.moon?0.6:0.9,d:SKY_D});
+  ctx.drawImage(A.sky.cv,A.sky.x,A.sky.y,A.sky.w,A.sky.h);
+  if(B){ ctx.globalAlpha=k; ctx.drawImage(B.sky.cv,B.sky.x,B.sky.y,B.sky.w,B.sky.h); ctx.globalAlpha=1; }
+  const sx=SUN.x, [s0,s1]=viewSpan(SKY_D), sa=STAR_A[d.a]+(STAR_A[d.b]-STAR_A[d.a])*k, moons=sets.filter(([S])=>S.T.moon).map(([S])=>discY(S));
+  if(sa>0.01) for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||moons.some(my=>Math.hypot(st.x-sx,st.y-my)<21)) continue;
+    ctx.globalAlpha=(0.5+Math.sin(t*1.5+st.ph)*0.4)*sa; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
+  for(const [S,a] of sets){ if(a<=0.003) continue; const dy=discY(S)-S.sy, T=S.T;
+    ctx.globalAlpha=a; ctx.drawImage(S.sun.cv,S.sun.x,S.sun.y+dy,S.sun.w,S.sun.h); ctx.globalAlpha=1;
+    glows.push({x:sx,y:S.sy+dy,r:T.moon?45:70,c:T.sunGlow,a:(T.moon?0.6:0.9)*a,d:SKY_D}); }
   drawWeatherBack(t,glows); // distant lightning, behind the clouds and hills (weather.js)
   // clouds (drift with wind)
   camTransform(ctx,1,CLOUD_D);
-  ctx.globalAlpha=T.moon?0.85:0.95; // each a cached sprite (buildCloudSprite)
   const [q0,q1]=viewSpan(CLOUD_D);
-  clouds.forEach((cl,i)=>{ const S=cloudSprites[i]; if(S&&cl.x+(S.x+S.w)*cl.s>q0&&cl.x+S.x*cl.s<q1) ctx.drawImage(S.cv,cl.x+S.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(S.y+16)*cl.s,S.w*cl.s,S.h*cl.s); });
+  for(const [S,a] of sets){ if(a<=0.003) continue; ctx.globalAlpha=(S.T.moon?0.85:0.95)*a; // each a cached sprite (buildCloudSprite)
+    clouds.forEach((cl,i)=>{ const C=S.clouds[i]; if(C&&cl.x+(C.x+C.w)*cl.s>q0&&cl.x+C.x*cl.s<q1) ctx.drawImage(C.cv,cl.x+C.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(C.y+16)*cl.s,C.w*cl.s,C.h*cl.s); }); }
   ctx.globalAlpha=1;
-  // parallax hills, horizon haze baked into the nearest
-  hillLayers.forEach((L,i)=>{ camTransform(ctx,1,skylineDepth(i)); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h); });
+  // parallax hills, horizon haze baked into the nearest: the next stage's over the current one's, layer by layer
+  A.hills.forEach((L,i)=>{ camTransform(ctx,1,skylineDepth(i)); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h);
+    const M=B&&B.hills[i]; if(M){ ctx.globalAlpha=k; ctx.drawImage(M.cv,M.x,M.y,M.w,M.h); ctx.globalAlpha=1; } });
   // wind streaks
   camTransform(ctx,1,STREAK_D);
   drawStreaks(t);
 }
+let backGen=0; // bumped on each rebuild, so every set knows it is out of date
+const dayLeft=()=>DAY_STAGE-matchT%DAY_STAGE; // seconds to the end of this stage of the day
 // stable 0..1 from an integer (cloud shapes and streaks must not draw on Math.random, which lays out the match)
 function hash01(n){ n=Math.imul(n^n>>>16,0x45d9f3b); n=Math.imul(n^n>>>16,0x45d9f3b); return ((n^n>>>16)>>>0)/4294967296; }
 // Clouds: a flat-bottomed cumulus of overlapping lobes, in cloud units (x centred, base at y 0; the cloud's s scales it)
@@ -4157,10 +4427,11 @@ let bolt=null, boltT=0; // the live strike, seconds to the next one
 
 function resetWeather(){
   sandK=0; sandW=0; sandX=0; bolt=null;
-  boltT=SCENE.time===TIMES.night?8+Math.random()*12:0; // only nights draw from Math.random, so other scenes keep their sequence
-  const B=BIOMES.desert, rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join();
-  sandCol=[B.cap.hi,B.soil.speckLight,B.cap.mid].map(h=>rgb(fgColor(h)));
+  boltT=8+Math.random()*12; // counts down only at night, so the first strike comes a while into it
+  recolorWeather();
 }
+// the sand's colours under the time of day's wash (again as the day moves on: setTime in scene.js)
+function recolorWeather(){ const B=BIOMES.desert, rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(); sandCol=[B.cap.hi,B.soil.speckLight,B.cap.mid].map(h=>rgb(fgColor(h))); }
 // test hook for screenshot scripts: the next tick starts a strike
 function weatherForce(){ boltT=0; bolt=null; }
 
@@ -4903,7 +5174,7 @@ function rimLight(q,lx,ly,s,t){
 }
 </script>
 <script>/* js/render.js */
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, vehicles and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, crates, vehicles (and shields) and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, the kill cam's bars, then the minimap
 'use strict';
 
 function render(){
@@ -4936,8 +5207,9 @@ function render(){
   drawEmbers(glows,ink,t); // cooling crater floors
   drawSplats(ink); // dung splats lying on the ground (hits.js)
   drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
+  drawCrates(t,glows,ink); // supply crates, landed or on their way down (crates.js)
   // vehicles, then the blast light on their facing sides
-  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); }
+  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); drawShield(q,t,ink); }
   if(lights) vehicleLight(lights,t);
   drawStinks(t,ink); // stink clouds hanging over the ground, see-through (stink.js)
   drawHazard(t,glows,ink); // the sea, quicksand, icy water or lava under floating ground (hazard.js)
@@ -4965,6 +5237,7 @@ function render(){
     ctx.fillStyle=tg; ctx.fillText(tx.t,0,0); ctx.restore(); }
   ctx.globalAlpha=1; ctx.textBaseline='alphabetic';
   if(FX.post) postFX(glows,W,H);
+  drawKillBars(); // the kill cam's letterbox (viewport.js)
   drawMinimap(); drawEnemyArrow(); // screen space, after the post pass so neither is bloomed or graded (minimap.js)
 }
 
@@ -5011,7 +5284,7 @@ function drawDialKnob(p,D,ink){
 }
 </script>
 <script>/* js/minimap.js */
-// Minimap across the top of the stage (the whole battlefield: ground, weather, stink clouds, vehicles, shells and the view) and the edge arrow toward an enemy out of view
+// Minimap across the top of the stage (the whole battlefield: ground, weather, stink clouds, crates, vehicles, shells and the view) and the edge arrow toward an enemy out of view
 'use strict';
 
 let miniCv=null, miniKey='';
@@ -5028,7 +5301,7 @@ function miniAt(x,y){
 }
 // the panel with the ground's silhouette on it, painted into its own canvas and only again when the terrain, the size or the scene changes
 function miniBase(R,ink){
-  const key=[terrainVer,R.w,R.h,dpr,worldH.toFixed(1),ink,SCENE.time.label,SCENE.biome.label].join(), P=3;
+  const key=[terrainVer,R.w,R.h,dpr,worldH.toFixed(1),ink,dayVer,SCENE.biome.label].join(), P=3;
   if(miniKey!==key){ miniKey=key; miniCv=miniCv||document.createElement('canvas');
     miniCv.width=Math.ceil((R.w+2*P)*dpr); miniCv.height=Math.ceil((R.h+2*P)*dpr);
     const c=miniCv.getContext('2d'), B=SCENE.biome; c.setTransform(dpr,0,0,dpr,(P-R.x)*dpr,(P-R.y)*dpr); c.lineJoin='round';
@@ -5062,6 +5335,7 @@ function drawMinimap(){
   for(const c of stinks){ ctx.globalAlpha=c.a*0.85; ctx.fillStyle=STINK_C.mid; const w=Math.max(3,c.w/WORLD_W*R.iw), h=Math.max(3,c.h/worldH*R.ih);
     ctx.beginPath(); ctx.ellipse(mx(c.dx),my(c.dy)-h/2,w/2,h/2,0,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
+  drawCratesMini(mx,my,ink); // supply crates (crates.js)
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
   for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.team]:TONES.dead.mid);
@@ -6053,9 +6327,9 @@ $('#hillsRnd').addEventListener('click',()=>setHills('random'));
 // hazard) on a seeded sequence, so only those settings reshape it.
 // Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
 const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
-const MAP_OPTS={time:Object.keys(TIMES), biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float'], layout:Object.keys(LAYOUT_NAMES)};
+const MAP_OPTS={biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float'], layout:Object.keys(LAYOUT_NAMES)};
 const BASE_NAMES={ground:'Grounded', float:'Floating'};
-const mapShown={time:'dusk', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const mapShown={time:'dawn', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
@@ -6064,7 +6338,7 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const names=[TIMES[mapShown.time].label,BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
+  const names=[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
   $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
@@ -6073,9 +6347,9 @@ function showMapView(shuffle){
 // the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
 function mapSummary(){
   const m=setup.map, big=setup.teamSize>=3, set=v=>v!=='random';
-  const parts=[set(m.time)&&TIMES[m.time].label, set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
+  const parts=[set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
     set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
-  return !parts.length?'Everything random':parts.join(' · ')+(parts.length<6?' · the rest random':'');
+  return !parts.length?'Everything random':parts.join(' · ')+(parts.length<5?' · the rest random':'');
 }
 $('#mapOpts').addEventListener('toggle',()=>{ if($('#mapOpts').open) drawMapView(); });
 function drawMapView(){
@@ -6291,9 +6565,12 @@ let last=0;
 function loop(ts){
   const ms=ts-last;
   let dt=Math.min(0.05,ms/1000)||0; last=ts;
+  const rdt=dt, live=playing()&&!paused; let frozen=false; // rdt: the wall clock's step, for the camera
+  if(live&&hitStopT>0){ hitStopT-=dt; frozen=true; } // hit-stop: the game holds still, the camera still punches (viewport.js)
+  if(live&&killCam){ killCam.t-=dt; if(killCam.t<=0||phase==='over') killCam=null; else dt*=KILL_SLOW; } // kill cam: slow motion
   if(slowT>0&&!paused){ slowT-=dt; dt*=0.4; }
   if(playing()&&paused){ if(pauseRedraw){ pauseRedraw=false; render(); } } // frozen: only a resize redraws (match.js)
-  else if(playing()){ const t0=performance.now(); update(dt); updateCamera(dt); render(); if(phase!=='over') watchPerf(ms,performance.now()-t0); }
+  else if(playing()){ const t0=performance.now(); if(!frozen) update(dt); updateCamera(rdt); render(); if(phase!=='over') watchPerf(ms,performance.now()-t0); }
   else if(resultShown()) tickResult(dt); // the results picture's smoke (menu.js); nothing to draw behind the menu
   requestAnimationFrame(loop);
 }

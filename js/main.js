@@ -36,9 +36,12 @@ let last=0;
 function loop(ts){
   const ms=ts-last;
   let dt=Math.min(0.05,ms/1000)||0; last=ts;
+  const rdt=dt, live=playing()&&!paused; let frozen=false; // rdt: the wall clock's step, for the camera
+  if(live&&hitStopT>0){ hitStopT-=dt; frozen=true; } // hit-stop: the game holds still, the camera still punches (viewport.js)
+  if(live&&killCam){ killCam.t-=dt; if(killCam.t<=0||phase==='over') killCam=null; else dt*=KILL_SLOW; } // kill cam: slow motion
   if(slowT>0&&!paused){ slowT-=dt; dt*=0.4; }
   if(playing()&&paused){ if(pauseRedraw){ pauseRedraw=false; render(); } } // frozen: only a resize redraws (match.js)
-  else if(playing()){ const t0=performance.now(); update(dt); updateCamera(dt); render(); if(phase!=='over') watchPerf(ms,performance.now()-t0); }
+  else if(playing()){ const t0=performance.now(); if(!frozen) update(dt); updateCamera(rdt); render(); if(phase!=='over') watchPerf(ms,performance.now()-t0); }
   else if(resultShown()) tickResult(dt); // the results picture's smoke (menu.js); nothing to draw behind the menu
   requestAnimationFrame(loop);
 }
