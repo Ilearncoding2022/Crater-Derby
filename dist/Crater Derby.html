@@ -431,14 +431,17 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       <div class="cards">
         <div class="card" tabindex="0" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></div>
         <div class="card" tabindex="0" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></div>
+        <div class="card" tabindex="0" data-veh="beetle"><strong>Dung Beetle</strong><small>Its hind legs fling dung balls that roll on, carving a groove and growing as they go: the farther they roll, the bigger they burst.</small></div>
         <div class="card" tabindex="0" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></div>
         <div class="card" tabindex="0" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></div>
         <div class="card" tabindex="0" data-veh="oak"><strong>Oak</strong><small>Old oak on a cart. Slowest of all, but regrows 5 HP a turn and can't be dragged. Lobs heavy acorns.</small></div>
         <div class="card" tabindex="0" data-veh="shrimp"><strong>Pistol Shrimp</strong><small>Its claw snaps bubbles dead straight: no drop, no wind. Charge sets the reach; they hit hardest at its very end.</small></div>
+        <div class="card" tabindex="0" data-veh="porcupine"><strong>Porcupine</strong><small>Its tail fires fans of quills, flat and short. Quills stick in what they hit, and the next blast drives them home for more.</small></div>
         <div class="card" tabindex="0" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></div>
         <div class="card" tabindex="0" data-veh="skunk"><strong>Skunk</strong><small>Its tail lobs stink bombs: green clouds that drift with the wind and hurt anyone who starts a turn inside. Stink-proof itself.</small></div>
         <div class="card" tabindex="0" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></div>
-        <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the nine, picked when the match starts.</small></div>
+        <div class="card" tabindex="0" data-veh="thunderbird"><strong>Thunderbird</strong><small>A golden eagle hovering on its wingbeats. Its shots ride the wind hard, and its gold lightning arcs far downwind, so read the wind.</small></div>
+        <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the twelve, picked when the match starts.</small></div>
       </div>
     </div>
     <div class="team" id="team1" data-team="1"></div>
@@ -572,6 +575,7 @@ const POW_MIN=0.53;
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
 // stinkProof: stink clouds and reek never hurt it (stink.js).
+// upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt), so it aims from the level.
 // aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
 // the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
@@ -584,7 +588,10 @@ const VEH={
   oak:{name:'Oak', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
   frog:{name:'Frog', hp:180, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
   skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkProof:true},
-  shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15}
+  shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
+  thunderbird:{name:'Thunderbird', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
+  porcupine:{name:'Porcupine', hp:210, dmg:16, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
+  beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55}
 };
 function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; } // lowest and highest aim, from the hull
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
@@ -596,7 +603,12 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // the ground at full charge; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
 // {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), reek (what it soaks reeks: stink.js), fan
 // (degrees between pellets), snap (a dead-straight shot: its reach in world units at full charge), peak (a snap hits hardest at the end
-// of its reach), bore (world units of ground a snap boils through, leaving a trench). Stats not given come from VEH.
+// of its reach), bore (world units of ground a snap boils through, leaving a trench), gust (its blast reaches farther downwind and
+// pushes vehicles downwind), float (gravity factor: it drifts), arc (lightning arcs from it to vehicles it passes), chain (jumps its
+// lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
+// quills.js), reach (as VEH reach, for this weapon only), burr (quills its burst throws out in a ring), grow (a roll grows as it
+// goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
+// into). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -634,7 +646,19 @@ const ARMS={
   shrimp:[
     {id:'snap',name:'Snap Shot',tip:'A bubble dead straight, no drop, no wind; charge sets its reach, and it hits hardest at the very end',look:'bubble',snap:3000,peak:true},
     {id:'rico',name:'Ricochet Snap',tip:'A smaller straight bubble that bounces off the ground twice: bank it round a ridge',look:'bubble',dmg:26,splash:26,crater:10,snap:3000,bounce:2},
-    {id:'boil',name:'Boiling Bubble',tip:'Burns a trench through about 300 units of ground and bursts on the first vehicle beyond',look:'boil',ult:true,dmg:60,splash:50,crater:30,snap:3400,bore:300}]
+    {id:'boil',name:'Boiling Bubble',tip:'Burns a trench through about 300 units of ground and bursts on the first vehicle beyond',look:'boil',ult:true,dmg:60,splash:50,crater:30,snap:3400,bore:300}],
+  thunderbird:[
+    {id:'feather',name:'Gale Feather',tip:'Rides the wind its whole flight; its gust reaches farther downwind and pushes vehicles that way',look:'feather',wind:4,gust:true},
+    {id:'ball',name:'Ball Lightning',tip:'Floats on the wind and arcs to each vehicle it passes; arcs reach far downwind',look:'ball',dmg:22,splash:42,crater:10,wind:3,speed:0.78,float:0.5,arc:true},
+    {id:'chain',name:'Chain Lightning',tip:'Strikes where it lands, then jumps to up to three more vehicles, only downwind',look:'thunder',ult:true,dmg:46,splash:55,crater:22,wind:1.6,chain:3}],
+  porcupine:[
+    {id:'volley',name:'Quill Volley',tip:'Three quills, flat, fast and short; each that hits sticks in, and the next blast to hit it does 3 more a quill',look:'quill',quills:3,fan:2.5,thrust:0.9,reach:0.16},
+    {id:'burr',name:'Burr Bomb',tip:'A lobbed ball of quills: its burst cashes in stuck quills, then throws a ring of quills that stick',look:'burr',dmg:20,splash:42,crater:14,wind:1,burr:8},
+    {id:'qstorm',name:'Quill Storm',tip:'Twelve quills in a wide fan, flat and fast, each one sticking where it hits',look:'quill',ult:true,dmg:14,quills:12,fan:3,thrust:0.9,reach:0.22}],
+  beetle:[
+    {id:'dung',name:'Dung Ball',tip:'Lobbed high, it rolls downhill, carving a groove and growing as it goes: the farther it rolls, the bigger it bursts',look:'dung',roll:true,grow:true},
+    {id:'kick',name:'Kick Ball',tip:'Kicked low and fast, it rolls on at that speed, uphill too, growing until it slows and bursts',look:'dung',dmg:22,splash:40,crater:18,speed:0.9,roll:true,grow:true,kick:true},
+    {id:'boulder',name:'Boulder',tip:'A ball as tall as a vehicle: it rolls on, shoving and grinding what it meets (off ledges too), then bursts',look:'boulder',ult:true,dmg:36,splash:70,crater:44,wind:0.5,roll:true,boulder:true}]
 };
 function aimClamp(type,a){ const [mn,mx]=aimRange(type); return clamp(a,mn,mx); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
@@ -650,8 +674,10 @@ const VEH_S=1.95, VEH_A=7;
 // top = world units from q.y up to the roof (the health tag floats over it)
 const VEH_BOX={tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
   rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
-  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:46,rx:36,ry:20,cy:12}};
+  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:46,rx:36,ry:20,cy:12},thunderbird:{top:86,rx:31,ry:23,cy:32},
+  porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16}};
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
+function vehHitR(q,x,y,r){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/(b.rx+r),(y-(q.y-b.cy))/(b.ry+r))<1; } // a ball r round touching it
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
 const COLORS=['#ff5a4f','#4a9bff']; // per team (q.team), like TEAM below
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
@@ -675,7 +701,16 @@ const TONES={
   leather:{hi:'#b48154',mid:'#7a5133',lo:'#4a3020'}, ink:{hi:'#2b2233',mid:'#2b2233',lo:'#2b2233'},
   // skunk fur and its stripe, a pink nose; shrimp shell, and the water in its diving helmet
   fur:{hi:'#5d5870',mid:'#35323f',lo:'#1f1d27'}, furdk:{hi:'#3f3b4c',mid:'#26242e',lo:'#17161d'}, stripe:{hi:'#ffffff',mid:'#eef0f4',lo:'#b9bfcd'}, pink:{hi:'#ffd3dc',mid:'#f39ab0',lo:'#c4607a'},
-  shrimp:{hi:'#ffc9bd',mid:'#f4847c',lo:'#bf4d57'}, water:{hi:'#d9f6ff',mid:'#86d2ef',lo:'#4596c8'}
+  shrimp:{hi:'#ffc9bd',mid:'#f4847c',lo:'#bf4d57'}, water:{hi:'#d9f6ff',mid:'#86d2ef',lo:'#4596c8'},
+  // the Thunderbird's gold plumage (body, wing backs and tail, chest and crown) and its sparks
+  gold:{hi:'#fff0a0',mid:'#f2bc36',lo:'#b97a1c'}, golddk:{hi:'#f7c95c',mid:'#cc8a24',lo:'#8c5616'}, goldlt:{hi:'#fffbe2',mid:'#ffe38c',lo:'#e2ad48'},
+  spark:{hi:'#fffbe8',mid:'#ffe066',lo:'#f0a828'},
+  // the Porcupine's brown fur, a tan snout, and its quills (cream shafts, dark tips)
+  pfur:{hi:'#9a7458',mid:'#6b4d39',lo:'#43301f'}, pfurdk:{hi:'#6e523f',mid:'#4a3527',lo:'#2e2018'}, snout:{hi:'#f2d3b0',mid:'#cfa47c',lo:'#94704f'},
+  quill:{hi:'#ffffff',mid:'#f1ead8',lo:'#bdb29a'}, qtip:{hi:'#5a4a40',mid:'#2e2522',lo:'#1a1412'},
+  // the Dung Beetle's glossy bronze-green shell, its dark legs, and dung
+  scarab:{hi:'#c8eb8c',mid:'#4f9a55',lo:'#25553a'}, bronze:{hi:'#f6cf8a',mid:'#b8803e',lo:'#6e4720'}, legdk:{hi:'#4c4a3e',mid:'#2c2b25',lo:'#181814'},
+  dung:{hi:'#b99a6c',mid:'#7d5d3c',lo:'#4e3824'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
   const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);
@@ -1873,11 +1908,12 @@ function wheelDust(q,dt){
 function puff(x,y,c,n){
   for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()*2-1)*5,vy:-Math.random()*7-1,life:0.5+Math.random()*0.6,c,s:2+Math.random()*4,kind:'spark'});
 }
-function explode(x,y,R){
+// gold: the Thunderbird's lightning (thunder.js brings its own flash and rings): no fireball, gold sparks and a little pale smoke
+function explode(x,y,R,gold){
   const k=R/30, n0=particles.length;
-  effects.push({kind:'flash',x,y,r:R*1.6,life:0.35,max:0.35,lit:true});
+  if(!gold) effects.push({kind:'flash',x,y,r:R*1.6,life:0.35,max:0.35,lit:true});
   blastLight(x,y,R); // light on the ground and vehicles, embers in the fresh crater (fx.js)
-  effects.push({kind:'ring',x,y,r:R*2.6,life:0.55,max:0.55});
+  if(!gold) effects.push({kind:'ring',x,y,r:R*2.6,life:0.55,max:0.55});
   for(let i=0;i<Math.round(14*k)+6;i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*1.1, sp=4+Math.random()*7*k;
     particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
@@ -1886,10 +1922,10 @@ function explode(x,y,R){
   spreadDebris(particles.slice(n0),R); // chunks tagged dep land as loose soil
   for(let i=0;i<Math.round(6*k)+3;i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*0.9, sp=2+Math.random()*4;
-    particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.3+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
+    particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.3+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:gold?'#ffe066':'#ffd166'});
   }
   for(let i=0;i<Math.round(5*k)+3;i++){
-    effects.push({kind:'smoke',fire:true,x:x+(Math.random()*2-1)*R*0.5,y:y-Math.random()*R*0.3,r:R*0.35+Math.random()*R*0.3,vx:(Math.random()*2-1)*0.4,vy:-0.5-Math.random()*0.8,life:1.4+Math.random()*1.2,max:2.2});
+    effects.push({kind:'smoke',fire:!gold,faint:gold&&i%2===1,x:x+(Math.random()*2-1)*R*0.5,y:y-Math.random()*R*0.3,r:R*0.35+Math.random()*R*0.3,vx:(Math.random()*2-1)*0.4,vy:-0.5-Math.random()*0.8,life:1.4+Math.random()*1.2,max:2.2});
   }
   // scrub grass tufts that lost their ground
   tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05);
@@ -1908,7 +1944,7 @@ function flutter(q,dt,k){
 function tickEffects(dt){
   const t0=performance.now()/1000;
   const k=dt*60;
-  for(const q of particles){ if(q.kind==='confetti'){ flutter(q,dt,k); continue; } q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
+  for(const q of particles){ if(q.kind==='confetti'||q.kind==='plume'){ flutter(q,dt,k); continue; } // (plume: the Thunderbird's loose feathers) q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
     if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
     if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; continue; } // swallowed by the hazard
     if(q.kind==='dirt' && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy); q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
@@ -1926,7 +1962,7 @@ function tickEffects(dt){
 }
 </script>
 <script>/* js/combat.js */
-// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags, the frog's leap, tongue and froglets, the oak's roots, the skunk's gas, the shrimp's straight snaps), hit detection, blast damage, healing and fall damage
+// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags, the frog's leap, tongue and froglets, the oak's roots, the skunk's gas, the shrimp's straight snaps, the thunderbird's gust and lightning, the porcupine's quills, the dung beetle's growing balls and boulder), hit detection, blast damage, healing and fall damage
 'use strict';
 
 /* ---------- shooting ---------- */
@@ -1938,12 +1974,15 @@ function spawn(p,pw,A=armOf(p),o={}){
   const V=VEH[p.type], a=(worldAim(p)+(o.da||0))*Math.PI/180, m=muzzle(p), P=clamp(pw*(o.pk||1),0,100);
   // reach shrinks the whole path: launch speed and engine burn by its square root (gravity, thrust and wind stay), so the
   // shot keeps its shape and lands reach times as far, at every power and angle
-  const k=Math.sqrt(V.reach??1), f=P/100; // f: how far along the bar (POW_MIN in core.js sets its weakest end)
+  const k=Math.sqrt(A.reach??V.reach??1), f=P/100; // f: how far along the bar (POW_MIN in core.js sets its weakest end)
   let spd=(5*POW_MIN+f*(18-5*POW_MIN))*(A.speed||V.speed)*SHOT_K*k;
   const pr={x:m.x,y:m.y,px:m.x,py:m.y,owner:p,arm:A,look:A.look,dmg:A.dmg??V.dmg,splash:A.splash??V.splash,crater:A.crater??V.crater,windF:A.wind??V.wind,
             splits:A.split||0,r:A.split?4:A.pierce?4.5:6,age:0,air:0,trail:[],bounces:A.bounce||0,chute:false,burn:0,pierce:A.pierce||0,wait:o.wait||0,gun:!!o.wait};
   if(A.thrust){ spd=5*(POW_MIN+f*(1-POW_MIN))*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2*POW_MIN+f*(0.56-0.2*POW_MIN))*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
+  if(A.arc) pr.r=8; // Ball Lightning: a big glowing ball
+  if(A.quills){ pr.r=2.4; pr.quill=true; } // a quill: thin, and it sticks where it hits (quills.js)
+  if(A.boulder) pr.r=22; // the Boulder, as tall as a vehicle
   if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
   if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,P/100); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
   if(A.snap){ spd=SNAP_V; pr.reach=A.snap*Math.max(0.12,P/100); pr.dist=0; pr.bore=A.bore||0; pr.r=A.bore?7:A.bounce?3.6:4.6; } // so does a snap's
@@ -1955,6 +1994,7 @@ function spawn(p,pw,A=armOf(p),o={}){
 function volleyOf(p,pw){
   const A=armOf(p), piece=v=>{ for(const pr of v) pr.piece=true; return v; }; // pieces: a charged one's bolt is smaller (storms.js)
   if(A.pellets) return piece([-2,-1,0,1,2].map(i=>spawn(p,pw,A,{da:i*(A.fan||4)})));
+  if(A.quills) return piece(Array.from({length:A.quills},(_,i)=>spawn(p,pw,A,{da:(i-(A.quills-1)/2)*A.fan})));
   if(A.salvo) return piece([0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16})));
   if(A.swarm) return piece([0,1,2].map(i=>spawn(p,pw,A,{da:(1-i)*0.8,wait:i*5,wob:i?i*2.1:undefined})));
   return [spawn(p,pw,A)];
@@ -1964,6 +2004,9 @@ function volleyOf(p,pw){
 const PELLET_DRAG=Math.pow(0.96,Math.SQRT1_2), PELLET_LIFE=55*Math.SQRT2*SHOT_K, PELLET_FADE=1200;
 const ROLL_MAX=240, BURROW_F=24, BURROW_D=22; // roller: frames it may roll; bunker buster: frames spent digging, and how deep
 const ROLL_DPS=14, GRIND_T=0.06; // roller: damage a second to an enemy it rolls through, paid out every GRIND_T seconds of contact
+// Kick Ball: the fastest it rolls off its kick. Boulder: its top speed, the least it keeps up for its first BOULDER_F frames (on ground
+// it can climb), and its grind's damage a second
+const KICK_MAX=12, BOULDER_V=2.6, BOULDER_MIN=1.1, BOULDER_F=200, BOULDER_DPS=20;
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
 const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast
@@ -1984,7 +2027,11 @@ function muzzleBlast(p){
   // backblast smoke skims back along the ground instead of burrowing into it
   const dx=m.dx, dy=M.back?-Math.abs(m.dy)*0.3:m.dy;
   for(let i=0;i<M.smoke;i++){ const j=Math.sin(i*2.4+p.id), sp=0.5+i*0.9/M.smoke, ox=-dy*j*0.35, oy=dx*j*0.35;
-    effects.push({kind:'smoke',fire:!M.gas&&i<2,gas:M.gas,x:m.x+dx*(3+i*3),y:m.y+dy*(3+i*3),r:M.sr*(1-i*0.12),vx:(dx+ox)*sp,vy:(dy+oy)*sp-0.15-M.rise*(1+i*0.3),life:0.5+i*0.1,max:0.8}); }
+    effects.push({kind:'smoke',fire:!M.gas&&!M.dust&&i<2,gas:M.gas,x:m.x+dx*(3+i*3),y:m.y+dy*(3+i*3),r:M.sr*(1-i*0.12),vx:(dx+ox)*sp,vy:(dy+oy)*sp-0.15-M.rise*(1+i*0.3),life:0.5+i*0.1,max:0.8}); }
+  if(p.type==='porcupine') p.bare=Math.min(1,(p.bare||0)+0.3); // quills gone from its back (they grow back while it waits: driveTick)
+  // the Thunderbird's downbeat throws gold sparks off its wings (hashed, not random, like the smoke above)
+  if(M.sparks&&!reduceMotion) for(let i=0;i<M.sparks;i++){ const h=k=>sHash(p.shots*M.sparks+i,k)*2-1, a=-Math.PI/2+h(1)*1.6, sp=3+h(2)*1.5;
+    particles.push({x:p.x-p.facing*10+h(3)*30,y:p.y-34+h(4)*16,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.45+h(5)*0.15,s:1.6,kind:'spark',c:'#ffd84a'}); }
 }
 // advances one projectile one frame; returns 'fly' | 'out' | 'hit' | 'split', or for the ultimates 'call' (the airstrike's
 // flare burnt down), 'zap' (a thunderhead strikes the ground under it), 'gone' (the thunderhead has spent itself) and
@@ -2004,7 +2051,7 @@ function advance(pr,w=wind){
   if(pr.arm.snap) return snapStep(pr);
   // long-flight bonus: builds from launch; parachute time counts half
   pr.air+=pr.chute?0.5:1;
-  let g=G, wf=pr.windF;
+  let g=G*(pr.arm.float||1), wf=pr.windF; // (Ball Lightning floats)
   if(pr.burn>0){ pr.burn--; const h=Math.atan2(pr.vy,pr.vx); pr.vx+=Math.cos(h)*pr.thrust; pr.vy+=Math.sin(h)*pr.thrust; g=G*0.3;
     if(pr.wob!==undefined){ const t=Math.sin(pr.age*0.25+pr.wob)*0.006, c=Math.cos(t), s=Math.sin(t), vx=pr.vx; pr.vx=vx*c-pr.vy*s; pr.vy=vx*s+pr.vy*c; } } // a swarm pod wanders
   if(pr.chute){ g=G*0.3; wf=3.0; }
@@ -2043,7 +2090,8 @@ function advance(pr,w=wind){
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
-    if(pr.arm.roll){ pr.rolling=true; pr.rv=pr.vx*0.35; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.rollA=pr.rollA||0; return 'fly'; }
+    if(pr.arm.roll){ const A=pr.arm; pr.rolling=true; pr.rv=pr.vx*(A.kick?0.8:A.boulder?0.5:0.35); if(A.kick) pr.rv=clamp(pr.rv,-KICK_MAX,KICK_MAX);
+      pr.r0=pr.r0||pr.r; pr.rolled=pr.rolled||0; pr.dir=Math.sign(pr.vx)||pr.owner.facing; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=0; pr.rollA=pr.rollA||0; return 'fly'; }
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
     if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
     if(pr.arm.spawn&&!pr.froglet){ pr.y=surfAt(pr.x,pr.y)-2; return 'hatch'; }
@@ -2098,16 +2146,16 @@ function burstOf(pr){
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
-// a Roller rolling through an enemy grinds it: ROLL_DPS a second while they touch (double once double damage is on), paid out
+// a Roller rolling through an enemy grinds it: dps (ROLL_DPS) a second while they touch (double once double damage is on), paid out
 // in whole points every GRIND_T seconds with sparks, and whatever is left over once they part. The ticks add up in one
-// running total over the target
-function grind(pr){
+// running total over the target. A Boulder grinds what it shoves (dung.js) the same way
+function grind(pr,dps=ROLL_DPS){
   const g=pr.grind||(pr.grind={});
   for(const q of players){
     if(q.hp<=0||q===pr.owner) continue;
     const s=g[q.id]||(g[q.id]={owed:0,t:0,tx:null});
-    if(vehHit(q,pr.x,pr.y)){
-      s.owed+=ROLL_DPS/60*(doubleOn?2:1); s.t+=1/60;
+    if(pr.arm.boulder?vehHitR(q,pr.x,pr.y,pr.r):vehHit(q,pr.x,pr.y)){
+      s.owed+=dps/60*(doubleOn?2:1); s.t+=1/60;
       if(pr.age%3===0) particles.push({x:pr.x,y:pr.y-pr.r*0.5,vx:(Math.random()*2-1)*2.5-pr.rv,vy:-1-Math.random()*2.5,life:0.3,s:1.6,kind:'spark',c:'#ffd166'});
       if(s.t<GRIND_T) continue;
       s.t-=GRIND_T;
@@ -2116,16 +2164,24 @@ function grind(pr){
     s.owed-=n; s.tx=damage(q,n,'#ffb07a',undefined,s.tx,pr.owner);
   }
 }
-// a Roller on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment
+// a ball on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment. A Roller or a Dung Ball
+// rolls on from a little of its landing speed; a Kick Ball keeps most of its kick (KICK_MAX at most) and rolls on freely, uphill too; a
+// Boulder trundles along no faster than BOULDER_V. Ground rising more than the ball's height in one step is a wall it bounces back off.
+// A growing ball counts how far it has rolled (pr.rolled) and grows with it (growK in dung.js)
 function rollStep(pr){
-  const cy=pr.y+pr.r, s=slopeAt(pr.x,cy); // dy/dx under where it touches: positive falls away to the right
-  pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*0.98;
+  const A=pr.arm, cy=pr.y+pr.r, s=slopeAt(pr.x,cy); // dy/dx under where it touches: positive falls away to the right
+  pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*(A.kick?0.996:A.boulder?0.995:0.98);
+  if(A.boulder){ const d=Math.sign(pr.rv)||pr.dir; pr.rv=clamp(pr.rv,-BOULDER_V,BOULDER_V);
+    if(pr.rollT<BOULDER_F&&Math.abs(pr.rv)<BOULDER_MIN&&s*d>-0.35) pr.rv=d*BOULDER_MIN; } // (until it slows on a hill it can't climb)
   pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.rollA+=pr.rv/pr.r; // (its turn, for drawing: pr.spin is a cyclone's hold on it)
   if(pr.x<0||pr.x>=WORLD_W) return 'out';
-  const g=surfAt(pr.x,cy); if(g-cy>pr.r*3){ pr.rolling=false; pr.vx=pr.rv; pr.vy=0; return 'fly'; } // off an edge: it drops until it lands again
+  let g=surfAt(pr.x,cy);
+  if(g<cy-Math.max(pr.r*1.2,Math.abs(pr.rv)*1.5)){ pr.x=pr.px; pr.rv*=-0.4; g=surfAt(pr.x,cy); } // a wall: it bounces back off it
+  if(g-cy>pr.r*3){ pr.rolling=false; pr.vx=pr.rv; pr.vy=0; return 'fly'; } // off an edge: it drops until it lands again
+  if(A.grow){ pr.rolled+=Math.abs(pr.x-pr.px); pr.r=pr.r0*growK(pr); }
   pr.y=g-pr.r;
   if(Math.abs(pr.rv)<0.08){ if(++pr.still>20) return 'hit'; } else pr.still=0;
-  return ++pr.rollT>ROLL_MAX?'hit':'fly';
+  return ++pr.rollT>(A.kick||A.boulder?ROLL_MAX*1.5:ROLL_MAX)?'hit':'fly';
 }
 // a Thunderhead: sinks or climbs to STORM_H over the ground below, drifts downwind, strikes cloud.n times, then clears
 function stormStep(pr,w){
@@ -2233,10 +2289,13 @@ function stepProjectiles(){
   const next=[];
   for(const pr of projectiles){
     if(pr.skyBolt&&pr.wait<=0){ skyStrike(pr); continue; } // a charged shell's bolt comes down (storms.js)
+    if(pr.chain){ if(chainStep(pr)) next.push(pr); continue; } // Chain Lightning jumping on downwind (thunder.js)
     if(pr.wait>0){ // a salvo's or swarm's later shell, still in the gun (it leaves from wherever the gun is now), or a missile not yet called in
       if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
       next.push(pr); continue; }
     const r=advance(pr);
+    if(pr.arm.arc&&r==='fly'&&!pr.spin) ballArcs(pr); // Ball Lightning arcs to vehicles it passes (thunder.js)
+    if(pr.rolling&&(pr.arm.grow||pr.arm.boulder)&&r==='fly') dungGroove(pr); // a Dung Beetle's ball carves its groove (dung.js)
     if(pr.chargedNow){ pr.chargedNow=false; puff(pr.x,pr.y,'#dfe8ff',6); } // lightning charges it: it crackles blue from now on
     if(pr.charged&&pr.age%3===0) particles.push({x:pr.x+(Math.random()*2-1)*5,y:pr.y+(Math.random()*2-1)*5,vx:(Math.random()*2-1)*1.5,vy:(Math.random()*2-1)*1.5,life:0.2,s:1.6,kind:'spark',c:'#a9c4ff'});
     if(pr.charged&&!pr.bolted&&pr.stuck>0){ pr.bolted=true; next.push(chargeBolt(pr)); } // a charged flare brings its bolt down where it plants
@@ -2250,6 +2309,7 @@ function stepProjectiles(){
       for(let i=1;i<=n;i++) carve(pr.px+(pr.x-pr.px)*i/n,pr.py+(pr.y-pr.py)*i/n,BOIL_R);
       if(pr.age%2===0) effects.push({kind:'smoke',steam:true,x:pr.x,y:pr.y-4,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.4,vy:-1-Math.random()*0.5,life:0.45,max:0.6}); }
     if((pr.look==='fuse'||pr.look==='drill')&&!pr.burrow&&pr.age%3===0) particles.push({x:pr.x+Math.cos(pr.age*0.3)*4,y:pr.y-6,vx:(Math.random()*2-1)*1.5,vy:-Math.random()*1.5,life:0.25,s:1.5,kind:'spark',c:'#ffcc66'});
+    if((pr.look==='feather'||pr.look==='ball'||pr.look==='thunder')&&pr.age%5===0) particles.push({x:pr.x,y:pr.y,vx:(Math.random()*2-1)*0.6,vy:(Math.random()*2-1)*0.6,life:0.3,s:1.4,kind:'spark',c:'#ffd84a'}); // the Thunderbird's shots shed gold glitter
     if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),3); // the bunker buster spits soil as it digs
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
@@ -2275,15 +2335,18 @@ function stepProjectiles(){
       continue; }
     let hit=r==='hit';
     if(pr.safe>0) pr.safe--; // a small bomb clearing the vehicle its parent struck
-    if(pr.rolling&&!hit) grind(pr); // a Roller rolls on through vehicles
+    if(pr.rolling&&!hit&&!pr.arm.grow){ grind(pr,pr.arm.boulder?BOULDER_DPS:ROLL_DPS); if(pr.arm.boulder) boulderPush(pr); } // a Roller rolls on through vehicles; a Boulder shoves them
     else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.tun&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
-      const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)){ pr.x=c.x; pr.y=c.y; pr.direct=q; hit=true; break; } }
+      const c=pr.rolling?{x:pr.x+Math.sign(pr.rv)*pr.r*0.8,y:pr.y}:nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); // (a growing ball bursts on what it rolls into, its front first)
+      if(vehHit(q,c.x,c.y)){ if(!pr.rolling){ pr.x=c.x; pr.y=c.y; } pr.direct=q; hit=true; break; } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
     if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
     if(pr.charged&&!pr.bolted&&(hit||r==='hatch')){ pr.bolted=true; next.push(chargeBolt(pr)); } // it lands charged: its bolt follows
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
     if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); if(pr.heave) next.push(...pr.heave); // a hooked anchor stays to drag
+      if(pr.chainNext) next.push(pr.chainNext); // Chain Lightning's jumps follow its strike
+      if(pr.arm.burr&&!pr.quill) next.push(...burrOf(pr)); // a Burr Bomb throws out its ring of quills (quills.js)
       if(pr.arm.leap){ const o=pr.owner; if(!o.fall){ const gy=restY(o); if(gy<Infinity) o.y=gy; } o.softLand=false; } continue; }
     next.push(pr);
   }
@@ -2291,35 +2354,42 @@ function stepProjectiles(){
 }
 function impact(pr){
   if(pr.owner.isAI&&!pr.owner.lastLand){ pr.owner.lastLand={x:pr.x,y:pr.y}; }
-  const f=Math.min(1,pr.air*AIR_RATE/T_MAX);
-  const dmgM=1+f, radM=BLAST_K*(1+0.5*f);
+  const f=Math.min(1,pr.air*AIR_RATE/T_MAX), gk=pr.arm.grow?growK(pr):1; // gk: how much a Dung Beetle's ball has grown (dung.js)
+  const dmgM=(1+f)*(1+0.75*(gk-1)), radM=BLAST_K*(1+0.5*f)*(0.6+0.4*gk);
   const crater=pr.crater*radM, splash=pr.splash*radM;
   cam.hitX=pr.x; // the settle camera holds here
   if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else if(pr.arm.tongue){ puff(pr.x,pr.y,pr.direct?'#ff9fb1':'#c9a97a',pr.direct?7:4); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast
+  else if(pr.quill) quillThunk(pr); // a quill thuds in: no fire, a puff, and the quill left standing if it found ground (quills.js)
+  else if(pr.arm.gust||pr.arm.arc||pr.arm.chain){ carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater,true); shake=Math.max(shake,reduceMotion?0:crater/4); thunderImpact(pr,splash); } // the Thunderbird's: lightning, not fire (thunder.js)
   else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)
   else { carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4);
     if(pr.arm.snap) for(let i=0;i<10;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.3, sp=2+Math.random()*4; // a bubble's water flies
       particles.push({x:pr.x,y:pr.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.5+Math.random()*0.4,s:1.4+Math.random()*1.6,kind:'drop',c:Math.random()<0.5?TONES.water.hi:TONES.water.mid}); } }
-  if(f>0.15) texts.push({x:pr.x,y:pr.y-crater-10,t:'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
+  if(f>0.15||gk>1.15) texts.push({x:pr.x,y:pr.y-crater-10,t:(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),life:1.2,c:'#c8ffb0'});
   // a Snap Shot hits hardest at the very end of its reach: SNAP_MIN of its damage at the start, rising with the square of how far along it is
   const u=pr.arm.peak?clamp(pr.dist/pr.reach,0,1):0, snapK=SNAP_MIN+(1-SNAP_MIN)*u*u;
   if(pr.arm.peak) texts.push({x:pr.x,y:pr.y-crater-10,t:u>0.95?'Full snap!':'x'+snapK.toFixed(1),life:1.2,c:u>0.95?'#ffe08a':'#bfe9ff'});
   const mult=(doubleOn?2:1)*dmgM;
+  // a Gale Feather's gust reaches farther downwind and less far upwind, the more the wind blows, and pushes what it catches downwind
+  const gw=pr.arm.gust?wind:0, reachTo=q=>!gw?splash:Math.sign(q.x-pr.x)===Math.sign(gw)?splash*(1+Math.abs(gw)*GUST_DOWN):splash*(1-Math.abs(gw)*GUST_UP);
   // a scattergun pellet hits hardest close to the gun, down to 30% far off
   const base=pr.arm.pellets&&!pr.missile?pr.dmg*clamp(1.25-Math.hypot(pr.x-pr.x0,pr.y-pr.y0)/PELLET_FADE,0.3,1):pr.arm.peak?pr.dmg*snapK:pr.dmg;
   for(const q of players){
     if(q.hp<=0||pr.arm.leap&&q===pr.owner) continue; // the frog's stomp never hurts the frog
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
-    const raw=base*Math.max(0,1-d/splash);
-    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); }
+    const sp=reachTo(q); let raw=base*Math.max(0,1-d/sp);
+    if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
+    if(raw>0.5){ damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); // a quill sticks in if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); }
       if(pr.arm.reek) reek(q,pr.owner); } // soaked in musk (stink.js)
-    if(!pr.arm.anchor&&!pr.arm.tongue&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
+    if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
+    else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
   }
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
   if(pr.arm.tunnel) snare(pr);
   if(pr.arm.stink) addStink(pr); // the cloud stays on the field (stink.js)
+  if(pr.arm.chain&&!pr.chain) pr.chainNext=chainOf(pr); // Chain Lightning: its jumps come next (thunder.js)
   if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,surfAt(pr.x+dx,pr.y),5); } // soil bursting round the roots
   settle();
 }
@@ -2742,6 +2812,303 @@ function drawReek(q,t,ink){
     stinkLine(q.x+(i-1)*b.rx*0.55,y-ph*18,16,Math.sin(ph*Math.PI),t*0.8+i*1.7,ink); }
 }
 </script>
+<script>/* js/thunder.js */
+// The Thunderbird's wind and lightning: its arcs reach a little way upwind but far downwind (more, the stronger the wind), so the
+// wind both carries its shots and aims its lightning. Ball Lightning arcs to each vehicle it passes; Chain Lightning jumps on from
+// where it strikes, only downwind; a Gale Feather's gust reaches farther downwind and pushes vehicles that way (impact in combat.js).
+// Its lightning is gold, where the weather's and the Thunderhead's are blue, and it never hurts the Thunderbird that called it;
+// it does hurt teammates, as blasts and stink do.
+'use strict';
+
+// arc reach: ARC_UP world units upwind (and in a calm), plus ARC_W per unit of wind downwind (so up to 200 at wind 10)
+const ARC_UP=40, ARC_W=16, ARC_DMG=14; // (ARC_DMG: what a Ball Lightning arc costs each vehicle it reaches, once a flight)
+// Chain Lightning: its jumps reach CHAIN_K times as far as an arc, each one CHAIN_WAIT frames after the last, costing CHAIN_DMG
+const CHAIN_K=1.6, CHAIN_WAIT=10, CHAIN_DMG=24;
+// Gale Feather's gust: its blast reaches 1 + GUST_DOWN per unit of wind times as far downwind, 1 - GUST_UP per unit as far upwind
+// (about three times as far one way as the other at wind 10); GUST_SHOVE sizes its push (shove in combat.js)
+const GUST_DOWN=0.1, GUST_UP=0.035, GUST_SHOVE=34;
+const GOLD_TXT='#ffe27a';
+
+// how far an arc reaches toward something dx away (+ = to the right) in wind w
+function arcReach(dx,w){ return ARC_UP+(w&&Math.sign(dx)===Math.sign(w)?Math.abs(w)*ARC_W:0); }
+// is vehicle q within k times an arc's reach of (x,y), in wind w? Measured to its hull, not its middle
+function inArc(x,y,q,w,k=1){
+  const b=VEH_BOX[q.type], cx=q.x, cy=q.y-b.cy;
+  return Math.max(0,Math.hypot(cx-x,cy-y)-b.rx*0.6)<=arcReach(cx-x,w)*k;
+}
+// a jagged channel from (x0,y0) to (x1,y1) in any direction, zig-zagging up to j either side of the straight line; r: a random source
+function arcPath(x0,y0,x1,y1,j,r=Math.random){
+  const L=Math.hypot(x1-x0,y1-y0), n=Math.max(3,Math.ceil(L/14)), nx=-(y1-y0)/(L||1), ny=(x1-x0)/(L||1), pts=[[x0,y0]];
+  for(let i=1;i<n;i++){ const u=i/n, o=(r()*2-1)*j*Math.sin(u*Math.PI); pts.push([x0+(x1-x0)*u+nx*o,y0+(y1-y0)*u+ny*o]); }
+  pts.push([x1,y1]); return pts;
+}
+// a gold bolt between two points (drawn by fx.js), w times as thick, with sparks where it lands
+function goldZap(x0,y0,x1,y1,life=0.26,w=1){
+  effects.push({kind:'zap',gold:true,w,pts:arcPath(x0,y0,x1,y1,Math.min(14,Math.hypot(x1-x0,y1-y0)*0.12)),life,max:life});
+  for(let i=0;i<5;i++){ const a=Math.random()*Math.PI*2, sp=1+Math.random()*2.5;
+    particles.push({x:x1,y:y1,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1,life:0.25+Math.random()*0.2,s:1.6,kind:'spark',c:'#ffd84a'}); }
+}
+// lightning striking vehicle q from (x,y): a gold bolt to its hull (w times as big: a jump's is bigger), its flash there, and dmg
+// (twice that once double damage is on)
+function zapVehicle(pr,q,x,y,dmg,w=1){
+  const b=VEH_BOX[q.type], tx=q.x+(Math.random()*2-1)*b.rx*0.3, ty=q.y-b.cy+(Math.random()*2-1)*b.ry*0.3;
+  goldZap(x,y,tx,ty,0.26*Math.sqrt(w),w); strikeFx(tx,ty,w);
+  damage(q,dmg*(doubleOn?2:1),GOLD_TXT,x,undefined,pr.owner);
+  if(!reduceMotion){ cam.bump=Math.max(cam.bump,0.05); shake=Math.max(shake,3); }
+}
+
+/* ---------- Ball Lightning ---------- */
+// in flight: an arc to each vehicle it comes within reach of, once each (never its own Thunderbird)
+function ballArcs(pr){
+  const z=pr.zapped||(pr.zapped={});
+  for(const q of players){ if(q===pr.owner||q.hp<=0||q.sunk||z[q.id]) continue;
+    if(inArc(pr.x,pr.y,q,wind)){ z[q.id]=true; zapVehicle(pr,q,pr.x,pr.y,ARC_DMG); } }
+}
+
+/* ---------- Chain Lightning ---------- */
+// where it strikes (its thunderclap: thunderImpact), the jumps start. The vehicle it struck head-on has had its share
+function chainOf(pr){
+  const hit={}; if(pr.direct) hit[pr.direct.id]=true;
+  return {x:pr.x,y:pr.y,px:pr.x,py:pr.y,owner:pr.owner,arm:pr.arm,look:'chain',chain:{hit,left:pr.arm.chain,t:CHAIN_WAIT},dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,
+    age:OWN_AGE,air:0,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0};
+}
+// one frame of the chain: when its pause is up it jumps to the nearest vehicle downwind within reach that it hasn't struck yet (never
+// its own Thunderbird). In a calm there is no downwind, so it never jumps. False once it's done
+function chainStep(pr){
+  const c=pr.chain; pr.age++;
+  if(--c.t>0) return true;
+  let q=null, qd=Infinity;
+  if(wind) for(const o of players){ if(o===pr.owner||o.hp<=0||o.sunk||c.hit[o.id]) continue;
+    const dx=o.x-pr.x; if(Math.sign(dx)!==Math.sign(wind)||!inArc(pr.x,pr.y,o,wind,CHAIN_K)) continue;
+    const d=Math.abs(dx); if(d<qd){ q=o; qd=d; } }
+  if(!q) return false;
+  c.hit[q.id]=true; c.left--; c.t=CHAIN_WAIT;
+  const y=q.y-VEH_BOX[q.type].cy; zapVehicle(pr,q,pr.x,pr.y,CHAIN_DMG,1.7);
+  pr.px=pr.x; pr.py=pr.y; pr.x=q.x; pr.y=y; cam.hitX=q.x;
+  return c.left>0;
+}
+
+/* ---------- hit effects ---------- */
+// The Thunderbird's hits are lightning, not fire: a white-gold plasma flash, forked bolts bursting out of it, arcs crawling over the
+// ground, gold shock rings, a flash over the whole sky for the big ones and static that crackles on after; the feather's gust adds a
+// whirl of wind tearing off downwind and loose gold down. Each piece is a 'tfx' effect (drawTfx, from fx.js). Forks, crawls and the
+// thunderclap's column pick a new path every couple of frames, so they flicker; reduced motion holds them still and drops the crackle
+const TFX_GOLD='#ffd84a', TFX_HALO='rgba(255,196,70,.5)', TFX_CORE='#fffbe8';
+function tfx(type,x,y,o){ const e=Object.assign({kind:'tfx',type,x,y,life:0.4},o); e.max=e.life; effects.push(e); return e; }
+// n forked bolts bursting from (x,y), about len long and w thick, fanned spread radians round a0: by default up and out (the ground
+// takes the rest)
+function forks(x,y,n,len,w=1,life=0.32,a0=-Math.PI/2,spread=2.6){
+  tfx('forks',x,y,{life,w,bolts:Array.from({length:n},(_,i)=>({a:a0+(n>1?i/(n-1)-0.5:0)*spread+(Math.random()*2-1)*0.25,L:len*(0.6+Math.random()*0.5)}))});
+}
+function goldSparks(x,y,n,sp){
+  for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, v=sp*(0.35+Math.random());
+    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.5,life:0.35+Math.random()*0.45,s:1.6+Math.random()*1.6,kind:'spark',c:Math.random()<0.3?TFX_CORE:TFX_GOLD}); }
+}
+// a gold feather torn loose, fluttering down on the wind like confetti (flutter in effects.js) and lying a moment where it lands
+function plume(x,y,d){
+  particles.push({kind:'plume',x:x+(Math.random()*2-1)*8,y,vx:(Math.random()*2-1)*4+d*2.5,vy:-3-Math.random()*5,life:2.6+Math.random(),s:4+Math.random()*2.5,
+    rot:Math.random()*6,spin:reduceMotion?0:(Math.random()*2-1)*0.2,fp:Math.random()*6,fsp:reduceMotion?0:0.1+Math.random()*0.15,ph:Math.random()*6});
+}
+// a shot of the Thunderbird's has gone off at pr (impact in combat.js, after the crater and its debris)
+function thunderImpact(pr,splash){
+  const x=pr.x, y=pr.y, g=surfAt(x,y-4), gy=g<Infinity&&g-y<40?g:null, A=pr.arm;
+  if(A.gust){ // Gale Feather: a whirl of wind tearing off downwind with lightning riding it, a shock ring stretched that way, static,
+    // and loose gold down
+    const d=Math.sign(wind), k=Math.abs(wind)/10;
+    tfx('sky',x,y,{life:0.14,a:0.12});
+    tfx('orb',x,y,{life:0.26,r:splash*0.4});
+    if(d) forks(x,y-6,3,splash*(0.9+k*1.6),1.1,0.4,d>0?-0.18:Math.PI+0.18,0.6); // the crack riding the gust downwind, low over the ground
+    tfx('ring',x,y,{life:0.5,r:splash*1.1,sx:1+k*0.9,dx:d*splash*0.6*k});
+    tfx('gust',x,y-16,{life:0.8,d,L:70+k*230,r:splash*0.55});
+    forks(x,y,5,splash*0.7,0.75,0.26);
+    if(gy!==null) tfx('crawl',x,gy,{life:0.45,L:splash*0.9});
+    tfx('crackle',x,y,{life:0.6,r:splash*0.5});
+    for(let i=0;i<16;i++) plume(x,y-6,d);
+    for(let i=0;i<9;i++){ const s=d||(i%2?1:-1), sp=1.6+k*3+Math.random()*1.5; // puffs of air streaking off downwind (both ways in a calm)
+      effects.push({kind:'smoke',x:x+(Math.random()*2-1)*10,y:y-6-Math.random()*16,r:5+Math.random()*4,vx:s*sp,vy:-0.3-Math.random()*0.4,life:0.5+Math.random()*0.3,max:0.8}); }
+    goldSparks(x,y,16,4);
+    return; }
+  if(A.arc){ // Ball Lightning: the ball bursts into plasma
+    tfx('sky',x,y,{life:0.2,a:0.18});
+    tfx('orb',x,y,{life:0.34,r:splash*0.55});
+    tfx('ring',x,y,{life:0.5,r:splash*1.4});
+    forks(x,y,8,splash*1.15,1,0.38);
+    if(gy!==null) tfx('crawl',x,gy,{life:0.65,L:splash*1.7});
+    tfx('crackle',x,y,{life:1,r:splash*0.8});
+    goldSparks(x,y,28,6);
+    return; }
+  // Chain Lightning: a thunderclap, lightning leaping up from the strike into the sky, before it jumps on
+  tfx('sky',x,y,{life:0.32,a:0.32});
+  tfx('pillar',x,gy??y,{life:0.5});
+  tfx('orb',x,y,{life:0.42,r:splash*0.7});
+  tfx('ring',x,y,{life:0.55,r:splash*1.6}); tfx('ring',x,y,{life:0.8,r:splash*2.5,thin:true});
+  forks(x,y,8,splash*1.35,1.25,0.42);
+  if(gy!==null) tfx('crawl',x,gy,{life:0.75,L:splash*2.3});
+  tfx('crackle',x,y,{life:1.2,r:splash});
+  goldSparks(x,y,44,8);
+  if(!reduceMotion){ cam.bump=Math.max(cam.bump,0.14); slowT=Math.max(slowT,0.3); shake=Math.max(shake,10); }
+}
+// where lightning strikes a vehicle (an arc or a jump): a flash, a few forks and sparks on its hull; w sizes it (a jump is bigger)
+function strikeFx(x,y,w){
+  tfx('orb',x,y,{life:0.2+0.06*w,r:6+8*w});
+  forks(x,y,2+Math.round(2*w),16+18*w,0.6+0.25*w,0.22);
+  if(w>1){ tfx('ring',x,y,{life:0.4,r:40*w}); tfx('sky',x,y,{life:0.12,a:0.12}); }
+  goldSparks(x,y,8+Math.round(8*w),3+2*w);
+}
+
+/* ---------- drawing the hit effects ---------- */
+function tfxLine(P,w,ink){
+  const line=(lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
+  line(w*2.6,TFX_HALO); line(w+OW,ink); line(w,TFX_GOLD); line(w*0.42,TFX_CORE);
+}
+// along the ground from x both ways, about L each side, just over the surface (stopping at a drop or a wall)
+function crawlPaths(e,L){
+  return [-1,1].map(s=>{ const pts=[]; let py=e.y;
+    for(let d=0;d<=L;d+=9){ const px=e.x+s*d; if(px<0||px>=WORLD_W) break; const g=surfAt(px,py-30); if(!(g<Infinity)||Math.abs(g-py)>28) break;
+      py=g; pts.push([px,g-1.5-Math.random()*5]); }
+    return pts; });
+}
+function drawTfx(e,glows,ink){
+  const f=clamp(e.life/e.max,0,1), u=1-f, T=e.type;
+  const fk=Math.floor(e.life*30), regen=e.paths===undefined||!reduceMotion&&e.fk!==fk; e.fk=fk; // a new path every couple of frames
+  const flick=reduceMotion?1:0.55+0.45*Math.abs(Math.sin(e.life*70));
+  ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round';
+  if(T==='orb'){ // the plasma flash: swells fast, then fades as it shrinks back
+    const r=e.r*(u<0.15?u/0.15:1-(u-0.15)*0.55);
+    ctx.globalAlpha=f; stampGlow(ctx,glowSprite('tOrb',64,[[0,'rgba(255,255,255,1)'],[0.3,'rgba(255,248,210,.95)'],[0.6,'rgba(255,214,90,.6)'],[1,'rgba(255,180,60,0)']]),e.x,e.y,r*1.7);
+    glows.push({x:e.x,y:e.y,r:e.r*3,c:'255,210,110',a:f}); }
+  else if(T==='ring'){ // a gold shock ring racing out, flattened like the blast rings (stretched and carried downwind by a gust)
+    const r=e.r*(1-Math.pow(1-u,3)), w=(e.thin?1.8:4.5)*f+1, cx=e.x+(e.dx||0)*u, sx=e.sx||1;
+    const ring=(lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); ctx.ellipse(cx,e.y,r*sx,r*0.42,0,0,7); ctx.stroke(); };
+    ctx.globalAlpha=f; ring(w+OW*2,ink); ring(w,TFX_GOLD); ring(w*0.35,TFX_CORE); }
+  else if(T==='forks'){ // forked bolts growing out of the flash
+    if(regen) e.paths=e.bolts.map(b=>{ const L=b.L, main=arcPath(e.x,e.y,e.x+Math.cos(b.a)*L,e.y+Math.sin(b.a)*L,L*0.16), m=main[Math.floor(main.length/2)], ba=b.a+(Math.random()<0.5?-0.7:0.7);
+      return [main,arcPath(m[0],m[1],m[0]+Math.cos(ba)*L*0.45,m[1]+Math.sin(ba)*L*0.45,L*0.08)]; });
+    const grow=Math.min(1,u/0.2); ctx.globalAlpha=f*flick;
+    for(const [main,br] of e.paths){ const n=Math.max(2,Math.ceil(main.length*grow)); tfxLine(main.slice(0,n),2.9*e.w,ink); if(grow>0.6) tfxLine(br,1.4*e.w,ink); }
+    glows.push({x:e.x,y:e.y,r:e.bolts[0].L*1.2,c:'255,205,90',a:0.7*f}); }
+  else if(T==='crawl'){ // arcs crawling out over the ground both ways
+    if(regen) e.paths=crawlPaths(e,e.L);
+    const grow=Math.min(1,u/0.3); ctx.globalAlpha=f*flick;
+    for(const P of e.paths){ const n=Math.ceil(P.length*grow); if(n>1){ tfxLine(P.slice(0,n),1.3,ink); const [ex,ey]=P[n-1]; glows.push({x:ex,y:ey,r:22,c:'255,205,90',a:0.6*f}); } } }
+  else if(T==='pillar'){ // the thunderclap: lightning leaping up out of the strike into the sky, branching as it goes
+    if(regen){ const top=viewTop(), main=boltPath(e.x+(Math.random()*2-1)*40,top,e.x,e.y,18,Math.random), br=[];
+      for(let i=0;i<4;i++){ const p=main[1+Math.floor(Math.random()*(main.length-2))], s=Math.random()<0.5?-1:1; br.push(arcPath(p[0],p[1],p[0]+s*(30+Math.random()*50),p[1]-40-Math.random()*60,10)); }
+      e.paths=[main,...br]; }
+    ctx.globalAlpha=f*flick; e.paths.forEach((P,i)=>tfxLine(P,i?2:4.6,ink));
+    const M=e.paths[0]; for(let i=0;i<M.length;i+=4) glows.push({x:M[i][0],y:M[i][1],r:50,c:'255,210,110',a:0.55*f});
+    glows.push({x:e.x,y:e.y,r:130,c:'255,215,120',a:f}); }
+  else if(T==='crackle'){ // static crackling on over the blast: tiny sparks of lightning here and there
+    if(!reduceMotion){ ctx.globalAlpha=f;
+      for(let i=0;i<3;i++){ const cx=e.x+(Math.random()*2-1)*e.r, cy=e.y-Math.random()*e.r*0.8, a=Math.random()*Math.PI*2, L=8+Math.random()*14;
+        tfxLine(arcPath(cx,cy,cx+Math.cos(a)*L,cy+Math.sin(a)*L,4),0.8,ink); } } }
+  else if(T==='gust'){ // a whirl of wind streaks spinning off downwind (spreading out where it is, in a calm)
+    const cx=e.x+e.d*e.L*(1-Math.pow(1-u,2)), cy=e.y-u*18, w=2.4*f+0.8;
+    const arc=(r,a0,lw,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.beginPath(); ctx.arc(cx,cy,r,a0,a0+2); ctx.stroke(); };
+    for(let i=0;i<5;i++){ const r=(e.r*0.3+i*e.r*0.18)*(0.6+u*0.9), a0=i*1.25+u*7*(e.d||1);
+      ctx.globalAlpha=f*0.6; arc(r,a0,w+OW*1.4,ink); ctx.globalAlpha=f; arc(r,a0,w,'#fff8de'); }
+    if(e.d) for(let j=0;j<3;j++){ const y=cy-12+j*12, x1=cx+e.d*(10-j*8), x0=x1-e.d*(50+j*18);
+      ctx.strokeStyle='#fff8de'; ctx.lineWidth=w*0.8; ctx.globalAlpha=f*0.8; ctx.beginPath(); ctx.moveTo(x0,y); ctx.quadraticCurveTo((x0+x1)/2,y-4,x1,y); ctx.stroke(); } }
+  else if(T==='sky'){ // the whole sky flashes gold for an instant
+    ctx.setTransform(1,0,0,1,0,0); ctx.globalCompositeOperation='lighter';
+    ctx.fillStyle=`rgba(255,214,130,${(e.a||0.2)*f*f*(reduceMotion?0.3:1)})`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+  ctx.restore();
+}
+// a loose gold feather (plume above), turning over as it flutters: its underside darker
+function drawPlume(q,ink){
+  const fl=Math.cos(q.fp), k=q.s; ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.scale(1,Math.abs(fl)<0.2?(fl<0?-0.2:0.2):fl);
+  ctx.beginPath(); ctx.moveTo(-k*1.9,0); ctx.quadraticCurveTo(0,-k*1.1,k*1.9,0); ctx.quadraticCurveTo(0,k*0.8,-k*1.9,0);
+  ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?TONES.golddk.mid:TONES.gold.hi; ctx.fill();
+}
+</script>
+<script>/* js/quills.js */
+// The Porcupine's quills. A quill that hits a vehicle sticks in it (up to QUILL_MAX, drawn standing out of its hull), and the next blast
+// to hit that vehicle (anyone's, but not another quill) does QUILL_DMG more for each one and knocks them all out, so teammates can cash
+// in a Porcupine's quills too. A Burr Bomb's burst cashes in what's stuck, then throws a ring of quills that stick in turn. Quills that
+// miss stand in the ground a while (effect 'qstick', drawn by fx.js)
+'use strict';
+
+// the most a vehicle carries, and each one's bonus; a Burr Bomb's ring quills: their damage and blast, and how fast they fly out (times SHOT_K)
+const QUILL_MAX=10, QUILL_DMG=3, RING_DMG=6, RING_SPLASH=14, RING_V=3.6;
+
+function stickQuill(q){ if(q.hp>0) q.quills=Math.min(QUILL_MAX,(q.quills||0)+1); }
+// a blast drives q's stuck quills home: returns their bonus (before double damage and the long-flight bonus), with broken quill bits
+// flying off and a note of it
+function cashQuills(q){
+  const n=q.quills, b=VEH_BOX[q.type]; q.quills=0;
+  texts.push({x:q.x,y:q.y-b.top-28,t:n+(n>1?' quills':' quill')+' +'+n*QUILL_DMG,life:1.4,c:'#f1ead8'});
+  for(let i=0;i<n*2;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.3, sp=2+Math.random()*4;
+    particles.push({x:q.x+(Math.random()*2-1)*b.rx*0.5,y:q.y-b.cy-b.ry*0.4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.6+Math.random()*0.5,s:1.4+Math.random(),kind:'dirt',
+      rot:Math.random()*6,spin:(Math.random()*2-1)*0.4,c:i%2?TONES.quill.mid:TONES.qtip.mid}); }
+  return n*QUILL_DMG;
+}
+// a Burr Bomb's ring: quills thrown out of its burst every way over the top, each a short flight of its own. Free of randomness: the
+// computer's simulation throws them too (simulateAll in ai.js)
+function burrOf(pr){
+  const n=pr.arm.burr, out=[], y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, sp=RING_V*SHOT_K;
+  for(let i=0;i<n;i++){ const a=-Math.PI+0.3+(Math.PI-0.6)*i/(n-1);
+    out.push({...pr,quill:true,piece:true,look:'quill',x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:RING_DMG,splash:RING_SPLASH,crater:0,windF:0.4,r:2.4,
+      age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,safe:4,burn:0,thrust:0,charged:false,bolted:false}); }
+  return out;
+}
+// a quill thuds in: no fire or crater, a puff, and a quill left standing at the angle it came in, if it found ground and no vehicle
+function quillThunk(pr){
+  puff(pr.x,pr.y,TONES.quill.mid,3);
+  if(pr.direct) return;
+  const g=surfAt(pr.x,pr.y-6); if(!(g<Infinity)||Math.abs(g-pr.y)>12) return;
+  effects.push({kind:'qstick',x:pr.x,y:g,a:Math.atan2(pr.vy,pr.vx),life:4,max:4});
+}
+
+/* ---------- drawing ---------- */
+// one quill from (x,y) out along a, L long: a cream shaft with its dark tip at the far end (tipOut) or buried at (x,y)
+function drawQuillAt(x,y,a,L,ink,tipOut){
+  const c=Math.cos(a), s=Math.sin(a), ex=x+c*L, ey=y+s*L;
+  ctx.lineCap='round'; ctx.strokeStyle=ink; ctx.lineWidth=1.6+OW*1.4; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(ex,ey); ctx.stroke();
+  ctx.strokeStyle=TONES.quill.mid; ctx.lineWidth=1.6; ctx.stroke();
+  const k=tipOut?0.7:0, j=tipOut?1:0.25; ctx.strokeStyle=TONES.qtip.mid; ctx.lineWidth=1.4; ctx.beginPath(); ctx.moveTo(x+c*L*k,y+s*L*k); ctx.lineTo(x+c*L*j,y+s*L*j); ctx.stroke();
+}
+// the quills stuck in q, standing out of the top of its hull where they went in (the same spots each time for each vehicle)
+function drawStuckQuills(q,ink){
+  const b=VEH_BOX[q.type], cy=q.y-b.cy;
+  for(let i=0;i<q.quills;i++){ const th=-Math.PI/2+(sHash(q.id*13+i,1)-0.5)*2.6, a=th+(sHash(q.id*13+i,2)-0.5)*0.6, L=10+sHash(q.id*13+i,3)*5;
+    drawQuillAt(q.x+Math.cos(th)*b.rx*0.62,cy+Math.sin(th)*b.ry*0.7,a,L,ink,false); }
+}
+// a quill that missed, standing in the ground: it went in along a, so its shaft sticks back out the way it came; it fades at the end
+function drawQuillStick(e,ink){
+  ctx.save(); ctx.globalAlpha=clamp(e.life,0,1); drawQuillAt(e.x+Math.cos(e.a)*3,e.y+Math.sin(e.a)*3,e.a+Math.PI,13,ink,false); ctx.restore();
+}
+</script>
+<script>/* js/dung.js */
+// The Dung Beetle's balls. A Dung Ball or a Kick Ball grows as it rolls (growK): it carves a shallow groove under it and takes up the soil,
+// so the farther it rolls the bigger and heavier it gets and the harder it bursts (impact in combat.js). The Boulder flattens a track as it
+// trundles on, and shoves what it rolls into ahead of it while it grinds it (off a ledge, it falls). Rolling itself is rollStep in combat.js
+'use strict';
+
+// a ball grows by one size for every GROW_D units it rolls, to GROW_MAX times its size at most; it carves a groove every GROOVE_STEP units
+const GROW_D=220, GROW_MAX=2.5, GROOVE_STEP=10;
+function growK(pr){ return 1+Math.min(GROW_MAX-1,(pr.rolled||0)/GROW_D); }
+
+// the groove under a rolling ball (a Boulder's is shallower but wider: it's bigger) and soil spat out behind it. Each stretch of
+// GROOVE_STEP is cut once, however often the ball rocks back over it in a dip, so it never drills itself a pit. Not in rollStep, so
+// the computer's simulation leaves the ground as it is
+function dungGroove(pr){
+  const cut=pr.cut||(pr.cut=new Set()), k=Math.round(pr.x/GROOVE_STEP);
+  if(!cut.has(k)){ cut.add(k); carve(k*GROOVE_STEP,pr.y+pr.r*1.05,pr.r*(pr.arm.boulder?0.32:0.42)); }
+  if(pr.age%3===0){ const s=Math.sign(pr.rv)||1;
+    particles.push({x:pr.x-s*pr.r*0.6,y:pr.y+pr.r-2,vx:-s*(0.5+Math.random()*1.2),vy:-1-Math.random()*1.6,life:0.4+Math.random()*0.3,s:1.2+Math.random()*1.2,kind:'dirt',
+      rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:SCENE.biome.chunks[Math.floor(Math.random()*3)]}); }
+}
+// the Boulder against the vehicles in its way: what's ahead of it is shoved on at its pace (stepShoves in combat.js carries it over any
+// edge), slowing it a little; Deep Roots holds the Oak, and the Boulder stalls against it. Its own Beetle it rolls past
+function boulderPush(pr){
+  const dir=Math.sign(pr.rv)||pr.dir;
+  for(const q of players){ if(q.hp<=0||q===pr.owner||q.sunk||q.air||q.towed||!vehHitR(q,pr.x,pr.y,pr.r)) continue;
+    if(Math.sign(q.x-pr.x)!==dir) continue; // only what's ahead of it
+    if(VEH[q.type].rooted){ pr.rv*=0.6; if(!pr.saidRooted){ pr.saidRooted=true; texts.push({x:q.x,y:q.y-VEH_BOX[q.type].top-22,t:'Rooted',life:1.2,c:'#c8ffb0'}); } continue; }
+    if(!q.shove||q.shove.left<3) q.shove={left:Math.abs(pr.rv)*4+4,dir};
+    pr.rv*=0.985; }
+}
+</script>
 <script>/* js/ai.js */
 // Computer opponent: picks a weapon, simulates shots and brackets its aim like a person would
 'use strict';
@@ -2772,12 +3139,15 @@ function simulate(p,ang,pw,w){
 }
 // flies shell pr (fired by p) through wind w until it does its work, among vehicles vs. kind: 'split' where a splitting shell
 // comes apart (only when its splits are left on), 'call' for an airstrike's flare
-// A stink cloud reaches past its blast (spread: its half width, plus a turn's drift); a Snap Shot says how far along its reach it
-// did its work (peak, 0..1: it hits hardest at 1)
+// A stink cloud reaches past its blast (spread: its half width, plus a turn's drift), as do a gust (downwind) and Chain Lightning's
+// jumps; a Snap Shot says how far along its reach it did its work (peak, 0..1: it hits hardest at 1); Ball Lightning lists the
+// vehicles it arcs to on the way (arcs)
 function flySim(p,pr,w,vs){
-  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:0,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist});
+  const arcs=[], spread=pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
+  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist,arcs});
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
+    if(pr.arm.arc&&r==='fly') for(const q of vs) if(q!==p&&!arcs.includes(q)&&inArc(pr.x,pr.y,q,w)) arcs.push(q);
     if(r==='out'||r==='gone') return null;
     if(r==='split') return at({x:pr.x,y:pr.y,kind:'split'});
     if(r==='hit'||r==='call'||r==='hatch') return at({x:pr.x,y:pr.y,kind:r});
@@ -2798,6 +3168,7 @@ function simulateAll(p,ang,pw,w){
     if(l.kind==='split'){ q.push(...splitOf(pr)); continue; }
     out.push(l);
     if(pr.arm.burst&&!pr.small) q.push(...burstOf(pr));
+    if(pr.arm.burr&&!pr.quill) q.push(...burrOf(pr)); // a Burr Bomb's ring of quills
     if(l.kind==='call') for(let i=0;i<pr.arm.flare;i++){ const x=pr.x+(i-(pr.arm.flare-1)/2)*60; out.push({x,y:gSky(x),splash:pr.splash,spread:12}); } }
   return out;
 }
@@ -2806,6 +3177,7 @@ function simulateAll(p,ang,pw,w){
 // selfOk: only its teammates count (a last resort, when every shot at the enemy would catch itself too)
 function hurtsTeam(p,l,selfOk){
   if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
+  if(l.arcs&&l.arcs.some(q=>q.team===p.team)) return true; // Ball Lightning arcing to a teammate (never its own Thunderbird)
   const R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!ARMS[p.type][p.wpn].leap;
   return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
 }
@@ -2829,6 +3201,9 @@ function pickArm(p){
   if(p.type==='frog') return p.snaredNow||Math.abs(tgt.x-p.x)<560&&R()<0.75?1:0; // the tongue when it can reach (or can't leap), else flop at it
   if(p.type==='skunk') return Math.abs(tgt.x-p.x)<420&&R()<0.7?1:0; // the musk when it can soak them, else a stink bomb
   if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (its solve finds bank shots for the ricochet)
+  if(p.type==='porcupine') return tgt.quills>=3&&R()<0.8||Math.abs(tgt.x-p.x)>1100||R()<0.2?1:0; // the burr to cash in quills, or past the volley's reach
+  if(p.type==='beetle') return tgt.y-p.y<-30&&R()<0.6||R()<0.25?1:0; // the kick mostly for a target uphill (a dung ball rolls down to one below)
+  if(p.type==='thunderbird') return Math.abs(wind)>=4&&R()<0.6||R()<0.2?1:0; // ball lightning mostly in a good wind, whose arcs reach far
   if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;
 }
@@ -2853,8 +3228,9 @@ const AI_K=SHOT_K*SHOT_K;
 const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
   const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
-  // the computer misreads the wind, sometimes badly
-  let perceived=wind+rnd(-4,4); if(Math.random()<0.1) perceived=-wind;
+  // the computer misreads the wind, sometimes badly; less so with a vehicle whose shots ride it hard (the Thunderbird), so its misreading
+  // costs it about what it costs a tank
+  const wr=4*Math.min(1,1.5/VEH[p.type].wind); let perceived=wind+rnd(-wr,wr); if(Math.random()<0.1) perceived=-wind;
   const leap=()=>!!ARMS[p.type][p.wpn].leap, okLand=l=>!leap()||safeLand(l); // a leap only where it can land safely
   const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
   // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
@@ -2862,7 +3238,8 @@ function* planAI(p){
   // A straight snap goes where its angle points whatever the power, which only sets how far it can get: so every degree, each flown
   // at full reach, with the power it needs to just get there (a Snap Shot hits hardest at the end of its reach)
   function* solve(tg,ok,st=5,all,selfOk){ const top=[], S=ARMS[p.type][p.wpn].snap;
-    const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; const e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
+    const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
+      if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
     if(S) for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a++){ const l=simulate(p,a,100,perceived); yield; if(l) keep(a,clamp(Math.ceil(l.dist/S*100)+2,12,100),l); }
     else for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield; keep(a,w,l); }
@@ -3483,7 +3860,7 @@ function drawWeatherFront(t){
 }
 </script>
 <script>/* js/shells.js */
-// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope, the thunderhead cloud, the frog's tongue and froglets, the skunk's stink bombs and the shrimp's bubbles
+// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope, the thunderhead cloud, the frog's tongue and froglets, the skunk's stink bombs, the shrimp's bubbles the thunderbird's feather, ball lightning and bolt, the porcupine's quills and burr, and the dung beetle's balls
 'use strict';
 
 // shell tones in the vehicles' cel language (hi = lit, mid = base, lo = shadow)
@@ -3505,7 +3882,9 @@ const TRAILS={
   stink:{h:2.2,t:0.8,s:[[0,'rgba(170,200,90,0)'],[0.6,'rgba(190,215,110,.35)'],[1,'rgba(220,235,150,.6)']]},
   musk:{h:1.1,t:0,s:[[0,'rgba(180,210,90,0)'],[1,'rgba(215,235,140,.7)']]},
   bubble:{h:0.5,k:true,t:0,s:[[0,'rgba(200,240,255,0)'],[0.6,'rgba(200,240,255,.35)'],[1,'rgba(235,250,255,.8)']]},
-  boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]}
+  boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]},
+  gold:{h:1.1,t:0,s:[[0,'rgba(255,200,80,0)'],[0.6,'rgba(255,215,110,.4)'],[1,'rgba(255,245,190,.85)']]},
+  ball:{h:0.9,k:true,t:0.6,s:[[0,'rgba(255,190,70,0)'],[0.5,'rgba(255,210,100,.3)'],[1,'rgba(255,240,170,.7)']]}
 };
 const TR_P=new Float32Array(40), TR_E=new Float32Array(80); // ribbon scratch: kept trail points, then left/right edge points
 
@@ -3546,9 +3925,9 @@ function celBall(x,y,r,tn,ink,lx,ly){
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
-  stinkbomb:'stink',musk:'musk',bubble:'bubble',boil:'boil'};
+  stinkbomb:'stink',musk:'musk',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
-const NO_SHELL={frog:1,root:1,throw:1};
+const NO_SHELL={frog:1,root:1,throw:1,chain:1}; // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -3561,8 +3940,11 @@ function shellGlow(pr,glows){
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
   else if(L==='boil') glows.push({x:pr.x,y:pr.y,r:pr.r*4,c:'255,170,90',a:0.9});
   else if(L==='bubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.4,c:'190,235,255',a:0.4});
+  else if(L==='ball') glows.push({x:pr.x,y:pr.y,r:pr.r*5,c:'255,205,90',a:0.75+0.25*Math.sin(pr.age*0.7)});
+  else if(L==='thunder') glows.push({x:pr.x,y:pr.y,r:26,c:'255,210,100',a:0.85});
+  else if(L==='feather') glows.push({x:pr.x,y:pr.y,r:14,c:'255,215,120',a:0.45});
   else if(L==='stinkbomb'||L==='musk') {}
-  else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||NO_SHELL[L]) {}
+  else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||L==='quill'||L==='burr'||L==='dung'||L==='boulder'||NO_SHELL[L]) {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
 // a rocket along heading h, k times its usual size: flame while it burns, fins, banded body with its nose.
@@ -3713,10 +4095,70 @@ function drawFroglet(pr,ink,lx,ly){
     ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(ex+0.3,-3,0.45,0,7); ctx.fill(); }
   ctx.restore();
 }
+// the Gale Feather: a long gold flight feather, quill first along its flight, rocking as the wind plays on it
+function drawFeather(pr,ink){
+  const h=Math.atan2(pr.vy,pr.vx)+Math.sin(pr.age*0.21)*0.25;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h+Math.PI); ctx.scale(1.4,1.4); // drawn tip to the right, so it flies quill first
+  const vane=()=>{ ctx.beginPath(); ctx.moveTo(-6,0); ctx.bezierCurveTo(-2,-4.2,6,-4.4,11,-1.6); ctx.lineTo(12.6,0); ctx.lineTo(11,1.2); ctx.lineTo(9.6,0.6); ctx.lineTo(8.6,2.6);
+    ctx.bezierCurveTo(4,3.6,-2,3.4,-6,0); ctx.closePath(); };
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*2/1.4; vane(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-10,0); ctx.lineTo(-5,0); ctx.stroke();
+  const T=TONES.gold; vane(); ctx.fillStyle=T.mid; ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle=T.hi; ctx.fillRect(-7,-5,20,3); ctx.fillStyle=T.lo; ctx.fillRect(-7,1.4,20,3); ctx.restore();
+  ctx.strokeStyle=TONES.goldlt.hi; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-10,0); ctx.lineTo(11,0); ctx.stroke(); // the quill
+  ctx.strokeStyle=T.lo; ctx.lineWidth=0.5; ctx.beginPath(); for(const x of [0,4,8]){ ctx.moveTo(x,0); ctx.lineTo(x+2,-2.6); ctx.moveTo(x,0); ctx.lineTo(x+2,2.2); } ctx.stroke(); // barbs
+  ctx.restore();
+}
+// Ball Lightning: a pulsing gold orb, white at its heart, with little arcs flickering round it
+function drawBallLightning(pr,ink){
+  const r=pr.r*(1+0.1*Math.sin(pr.age*0.9)), x=pr.x, y=pr.y, g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,'#ffffff'); g.addColorStop(0.4,'#fff3b8'); g.addColorStop(0.8,'#ffd84a'); g.addColorStop(1,'#f0a828');
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW,0,7); ctx.fill(); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  for(let i=0;i<3;i++){ const a=pr.age*0.37+i*2.1+Math.sin(pr.age*1.3+i)*0.6; if((pr.age+i*3)%7>4) continue;
+    const pts=[[x+Math.cos(a)*r,y+Math.sin(a)*r]]; for(let k=1;k<=3;k++){ const b=a+(k%2?0.35:-0.25), d=r+k*3.2; pts.push([x+Math.cos(b)*d,y+Math.sin(b)*d]); }
+    for(const [w,c] of [[1.4+OW,ink],[1.4,'#ffe066']]){ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); pts.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py)); ctx.stroke(); } }
+}
+// Chain Lightning on its way: a gold lightning-bolt glyph pointing along its flight, flickering
+function drawThunderbolt(pr,ink){
+  const h=Math.atan2(pr.vy,pr.vx);
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h); ctx.scale(1.3,1.3);
+  const bolt=()=>{ ctx.beginPath(); ctx.moveTo(-11,-3.4); ctx.lineTo(1,-5); ctx.lineTo(-1.4,-1.2); ctx.lineTo(11,0); ctx.lineTo(-1,4.6); ctx.lineTo(1.6,1); ctx.lineTo(-11,2.4); ctx.closePath(); };
+  bolt(); ctx.strokeStyle=ink; ctx.lineWidth=OW*2/1.3; ctx.stroke(); ctx.fillStyle=pr.age%6<3?TONES.spark.hi:TONES.spark.mid; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle=TONES.spark.lo; ctx.fillRect(-12,1.2,24,5); ctx.restore();
+  ctx.restore();
+}
+// a Porcupine's quill, point first along its flight: a cream shaft and its dark, barbed tip
+function drawQuillShot(pr,ink){
+  const h=Math.atan2(pr.vy,pr.vx), c=Math.cos(h), s=Math.sin(h), x0=pr.x-c*11, y0=pr.y-s*11;
+  ctx.lineCap='round'; ctx.strokeStyle=ink; ctx.lineWidth=2.2+OW*2; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(pr.x,pr.y); ctx.stroke();
+  ctx.strokeStyle=TONES.quill.mid; ctx.lineWidth=2.2; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(pr.x-c*3.5,pr.y-s*3.5); ctx.stroke();
+  ctx.strokeStyle=TONES.qtip.mid; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(pr.x-c*3.5,pr.y-s*3.5); ctx.lineTo(pr.x,pr.y); ctx.stroke();
+  ctx.strokeStyle=TONES.quill.hi; ctx.lineWidth=0.7; ctx.beginPath(); ctx.moveTo(x0-s*0.5,y0+c*0.5); ctx.lineTo(pr.x-c*5-s*0.5,pr.y-s*5+c*0.5); ctx.stroke();
+}
+// the Burr Bomb: a curled-up ball of fur bristling with quills, tumbling
+function drawBurr(pr,ink,lx,ly){
+  const a0=pr.age*0.18;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.lineCap='round';
+  const spines=(w,c,k0,k1)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); for(let i=0;i<12;i++){ const a=a0+i*Math.PI/6, L=i%2?10.5:12.5; ctx.moveTo(Math.cos(a)*L*k0,Math.sin(a)*L*k0); ctx.lineTo(Math.cos(a)*L*k1,Math.sin(a)*L*k1); } ctx.stroke(); };
+  spines(1.8+OW*2,ink,0.3,1); spines(1.8,TONES.quill.mid,0.3,0.78); spines(1.5,TONES.qtip.mid,0.78,1);
+  ctx.restore();
+  celBall(pr.x,pr.y,6.6,TONES.pfur,ink,lx,ly);
+}
+// a dung ball (and the Boulder, a huge one): packed earth with straw and grit in it, turning as it rolls
+function drawDung(pr,ink,lx,ly){
+  const r=pr.r, a=pr.rolling?pr.rollA:pr.age*0.15;
+  celBall(pr.x,pr.y,r,TONES.dung,ink,lx,ly);
+  ctx.save(); ctx.beginPath(); ctx.arc(pr.x,pr.y,r,0,7); ctx.clip(); ctx.lineCap='round';
+  ctx.strokeStyle='#d8c27a'; ctx.lineWidth=Math.max(0.8,r*0.1); ctx.beginPath();
+  for(let i=0;i<5;i++){ const b=a+i*1.26, d=r*(0.25+0.12*i), c=Math.cos(b), s=Math.sin(b); ctx.moveTo(pr.x+c*d-s*r*0.25,pr.y+s*d+c*r*0.25); ctx.lineTo(pr.x+c*d+s*r*0.25,pr.y+s*d-c*r*0.25); }
+  ctx.stroke(); ctx.fillStyle=TONES.dung.lo;
+  for(let i=0;i<6;i++){ const b=a*1.0+i*2.1+0.5, d=r*(0.2+0.11*i); ctx.beginPath(); ctx.arc(pr.x+Math.cos(b)*d,pr.y+Math.sin(b)*d,Math.max(0.6,r*0.09),0,7); ctx.fill(); }
+  if(pr.look==='boulder'){ ctx.strokeStyle=TONES.dung.lo; ctx.lineWidth=r*0.06; ctx.beginPath(); ctx.arc(pr.x,pr.y,r*0.62,a,a+2.2); ctx.moveTo(pr.x+Math.cos(a+3.4)*r*0.45,pr.y+Math.sin(a+3.4)*r*0.45); ctx.arc(pr.x,pr.y,r*0.45,a+3.4,a+5); ctx.stroke(); }
+  ctx.restore();
+}
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.arm.tongue) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.arm.tongue) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=surfAt(pr.x,pr.y), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -3788,6 +4230,12 @@ function drawShells(glows,ink){
     else if(L==='stinkbomb') drawStinkBomb(pr,ink,lx,ly);
     else if(L==='musk') celBall(pr.x,pr.y,pr.r,STINK_GLASS,ink,lx,ly);
     else if(L==='bubble'||L==='boil') drawBubble(pr,ink,lx,ly);
+    else if(L==='feather') drawFeather(pr,ink);
+    else if(L==='ball') drawBallLightning(pr,ink);
+    else if(L==='thunder') drawThunderbolt(pr,ink);
+    else if(L==='quill') drawQuillShot(pr,ink);
+    else if(L==='burr') drawBurr(pr,ink,lx,ly);
+    else if(L==='dung'||L==='boulder') drawDung(pr,ink,lx,ly);
     else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }
@@ -3863,7 +4311,8 @@ function drawEffects(glows,ink){
       if(q.rib){ const b=Math.sin(q.ph*2)*k; ctx.moveTo(-k*1.9,-k*0.35); ctx.quadraticCurveTo(0,b-k*0.35,k*1.9,-k*0.35); ctx.lineTo(k*1.9,k*0.35); ctx.quadraticCurveTo(0,b+k*0.35,-k*1.9,k*0.35); ctx.closePath(); }
       else ctx.rect(-k,-k*0.65,k*2,k*1.3);
       ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
-    } else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
+    } else if(q.kind==='plume') drawPlume(q,ink); // a loose gold feather (thunder.js)
+    else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
     } else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
   }
   ctx.globalAlpha=1;
@@ -3875,12 +4324,15 @@ function drawEffects(glows,ink){
       ctx.globalAlpha=f; stampGlow(ctx,fg,e.x,e.y,r); ctx.globalAlpha=1; }
     else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
       ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
-    else if(e.kind==='zap'){ // a thunderhead's bolt: ink edge, blue halo, white core, flickering out
+    else if(e.kind==='zap'){ // a bolt: ink edge, blue halo, white core, flickering out (the Thunderbird's are gold: thunder.js)
       const a=f*(0.6+0.4*Math.sin(e.life*90)), P=e.pts, line=(w,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
       ctx.lineJoin='round'; ctx.lineCap='round'; ctx.globalAlpha=a;
-      line(7,'rgba(140,170,255,.45)'); line(3.4+OW,ink); line(3.4,'#dfe8ff'); line(1.4,'#ffffff');
+      if(e.gold){ const w=e.w||1; line(6*w,'rgba(255,196,70,.5)'); line(2.6*w+OW,ink); line(2.6*w,'#ffd84a'); line(w,'#fffbe8'); }
+      else { line(7,'rgba(140,170,255,.45)'); line(3.4+OW,ink); line(3.4,'#dfe8ff'); line(1.4,'#ffffff'); }
       ctx.globalAlpha=1;
-      const [gx,gy]=P[P.length-1]; glows.push({x:gx,y:gy-30,r:70,c:'190,205,255',a:0.9*f}); }
+      const [gx,gy]=P[P.length-1]; glows.push(e.gold?{x:gx,y:gy,r:40*(e.w||1),c:'255,205,90',a:0.85*f}:{x:gx,y:gy-30,r:70,c:'190,205,255',a:0.9*f}); }
+    else if(e.kind==='tfx') drawTfx(e,glows,ink); // the Thunderbird's lightning hits (thunder.js)
+    else if(e.kind==='qstick') drawQuillStick(e,ink); // a Porcupine's quill standing in the ground (quills.js)
   }
 }
 function postFX(glows,W,H){
@@ -4072,7 +4524,7 @@ function render(){
   drawEmbers(glows,ink,t); // cooling crater floors
   drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
   // vehicles, then the blast light on their facing sides
-  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); }
+  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); }
   if(lights) vehicleLight(lights,t);
   drawStinks(t,ink); // stink clouds hanging over the ground, see-through (stink.js)
   drawHazard(t,glows,ink); // the sea, quicksand, icy water or lava under floating ground (hazard.js)
@@ -4200,7 +4652,7 @@ function drawMinimap(){
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
   for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.team]:TONES.dead.mid);
-  for(const pr of projectiles) if(!pr.skyBolt) dot(mx(pr.x),my(pr.y),1.7,'#fff');
+  for(const pr of projectiles) if(!pr.skyBolt&&!pr.chain) dot(mx(pr.x),my(pr.y),1.7,'#fff');
   ctx.restore();
 }
 // aiming with the enemy off screen (the one it's shooting at: targetOf in core.js): a team-coloured arrow on that edge, level with it, pointing its way
@@ -4247,7 +4699,7 @@ function beltP(C){
   return {p,pts,cum};
 }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'scarab'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -4538,15 +4990,159 @@ function vehicleParts(q,phi,t){
     cl(rrP(6.6,-3.4,1.8,6.8,0.6),'brass'); // wrist band
     P.push({seam:turn(gx,gy,phi,[[12,-0.4],[18.6,-1]])});
     P.gun={x:gx,y:gy,tx:gx+Math.cos(phi)*26,ty:gy+Math.sin(phi)*26,phi};
+  } else if(q.type==='thunderbird'){
+    // a golden eagle hovering on its own wingbeats, in brass flying goggles and a leather chest harness with a brass buckle. Its hooked
+    // beak is the gun: it points along the aim and opens wide to fire (gaping a little as the shot charges). The wings never rest
+    // (q.flap, driveTick): slow beats while it waits, quicker on its turn and quicker again as it moves, wider in a strong wind, and one
+    // big downbeat as it fires. Gold sparks snap off it every so often (more often in wind) and glints run over its feathers.
+    // Previews, reduced motion and wrecks hold one pose, wings raised, with one steady spark (none on a wreck)
+    const still=q.preview||reduceMotion||q.dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0, w=q.preview?0:wind;
+    const up=still?1.2:0.6+0.95*(1+Math.abs(w)*0.03)*Math.sin(ph); // the wing's angle past straight back: + raised, - lowered
+    const wa=Math.PI+up-(still?0:rk*(up+0.45)); // (firing: one big downbeat)
+    // a wing in its own frame, out along +u from the shoulder: a rounded leading edge, then five pointed flight feathers trailing on the -v
+    // side, so they hang back and down as it beats; shaded across its length like the guns
+    const wingPts=[[0,3.2],[5,4.8],[11,5.4],[17,5],[22,3.8],[26,2],[28.6,0.4],[24.6,-1],[26.2,-3.2],[21.6,-2.6],[22.6,-5.2],[18,-4],[18.4,-6.4],[13.8,-4.6],[13.4,-6.6],[9.4,-4.4],[8.4,-5.8],[4.6,-3.8],[0,-3.4]];
+    const wing=(sx,sy,a,k,tone,near)=>{ const W=pts=>turn(sx,sy,a,pts.map(([u,v])=>[u*k,v*k])), pts=W(wingPts), [y0,y1]=yb(pts), wp=polyP(pts);
+      P.push({p:wp,tone,y0,y1,flat:true,ang:a});
+      if(near) P.push({p:polyP(W([[0,3.2],[5,4.8],[11,5.4],[17,5],[22,3.8],[20,1.4],[13,1.8],[6,1.4],[0,0.4]])),tone:'goldlt',flat:true,ang:a,det:true,clip:wp}); // coverts along the leading edge
+      for(const [u,v] of [[24.6,-1],[21.6,-2.6],[18,-4],[13.8,-4.6],[9.4,-4.4]]) P.push({seam:W([[u,v],[u+1,1.4]]),clip:wp}); // the flight feathers' edges
+      return W; };
+    // the far wing, behind everything, a beat behind the near one
+    wing(1.4,-13.4,wa+0.3,0.88,'golddk',false);
+    // the tail fan, then the far leg: a feathered thigh, a yellow shank and dark talons, tucked up under it
+    shape([[-9,-5.6],[-18,-8],[-22.4,-8],[-25,-5.6],[-23.4,-4.6],[-25.6,-2.6],[-23.6,-1.4],[-25,1],[-22.4,2],[-18.6,1.8],[-9,-0.4]],'golddk');
+    seam([-11,-4],[-23.4,-4.6]); seam([-11,-2.4],[-23.6,-1.4]);
+    part(ellR(-3.4,-1.2,3,4,0.25),'golddk',-5.2,2.8); line([[-2.8,2],[-2.4,5]],1.3,'sun'); line([[-4,5.8],[-2.4,5],[-0.8,5.8]],0.8,'gun',{ow:1});
+    // the body, a pale breast, the harness and its buckle
+    const B=ellR(-1,-7,11.6,7.4,-0.28); part(B,'gold',-15.6,1.6,{side:true,gl:[-8.4,-12.8]});
+    part(ellR(5,-6,5.6,5.8,-0.3),'goldlt',-11.8,-0.2,{det:true,clip:B});
+    seam([3,-4.4],[4.6,-3.2],[6.2,-4.4]); seam([4.2,-1.4],[5.8,-0.2],[7.4,-1.4]);
+    part(polyP([[0.6,-15.4],[4,-15.4],[1.6,2],[-1.8,2]]),'leather',-15.4,2,{det:true,clip:B});
+    part(rrP(0.2,-8.8,3.4,3.2,0.7),'brass',-8.8,-5.6,{det:true}); part(rrP(1.2,-7.8,1.4,1.2,0.3),'leather',-7.8,-6.6,{det:true});
+    // neck and head: a swept-back crest, a pale cheek, goggles on a strap (the pupil looks along the aim) and a stern brow
+    const hx=11.6, hy=-16.4;
+    part(ellR(8,-12,4.6,5.4,0.5),'gold',-17.4,-6.6);
+    shape([[hx-3.4,hy-3.6],[hx-9,hy-5],[hx-6.6,hy-2.4],[hx-9.6,hy-1.4],[hx-4.6,hy+0.8]],'gold');
+    const H=circP(hx,hy,5.2); part(H,'gold',hy-5.2,hy+5.2,{side:true,gl:[hx-3.4,hy-4.6]});
+    part(ellP(hx+1.2,hy+2,3.6,2.6),'goldlt',hy-0.6,hy+4.6,{det:true,clip:H});
+    const gx=hx+1.4, gy=hy-1.2;
+    line([[hx-5,hy-1.2],[hx-1.4,hy-2.2],[gx-2,gy-0.6]],1.1,'leather',{det:true});
+    part(circP(gx,gy,2.5),'brass',gy-2.5,gy+2.5); part(circP(gx,gy,1.7),'glass',gy-1.7,gy+1.7,{det:true});
+    part(circP(gx+Math.cos(phi)*0.6,gy+Math.sin(phi)*0.6,0.75),'ink',gy-1,gy+1,{det:true}); part(circP(gx-0.7,gy-0.8,0.42),'ivory',gy-1.2,gy-0.4,{det:true});
+    line([[gx-2.6,gy-3],[gx+2.9,gy-2.2]],0.9,'golddk',{det:true});
+    // the beak, in its own frame along the aim: a yellow cere at its base, the hooked upper bill, and the lower bill hinged at the gape,
+    // opening to fire (a red mouth showing inside)
+    const mine=!still&&q===players[cur], op=still?0.04:Math.max(rk*0.75,mine&&charging?0.12+0.3*power/100:0.04);
+    const bx=hx+3.6, by=hy+0.8, M=at(bx,by,phi), M2=M.translate(-1.6,0.7).rotate(op*180/Math.PI).translate(1.6,-0.7);
+    const bk=(p,m,tone)=>P.push({p:moved(p,m),tone,flat:true,ang:phi});
+    if(op>0.08) bk(polyP([[-1.6,0.7],[6.6,1],turn(-1.6,0.7,op,[[9.8,-0.1]])[0]]),M,'red');
+    bk(polyP([[-2.4,0.6],[3,0.4],[6,0.9],[5.4,2.4],[1.6,2.8],[-2.4,2.4]]),M2,'gun'); // lower bill
+    bk(polyP([[-2.6,-2.4],[2.4,-2.8],[6,-2],[8.6,0.2],[8.4,2.4],[7,1.2],[3,0.4],[-2.6,0.8]]),M,'gun'); // upper bill, hooked
+    bk(rrP(-3,-2.6,3,3.4,1),M,'sun'); // cere
+    P.gun={x:bx,y:by,tx:bx+Math.cos(phi)*9,ty:by+Math.sin(phi)*9,phi};
+    // the near leg, then the near wing over everything
+    part(ellR(2.4,-0.8,3.2,4.2,0.2),'gold',-5,3.4); line([[3,2.4],[3.4,5.2]],1.3,'sun'); line([[2,6],[3.4,5.2],[5,6]],0.8,'gun',{ow:1});
+    const W=wing(-1,-12.4,wa,1,'gold',true);
+    // glints twinkling over its feathers, one after another
+    const glint=(x,y,r)=>part(polyP([[x,y-r],[x+r*0.28,y-r*0.28],[x+r,y],[x+r*0.28,y+r*0.28],[x,y+r],[x-r*0.28,y+r*0.28],[x-r,y],[x-r*0.28,y-r*0.28]]),'ivory',y-r,y+r,{det:true});
+    if(!q.dead) [W([[9,1.6]])[0],W([[19,1.4]])[0],[-5.6,-9.4],[hx-2.2,hy-2.6],[-17.4,-4.4]].forEach(([x,y],i)=>{
+      const r=still?(i%2?0:1.3):1.6*Math.max(0,Math.sin(t*3.1+i*1.9+q.id)*1.4-0.4); if(r>0.3) glint(x,y,r); });
+    // sparks: a forked gold spark snaps off a wingtip, the breast, the back, the tail, the belly or the crest, in three staggered slots,
+    // each lit about a fifth of a second every period (shorter in a strong wind); held still, one steady spark off the wingtip
+    if(!q.dead){
+      const tip=W([[28.6,0.4]])[0], ftip=turn(1.4,-13.4,wa+0.3,[[25,0]])[0];
+      const anchors=[[tip[0],tip[1],Math.cos(wa),Math.sin(wa)],[ftip[0],ftip[1],Math.cos(wa+0.3),Math.sin(wa+0.3)],[9,-5,1,0.3],[-5,-14,-0.4,-1],[-23.4,-2,-1,0.1],[-1,1.4,0.1,1],[hx-8,hy-3,-0.9,-0.6]];
+      const spark=(i,k)=>{ const [x,y,dx,dy]=anchors[i], l=Math.hypot(dx,dy), ux=dx/l, uy=dy/l, nx=-uy, ny=ux, L=7+sHash(k,3)*5, pts=[[x+ux,y+uy]];
+        for(let j=1;j<=3;j++){ const o=(j%2?1:-1)*(1+sHash(k,j)*1.2)*(j<3?1:0.4); pts.push([x+ux*(1+L*j/3)+nx*o,y+uy*(1+L*j/3)+ny*o]); }
+        line(pts,0.95,'spark',{ow:1.1}); const [fx,fy]=pts[1], s=sHash(k,5)<0.5?1:-1; line([[fx,fy],[fx+ux*3+nx*s*2.8,fy+uy*3+ny*s*2.8]],0.7,'spark',{ow:1}); };
+      if(still) spark(0,7);
+      else { const per=1.5/(1+Math.abs(w)*0.08);
+        for(let k=0;k<3;k++){ const u=t/per+k*0.37+q.id*0.21, n=Math.floor(u); if(u-n<0.13) spark(Math.floor(sHash(n,k+11)*anchors.length),n*3+k); } }
+    }
+    // the whole bird hovers BIRD_LIFT clear of the ground, rising and falling a little with its wingbeats
+    moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT+(still?0:Math.cos(ph)*0.7)));
+  } else if(q.type==='porcupine'){
+    // a round, bristly porcupine in a leather saddle with brass buckles, trotting on short legs. A crest of cream, dark-tipped quills stands
+    // out of its back; they thin out as it fires (q.bare) and grow back while it waits (driveTick). Its stubby quilled tail arches up over
+    // its back and is the launcher: it swings with the aim, the next quills loaded at its tip
+    const trot=ph=>Math.sin(roll*0.3+ph)*1.4;
+    const leg=(x,ph,tone)=>{ const s=trot(ph); part(rrP(x-2.4+s*0.4,0,4.8,8,2),tone,0,8,{gnd:true}); part(ellP(x+0.8+s,8.2,3.3,1.3),tone,6.9,9.5,{gnd:true}); };
+    leg(-9,Math.PI,'pfurdk'); leg(6,0,'pfurdk'); leg(-12,0,'pfur'); leg(3,Math.PI,'pfur');
+    // the tail's root, curling up from the rump to the launcher over the back
+    const C=[-8+sway(1.3,0.5,0.4),-19];
+    line([[-15,-3],[-19.5,-10],[-15,-17],C],5,'pfur');
+    // the crest: quills out of the upper back, from the rump round to the shoulders, each a cream spine with a dark tip
+    const bx0=-2, by0=-4.5, ba=15.6, bb=10.4, bare=clamp(q.bare||0,0,1);
+    // (under them, a dark ruff that gives the crest its outline; it shrinks as the quills go)
+    { const k=1-bare*0.55, pts=[]; for(let i=0;i<=12;i++){ const th=-Math.PI*0.99+i/12*Math.PI*0.86, R=(i%2?1.28:1.42)*k+(1-k);
+        pts.push([bx0+Math.cos(th)*ba*R,by0+Math.sin(th)*bb*R*(i%2?1.12:1.3)]); }
+      pts.push([bx0+ba*0.5,by0]); pts.push([bx0-ba*0.8,by0+2]); shape(pts,'pfurdk'); }
+    for(let i=0;i<18;i++){ if(sHash(i,9)<bare*0.9) continue; // fired off, not grown back yet
+      const th=-Math.PI*0.98+i/17*Math.PI*0.84+(sHash(i,2)-0.5)*0.08, x=bx0+Math.cos(th)*ba*0.84, y=by0+Math.sin(th)*bb*0.84;
+      const a=th-0.18+(sHash(i,4)-0.5)*0.3+sway(1.7,i,0.03), L=9+sHash(i,3)*5, c=Math.cos(a), s=Math.sin(a), w=1.25, tx=x+c*L, ty=y+s*L, m=0.62;
+      shape([[x-s*w,y+c*w],[tx,ty],[x+s*w,y-c*w]],'quill',{det:true});
+      shape([[x+c*L*m-s*w*(1-m),y+s*L*m+c*w*(1-m)],[tx,ty],[x+c*L*m+s*w*(1-m),y+s*L*m-c*w*(1-m)]],'qtip',{det:true}); }
+    // the round body, a paler belly, the saddle on its back and the girth strap with its buckle
+    const B=ellP(bx0,by0,ba,bb); part(B,'pfur',by0-bb,by0+bb,{side:true,gl:[-12,-11.4]});
+    part(ellP(2,1.6,11,4.6),'pfurdk',-3,6,{det:true,clip:B});
+    shape([[-9.4,-13.4],[-4,-15.6],[3,-15],[6.4,-12.2],[4,-9.6],[-8.4,-10]],'leather'); seam([-8.4,-11],[4.6,-10.6]); bolts([[-7.6,-12],[-2,-13.4],[3.4,-12.6]]);
+    part(polyP([[-1.4,-10.2],[1.8,-10.2],[2.6,6],[-0.6,6]]),'leather',-10.2,6,{det:true,clip:B});
+    part(rrP(-0.8,-3.4,3.6,3.2,0.7),'brass',-3.4,-0.2,{det:true}); part(rrP(0.2,-2.4,1.6,1.2,0.3),'leather',-2.4,-1.2,{det:true});
+    // the head: a little crest of short quills, a round ear, a tan snout with a dark nose, a bright eye
+    for(let i=0;i<4;i++){ const x=7+i*1.8, a=-Math.PI/2-0.7+i*0.22; shape([[x-1,-6.4],[x+Math.cos(a)*5.5,-6.4+Math.sin(a)*5.5],[x+1,-6.6]],'quill'); }
+    const H=ellR(11,-1,7.4,6.2,0.15); part(H,'pfur',-7.2,5.2,{side:true,gl:[7.4,-5.2]});
+    part(circP(8.6,-6,1.9),'pfurdk',-7.9,-4.1); part(circP(8.7,-6,0.9),'snout',-6.9,-5.1,{det:true});
+    part(ellR(17,1.4,4.8,3.3,0.12),'snout',-1.9,4.7); part(circP(21.4,0.8,1.25),'ink',-0.5,2.1);
+    part(circP(14.4,-2.4,1.05),'ink',-3.5,-1.3,{det:true}); part(circP(14.1,-2.8,0.38),'ivory',-3.2,-2.4,{det:true});
+    line([[16,3.6],[18.6,4.2]],0.5,'ink',{det:true}); // its mouth
+    // the tail launcher, in its own frame along the aim: a stubby club bristling with short quills, a brass band, quills loaded at its tip
+    const M=at(C[0],C[1],phi), tl=(p,tone)=>P.push({p:moved(p,M),tone,flat:true,ang:phi});
+    for(const [u,v,s] of [[2,-3.4,-1],[5,-3.6,-1],[8,-3.4,-1],[3.4,3.4,1],[6.6,3.6,1]]) tl(polyP([[u-1.2,v*0.8],[u-4.6,v+s*4.2],[u+1,v*0.8]]),'quill');
+    tl(rrP(-2.6,-3.4,13.4,6.8,3.2),'pfur');
+    tl(rrP(1.2,-3.7,2,7.4,0.6),'brass');
+    if((q.recoil||0)<1.5) for(const v of [-1.5,0,1.5]){ tl(polyP([[9.4,v-0.7],[17,v],[9.4,v+0.7]]),'quill'); tl(polyP([[14.4,v-0.3],[17,v],[14.4,v+0.3]]),'qtip'); }
+    P.gun={x:C[0],y:C[1],tx:C[0]+Math.cos(phi)*12,ty:C[1]+Math.sin(phi)*12,phi};
+  } else if(q.type==='beetle'){
+    // a glossy bronze-green dung beetle, head down behind a riveted brass horn guard, standing on four legs. Its hind legs reach up over its
+    // back along the aim, holding the next dung ball between their tips (gone a moment as it flings one). Its legs scuttle as it drives
+    const walk=k=>Math.sin(roll*0.45+k*2.1)*1.4;
+    const H=[-11.6,-8.4], dx=Math.cos(phi), dy=Math.sin(phi), nx=-dy, ny=dx; // the hind legs' hips, and along and across the aim
+    const hind=(o,tone)=>{ const h=[H[0]+o,H[1]-o*0.4], k=[h[0]+dx*8-nx*3.6,h[1]+dy*8-ny*3.6], tp=[h[0]+dx*15,h[1]+dy*15];
+      line([h,k,tp],1.6,tone); line([tp,[tp[0]+dx*2.4+nx*1.6,tp[1]+dy*2.4+ny*1.6]],0.9,tone,{ow:1}); };
+    hind(1.6,'legdk'); // the far hind leg
+    // far legs, in shade, then the body: the shell (elytra) tipped nose-down, the pronotum ahead of it, and the head under the horn guard
+    line([[6,1],[9.6,-1.6],[13.4+walk(1),9]],1.3,'legdk'); line([[0,2],[-3,-0.4],[-6.4+walk(2),9]],1.3,'legdk');
+    const E=ellR(-4,-7,12.6,8.2,0.3); part(E,'scarab',-15.6,1.6,{side:true,gl:[-11.6,-12.6]});
+    seam([-15.6,-10.4],[-9,-14.4],[-1,-13.6],[6.6,-8.6]); // where the wing cases meet
+    part(ellR(-5,-11.4,6.2,1.3,0.32),'ivory',-13,-10,{det:true,clip:E}); // the gloss on the shell
+    for(const x of [-10,-5,0]) seam([x,-12.6+(x+10)*0.12],[x+2.4,-2+(x+10)*0.2]); // its ridges
+    const Pn=ellR(7.6,-2.4,6.6,5.6,0.36); part(Pn,'scarab',-8,3.2,{side:true,gl:[4.6,-6.4]});
+    shape([[11,0],[16,1.2],[19.8,4.4],[18.6,6.8],[12.6,6],[9.6,3]],'bronze'); // the head's shovel edge
+    for(const x of [14,16,18]) line([[x,5.8],[x+0.8,7.4]],0.6,'bronze',{ow:0.9});
+    part(circP(13.4,2.6,1),'ink',1.6,3.6,{det:true}); part(circP(13.1,2.2,0.35),'ivory',1.9,2.5,{det:true});
+    for(const s of [0,1]) line([[16.6,5.6],[19.4+s,7.6-s*1.6],[21.4+s*0.6,6.4-s*2.2]],0.55,'bronze',{ow:0.9}); // clubbed antennae
+    shape([[11.6,1.6],[12.8,-3.4],[14.4,-8.6],[13.6,-13.4],[15.8,-12.4],[18,-8.6],[18.8,-3.8],[17.8,1.4]],'brass'); // the riveted brass horn guard
+    seam([13.4,-1.6],[17.6,-1.2]); bolts([[14.4,-0.2],[16.6,0],[15.4,-5.6],[15.6,-9.6]]);
+    // near legs over the body, then the near hind leg and the ball it holds
+    line([[8,2.2],[11.6,-0.2],[15.6+walk(3),9]],1.5,'legdk'); line([[1.6,3],[-1.4,0.6],[-4.4+walk(4),9]],1.5,'legdk');
+    for(const [x,y] of [[11.6,-0.2],[-1.4,0.6]]) part(circP(x,y,0.9),'bronze',y-0.9,y+0.9,{det:true}); // knee joints
+    hind(-0.6,'legdk');
+    const bc=[H[0]-0.6+dx*19.4,H[1]+0.24+dy*19.4], br=4.4;
+    if((q.recoil||0)<0.8){ const D=circP(bc[0],bc[1],br); part(D,'dung',bc[1]-br,bc[1]+br,{side:true});
+      for(let i=0;i<4;i++){ const a=i*1.7+0.4; part(circP(bc[0]+Math.cos(a)*br*0.5,bc[1]+Math.sin(a)*br*0.5,0.55),'seed',bc[1]-br,bc[1]+br,{det:true,clip:D}); } }
+    P.gun={x:H[0],y:H[1],tx:bc[0],ty:bc[1],phi};
   }
   if(ART_K[q.type]) shrinkParts(P,ART_K[q.type]);
   return P;
 }
+const BIRD_LIFT=6; // how far the Thunderbird hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
 // Vehicles drawn smaller than they were sketched: every part scaled by k about the ground line (local y 9), gun and all.
 // Outline weights stay as they are, like the rest
 const ART_K={skunk:0.85,shrimp:0.85};
-function shrinkParts(P,k){
-  const M=new DOMMatrix([k,0,0,k,0,9-9*k]), pt=([x,y])=>[x*k,9+(y-9)*k], Y=y=>9+(y-9)*k, mv=p=>{ const o=new Path2D(); o.addPath(p,M); return o; };
+function shrinkParts(P,k){ moveParts(P,new DOMMatrix([k,0,0,k,0,9-9*k])); }
+// every part moved by M, a scale and a shift (no turn: the lit and shaded bands stay level)
+function moveParts(P,M){
+  const pt=([x,y])=>[M.a*x+M.e,M.d*y+M.f], Y=y=>M.d*y+M.f, k=M.a, mv=p=>{ const o=new Path2D(); o.addPath(p,M); return o; };
   for(const p of P){
     if(p.p) p.p=mv(p.p); if(p.clip) p.clip=mv(p.clip);
     if(p.y0!==undefined){ p.y0=Y(p.y0); p.y1=Y(p.y1); }
@@ -4569,13 +5165,16 @@ const MUZ={
   oak:{t:0.06,L:12,W:8,n:6,smoke:3,sr:4,rise:0.2,glow:12},
   frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8},
   skunk:{t:0.05,L:0,W:0,n:0,smoke:4,sr:4.5,rise:0.4,glow:0,gas:true},
-  shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14}
+  shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14},
+  thunderbird:{t:0.05,L:9,W:6.5,n:7,smoke:1,sr:2.5,rise:0.2,glow:14,sparks:10}, // sparks: gold sparks thrown off the bird as it fires
+  porcupine:{t:0.04,L:7,W:4.5,n:5,smoke:2,sr:2.5,rise:0.1,glow:8},
+  beetle:{t:0.05,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true} // dust: no flash, only a puff of dust off its legs as they fling
 };
 // the hull's tilt on the canvas (radians, + = nose down when facing right), following the ground under it; a hovering Drifter
 // follows it across the whole stretch it floats over (restY), so a crest or a gully doesn't tip it over. One in the air or a
 // menu preview stays level
 function hullSlope(q){
-  if(!ground||q.preview||q.air) return 0;
+  if(!ground||q.preview||q.air||VEH[q.type].upright) return 0;
   const d=VEH[q.type].hover?HOVER_W:4, xa=clamp(Math.round(q.x-d),0,WORLD_W-1), xb=clamp(Math.round(q.x+d),0,WORLD_W-1);
   const y=q.y+8, c=surfAt(q.x,y); if(!(c<Infinity)||xb<=xa) return 0; // over open air it stays level
   let a=surfAt(xa,y), b=surfAt(xb,y); if(!(a<Infinity)) a=c; if(!(b<Infinity)) b=c; // hanging off an edge: tilt by the side still on ground
@@ -4704,18 +5303,18 @@ function drawVehicle(q,t){
     for(const p of P) if(p.lamp){ const l=p.lamp, c=p.tone==='red'?'255,90,70':'255,210,110', g=ctx.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r*4.5);
       g.addColorStop(0,`rgba(${c},${0.45*nk*l.L})`); g.addColorStop(1,`rgba(${c},0)`); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(l.x,l.y,l.r*4.5,0,7); ctx.fill(); }
     ctx.globalCompositeOperation='source-over'; }
-  // flat scorch blotches and a glowing crack as HP drops
-  if(frac<0.6||dead){
+  // flat scorch blotches and a glowing crack as HP drops (on the hovering bird's body, up where it flies)
+  if(frac<0.6||dead){ ctx.save(); if(q.type==='thunderbird') ctx.translate(0,-BIRD_LIFT-3);
     const n=dead?6:(frac<0.3?5:3); ctx.fillStyle='rgba(38,24,30,.7)';
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.32,-3-((i*7+q.id*5)%9),2.4+(i%3),1.6+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-9); ctx.stroke(); }
-  }
+    ctx.restore(); }
   // hit flash: the whole silhouette goes white inside its outline for 80 ms (real time, so hit slow-mo doesn't drag it out), then fades
   const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.08)/0.07,0,1)*(reduceMotion?0.45:1); // reduced motion: a soft pale wash, not a white flash
   if(hf>0){ ctx.globalAlpha=hf; ctx.fillStyle=ctx.strokeStyle='#fff';
     for(const p of P){ if(p.seam||p.bolts||p.hide) continue; if(p.gnd) ctx.translate(0,-bob); if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); if(p.gnd) ctx.translate(0,bob); } ctx.globalAlpha=1; }
   const M=MUZ[q.type];
-  if(q.muzT>0&&!dead&&P.gun&&!M.gas){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
+  if(q.muzT>0&&!dead&&P.gun&&M.L>0){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
     drawBurst(M,clamp(q.muzT/M.t,0,1),ink,!reduceMotion&&Math.round(q.muzT*60)%2); ctx.restore(); }
   ctx.restore();
   ctx.restore();
@@ -4741,11 +5340,15 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8};
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
-// are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback
+// are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback.
+// The Thunderbird's wingbeat phase (q.flap) runs on: about once a second while it waits, faster on its turn, faster again while it moves,
+// and a little faster in wind
 function driveTick(q,d,dt){
   q.drv=d?Math.min(1,(q.drv||0)+dt*10):Math.max(0,(q.drv||0)-dt*6);
+  if(q.type==='porcupine'&&q.bare>0&&q!==players[cur]) q.bare=Math.max(0,q.bare-dt*0.25); // its back quills grow back while it waits
+  if(q.type==='thunderbird'&&!q.dead){ const mine=q===players[cur]&&phase!=='over'; q.flap=((q.flap||0)+dt*2*Math.PI*(1+(mine?0.6:0)+q.drv*1.1+Math.abs(wind)*0.06))%(2*Math.PI*1000); }
   if(q.type!=='buggy'&&q.type!=='tank') return;
   const dir=Math.sign(d)*q.facing, tgt=clamp(wind*0.025*q.facing,-0.25,0.25)-dir*(0.6+Math.sin((q.odo||0)*0.42)*0.15);
   let v=q.antV||0; const k=reduceMotion?0.4:1;

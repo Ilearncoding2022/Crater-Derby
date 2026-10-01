@@ -52,7 +52,7 @@ function drawMinimap(){
   // vehicles in team colours (the one to move a size up), then live shells
   const dot=(x,y,r,c)=>{ ctx.beginPath(); ctx.arc(x,y,r+1.3,0,7); ctx.fillStyle=ink; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=c; ctx.fill(); };
   for(const q of players) dot(mx(q.x),my(q.y-VEH_BOX[q.type].cy),q===players[cur]&&phase!=='flight'?3.8:3,q.hp>0?COLORS[q.team]:TONES.dead.mid);
-  for(const pr of projectiles) if(!pr.skyBolt) dot(mx(pr.x),my(pr.y),1.7,'#fff');
+  for(const pr of projectiles) if(!pr.skyBolt&&!pr.chain) dot(mx(pr.x),my(pr.y),1.7,'#fff');
   ctx.restore();
 }
 // aiming with the enemy off screen (the one it's shooting at: targetOf in core.js): a team-coloured arrow on that edge, level with it, pointing its way

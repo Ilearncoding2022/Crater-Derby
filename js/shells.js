@@ -1,4 +1,4 @@
-// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope, the thunderhead cloud, the frog's tongue and froglets, the skunk's stink bombs and the shrimp's bubbles
+// Shells in flight: ground shadows, tapered trail ribbons and the cel-shaded art for every weapon's projectile, the planted airstrike flare, the grapple anchor's rope, the thunderhead cloud, the frog's tongue and froglets, the skunk's stink bombs, the shrimp's bubbles the thunderbird's feather, ball lightning and bolt, the porcupine's quills and burr, and the dung beetle's balls
 'use strict';
 
 // shell tones in the vehicles' cel language (hi = lit, mid = base, lo = shadow)
@@ -20,7 +20,9 @@ const TRAILS={
   stink:{h:2.2,t:0.8,s:[[0,'rgba(170,200,90,0)'],[0.6,'rgba(190,215,110,.35)'],[1,'rgba(220,235,150,.6)']]},
   musk:{h:1.1,t:0,s:[[0,'rgba(180,210,90,0)'],[1,'rgba(215,235,140,.7)']]},
   bubble:{h:0.5,k:true,t:0,s:[[0,'rgba(200,240,255,0)'],[0.6,'rgba(200,240,255,.35)'],[1,'rgba(235,250,255,.8)']]},
-  boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]}
+  boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]},
+  gold:{h:1.1,t:0,s:[[0,'rgba(255,200,80,0)'],[0.6,'rgba(255,215,110,.4)'],[1,'rgba(255,245,190,.85)']]},
+  ball:{h:0.9,k:true,t:0.6,s:[[0,'rgba(255,190,70,0)'],[0.5,'rgba(255,210,100,.3)'],[1,'rgba(255,240,170,.7)']]}
 };
 const TR_P=new Float32Array(40), TR_E=new Float32Array(80); // ribbon scratch: kept trail points, then left/right edge points
 
@@ -61,9 +63,9 @@ function celBall(x,y,r,tn,ink,lx,ly){
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
-  stinkbomb:'stink',musk:'musk',bubble:'bubble',boil:'boil'};
+  stinkbomb:'stink',musk:'musk',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
-const NO_SHELL={frog:1,root:1,throw:1};
+const NO_SHELL={frog:1,root:1,throw:1,chain:1}; // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -76,8 +78,11 @@ function shellGlow(pr,glows){
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
   else if(L==='boil') glows.push({x:pr.x,y:pr.y,r:pr.r*4,c:'255,170,90',a:0.9});
   else if(L==='bubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.4,c:'190,235,255',a:0.4});
+  else if(L==='ball') glows.push({x:pr.x,y:pr.y,r:pr.r*5,c:'255,205,90',a:0.75+0.25*Math.sin(pr.age*0.7)});
+  else if(L==='thunder') glows.push({x:pr.x,y:pr.y,r:26,c:'255,210,100',a:0.85});
+  else if(L==='feather') glows.push({x:pr.x,y:pr.y,r:14,c:'255,215,120',a:0.45});
   else if(L==='stinkbomb'||L==='musk') {}
-  else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||NO_SHELL[L]) {}
+  else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||L==='quill'||L==='burr'||L==='dung'||L==='boulder'||NO_SHELL[L]) {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
 // a rocket along heading h, k times its usual size: flame while it burns, fins, banded body with its nose.
@@ -228,10 +233,70 @@ function drawFroglet(pr,ink,lx,ly){
     ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(ex+0.3,-3,0.45,0,7); ctx.fill(); }
   ctx.restore();
 }
+// the Gale Feather: a long gold flight feather, quill first along its flight, rocking as the wind plays on it
+function drawFeather(pr,ink){
+  const h=Math.atan2(pr.vy,pr.vx)+Math.sin(pr.age*0.21)*0.25;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h+Math.PI); ctx.scale(1.4,1.4); // drawn tip to the right, so it flies quill first
+  const vane=()=>{ ctx.beginPath(); ctx.moveTo(-6,0); ctx.bezierCurveTo(-2,-4.2,6,-4.4,11,-1.6); ctx.lineTo(12.6,0); ctx.lineTo(11,1.2); ctx.lineTo(9.6,0.6); ctx.lineTo(8.6,2.6);
+    ctx.bezierCurveTo(4,3.6,-2,3.4,-6,0); ctx.closePath(); };
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*2/1.4; vane(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-10,0); ctx.lineTo(-5,0); ctx.stroke();
+  const T=TONES.gold; vane(); ctx.fillStyle=T.mid; ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle=T.hi; ctx.fillRect(-7,-5,20,3); ctx.fillStyle=T.lo; ctx.fillRect(-7,1.4,20,3); ctx.restore();
+  ctx.strokeStyle=TONES.goldlt.hi; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-10,0); ctx.lineTo(11,0); ctx.stroke(); // the quill
+  ctx.strokeStyle=T.lo; ctx.lineWidth=0.5; ctx.beginPath(); for(const x of [0,4,8]){ ctx.moveTo(x,0); ctx.lineTo(x+2,-2.6); ctx.moveTo(x,0); ctx.lineTo(x+2,2.2); } ctx.stroke(); // barbs
+  ctx.restore();
+}
+// Ball Lightning: a pulsing gold orb, white at its heart, with little arcs flickering round it
+function drawBallLightning(pr,ink){
+  const r=pr.r*(1+0.1*Math.sin(pr.age*0.9)), x=pr.x, y=pr.y, g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,'#ffffff'); g.addColorStop(0.4,'#fff3b8'); g.addColorStop(0.8,'#ffd84a'); g.addColorStop(1,'#f0a828');
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW,0,7); ctx.fill(); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  for(let i=0;i<3;i++){ const a=pr.age*0.37+i*2.1+Math.sin(pr.age*1.3+i)*0.6; if((pr.age+i*3)%7>4) continue;
+    const pts=[[x+Math.cos(a)*r,y+Math.sin(a)*r]]; for(let k=1;k<=3;k++){ const b=a+(k%2?0.35:-0.25), d=r+k*3.2; pts.push([x+Math.cos(b)*d,y+Math.sin(b)*d]); }
+    for(const [w,c] of [[1.4+OW,ink],[1.4,'#ffe066']]){ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); pts.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py)); ctx.stroke(); } }
+}
+// Chain Lightning on its way: a gold lightning-bolt glyph pointing along its flight, flickering
+function drawThunderbolt(pr,ink){
+  const h=Math.atan2(pr.vy,pr.vx);
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h); ctx.scale(1.3,1.3);
+  const bolt=()=>{ ctx.beginPath(); ctx.moveTo(-11,-3.4); ctx.lineTo(1,-5); ctx.lineTo(-1.4,-1.2); ctx.lineTo(11,0); ctx.lineTo(-1,4.6); ctx.lineTo(1.6,1); ctx.lineTo(-11,2.4); ctx.closePath(); };
+  bolt(); ctx.strokeStyle=ink; ctx.lineWidth=OW*2/1.3; ctx.stroke(); ctx.fillStyle=pr.age%6<3?TONES.spark.hi:TONES.spark.mid; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle=TONES.spark.lo; ctx.fillRect(-12,1.2,24,5); ctx.restore();
+  ctx.restore();
+}
+// a Porcupine's quill, point first along its flight: a cream shaft and its dark, barbed tip
+function drawQuillShot(pr,ink){
+  const h=Math.atan2(pr.vy,pr.vx), c=Math.cos(h), s=Math.sin(h), x0=pr.x-c*11, y0=pr.y-s*11;
+  ctx.lineCap='round'; ctx.strokeStyle=ink; ctx.lineWidth=2.2+OW*2; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(pr.x,pr.y); ctx.stroke();
+  ctx.strokeStyle=TONES.quill.mid; ctx.lineWidth=2.2; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(pr.x-c*3.5,pr.y-s*3.5); ctx.stroke();
+  ctx.strokeStyle=TONES.qtip.mid; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(pr.x-c*3.5,pr.y-s*3.5); ctx.lineTo(pr.x,pr.y); ctx.stroke();
+  ctx.strokeStyle=TONES.quill.hi; ctx.lineWidth=0.7; ctx.beginPath(); ctx.moveTo(x0-s*0.5,y0+c*0.5); ctx.lineTo(pr.x-c*5-s*0.5,pr.y-s*5+c*0.5); ctx.stroke();
+}
+// the Burr Bomb: a curled-up ball of fur bristling with quills, tumbling
+function drawBurr(pr,ink,lx,ly){
+  const a0=pr.age*0.18;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.lineCap='round';
+  const spines=(w,c,k0,k1)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); for(let i=0;i<12;i++){ const a=a0+i*Math.PI/6, L=i%2?10.5:12.5; ctx.moveTo(Math.cos(a)*L*k0,Math.sin(a)*L*k0); ctx.lineTo(Math.cos(a)*L*k1,Math.sin(a)*L*k1); } ctx.stroke(); };
+  spines(1.8+OW*2,ink,0.3,1); spines(1.8,TONES.quill.mid,0.3,0.78); spines(1.5,TONES.qtip.mid,0.78,1);
+  ctx.restore();
+  celBall(pr.x,pr.y,6.6,TONES.pfur,ink,lx,ly);
+}
+// a dung ball (and the Boulder, a huge one): packed earth with straw and grit in it, turning as it rolls
+function drawDung(pr,ink,lx,ly){
+  const r=pr.r, a=pr.rolling?pr.rollA:pr.age*0.15;
+  celBall(pr.x,pr.y,r,TONES.dung,ink,lx,ly);
+  ctx.save(); ctx.beginPath(); ctx.arc(pr.x,pr.y,r,0,7); ctx.clip(); ctx.lineCap='round';
+  ctx.strokeStyle='#d8c27a'; ctx.lineWidth=Math.max(0.8,r*0.1); ctx.beginPath();
+  for(let i=0;i<5;i++){ const b=a+i*1.26, d=r*(0.25+0.12*i), c=Math.cos(b), s=Math.sin(b); ctx.moveTo(pr.x+c*d-s*r*0.25,pr.y+s*d+c*r*0.25); ctx.lineTo(pr.x+c*d+s*r*0.25,pr.y+s*d-c*r*0.25); }
+  ctx.stroke(); ctx.fillStyle=TONES.dung.lo;
+  for(let i=0;i<6;i++){ const b=a*1.0+i*2.1+0.5, d=r*(0.2+0.11*i); ctx.beginPath(); ctx.arc(pr.x+Math.cos(b)*d,pr.y+Math.sin(b)*d,Math.max(0.6,r*0.09),0,7); ctx.fill(); }
+  if(pr.look==='boulder'){ ctx.strokeStyle=TONES.dung.lo; ctx.lineWidth=r*0.06; ctx.beginPath(); ctx.arc(pr.x,pr.y,r*0.62,a,a+2.2); ctx.moveTo(pr.x+Math.cos(a+3.4)*r*0.45,pr.y+Math.sin(a+3.4)*r*0.45); ctx.arc(pr.x,pr.y,r*0.45,a+3.4,a+5); ctx.stroke(); }
+  ctx.restore();
+}
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.arm.tongue) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.arm.tongue) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=surfAt(pr.x,pr.y), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -303,6 +368,12 @@ function drawShells(glows,ink){
     else if(L==='stinkbomb') drawStinkBomb(pr,ink,lx,ly);
     else if(L==='musk') celBall(pr.x,pr.y,pr.r,STINK_GLASS,ink,lx,ly);
     else if(L==='bubble'||L==='boil') drawBubble(pr,ink,lx,ly);
+    else if(L==='feather') drawFeather(pr,ink);
+    else if(L==='ball') drawBallLightning(pr,ink);
+    else if(L==='thunder') drawThunderbolt(pr,ink);
+    else if(L==='quill') drawQuillShot(pr,ink);
+    else if(L==='burr') drawBurr(pr,ink,lx,ly);
+    else if(L==='dung'||L==='boulder') drawDung(pr,ink,lx,ly);
     else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }

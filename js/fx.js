@@ -53,7 +53,8 @@ function drawEffects(glows,ink){
       if(q.rib){ const b=Math.sin(q.ph*2)*k; ctx.moveTo(-k*1.9,-k*0.35); ctx.quadraticCurveTo(0,b-k*0.35,k*1.9,-k*0.35); ctx.lineTo(k*1.9,k*0.35); ctx.quadraticCurveTo(0,b+k*0.35,-k*1.9,k*0.35); ctx.closePath(); }
       else ctx.rect(-k,-k*0.65,k*2,k*1.3);
       ctx.restore(); ctx.lineJoin='round'; ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.stroke(); ctx.fillStyle=fl<0?q.b:q.c; ctx.fill();
-    } else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
+    } else if(q.kind==='plume') drawPlume(q,ink); // a loose gold feather (thunder.js)
+    else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
     } else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
   }
   ctx.globalAlpha=1;
@@ -65,12 +66,15 @@ function drawEffects(glows,ink){
       ctx.globalAlpha=f; stampGlow(ctx,fg,e.x,e.y,r); ctx.globalAlpha=1; }
     else if(e.kind==='ring'){ const r=e.r*(1-f*0.8); ctx.strokeStyle=`rgba(${235+20*nk|0},${210-15*nk|0},${170-30*nk|0},${f*(0.5+0.25*nk)})`; ctx.lineWidth=3+6*f;
       ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.stroke(); ctx.restore(); }
-    else if(e.kind==='zap'){ // a thunderhead's bolt: ink edge, blue halo, white core, flickering out
+    else if(e.kind==='zap'){ // a bolt: ink edge, blue halo, white core, flickering out (the Thunderbird's are gold: thunder.js)
       const a=f*(0.6+0.4*Math.sin(e.life*90)), P=e.pts, line=(w,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
       ctx.lineJoin='round'; ctx.lineCap='round'; ctx.globalAlpha=a;
-      line(7,'rgba(140,170,255,.45)'); line(3.4+OW,ink); line(3.4,'#dfe8ff'); line(1.4,'#ffffff');
+      if(e.gold){ const w=e.w||1; line(6*w,'rgba(255,196,70,.5)'); line(2.6*w+OW,ink); line(2.6*w,'#ffd84a'); line(w,'#fffbe8'); }
+      else { line(7,'rgba(140,170,255,.45)'); line(3.4+OW,ink); line(3.4,'#dfe8ff'); line(1.4,'#ffffff'); }
       ctx.globalAlpha=1;
-      const [gx,gy]=P[P.length-1]; glows.push({x:gx,y:gy-30,r:70,c:'190,205,255',a:0.9*f}); }
+      const [gx,gy]=P[P.length-1]; glows.push(e.gold?{x:gx,y:gy,r:40*(e.w||1),c:'255,205,90',a:0.85*f}:{x:gx,y:gy-30,r:70,c:'190,205,255',a:0.9*f}); }
+    else if(e.kind==='tfx') drawTfx(e,glows,ink); // the Thunderbird's lightning hits (thunder.js)
+    else if(e.kind==='qstick') drawQuillStick(e,ink); // a Porcupine's quill standing in the ground (quills.js)
   }
 }
 function postFX(glows,W,H){
