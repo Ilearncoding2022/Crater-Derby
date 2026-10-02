@@ -191,7 +191,7 @@ Defaults I chose:
 
 ### Dung Beetle (built): the ball roller, like the Mortar
 
-A glossy bronze-green scarab, head down behind a riveted brass horn guard. Its hind legs reach up over its back, hold the next ball, and point along the aim.
+A glossy black rhinoceros beetle (side on): a long domed shell, a stepped thorax shield with a scooped front, a tall curved horn and six spiny legs. Its balls leave from over its back, its hind legs kicking up along the aim as it fires.
 
 - **Dung Ball:** lobbed; it rolls downhill like the Roller, growing.
 - **Kick Ball:** it keeps 80% of its kick (12 a frame at most), with friction 0.996, so it can climb toward an uphill target.

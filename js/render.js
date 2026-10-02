@@ -1,4 +1,4 @@
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, crates, vehicles (and shields) and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, the kill cam's bars, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, crates, vehicles (and shields) and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, a lightning strike's flash, the post pass, the kill cam's bars, then the minimap
 'use strict';
 
 function render(){
@@ -61,6 +61,7 @@ function render(){
     const tg=ctx.createLinearGradient(0,-8,0,8); tg.addColorStop(0,mixHex(tx.c,'#ffffff',0.7)); tg.addColorStop(0.5,mixHex(tx.c,'#ffffff',0.7)); tg.addColorStop(0.5,tx.c); tg.addColorStop(1,tx.c);
     ctx.fillStyle=tg; ctx.fillText(tx.t,0,0); ctx.restore(); }
   ctx.globalAlpha=1; ctx.textBaseline='alphabetic';
+  drawStormFlash(W,H); // a big lightning strike's flash (storms.js)
   if(FX.post) postFX(glows,W,H);
   drawKillBars(); // the kill cam's letterbox (viewport.js)
   drawMinimap(); drawEnemyArrow(); // screen space, after the post pass so neither is bloomed or graded (minimap.js)
