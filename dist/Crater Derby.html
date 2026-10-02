@@ -569,14 +569,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). After 3 minutes every hit does double damage. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
   </div>
 </section>
 
 <section id="play" class="screen hidden">
   <header id="hud">
     <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
-    <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Double damage</div></div>
+    <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Sudden Death</div></div>
     <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
   </header>
   <div id="stage">
@@ -649,7 +649,7 @@ function setMapSize(k,n=1){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=M
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
-const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, MOVE_SPEED=1.3*1.5;
+const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, MOVE_SPEED=1.3*1.5; // DOUBLE_TURNS: turns each before Sudden Death (double damage, an ultimate charge every turn)
 // The power bar runs straight from its weakest shot to its strongest. Weakest: POW_MIN times the launch speed (5) and, for an
 // engine, the push (0.2) it once had, for about a third the distance. Strongest: POW_MAX times 18 (engines: times 5 and 0.56), and a
 // reach the charge sets (a tongue, a snap, a root) POW_MAX times the reach its weapon lists (spawn in combat.js)
@@ -2340,7 +2340,8 @@ function tickEffects(dt){
   for(const t of texts){ t.y-=18*dt; t.life-=dt; } texts=texts.filter(t=>t.life>0);
   const [c0,c1]=layerSpan(CLOUD_D); // clouds wrap round the span their layer can show
   for(const cl of clouds){ cl.x+=wind*cl.sp*0.03*k; if(cl.x>c1+120) cl.x=c0-120; if(cl.x<c0-120) cl.x=c1+120; }
-  for(const q of players){ if(q.recoil) q.recoil*=Math.pow(0.85,k); if(q.muzT>0) q.muzT-=dt; if(q.kickT>0) q.kickT-=dt; }
+  for(const q of players){ if(q.recoil) q.recoil*=Math.pow(0.85,k); if(q.muzT>0) q.muzT-=dt; if(q.kickT>0) q.kickT-=dt;
+    if(q.throwS!==undefined) q.throwS=q.throwS<0?0:q.throwS+dt; } // seconds since a trebuchet arm let go: -1 on that frame, so it is drawn right at the release
   shake*=Math.pow(0.05,dt);
   for(const q of players){ vehicleSmoke(q,dt); wheelDust(q,dt); if(q.dead) q.deathT+=dt; }
   tickWeather(dt);
@@ -2692,11 +2693,13 @@ function nearOnPath(pr,qx,qy){
 }
 function stepProjectiles(){
   const next=[];
+  for(const q of players) if(q.windT>0) q.windT--; // a trebuchet arm whipping up, in step with its shell's wait (fire, match.js)
   for(const pr of projectiles){
     if(pr.skyBolt&&pr.wait<=0){ skyStrike(pr); continue; } // a charged shell's bolt comes down (storms.js)
     if(pr.chain){ if(chainStep(pr)) next.push(pr); continue; } // Chain Lightning jumping on downwind (thunder.js)
     if(pr.wait>0){ // a salvo's or swarm's later shell, still in the gun (it leaves from wherever the gun is now), or a missile not yet called in
-      if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
+      if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner);
+        if(MUZ[pr.owner.type].windup) pr.owner.throwS=-1; else pr.owner.recoil=6; } // a trebuchet doesn't kick (that would shift the spoon off the shell it just let go): its arm swings on instead (oakArm)
       next.push(pr); continue; }
     const r=advance(pr);
     if(pr.arm.arc&&r==='fly'&&!pr.spin) ballArcs(pr); // Ball Lightning arcs to vehicles it passes (thunder.js)
@@ -4332,7 +4335,7 @@ function* planAI(p){
 // HUD: player bars, wind gauge, turn banner, control state, weapon chips and the per-frame readouts
 'use strict';
 
-const BANNER_TONE={"Time's up":'#e3e8f4','Double damage':TONES.red.mid}; // neutral / warning; turn banners take the team colour
+const BANNER_TONE={"Time's up":'#e3e8f4','Sudden Death':TONES.red.mid}; // neutral / warning; turn banners take the team colour
 function banner(t,s,ms){
   const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[players[cur].team];
   h.textContent=t; h.dataset.t=t; b.querySelector('span').textContent=s||'';
@@ -4454,6 +4457,7 @@ function newMatch(){
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
+  for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
   turnTeam=Math.random()<0.5?0:1; teamAt[0]=teamAt[1]=0; nextTurn(); // nextTurn hands the turn to the other team, so either may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
@@ -4475,10 +4479,9 @@ function nextTurn(){
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
   p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
-  const earned=p.turns%ULT_EVERY===0&&p.ults<ULT_MAX; if(earned) p.ults++;
+  const earned=(doubleOn||p.turns%ULT_EVERY===0)&&p.ults<ULT_MAX; if(earned) p.ults++; // every ULT_EVERY-th turn, or every turn in Sudden Death
   if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
   charging=false; power=0; ai=null; clearHolds();
-  for(const q of players) faceFoe(q);
   const stink=stinkTurn(p); // stink clouds age and drift, and they and the reek act on p (stink.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)
@@ -4495,7 +4498,7 @@ function nextTurn(){
 }
 // one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
 // world's end, or it's falling or being knocked back). Going over a drop starts a fall. It turns to face dir first, even where it
-// can't move, so a vehicle can aim either way (each turn starts facing the nearest enemy: nextTurn)
+// can't move, so a vehicle can aim either way (it keeps that facing into its next turn; only the match's start faces the nearest enemy: newMatch)
 function driveStep(p,dir,k){
   if(p.fall||p.shove) return false;
   p.facing=dir; if(p.moves<=0) return false;
@@ -4553,9 +4556,14 @@ window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears 
 
 function fire(p,pw){
   p.lastPower=pw; p.lastWind=wind; p.lastAngle=worldAim(p); p.shots++;
-  projectiles.push(...volleyOf(p,pw));
+  const vol=volleyOf(p,pw), W=MUZ[p.type].windup||0;
+  // a wind-up (the Oak's trebuchet): every shell waits in the spoon while the arm whips up, and leaves it, in a puff of dust,
+  // the frame the arm lets go (stepProjectiles; oakArm in vehicles.js counts the same frames down in windT)
+  if(W){ for(const pr of vol){ pr.wait+=W; pr.gun=true; } p.windT=p.windN=W; p.throwS=undefined; }
+  projectiles.push(...vol);
   if(armOf(p).ult){ p.ults--; p.wpn=Math.max(0,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); } // back to the classic shot, so the next ultimate is always a choice
-  muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
+  if(!W){ muzzleBlast(p); p.recoil=6; }
+  charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds(); updateArms();
 }
 
@@ -4602,8 +4610,8 @@ function update(dt){
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
       if(!teamAlive(0)||!teamAlive(1)) gameOver(); // a team wiped out (or both: a draw)
-      else if(!doubleOn && players.every(q=>q.hp<=0||q.turns>=DOUBLE_TURNS)){ // every vehicle still in it has had its DOUBLE_TURNS turns:
-        doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Double damage','Every hit now counts twice',1600); endT=1.6; } // (then the next turn, once it's read)
+      else if(!doubleOn && players.every(q=>q.hp<=0||q.turns>=DOUBLE_TURNS)){ // every vehicle still in it has had its DOUBLE_TURNS turns: Sudden Death
+        doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Sudden Death','Every hit counts twice · every turn earns an ultimate charge',2200); endT=2.2; } // (then the next turn, once it's read)
       else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
@@ -5807,10 +5815,9 @@ function drawEnemyArrow(){
 // Vehicle artwork and animation (suspension, treads, gears, propeller, lamps, antennas, muzzle flash, hit flash) and the team flags, shared by the battlefield, menu previews and results screen
 'use strict';
 
-// Each vehicle is a list of parts. Drawing strokes every part thick in the outline colour first, then fills
-// them in order, so only the outer silhouette keeps the heavy outline. Parts are in local units, facing right, standing on y 9.
-// Detail parts (det) skip the heavy outline, since at this size it would swallow them: rims, plates, badges.
-// Seams and bolts are ink marks that only show where the vehicle is drawn big enough to read them.
+// Each vehicle is a list of parts, painted in order with a die-cast finish (dieCast, below drawVehicle). Parts are in local units,
+// facing right, standing on y 9. Detail parts (det: rims, plates, badges) sit flatter, so they cast a shorter shadow.
+// Seams (panel gaps) and bolts (rivets) only show where the vehicle is drawn big enough to read them.
 const rrP=(x,y,w,h,r)=>{ const p=new Path2D(); p.roundRect(x,y,w,h,r); return p; };
 const circP=(x,y,r)=>{ const p=new Path2D(); p.arc(x,y,r,0,7); return p; };
 const ellP=(x,y,a,b)=>{ const p=new Path2D(); p.ellipse(x,y,a,b,0,0,7); return p; };
@@ -5833,6 +5840,15 @@ function beltP(C){
   p.closePath();
   const cum=[0]; for(let i=1;i<=pts.length;i++){ const a=pts[i-1], b=pts[i%pts.length]; cum.push(cum[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1])); }
   return {p,pts,cum};
+}
+// a tapering limb along a polyline, smoothed (Chaikin, three passes): its outline, w0 thick at the start and w1 at the end
+function limbPts(pts,w0,w1){
+  for(let k=0;k<3;k++){ const o=[pts[0]]; for(let i=0;i<pts.length-1;i++){ const a=pts[i],b=pts[i+1];
+    o.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75]); } o.push(pts[pts.length-1]); pts=o; }
+  const L=[], R=[];
+  pts.forEach((p,i)=>{ const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1, w=(w0+(w1-w0)*i/(pts.length-1))/2;
+    L.push([p[0]-dy/l*w,p[1]+dx/l*w]); R.push([p[0]+dy/l*w,p[1]-dx/l*w]); });
+  return L.concat(R.reverse());
 }
 // each vehicle's own paint (wreck debris flies off in it)
 const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino'};
@@ -5983,8 +5999,9 @@ function vehicleParts(q,phi,t){
     gun(12.9,-12.2,[[-1.6,7,4.2,'gun'],[3,4.2,5,'brass'],[6.6,10.6,6.4,'brass']],10.6);
     line([[-11.4,-8.6],[-11.4,-6.4]],0.6,'wood',{ow:1.2}); part(polyP([[-12.4,-6.6],[-10.4,-6.6],[-9.3,-3.6],[-10,-1.8],[-12.8,-1.8],[-13.5,-3.6]]),'canvas',-6.6,-1.8); // sandbag
   } else if(q.type==='oak'){
-    // an old oak growing out of an iron-banded barrel on a plank cart: a bough lashed with rope is the catapult arm, with a
-    // carved bucket at its tip; acorns hang under the crown and a lantern swings off a side branch
+    // the oak is a trebuchet: an old tree on a timber sled, its crown leaning out over the front, with a rope-lashed limb pivoted
+    // in a fork at the back as the throwing arm. Cocked, the arm lies back on a forked rest, its carved spoon holding an acorn; a
+    // sack of stones hangs off its short end. When it throws, see oakArm
     const cartWheel=(x,y,r)=>{ P.push({p:circP(x,y,r),tone:'gun',y0:y-r,y1:y+r,gnd:true}); // iron tyre, wooden felloe and spokes, brass hub
       P.push({p:circP(x,y,r*0.8),tone:'wood',y0:y-r*0.8,y1:y+r*0.8,gnd:true,det:true,rim:{x,y,r:r*0.8,n:8,rot:roll/r}});
       P.push({p:circP(x,y,r*0.24),tone:'brass',y0:y-r*0.24,y1:y+r*0.24,gnd:true,det:true}); };
@@ -5994,35 +6011,51 @@ function vehicleParts(q,phi,t){
         if(!i){ p.moveTo(x,y); continue; }
         const m=ph+(i-0.5)/n*2*Math.PI, k=b*(1+0.35*Math.sin(i*2.7+ph*5)); p.quadraticCurveTo(cx+Math.cos(m)*(rx+2*k),cy+Math.sin(m)*(ry+2*k),x,y); }
       p.closePath(); return p; };
-    const lw=sway(1.1,0,0.5), bx=-16+sway(1.7,1,0.5); // the crown sways, the lantern swings
-    part(scallop(-5+lw*0.6,-37,16.6,8.2,11,1.5,0.3),'leafdk',-47.4,-27); // back of the crown, in shade
-    // gnarled trunk forking into two limbs, a side branch that holds the lantern, a knot hole
-    part(polyP([[-10,-16.5],[-8.6,-20.6],[-9.4,-24.6],[-12.8,-29.6],[-10.4,-30.8],[-6.8,-27.4],[-5,-32.2],[-2.2,-31.8],[-2.6,-27],[0.4,-24.2],[2.2,-21.6],[2.2,-16.5]]),'bark',-32.2,-16.5,{side:true});
-    seam([-6.2,-17],[-5.6,-21.6],[-6.6,-25.6]); seam([-2.4,-17],[-1.8,-21],[-0.4,-23.4]);
-    line([[-8.8,-23.4],[-12.8,-24.8],[-16.4,-24.2]],1.3,'bark');
-    part(ellP(-4.4,-20.4,0.9,1.3),'ink',-21.7,-19.1,{det:true});
-    // the barrel planter: bulging staves, two iron hoops, roots spilling over the rim
-    const bar=new Path2D(); bar.moveTo(-13.4,-4); bar.quadraticCurveTo(-16,-10.6,-13.4,-17.2); bar.lineTo(5.4,-17.2); bar.quadraticCurveTo(8,-10.6,5.4,-4); bar.closePath();
-    part(bar,'wood',-17.2,-4,{side:true,gl:[-12.4,-15.6]});
-    for(const x of [-9,-4,1]) seam([x,-16.9],[x-0.6,-10.6],[x,-4.3]);
-    part(rrP(-17,-15.8,26,1.8,0.6),'gun',-15.8,-14,{det:true,clip:bar}); part(rrP(-17,-7.4,26,1.8,0.6),'gun',-7.4,-5.6,{det:true,clip:bar});
-    bolts([[-12.2,-14.9],[4.2,-14.9],[-12.2,-6.5],[4.2,-6.5]]);
-    line([[-9,-17],[-12.2,-16.6],[-14.4,-13.8],[-14.9,-10.4]],1.3,'bark'); line([[1.6,-17],[4.6,-16.8],[6.8,-13.6]],1.1,'bark'); line([[-3.4,-17.1],[-4.2,-15.4],[-3.2,-13.6]],0.8,'bark');
-    // plank cart on iron-shod wheels
-    part(rrP(-21.5,-4.4,43,4.6,1.2),'wood',-4.4,0.2,{side:true}); seam([-7,-4.2],[-7,0]); seam([7,-4.2],[7,0]); bolts([-19,-9,-5,5,9,19].map(x=>[x,-1.8]));
-    cartWheel(-12.5,3.2,5.8); cartWheel(12.5,3.2,5.8);
-    // front of the crown, lit, with lighter leaf clumps
-    const F=scallop(-6.4+lw,-35.2,13.6,7.6,10,1.4,0.9); part(F,'leaf',-44.6,-26,{side:true,gl:[-12.6,-41.4]});
-    for(const [x,y,r] of [[-13,-37.6,3.4],[-4.4,-40,3.8],[3.2,-36,3]]) part(scallop(x+lw,y,r,r*0.62,5,0.55,0.4),'leaflt',y-r,y+r*0.7,{det:true,clip:F});
-    for(const [x,y] of [[-11.6,-27.6],[-1,-26.4],[5,-28]]){ const ax=x+lw; part(ellP(ax,y+2,1.5,2),'acorn',y,y+4,{det:true}); part(ellP(ax,y+0.5,1.9,1.1),'bark',y-0.6,y+1.6,{det:true}); } // acorns
-    line([[-15.8,-24.3],[bx,-21.8]],0.5,'gun',{ow:1.1}); // the lantern on its chain
-    part(rrP(bx-1.2,-22,2.4,1,0.3),'brass',-22,-21); lamp(bx,-19.5,1.5,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id))); part(rrP(bx-1.1,-18.2,2.2,1,0.3),'brass',-18.2,-17.2);
-    // the catapult bough, lashed near the pivot, and a carved wooden bucket at its tip, hollow side up, bound with iron
-    gun(2,-23.4,[[-2,13.6,3.4,'bark',0,1.5],[0.6,3.4,3.9,'canvas',0,0.5]],15.2);
-    const R=at(2,-23.4,phi), bk=new Path2D(); bk.moveTo(10.2,-2.2); bk.bezierCurveTo(10.2,3,12.8,4.2,15,4.2); bk.bezierCurveTo(17.2,4.2,19.8,3,19.8,-2.2); bk.closePath();
-    const bkT=moved(bk,R); P.push({p:bkT,tone:'wood',flat:true,ang:phi});
-    P.push({p:moved(rrP(9,0.6,12,1.6,0.4),R),tone:'gun',flat:true,ang:phi,det:true,clip:bkT});
-    P.push({p:moved(ellP(15,-2.2,4.9,1.4),R),tone:'wood',flat:true,ang:phi}); P.push({p:moved(ellP(15,-2.3,3.8,0.8),R),tone:'seed',flat:true,ang:phi,det:true});
+    const A=oakArm(q,phi), [ax,ay]=OAK_PV;
+    const lw=sway(1.1,0,0.5)+A.shake, bx=18.6+sway(1.7,1,0.5); // the crown sways (and shudders as the arm hits its stop), the lantern swings
+    part(scallop(7+lw*0.6,-37,14.6,8.4,11,1.5,0.3),'leafdk',-47.8,-26.2); // back of the crown, in shade
+    // the sled: a heavy beam with its sawn end at the front, on iron-shod wheels
+    part(rrP(-23,-6.4,46,5.6,1.6),'wood',-6.4,-0.8,{side:true}); seam([-22.6,-3.6],[22.6,-3.6]); bolts([-20,-15,-5,5,15,20].map(x=>[x,-5]));
+    part(ellP(22.6,-3.6,1.8,2.9),'wood',-6.5,-0.7,{det:true}); part(ellP(22.6,-3.6,0.9,1.5),'acorn',-5.1,-2.1,{det:true});
+    cartWheel(-13,2.6,6.4); cartWheel(13,2.6,6.4);
+    // the arm's rest at the back: a forked stick lashed to the beam
+    line([[-21,-6.4],[-21.4,-14.4]],1.5,'bark'); line([[-21.4,-14],[-23.4,-16.6]],1,'bark'); line([[-21.4,-14],[-19.8,-16.8]],1,'bark');
+    part(rrP(-22.5,-9.6,2.4,1.4,0.4),'canvas',-9.6,-8.2,{det:true});
+    // the gnarled trunk, leaning forward, and the short back limb whose fork holds the arm's axle
+    shape(limbPts([[-8,-5],[-8.6,-13],[-7,-21],[-2,-27],[4,-31]],10,4.2),'bark',{side:true,gl:[-12,-12]});
+    shape(limbPts([[-8.4,-17],[-10.6,-21.4],[-12,-26]],4.8,2.6),'bark');
+    seam([-10.6,-7],[-11,-13],[-9.6,-19]); seam([-5.6,-8],[-5.2,-14],[-3.8,-19.4]); part(ellP(-5.4,-11.6,0.9,1.3),'ink',-12.9,-10.3,{det:true});
+    line([[-12.6,-6],[-16,-5.6],[-18,-2.6]],1.5,'bark'); line([[-4,-6],[-0.4,-5.6],[1.2,-2.6]],1.2,'bark'); line([[-8.4,-6],[-9,-2.8]],1,'bark'); // roots over the beam
+    // the ratchet quadrant round the axle, and its brass pin set at the release (it moves round as the Oak aims)
+    const quad=new Path2D(); quad.arc(ax,ay,6.6,OAK_COCK-0.12,OAK_STOP+0.12); quad.arc(ax,ay,4.6,OAK_STOP+0.12,OAK_COCK-0.12,true); quad.closePath();
+    part(quad,'gun',ay-6.6,ay+6.6,{det:true});
+    const pin=[ax+Math.cos(A.rel)*5.6,ay+Math.sin(A.rel)*5.6]; part(circP(pin[0],pin[1],1),'brass',pin[1]-1,pin[1]+1,{det:true});
+    // the lantern's branch, out under the front of the crown
+    line([[1,-28.6],[9,-28.8],[15,-28],[18.4,-27]],1.3,'bark');
+    // front of the crown, lit, with lighter leaf clumps and acorns hanging under it
+    const F=scallop(6+lw,-35.4,12,7.2,10,1.4,0.9); part(F,'leaf',-44.6,-26.4,{side:true,gl:[-0.6,-41]});
+    for(const [x,y,r] of [[0,-37.6,3.2],[8,-40.4,3.6],[14,-35.6,2.8]]) part(scallop(x+lw,y,r,r*0.62,5,0.55,0.4),'leaflt',y-r,y+r*0.7,{det:true,clip:F});
+    for(const [x,y] of [[1.4,-28],[11.6,-28.4]]){ const X=x+lw; part(ellP(X,y+2,1.5,2),'acorn',y,y+4,{det:true}); part(ellP(X,y+0.5,1.9,1.1),'bark',y-0.6,y+1.6,{det:true}); }
+    line([[18.4,-27],[bx,-24.6]],0.5,'gun',{ow:1.1}); // the lantern on its chain
+    part(rrP(bx-1.2,-24.8,2.4,1,0.3),'brass',-24.8,-23.8); lamp(bx,-22.3,1.5,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id))); part(rrP(bx-1.1,-21,2.2,1,0.3),'brass',-21,-20);
+    // the counterweight: a sack of stones on a rope from the arm's short end, always hanging straight down
+    const ca=Math.cos(A.a), sa=Math.sin(A.a), sx=ax-ca*5.2, sy=ay-sa*5.2;
+    line([[sx,sy],[sx,sy+2.6]],0.6,'canvas',{ow:1}); part(ellP(sx,sy+4.6,2.3,2.5),'canvas',sy+2.1,sy+7.1); P.push({seam:[[sx-1.2,sy+3],[sx,sy+3.6],[sx+1.2,sy+3]]});
+    // the arm, in its own frame turned by A.a: the bough, rope lashings, an iron band on the short end, and the carved spoon
+    // near its tip, opening toward +v (the way the tip swings), so at the release it faces the aim
+    const R=at(ax,ay,A.a), seg=(s0,s1,w,tone,r)=>P.push({p:segP(ax,ay,A.a,s0,s1,w,0,r),tone,flat:true,ang:A.a});
+    seg(-5.8,20.6,3.8,'bark',1.8); seg(-5.8,-3.8,4.4,'gun',0.6); seg(-1.4,1.6,4.6,'canvas',0.6); seg(7.6,9.2,4.3,'canvas',0.5);
+    const cup=new Path2D(); cup.moveTo(15.8,5.6); cup.bezierCurveTo(15.8,1.2,17.8,0.2,19.5,0.2); cup.bezierCurveTo(21.2,0.2,23.2,1.2,23.2,5.6); cup.closePath();
+    const cupT=moved(cup,R); P.push({p:cupT,tone:'wood',flat:true,ang:A.a}); P.push({p:moved(rrP(15,2.4,9,1.4,0.4),R),tone:'gun',flat:true,ang:A.a,det:true,clip:cupT}); // iron band
+    P.push({p:moved(ellP(19.5,5.6,3.9,1.1),R),tone:'wood',flat:true,ang:A.a}); P.push({p:moved(ellP(19.5,5.6,2.9,0.6),R),tone:'seed',flat:true,ang:A.a,det:true}); // its rim and dark hollow
+    if(A.nut>0){ const k=A.nut, [nu,nv]=OAK_NUT; // the acorn in the spoon, cap outward (a new one grows in after each throw)
+      P.push({p:moved(ellP(nu,nv-2.6*(1-k),2.2*k,2.6*k),R),tone:'acorn',flat:true,ang:A.a,det:true});
+      P.push({p:moved(ellP(nu,nv+1.9*k-2.6*(1-k),2.5*k,1.3*k),R),tone:'bark',flat:true,ang:A.a,det:true}); }
+    P.push({p:gearP(ax,ay,3.4,9,A.a),tone:'brass',y0:ay-3.4,y1:ay+3.4}); part(circP(ax,ay,1.2),'gun',ay-1.2,ay+1.2,{det:true}); // the axle's ratchet turns with the arm
+    // the shell leaves from the acorn's place in the spoon at the release, along the aim. The aim dial rings that point, not the
+    // axle: the shooting line starts there, so the dial's knob always sits on it (dial: its centre and reach, gunPivot). The point
+    // swings round the axle as the Oak aims, and the dial goes with it
+    const [tx,ty]=turn(ax,ay,A.rel,[OAK_NUT])[0]; P.gun={x:ax,y:ay,tx,ty,phi,dial:{x:tx,y:ty,len:15}}; // (len: the old Oak's bough, so its ring is as big as before)
   } else if(q.type==='frog'){
     // a chunky bullfrog sitting on its haunches, in brass flying goggles and a leather girth strap. It has no gun (it leaps
     // itself), so its eyes follow the aim. Sketched small, drawn K times bigger about the ground
@@ -6291,6 +6324,30 @@ function vehicleParts(q,phi,t){
   return P;
 }
 const BIRD_LIFT=6; // how far the Thunderbird hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
+// The Oak's trebuchet arm (local units and radians, facing right; an angle is the long end's direction): its axle in the back
+// fork, the angle it lies cocked at on its rest, the angle its stop catches it at, nearly upright, and the acorn's place in the
+// spoon in the arm's own frame. A spoon swinging round the axle throws square to the arm, so the arm lets go at the aim less a
+// quarter turn: there the spoon faces, and moves, along the aim
+const OAK_PV=[-11,-23.4], OAK_COCK=Math.atan2(7.2,-10.6)-2*Math.PI, OAK_STOP=-1.4, OAK_NUT=[19.5,6.2];
+const OAK_HOLD=0.9, OAK_WIND=1.1, OAK_GROW=0.35; // seconds: on its stop before it is wound back, winding back, a new acorn growing in
+// where the arm is now: a (its angle), rel (its angle at the release, for this aim), nut (0..1: the acorn in the spoon), shake
+// (the crown's shudder when the arm hits its stop). Firing (fire, match.js) holds the shell in the spoon for MUZ.oak.windup frames
+// while the arm whips up from cocked (q.windT counts them down with the shell's own wait, stepProjectiles); the frame the shell
+// leaves, q.throwS starts counting seconds (tickEffects). The arm swings on into its stop at the speed it let go, bounces, rests,
+// and is wound back down
+function oakArm(q,phi){
+  const c=OAK_COCK, rel=phi-Math.PI/2, still={a:c,rel,nut:1,shake:0};
+  if(q.preview||q.dead) return still;
+  if(q.windT>0){ const u=clamp((q.windN-q.windT+acc*60)/q.windN,0,1); return {a:c+(rel-c)*u*u,rel,nut:1,shake:0}; }
+  const s=q.throwS; if(s===undefined) return still;
+  const w=2*(rel-c)*60/(q.windN||1), T1=clamp(2*(OAK_STOP-rel)/w,0.06,0.3), r0=T1+OAK_HOLD, r1=r0+OAK_WIND, tau=s-T1; // w: its speed at the release
+  let a;
+  if(s<T1){ const x=s/T1; a=rel+(OAK_STOP-rel)*(1-(1-x)*(1-x)); }
+  else if(s<r0) a=OAK_STOP-(reduceMotion?0:0.2*Math.exp(-5*tau)*Math.abs(Math.sin(11*tau)));
+  else { const y=clamp((s-r0)/OAK_WIND,0,1); a=OAK_STOP+(c-OAK_STOP)*y*y*(3-2*y); }
+  const g=clamp((s-r1)/OAK_GROW,0,1), shake=tau>0&&!reduceMotion?0.9*Math.exp(-4*tau)*Math.sin(22*tau):0;
+  return {a,rel,nut:g?Math.min(1,g*(1+0.25*Math.sin(Math.PI*g))):0,shake};
+}
 // Vehicles drawn smaller than they were sketched: every part scaled by k about the ground line (local y 9), gun and all.
 // Outline weights stay as they are, like the rest
 const ART_K={skunk:0.85,shrimp:0.85};
@@ -6310,14 +6367,15 @@ function moveParts(P,M){
 
 // muzzle flash per vehicle: t = seconds on screen (2-3 frames), L/W = starburst length/width, n = spikes,
 // smoke = puffs, rise = extra lift for them, glow = bloom flash radius; the rocket's backblast leaves the rear of the launcher instead.
-// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does
+// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does; the Oak's trebuchet throws
+// with no flash, only a puff of dust off the spoon
 const MUZ={
   tank:{t:0.06,L:15,W:9,n:7,smoke:4,sr:5,rise:0,glow:16},
   buggy:{t:0.04,L:8,W:5,n:5,smoke:2,sr:3,rise:0,glow:10},
   mortar:{t:0.06,L:17,W:6.5,n:6,smoke:5,sr:4.5,rise:0.6,glow:15},
   rocket:{t:0.07,L:13,W:7,n:6,smoke:5,sr:4.5,rise:0.3,glow:16,back:true},
   drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9},
-  oak:{t:0.06,L:12,W:8,n:6,smoke:3,sr:4,rise:0.2,glow:12},
+  oak:{t:0.06,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true,windup:10}, // windup: frames the shell waits in the spoon while the arm whips up (oakArm)
   frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8},
   skunk:{t:0.05,L:0,W:0,n:0,smoke:4,sr:4.5,rise:0.4,glow:0,gas:true},
   shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14},
@@ -6357,8 +6415,9 @@ function muzzleTip(q,front){
   const {g,a,at}=gunAt(q), back=MUZ[q.type].back&&!front, m=back?at(g.x,g.y):at(g.tx,g.ty), s=back?-1:1;
   return {x:m.x, y:m.y, dx:s*q.facing*Math.cos(a), dy:-s*Math.sin(a)};
 }
-// world position of the gun's pivot, and how far out its tip reaches (the aim dial rings it: render.js)
-function gunPivot(q){ const {g,at}=gunAt(q), o=at(g.x,g.y); o.len=VEH_S*Math.hypot(g.tx-g.x,g.ty-g.y); return o; }
+// world position of the gun's pivot, and how far out its tip reaches (the aim dial rings it: render.js), or the dial's own
+// centre and reach where the gun says (the Oak's trebuchet: its dial rings the spoon's release point, where its shots start)
+function gunPivot(q){ const {g,at}=gunAt(q), d=g.dial, o=d?at(d.x,d.y):at(g.x,g.y); o.len=VEH_S*(d?d.len:Math.hypot(g.tx-g.x,g.ty-g.y)); return o; }
 // flat cel starburst in lamp tones, pointing along +x; k shrinks it as the flash dies, odd frames turn it half a spike
 function drawBurst(M,k,ink,odd){
   const star=f=>{ ctx.beginPath(); for(let i=0;i<M.n*2;i++){ const a=(i+(odd?1:0))*Math.PI/M.n, r=(i%2?0.42:1)*f;
@@ -6371,6 +6430,112 @@ function drawBurst(M,k,ink,odd){
 // a tone darkened by damage (cached, since every part of a hurt vehicle asks every frame)
 const hurtT={};
 function hurtTone(tn,k){ const key=tn.mid+k; return hurtT[key]||(hurtT[key]={hi:mixHex(tn.hi,'#2a2230',k),mid:mixHex(tn.mid,'#2a2230',k),lo:mixHex(tn.lo,'#2a2230',k)}); }
+
+// Die-cast finish: every vehicle is painted like a heavy die-cast model. A part's paint holds a horizon reflection (sky along its top, a
+// hard dark band where the horizon would be, warm ground light glowing up underneath), a crisp clear-coat highlight on its top edges and
+// a dark line under its bottom ones, and it casts a hard shadow onto the parts drawn before it. Gunmetal and steel turn to chrome.
+// The parts are painted on a layer of their own (dcCv) so those shadows land only on the vehicle, then the layer goes onto the canvas
+const DC_CHROME=new Set(['gun','steel']);
+const DC_BOX=[-48,-62,96,80]; // the layer's window round a vehicle, in local units (x, y, w, h): wide and tall enough for a raised gun, a crown or a beating wing
+const DC_SHADE='rgba(10,4,18,.45)', DC_SX=0.28, DC_SY=0.55; // a part's shadow on the parts behind it, and how far it falls (away from the sun, and down)
+// a colour with its saturation scaled by k
+function satHex(h,k){ const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), m=(r+g+b)/3, f=v=>clamp(Math.round(m+(v-m)*k),0,255).toString(16).padStart(2,'0'); return '#'+f(r)+f(g)+f(b); }
+// a material's die-cast tones (cached; a damaged or wrecked shade of it gets its own)
+const dcT=new Map();
+function dcTone(name,t){ const key=name+t.hi+t.mid; let d=dcT.get(key); if(d) return d;
+  if(DC_CHROME.has(name)) d={sky:'#f6f9ff',hi:mixHex(t.hi,'#ffffff',0.45),mid:t.mid,dark:mixHex(t.lo,'#05030a',0.55),lo:mixHex(t.lo,'#120c18',0.2),bounce:mixHex(t.mid,'#e0a878',0.4),edge:'#0a0610'};
+  else if(name==='brass') d={sky:'#fffbe6',hi:mixHex(t.hi,'#ffffff',0.3),mid:t.mid,dark:mixHex(t.lo,'#1a0c00',0.5),lo:t.lo,bounce:mixHex(t.mid,'#ffd890',0.3),edge:'#1a0c04'};
+  else if(name==='rubber') d={sky:mixHex(t.hi,'#c8d2e8',0.25),hi:t.hi,mid:t.mid,dark:t.lo,lo:t.lo,bounce:t.mid,edge:'#08060c'};
+  else { const mid=satHex(t.mid,1.15); d={sky:mixHex(t.hi,'#eef3ff',0.4),hi:satHex(t.hi,1.1),mid,dark:mixHex(t.lo,'#0c0614',0.4),lo:satHex(t.lo,1.1),bounce:mixHex(mid,'#ffc890',0.28),edge:mixHex(t.lo,'#0a0610',0.6)}; }
+  d.g=new Map(); dcT.set(key,d); return d; }
+// the horizon reflection down a part from y0 to y1 (cached per part height; dcCv's context makes them all)
+function dcGrad(d,y0,y1){ const key=y0.toFixed(2)+','+y1.toFixed(2); let g=d.g.get(key); if(g) return g;
+  if(d.g.size>48) d.g.clear(); // parts that move up and down (the Thunderbird's body) would otherwise pile up
+  g=ctx.createLinearGradient(0,y0,0,y1);
+  g.addColorStop(0,d.sky); g.addColorStop(0.1,d.hi); g.addColorStop(0.4,mixHex(d.mid,d.hi,0.35)); g.addColorStop(0.44,d.dark); g.addColorStop(0.62,d.lo); g.addColorStop(0.88,d.mid); g.addColorStop(1,d.bounce);
+  d.g.set(key,g); return g; }
+// a four-point glint
+function dcStar(x,y,r,a){ ctx.globalAlpha=a; ctx.fillStyle='#ffffff'; ctx.beginPath();
+  for(let i=0;i<8;i++){ const ang=i*Math.PI/4, R=i%2?r*0.25:r; ctx.lineTo(x+Math.sin(ang)*R,y-Math.cos(ang)*R); } ctx.closePath(); ctx.fill(); ctx.globalAlpha=1; }
+let dcCv=null;
+// paints parts P on the layer, then lays the layer onto ctx. o: bob, lod (device px per local unit), dead, hurt (darkening), sunSide (+1: the sun is toward local +x), roll
+function dieCast(P,o){
+  const M=ctx.getTransform(), [bx,by,bw,bh]=DC_BOX; let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
+  for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=M.a*u+M.c*v+M.e, y=M.b*u+M.d*v+M.f; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  x0=Math.max(0,Math.floor(x0)); y0=Math.max(0,Math.floor(y0)); x1=Math.min(ctx.canvas.width,Math.ceil(x1)); y1=Math.min(ctx.canvas.height,Math.ceil(y1));
+  const w=x1-x0, h=y1-y0; if(w<1||h<1) return; // off the canvas
+  dcCv=scratchCv(dcCv,w,h); const L=dcCv.getContext('2d');
+  L.setTransform(1,0,0,1,0,0); L.clearRect(0,0,w,h); L.setTransform(M.a,M.b,M.c,M.d,M.e-x0,M.f-y0);
+  const keep=ctx; ctx=L; try{ dcParts(P,o); } finally{ ctx=keep; }
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(dcCv,0,0,w,h,x0,y0,w,h); ctx.restore();
+}
+function dcParts(P,o){
+  const {bob,lod,dead,hurt}=o;
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  for(const p of P){
+    if(p.hide) continue;
+    const b=p.gnd?0:bob; if(b) ctx.translate(0,b);
+    if(p.seam){ if(lod>=2){ // a panel gap: a dark groove with light catching its lower lip
+        ctx.save(); if(p.clip) ctx.clip(p.clip); if(p.dash) ctx.setLineDash([0.9,0.9]);
+        ctx.lineWidth=0.42; ctx.strokeStyle='rgba(6,3,12,.75)'; strokeLine(p.seam);
+        ctx.translate(0.12,0.3); ctx.lineWidth=0.22; ctx.strokeStyle='rgba(255,255,255,.45)'; strokeLine(p.seam); ctx.restore(); } }
+    else if(p.bolts){ if(lod>=3) for(const [x,y] of p.bolts){ // chrome rivets
+        ctx.fillStyle='rgba(8,4,14,.6)'; ctx.beginPath(); ctx.arc(x,y,0.6,0,7); ctx.fill();
+        ctx.fillStyle='#b8c2d6'; ctx.beginPath(); ctx.arc(x,y,0.46,0,7); ctx.fill(); ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(x-0.15,y-0.17,0.2,0,7); ctx.fill(); } }
+    else {
+      let tn=dead&&p.tone!=='rubber'?TONES.dead:TONES[p.tone];
+      if(hurt&&p.tone!=='lamp'&&p.tone!=='glass') tn=hurtTone(tn,hurt);
+      if(p.line) dcLine(p,tn,dcTone(p.tone,tn)); else dcPart(p,tn,dcTone(p.tone,tn),o);
+    }
+    if(b) ctx.translate(0,-b);
+  }
+}
+// a line part: a chrome-edged rod, except sparks, which glow, and inked marks (a mouth), which stay flat
+function dcLine(p,tn,d){
+  if(p.tone==='spark'){ ctx.strokeStyle=tn.mid; ctx.lineWidth=p.w; strokeLine(p.line); ctx.strokeStyle=tn.hi; ctx.lineWidth=p.w*0.45; strokeLine(p.line); return; }
+  if(p.tone==='ink'||p.ow===0){ ctx.strokeStyle=tn.mid; ctx.lineWidth=p.w; strokeLine(p.line); return; }
+  ctx.strokeStyle=d.edge; ctx.lineWidth=p.w+0.35; strokeLine(p.line);
+  ctx.strokeStyle=d.lo; ctx.lineWidth=p.w; strokeLine(p.line);
+  ctx.save(); ctx.translate(0,-p.w*0.18); ctx.strokeStyle=d.hi; ctx.lineWidth=p.w*0.45; strokeLine(p.line);
+  ctx.translate(0,-p.w*0.08); ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=p.w*0.15; strokeLine(p.line); ctx.restore();
+}
+function dcPart(p,tn,d,o){
+  const {lod,dead,sunSide}=o, lit=p.lamp&&!dead;
+  ctx.save(); if(p.clip) ctx.clip(p.clip);
+  // its shadow, only on what is already drawn of the vehicle (detail parts sit flatter, so theirs is shorter)
+  const k=p.det?0.5:1, sx=-DC_SX*sunSide*k, sy=DC_SY*k;
+  ctx.globalCompositeOperation='source-atop'; ctx.fillStyle=DC_SHADE; ctx.translate(sx,sy); ctx.fill(p.p); ctx.translate(-sx,-sy); ctx.globalCompositeOperation='source-over';
+  ctx.save(); ctx.clip(p.p);
+  if(p.lamp){ const l=p.lamp;
+    ctx.fillStyle=lit&&l.L<1?mixHex(mixHex(tn.lo,'#2a2230',0.45),tn.mid,l.L):tn.mid; ctx.fill(p.p); // dimmer between blinks
+    if(lit){ const g=ctx.createRadialGradient(l.x-l.r*0.3,l.y-l.r*0.35,0,l.x,l.y,l.r); g.addColorStop(0,'#ffffff'); g.addColorStop(0.3,tn.hi); g.addColorStop(0.75,tn.mid); g.addColorStop(1,tn.lo);
+      ctx.globalAlpha=l.L; ctx.fillStyle=g; ctx.fill(p.p); ctx.globalAlpha=1; } }
+  else if(p.flat){ // a tube or a turning part: stacked offset fills leave bands along it, a white edge, sky, the dark horizon, paint, then shade
+    const a=p.ang||0, nx=-Math.sin(a)*(Math.cos(a)<0?-1:1), ny=Math.abs(Math.cos(a))+0.35, l=Math.hypot(nx,ny), ox=nx/l, oy=ny/l;
+    ctx.fillStyle='#ffffff'; ctx.fill(p.p);
+    for(const [s,c] of [[0.3,d.sky],[0.75,d.dark],[0.45,d.mid],[1.1,d.lo]]){ ctx.translate(ox*s,oy*s); ctx.fillStyle=c; ctx.fill(p.p); } }
+  else { const h=p.y1-p.y0, e1=Math.min(0.42,h*0.12), e2=Math.min(0.38,h*0.1);
+    // the clear coat: the part's edge colour shows only along its bottom edges, white only along its top ones, the reflection between
+    ctx.fillStyle=d.edge; ctx.fill(p.p);
+    ctx.translate(0,-e2); ctx.clip(p.p); ctx.fillStyle=d.mid; ctx.fill(p.p); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fill(p.p);
+    ctx.translate(0,e2+e1); ctx.fillStyle=dcGrad(d,p.y0,p.y1); ctx.fill(p.p); ctx.translate(0,-e1);
+    if(p.side&&h>3.5){ // window light slanting across the big panels, on the sun's side
+      if(sunSide>0) ctx.scale(-1,1);
+      ctx.fillStyle='rgba(255,255,255,.26)';
+      for(const [x,w] of [[-13,3.2],[-7.6,1.2]]){ ctx.beginPath(); ctx.moveTo(x,p.y0-1); ctx.lineTo(x+w,p.y0-1); ctx.lineTo(x+w-h*0.55,p.y1+1); ctx.lineTo(x-h*0.55,p.y1+1); ctx.closePath(); ctx.fill(); }
+      if(sunSide>0) ctx.scale(-1,1); }
+    if(p.tire){ const {x,y,r,rot}=p.tire, n=Math.round(r*2.2); ctx.strokeStyle='rgba(4,2,8,.6)'; ctx.lineWidth=0.6; ctx.beginPath(); // tread blocks
+      for(let i=0;i<n;i++){ const c=Math.cos(rot+i*2*Math.PI/n), s=Math.sin(rot+i*2*Math.PI/n); ctx.moveTo(x+c*r,y+s*r); ctx.lineTo(x+c*(r-1.2),y+s*(r-1.2)); } ctx.stroke(); }
+    if(p.rim){ const {x,y,r,n,rot}=p.rim; ctx.strokeStyle='#2a2e3c'; ctx.lineWidth=Math.min(0.85,r*0.3); ctx.beginPath(); // spokes, and a chrome glint round the rim
+      for(let i=0;i<n;i++){ const c=Math.cos(rot+i*2*Math.PI/n), s=Math.sin(rot+i*2*Math.PI/n); ctx.moveTo(x,y); ctx.lineTo(x+c*r,y+s*r); } ctx.stroke();
+      ctx.lineWidth=0.35; ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x,y,r*0.82,Math.PI*1.1,Math.PI*1.6); ctx.stroke(); }
+    if(p.belt) treadCleats(p.belt,o.roll,'rgba(4,2,8,.65)');
+  }
+  ctx.restore();
+  if(!dead&&lod>=2.5){ if(p.gl) dcStar(p.gl[0]+1,p.gl[1]+0.6,1.5,0.95); else if(lit) dcStar(p.lamp.x-p.lamp.r*0.3,p.lamp.y-p.lamp.r*0.35,p.lamp.r*0.9,0.9*p.lamp.L); }
+  ctx.lineWidth=0.3; ctx.strokeStyle=d.edge; ctx.globalAlpha=0.8; ctx.stroke(p.p); ctx.globalAlpha=1; // a fine edge round every part
+  ctx.restore();
+}
 
 function drawVehicle(q,t){
   const V=VEH[q.type];
@@ -6411,49 +6576,7 @@ function drawVehicle(q,t){
   const sunSide=ls*q.facing;
   // how big a local unit is on screen, in device pixels: seams need about 2, bolts about 3, or they turn to noise
   const M0=ctx.getTransform(), lod=Math.hypot(M0.a,M0.b);
-  const up=p=>{ const b=p.gnd?0:bob; if(b) ctx.translate(0,b); return b; };
-  ctx.lineJoin='round'; ctx.lineCap='round';
-  // outline pass: silhouette only, since the fills below cover the inner half of every stroke
-  ctx.strokeStyle=ink;
-  for(const p of P){ if(p.det||p.seam||p.bolts||p.hide) continue; const b=up(p); if(p.line){ ctx.lineWidth=p.w+(p.ow||OW*2/VEH_S); strokeLine(p.line); } else { ctx.lineWidth=OW*2/VEH_S; ctx.stroke(p.p); } if(b) ctx.translate(0,-b); }
-  // fill pass: flat base, then lit top band and shadow bottom band clipped to the part
-  for(const p of P){
-    if(p.hide) continue;
-    const b=up(p);
-    if(p.seam){ if(lod>=2){ ctx.save(); if(p.clip) ctx.clip(p.clip); ctx.strokeStyle=ink; ctx.globalAlpha=0.75; ctx.lineWidth=0.45; if(p.dash) ctx.setLineDash([0.9,0.9]); strokeLine(p.seam); ctx.restore(); } if(b) ctx.translate(0,-b); continue; }
-    if(p.bolts){ if(lod>=3) for(const [x,y] of p.bolts){ ctx.fillStyle='rgba(28,22,36,.6)'; ctx.beginPath(); ctx.arc(x,y,0.55,0,7); ctx.fill(); ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(x-0.18,y-0.2,0.24,0,7); ctx.fill(); } if(b) ctx.translate(0,-b); continue; }
-    let tn=dead&&p.tone!=='rubber'?TONES.dead:TONES[p.tone];
-    if(hurt&&p.tone!=='lamp'&&p.tone!=='glass') tn=hurtTone(tn,hurt);
-    if(p.line){ ctx.strokeStyle=tn.mid; ctx.lineWidth=p.w; strokeLine(p.line); if(b) ctx.translate(0,-b); continue; }
-    if(p.clip){ ctx.save(); ctx.clip(p.clip); }
-    const dim=p.lamp&&!dead&&p.lamp.L<1?mixHex(mixHex(tn.lo,'#2a2230',0.45),tn.mid,p.lamp.L):null; // a lamp between blinks
-    ctx.fillStyle=dim||tn.mid; ctx.fill(p.p);
-    ctx.save(); ctx.clip(p.p);
-    // round shading across a tube: lit edge, base, a soft shadow along the underside (offsets taken square to its axis)
-    if(p.flat){ const a=p.ang||0, nx=-Math.sin(a)*(Math.cos(a)<0?-1:1), ny=Math.abs(Math.cos(a))+0.35, l=Math.hypot(nx,ny), ox=nx/l, oy=ny/l;
-      ctx.fillStyle=tn.hi; ctx.fill(p.p); ctx.translate(ox*1.2,oy*1.2); ctx.fillStyle=tn.mid; ctx.fill(p.p); ctx.translate(ox*2.4,oy*2.4); ctx.fillStyle=tn.lo; ctx.globalAlpha=0.5; ctx.fill(p.p); ctx.globalAlpha=1; }
-    else if(p.lamp){ if(!dead){ ctx.globalAlpha=p.lamp.L; ctx.fillStyle=tn.hi; ctx.beginPath(); ctx.arc(p.lamp.x-p.lamp.r*0.3,p.lamp.y-p.lamp.r*0.3,p.lamp.r*0.5,0,7); ctx.fill(); } }
-    else { const h=p.y1-p.y0;
-      ctx.fillStyle=tn.lo; ctx.fillRect(-60,p.y0+h*0.62,120,h);
-      ctx.fillStyle=tn.hi; ctx.fillRect(-60,p.y0-1,120,h*0.26+1);
-      if(p.side){
-        // the side facing the sun catches light, the far side falls into shade
-        ctx.globalAlpha=0.55; ctx.fillStyle=tn.hi; ctx.fillRect(sunSide>0?V.w/2-6:-V.w/2-34,p.y0,40,h*0.62);
-        ctx.globalAlpha=0.35; ctx.fillStyle=tn.lo; ctx.fillRect(sunSide>0?-V.w/2-34:V.w/2-6,p.y0,40,h); ctx.globalAlpha=1;
-        if(p.gl&&!dead){ ctx.fillStyle='rgba(255,255,255,.85)'; ctx.beginPath(); ctx.roundRect(p.gl[0],p.gl[1],4.4,1.5,0.75); ctx.fill(); }
-      }
-      if(p.tire){ const {x,y,r,rot}=p.tire, n=Math.round(r*2.2); ctx.strokeStyle=ink; ctx.lineWidth=0.75; ctx.beginPath(); // tread blocks
-        for(let i=0;i<n;i++){ const c=Math.cos(rot+i*2*Math.PI/n), s=Math.sin(rot+i*2*Math.PI/n); ctx.moveTo(x+c*r,y+s*r); ctx.lineTo(x+c*(r-1.3),y+s*(r-1.3)); } ctx.stroke(); }
-      if(p.rim){ const {x,y,r,n,rot}=p.rim; ctx.strokeStyle=tn.lo; ctx.lineWidth=Math.min(0.9,r*0.3); ctx.beginPath(); // spokes
-        for(let i=0;i<n;i++){ const c=Math.cos(rot+i*2*Math.PI/n), s=Math.sin(rot+i*2*Math.PI/n); ctx.moveTo(x,y); ctx.lineTo(x+c*r,y+s*r); } ctx.stroke();
-        ctx.lineWidth=0.5; ctx.strokeStyle=tn.hi; ctx.beginPath(); ctx.arc(x,y,r*0.8,Math.PI*1.1,Math.PI*1.7); ctx.stroke(); }
-      if(p.belt) treadCleats(p.belt,roll(q),ink);
-    }
-    ctx.restore();
-    if(!p.rim||p.det){ ctx.strokeStyle=ink; ctx.lineWidth=OW*0.7/VEH_S; ctx.stroke(p.p); } // thin inner line between parts
-    if(p.clip) ctx.restore();
-    if(b) ctx.translate(0,-b);
-  }
+  dieCast(P,{bob,lod,dead,hurt,sunSide,roll:roll(q)});
   ctx.translate(0,bob); // the rest rides on the body
   // after dark lit lamps throw a small soft glow (a purely decorative extra, so it goes with the post pass)
   const nk=q.preview?0:SCENE.time.inkNight/0.55;
@@ -6871,8 +6994,18 @@ function playShots(){
 /* ---------- menu previews ---------- */
 // a vehicle drawn into canvas cv as the menu shows it: the real in-game model on a strip of ground, facing into the arena (facing).
 // 'random' is the tank's shadow with a question mark on it. Drawn at the size it was first made (1/VEH_SIZE of the battlefield's)
-let shadowCv=null; // (the spare canvas the shadow is cut from)
-function paintVeh(cv,veh,facing=1){
+let shadowCv=null, vehCv=null, floorCv=null; // (spare canvases: the shadow is cut from one, the model and its reflection drawn on the others)
+const FLOOR_A=0.34, FLOOR_FADE=0.16; // the reflection's strength at the wheels, and how far down it fades out, as a share of the picture's height
+// src (a canvas the size of c's) mirrored about device row gy onto c, below that row only, fading out over fade px
+function mirrorUnder(c,src,gy,fade){
+  const W=c.canvas.width, H=c.canvas.height; floorCv=scratchCv(floorCv,W,H); const m=floorCv.getContext('2d');
+  m.setTransform(1,0,0,1,0,0); m.clearRect(0,0,floorCv.width,floorCv.height);
+  m.save(); m.translate(0,2*gy); m.scale(1,-1); m.drawImage(src,0,0,W,H,0,0,W,H); m.restore();
+  m.globalCompositeOperation='destination-in'; const f=m.createLinearGradient(0,gy,0,gy+fade); f.addColorStop(0,`rgba(0,0,0,${FLOOR_A})`); f.addColorStop(1,'rgba(0,0,0,0)');
+  m.fillStyle=f; m.fillRect(0,0,W,H); m.globalCompositeOperation='source-over'; m.clearRect(0,0,W,gy);
+  c.save(); c.setTransform(1,0,0,1,0,0); c.drawImage(floorCv,0,0,W,H,0,0,W,H); c.restore();
+}
+function paintVeh(cv,veh,facing=1,floor=true){
   const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   const c=cv.getContext('2d'), s=Math.min(r.width/150,r.height/118); // world units shown: the tallest vehicle plus the ground strip
@@ -6882,7 +7015,12 @@ function paintVeh(cv,veh,facing=1){
   c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
   c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
   const main=ctx, big=g=>{ g.translate(q.x,q.y+VEH_A); g.scale(1/VEH_SIZE,1/VEH_SIZE); g.translate(-q.x,-q.y-VEH_A); };
-  if(!rnd){ c.save(); big(c); ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; c.restore(); } return; }
+  if(!rnd){ // the model on a polished floor (unless floor is off): drawn on its own, mirrored under its wheels fading out, then itself on top
+    if(!floor){ c.save(); big(c); ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; c.restore(); } return; }
+    vehCv=scratchCv(vehCv,cv.width,cv.height); const g=vehCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height);
+    g.setTransform(d*s,0,0,d*s,0,0); big(g); ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
+    mirrorUnder(c,vehCv,Math.round(d*s*(q.y+VEH_A+(9-VEH_A)*VEH_S/VEH_SIZE)),cv.height*FLOOR_FADE);
+    c.save(); c.setTransform(1,0,0,1,0,0); c.drawImage(vehCv,0,0,cv.width,cv.height,0,0,cv.width,cv.height); c.restore(); return; }
   if(!shadowCv) shadowCv=document.createElement('canvas');
   shadowCv.width=cv.width; shadowCv.height=cv.height; const g=shadowCv.getContext('2d'); g.setTransform(d*s,0,0,d*s,0,0); big(g);
   ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
@@ -7034,7 +7172,7 @@ function frameAt(x,y){ const f=document.elementFromPoint(x,y)?.closest('.frame')
 window.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id) return;
   if(!drag.ghost){ if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6) return;
-    const g=drag.ghost=document.createElement('canvas'); g.className='ghost'; document.body.appendChild(g); paintVeh(g,drag.veh,drag.from?.t?-1:1);
+    const g=drag.ghost=document.createElement('canvas'); g.className='ghost'; document.body.appendChild(g); paintVeh(g,drag.veh,drag.from?.t?-1:1,false);
     hideInfo(); document.body.classList.add('dragging'); if(drag.from) $(`#team${drag.from.t} .frame[data-s="${drag.from.s}"]`).classList.add('lifted'); }
   drag.ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;
   const at=frameAt(e.clientX,e.clientY); $$('.frame.over').forEach(f=>{ if(f!==at?.el) f.classList.remove('over'); }); if(at) at.el.classList.add('over');

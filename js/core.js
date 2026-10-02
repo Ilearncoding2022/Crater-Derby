@@ -20,7 +20,7 @@ function setMapSize(k,n=1){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=M
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
-const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, MOVE_SPEED=1.3*1.5;
+const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, MOVE_SPEED=1.3*1.5; // DOUBLE_TURNS: turns each before Sudden Death (double damage, an ultimate charge every turn)
 // The power bar runs straight from its weakest shot to its strongest. Weakest: POW_MIN times the launch speed (5) and, for an
 // engine, the push (0.2) it once had, for about a third the distance. Strongest: POW_MAX times 18 (engines: times 5 and 0.56), and a
 // reach the charge sets (a tongue, a snap, a root) POW_MAX times the reach its weapon lists (spawn in combat.js)

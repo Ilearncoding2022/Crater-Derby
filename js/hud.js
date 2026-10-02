@@ -1,7 +1,7 @@
 // HUD: player bars, wind gauge, turn banner, control state, weapon chips and the per-frame readouts
 'use strict';
 
-const BANNER_TONE={"Time's up":'#e3e8f4','Double damage':TONES.red.mid}; // neutral / warning; turn banners take the team colour
+const BANNER_TONE={"Time's up":'#e3e8f4','Sudden Death':TONES.red.mid}; // neutral / warning; turn banners take the team colour
 function banner(t,s,ms){
   const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[players[cur].team];
   h.textContent=t; h.dataset.t=t; b.querySelector('span').textContent=s||'';
