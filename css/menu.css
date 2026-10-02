@@ -46,7 +46,7 @@
 .frame.empty .what{color:var(--muted);font-size:14px;font-weight:400;text-align:center}
 .frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
 .frame.lifted canvas.veh{opacity:.3}
-#pickHint{margin:0;font-size:14px;color:var(--muted);text-align:center}
+#rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */
 /* the gallery: a card per vehicle, A to Z, then Random, four across (three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
@@ -147,13 +147,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
-/* wide: the teams either side of the gallery, their tops level with its cards (the hint over the cards gets a row of its own), and
+/* wide: the teams either side of the gallery, their tops level with its cards (Random all for both teams over the cards gets a row of its own), and
    Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
 @media (min-width:1280px){
   .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,646px) minmax(250px,1fr);column-gap:20px}
   .vehicles{grid-template-areas:". hint ." "t0 cards t1";row-gap:8px}
   .gallery{display:contents}
-  #pickHint{grid-area:hint} .cards{grid-area:cards}
+  #rndBoth{grid-area:hint} .cards{grid-area:cards}
   .top{display:grid;grid-template-areas:". title ." ". setup start";row-gap:16px;align-items:start}
   .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
   .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}

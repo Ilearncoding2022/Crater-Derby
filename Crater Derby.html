@@ -29,7 +29,7 @@
   <div class="vehicles">
     <div class="team" id="team0" data-team="0"></div>
     <div class="gallery">
-      <p class="hint" id="pickHint"></p>
+      <button id="rndBoth">Random all for both teams</button>
       <div class="cards">
         <div class="card" tabindex="0" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></div>
         <div class="card" tabindex="0" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></div>
@@ -108,7 +108,8 @@
     <div class="row">
       <div id="fuel" role="meter" aria-label="Moves left: hold its left or right half to drive that way" title="Moves left: hold the left or right half to drive that way" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>E</span><div class="tank"><i></i></div><span>F</span></div>
     </div>
-    <button id="fire"><i></i><b class="tick" style="left:20%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
+    <button id="fire"><i></i><b class="tick" style="left:10%"></b><b class="tick" style="left:20%"></b><b class="tick" style="left:30%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:50%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:70%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:90%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
+    <div id="modes" role="radiogroup" aria-label="How Fire sets the strength"><button data-mode="hold" role="radio" title="Hold-Shoot: hold Fire (or Space) to charge, release to shoot"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="f" cx="10" cy="10" r="3.2"/><path d="M10 3a7 7 0 1 1-7 7"/></svg><span>Hold-Shoot</span></button><button data-mode="drag" role="radio" title="Drag-Shoot: press on Fire and drag to the strength you want, release to shoot (drag off it to call the shot off)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="f" cx="5" cy="10" r="3"/><path d="M10 10H17.5M14 6.5L17.5 10L14 13.5"/></svg><span>Drag-Shoot</span></button></div>
   </div>
   <div id="pauseMenu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
     <div class="box">
@@ -141,6 +142,7 @@
 <script src="js/skyline.js"></script>
 <script src="js/terrain.js"></script>
 <script src="js/hazard.js"></script>
+<script src="js/diamonds.js"></script>
 <script src="js/props.js"></script>
 <script src="js/viewport.js"></script>
 <script src="js/effects.js"></script>

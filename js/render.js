@@ -23,6 +23,7 @@ function render(){
     ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
   }
   drawProps(t,ink); // ground props (props.js)
+  drawDiamonds(t,ink,v0,v1); // diamonds uncovered (diamonds.js)
   // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
   const mTop=SCENE.biome.mote.fall?cam.y-worldH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)

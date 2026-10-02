@@ -21,9 +21,26 @@ function updateArms(){
       :'in '+left+(left===1?' turn':' turns')); // the prefix drops on a phone on its side, where the gold rim says it
     b.classList.toggle('on',i===(p.wpn||0)); b.setAttribute('aria-checked',i===(p.wpn||0)); b.classList.toggle('locked',!ok);
   });
+  updateModes();
 }
 function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
+// how Fire sets the strength, per team (#modes, kept on this device): hold, charging while it's held, or drag, the strength following the
+// pointer along the gauge (input.js). Space charges by holding either way
+const MODE_KEY='craterDerby.shootMode', FIRE_HINT={hold:'Hold to charge, release to shoot',drag:'Drag to the strength, release to shoot'};
+let shootMode=['hold','hold'];
+try{ const s=JSON.parse(localStorage.getItem(MODE_KEY)); if(Array.isArray(s)) shootMode=[0,1].map(t=>s[t]==='drag'?'drag':'hold'); } catch(e){}
+const dragMode=()=>shootMode[players[cur].team]==='drag';
+function updateModes(){
+  const m=shootMode[players[cur].team];
+  $$('#modes button').forEach(b=>{ const on=b.dataset.mode===m; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); });
+  $('#fire small').textContent=FIRE_HINT[m]; $('#fire').classList.toggle('drag',m==='drag');
+}
+function selectMode(m){
+  if(!canAct()||charging) return; shootMode[players[cur].team]=m; updateModes();
+  try{ localStorage.setItem(MODE_KEY,JSON.stringify(shootMode)); } catch(e){}
+}
+$$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
 // the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
 // greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge
@@ -65,18 +82,18 @@ function lastShotTick(p){
 }
 $('#wind').addEventListener('animationend',e=>{ if(e.animationName===(reduceMotion?'windBlink':'windZoom')) $('#wind').classList.remove('alert'); });
 
-// the moves left as a fuel gauge between the move buttons: full at the vehicle's own move, green, then amber under half and red
-// under a fifth; a crate's boost tops it past full, which shows as a gold glow
+// the moves left as a fuel gauge between the move buttons: full at the vehicle's own move, its five segments red at E to green at F
+// (play.css); a crate's boost tops it past full, which shows as a gold glow
 function fuelGauge(p){
   const f=p.moves/VEH[p.type].move, k=clamp(f,0,1), G=$('#fuel');
   if(G._k===k&&G._b===f>1) return; G._k=k; G._b=f>1;
-  G.style.setProperty('--fuel',k); G.classList.toggle('low',k<0.5); G.classList.toggle('empty',k<0.2); G.classList.toggle('boost',f>1);
+  G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1);
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
 function tickHud(p){
   fuelGauge(p);
   const ti=$('#timer i'); const frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
   ti.style.width=(frac*100)+'%'; ti.classList.toggle('low',frac<0.34);
-  $('#fire i').style.width=(charging?power:0)+'%';
+  $('#fire').style.setProperty('--pw',charging?power:0);
   const m=Math.floor(matchT/60), s=Math.floor(matchT%60); $('#clock').textContent=m+':'+(s<10?'0':'')+s;
 }

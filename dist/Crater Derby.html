@@ -91,7 +91,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .frame.empty .what{color:var(--muted);font-size:14px;font-weight:400;text-align:center}
 .frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
 .frame.lifted canvas.veh{opacity:.3}
-#pickHint{margin:0;font-size:14px;color:var(--muted);text-align:center}
+#rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */
 /* the gallery: a card per vehicle, A to Z, then Random, four across (three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
@@ -192,13 +192,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
   .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
 }
-/* wide: the teams either side of the gallery, their tops level with its cards (the hint over the cards gets a row of its own), and
+/* wide: the teams either side of the gallery, their tops level with its cards (Random all for both teams over the cards gets a row of its own), and
    Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
 @media (min-width:1280px){
   .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,646px) minmax(250px,1fr);column-gap:20px}
   .vehicles{grid-template-areas:". hint ." "t0 cards t1";row-gap:8px}
   .gallery{display:contents}
-  #pickHint{grid-area:hint} .cards{grid-area:cards}
+  #rndBoth{grid-area:hint} .cards{grid-area:cards}
   .top{display:grid;grid-template-areas:". title ." ". setup start";row-gap:16px;align-items:start}
   .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
   .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}
@@ -285,13 +285,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #pauseMenu button.go{background:var(--fire);color:var(--firetext)}
 #pauseMenu p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.6)}
 #controls{padding:8px 12px 10px;background:linear-gradient(180deg,var(--hud2),var(--hud1));display:flex;flex-direction:column;gap:8px;color:#fff}
-/* weapon chips: the picked one lit orange like Fire; the ultimate gold-rimmed, dimmed while locked */
+/* weapon chips: the picked one lit orange; the ultimate gold-rimmed, dimmed while locked */
 #arms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #arms button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:4px 6px 3px;line-height:1.15;color:#fff;
   background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.18);border-radius:12px}
 #arms b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #arms small{font-size:11px;color:rgba(255,255,255,.65);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#arms button.on{background:linear-gradient(180deg,#ff9a6a,#ff6a3a 60%,#e5522a);border-color:rgba(255,255,255,.45);box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+#arms button.on,#modes button.on{background:linear-gradient(180deg,#ff9a6a,#ff6a3a 60%,#e5522a);border-color:rgba(255,255,255,.45);box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 #arms button.on small{color:rgba(255,255,255,.9)}
 #arms button.ult{border-color:#e8b94a;box-shadow:inset 0 0 0 1px rgba(232,185,74,.35)}
 #arms button.ult small{color:#ffd978}
@@ -303,22 +303,34 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
 #timer i.low{background:var(--danger)}
 .row{display:flex;align-items:stretch;min-height:30px}
-/* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F with a tick each quarter; the level green, amber under
-   half, red under a fifth, and glowing gold while a crate's boost tops it past full. Held, it drives: its left half left, its right
-   half right (input.js) */
-#fuel{--fuel:1;--fc:#5fd16e;--fc2:#c6f7a8;flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px;cursor:pointer;touch-action:none}
+/* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F in five segments, each its own colour (red at E through
+   orange, yellow and lime to green at F); the level drains them from the F end, and the tank glows gold while a crate's boost tops it
+   past full. Held, it drives: its left half left, its right half right (input.js) */
+#fuel{--fuel:1;flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px;cursor:pointer;touch-action:none}
 #fuel span{font-size:13px;font-weight:700;line-height:1;color:rgba(255,255,255,.6)}
 #fuel .tank{position:relative;flex:1;min-width:0;height:18px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.38);box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.2)}
-#fuel .tank i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--fuel)*100%);border-radius:9px;background:linear-gradient(180deg,var(--fc2),var(--fc) 55%);transition:width .1s linear}
-#fuel .tank::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(10,8,24,.35) calc(25% - 1px) 25%)}
-#fuel.low{--fc:#f0b43a;--fc2:#ffe39a}
-#fuel.empty{--fc:#f0524a;--fc2:#ffb3a8}
-#fuel.boost{--fc:#f6c12d;--fc2:#fff3b0}
+#fuel .tank i{position:absolute;inset:0;clip-path:inset(0 calc((1 - var(--fuel))*100%) 0 0 round 9px);transition:clip-path .1s linear;
+  background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%),
+    linear-gradient(90deg,#f0524a 0 20%,#f78a3a 20% 40%,#f6c12d 40% 60%,#a6d64a 60% 80%,#5fd16e 80%)}
+#fuel .tank::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),rgba(10,8,24,.35) calc(20% - 1px) 20%)}
 #fuel.boost .tank{box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px #ffe08a,0 0 10px rgba(255,210,63,.7)}
-#fire{position:relative;overflow:hidden;padding:18px;font-size:20px;font-weight:700;background:linear-gradient(180deg,#ff9a6a,#ff6a3a 60%,#e5522a);color:#fff;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
-#fire i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.35)}
-#fire span{position:relative}
-#fire .tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(0,0,0,.22)}
+#fire{position:relative;overflow:hidden;padding:18px;font-size:20px;font-weight:700;background:linear-gradient(180deg,rgba(238,240,245,.2),rgba(217,220,229,.2) 60%,rgba(200,204,216,.2));color:#fff;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+/* Fire's charge: an empty gauge at rest, its light grey 80% see-through, then one green-yellow-red spectrum across the whole button,
+   uncovered from the left as it charges (--pw, tickHud in hud.js), under ten segment ticks; its label white over both */
+#fire{--pw:0}
+#fire i{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--pw)*1%) 0 0);
+  background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 50%),linear-gradient(90deg,#3fc25a,#9bd83c 25%,#ffd23f 50%,#ff8a2a 75%,#ec3a32)}
+#fire span{position:relative;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+#fire{touch-action:none}
+#fire.drag{cursor:ew-resize}
+#fire.off i{opacity:.3} /* a drag taken off the gauge: letting go calls the shot off (input.js) */
+/* Hold-Shoot over Drag-Shoot, right of Fire: how it sets the strength (hud.js), the picked one lit like a weapon chip; icons only on phones */
+#modes{display:flex;flex-direction:column;gap:6px}
+#modes button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 12px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;
+  background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.18);border-radius:12px}
+#modes svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#modes svg .f{fill:currentColor;stroke:none}
+#fire .tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.18)}
 #lastTick{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#39e07a;box-shadow:0 0 6px #39e07a}
 /* on it, a dark tag at the top (lastShotTick in hud.js): the wind that shot was fired in (an arrow the way it blew and its strength,
    in the wind gauge's colour: --wc) over the angle it was fired at; side by side on phones. Near either end of the gauge it hangs
@@ -339,13 +351,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 }
 @keyframes bannerFade{0%{opacity:0}100%{opacity:1}}
 
-/* landscape: Fire sits beside the weapons and the fuel gauge, its label one line along the bottom (the last shot's tag has the top) */
+/* landscape: Fire sits beside the weapons and the fuel gauge, its label (Fire over the hint) along the bottom (the last shot's tag has the top) */
 @media (min-width:760px){
-  #controls{display:grid;grid-template-columns:minmax(300px,1fr) 2fr;column-gap:12px;row-gap:8px} /* (the weapons and moving a third, Fire's gauge the rest) */
+  #controls{display:grid;grid-template-columns:minmax(300px,1fr) 2fr auto;column-gap:12px;row-gap:8px} /* (the weapons and moving a third, Fire's gauge the rest but the modes) */
   #timer{grid-column:1/-1}
   #arms,#controls .row{grid-column:1}
   #fire{grid-column:2;grid-row:2/4;display:flex;align-items:flex-end;justify-content:center;padding:0 14px 9px}
-  #fire small{display:inline;margin-left:10px}
+  #fire{line-height:1.15}
+  #modes{grid-column:3;grid-row:2/4}
 }
 /* phones held upright: a slimmer HUD and controls, so the battlefield gets the height */
 @media (max-width:759px){
@@ -355,7 +368,11 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .roster .c s{width:15px;height:3px}
   #wind{font-size:22px;padding:2px 10px 2px 6px;gap:4px}
   #wind svg{width:60px;height:27px}
-  #controls{padding:5px 10px 6px;gap:5px}
+  #controls{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;row-gap:5px;padding:5px 10px 6px}
+  #timer,#arms,#controls .row{grid-column:1/-1}
+  #modes{gap:5px}
+  #modes span{display:none}
+  #modes button{padding:0 10px;border-radius:10px}
   #timer{height:4px}
   #arms{gap:6px}
   #arms button{padding:4px 4px 3px;border-radius:10px}
@@ -365,8 +382,8 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #fuel{gap:6px;padding:0 2px}
   #fuel span{font-size:11px}
   #fuel .tank{height:14px}
-  #fire{padding:23px 7px 6px;font-size:17px;line-height:1.2;border-radius:14px} /* (the top: room for the last shot's tag; the label one line under it) */
-  #fire small{display:inline;margin-left:8px;font-size:10px}
+  #fire{padding:23px 7px 5px;font-size:17px;line-height:1.1;border-radius:14px} /* (the top: room for the last shot's tag; the label, Fire over the hint, under it) */
+  #fire small{font-size:10px}
   #lastTick .lw{top:3px;flex-direction:row;gap:8px;padding:0 8px 0 6px;font-size:14px;border-radius:999px}
   #lastTick .lw svg{width:16px;height:10px}
 }
@@ -384,7 +401,11 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #wind small{display:none}
   #clock,#dbl{margin:0}
   #dbl{font-size:10px;padding:1px 5px}
-  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr);column-gap:8px;row-gap:3px;padding:3px 10px 4px}
+  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr) auto;column-gap:8px;row-gap:3px;padding:3px 10px 4px}
+  #modes{grid-column:4;grid-row:2;gap:3px}
+  #modes span{display:none}
+  #modes button{padding:0 7px;border-radius:7px}
+  #modes svg{width:13px;height:13px}
   #timer{grid-column:1/-1;height:3px}
   #arms{grid-column:1;grid-row:2;gap:5px}
   #controls .row{grid-column:2;grid-row:2;min-height:0}
@@ -489,7 +510,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div class="vehicles">
     <div class="team" id="team0" data-team="0"></div>
     <div class="gallery">
-      <p class="hint" id="pickHint"></p>
+      <button id="rndBoth">Random all for both teams</button>
       <div class="cards">
         <div class="card" tabindex="0" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></div>
         <div class="card" tabindex="0" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></div>
@@ -568,7 +589,8 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     <div class="row">
       <div id="fuel" role="meter" aria-label="Moves left: hold its left or right half to drive that way" title="Moves left: hold the left or right half to drive that way" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>E</span><div class="tank"><i></i></div><span>F</span></div>
     </div>
-    <button id="fire"><i></i><b class="tick" style="left:20%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
+    <button id="fire"><i></i><b class="tick" style="left:10%"></b><b class="tick" style="left:20%"></b><b class="tick" style="left:30%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:50%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:70%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:90%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
+    <div id="modes" role="radiogroup" aria-label="How Fire sets the strength"><button data-mode="hold" role="radio" title="Hold-Shoot: hold Fire (or Space) to charge, release to shoot"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="f" cx="10" cy="10" r="3.2"/><path d="M10 3a7 7 0 1 1-7 7"/></svg><span>Hold-Shoot</span></button><button data-mode="drag" role="radio" title="Drag-Shoot: press on Fire and drag to the strength you want, release to shoot (drag off it to call the shot off)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="f" cx="5" cy="10" r="3"/><path d="M10 10H17.5M14 6.5L17.5 10L14 13.5"/></svg><span>Drag-Shoot</span></button></div>
   </div>
   <div id="pauseMenu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
     <div class="box">
@@ -621,8 +643,9 @@ function setMapSize(k,n=1){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=M
 const SHOT_K=1.9;
 const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, MOVE_SPEED=1.3*1.5;
 // The power bar runs straight from its weakest shot to its strongest. Weakest: POW_MIN times the launch speed (5) and, for an
-// engine, the push (0.2) it once had, for about a third the distance. Strongest: 18 (engines: 5 and 0.56), as before (spawn in combat.js)
-const POW_MIN=0.53;
+// engine, the push (0.2) it once had, for about a third the distance. Strongest: POW_MAX times 18 (engines: times 5 and 0.56), and a
+// reach the charge sets (a tongue, a snap, a root) POW_MAX times the reach its weapon lists (spawn in combat.js)
+const POW_MIN=0.53, POW_MAX=1.25;
 // dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them.
 // hover: floats over the ground instead of riding it (restY), tilting with it like the rest, climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
@@ -653,10 +676,10 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
 // (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
 // counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks), leap (the vehicle itself
-// is the shell), tongue (a near-straight lash, reach in world units at full charge), spawn (froglets hatched), tunnel (a root's reach under
-// the ground at full charge; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
+// is the shell), tongue (a near-straight lash, reach in world units: full charge goes POW_MAX times that), spawn (froglets hatched), tunnel (a root's reach under
+// the ground, likewise; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
 // {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), reek (what it soaks reeks: stink.js), fan
-// (degrees between pellets), snap (a dead-straight shot: its reach in world units at full charge), peak (a snap hits hardest at the end
+// (degrees between pellets), snap (a dead-straight shot: its reach in world units, likewise), peak (a snap hits hardest at the end
 // of its reach), bore (world units of ground a snap boils through, leaving a trench), gust (its blast reaches farther downwind and
 // pushes vehicles downwind), float (gravity factor: it drifts), arc (lightning arcs from it to vehicles it passes), chain (jumps its
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
@@ -722,14 +745,16 @@ function armOK(p,i){ const A=ARMS[p.type][i]; return (!A.ult||ultReady(p))&&!(A.
 const BLAST_K=1.3; // every blast's reach (damage splash, crater and the explosion drawn over it) is the VEH value times this
 const BURN=42*SHOT_K;
 const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired it
-// vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact)
-const VEH_S=1.95, VEH_A=7;
+// vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact); VEH_SIZE: the vehicles'
+// size on the battlefield against the 1.95 they were first drawn at (their hit boxes, VEH_BOX, and hover footprint, HOVER_W, follow;
+// the menu's pictures make up for it, paintVeh in menu.js)
+const VEH_SIZE=0.85, VEH_S=1.95*VEH_SIZE, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
 // top = world units from q.y up to the roof (the health tag floats over it)
-const VEH_BOX={tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
+const VEH_BOX=Object.fromEntries(Object.entries({tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
   rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
-  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:46,rx:36,ry:20,cy:12},thunderbird:{top:86,rx:31,ry:23,cy:32},
-  porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16}};
+  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:37,rx:36,ry:20,cy:12},thunderbird:{top:86,rx:31,ry:23,cy:32},
+  porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16}}).map(([k,b])=>[k,{top:b.top*VEH_SIZE,rx:b.rx*VEH_SIZE,ry:b.ry*VEH_SIZE,cy:b.cy*VEH_SIZE}]));
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 function vehHitR(q,x,y,r){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/(b.rx+r),(y-(q.y-b.cy))/(b.ry+r))<1; } // a ball r round touching it
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
@@ -780,7 +805,7 @@ const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to 
 let scale=1, worldH=520, dpr=1;
 let ground=null;
 // teamSize: vehicles per team, 1..TEAM_MAX. slots[team][slot]: {veh: a VEH key, 'random' (picked when the match starts) or null while
-// its frame on the setup screen is still empty, cpu: the computer drives it for a player}
+// its frame on the setup screen is empty (a random vehicle if the match starts so), cpu: the computer drives it for a player}
 const TEAM_MAX=4;
 const slotDef=()=>({veh:null,cpu:false});
 const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{hotseat:['',''], ai:['','']}}; // names: per mode, each team's own name ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
@@ -1137,14 +1162,17 @@ const terra={float:false, layout:'one', hazard:false, spawns:null, spawnHow:'str
 /* ---------- terrain ---------- */
 // the menu's hills slider, very mountainous (0) to very flat (4): how tall the waves are, against the middle setting
 const HILLS=[1.9,1.4,1,0.6,0.3], HILL_NAMES=['Very mountainous','Mountainous','Hilly','Flat','Very flat'];
+// the ground's middle height for a world H tall (HILL_LIFT above two thirds down), and the least ground kept under the deepest
+// valley (VALLEY_FLOOR above the world's bottom)
+const HILL_LIFT=24, VALLEY_FLOOR=72, hillBase=H=>H*0.66-HILL_LIFT;
 // the ground's surface at hills level lv for a world H tall, n columns wide, drawing its shape from rnd (the map preview passes a seeded one)
 function hillProfile(lv,H,n,rnd){
-  const h=HILLS[lv], base=H*0.66, waves=[], g=new Float32Array(n);
+  const h=HILLS[lv], base=hillBase(H), waves=[], g=new Float32Array(n);
   const wide=1+0.5*Math.max(0,h-1); // mountainous hills are wider as well as taller, so fewer slopes get too steep to drive up
   for(let i=0;i<4;i++) waves.push({a:h*H*(0.04+rnd()*0.07)/(i*0.5+1), k:Math.PI*2/(160+rnd()*420)/wide, p:rnd()*Math.PI*2});
   waves.push({a:h*H*(0.05+rnd()*0.04), k:Math.PI*2/(1400+rnd()*1000), p:rnd()*Math.PI*2}); // big hills and valleys across the map
   // peaks level off softly towards the top limit (higher when mountainous) and valleys towards the bottom, instead of being cut flat
-  const top=H*(0.34-0.1*Math.max(0,h-1)), bot=H-24, m=H*0.06;
+  const top=H*(0.34-0.1*Math.max(0,h-1)), bot=H-VALLEY_FLOOR, m=H*0.06;
   for(let x=0;x<n;x++){
     let y=base; for(const w of waves) y+=Math.sin(x*w.k+w.p)*w.a;
     if(y<top+m) y=top+m*Math.exp((y-top-m)/m); else if(y>bot-m) y=bot-m*Math.exp((bot-m-y)/m);
@@ -1162,17 +1190,17 @@ function shapePiece(g,H,xa,xb,rnd,o){
   const low=H-HAZ_D-28, shore=H-HAZ_D-10, tip=Math.min(FLOAT_TIP,span*0.25);
   for(let i=0;i<n;i++){ const x=xa+i;
     const u=Math.min(o.wallL?Infinity:i,o.wallR?Infinity:span-i), m=Math.min(1,u/(span*0.3)), e=Math.min(1,u/tip);
-    let t=o.base+(g[x]-H*0.66)*o.amp;
+    let t=o.base+(g[x]-hillBase(H))*o.amp;
     if(o.float){ t+=(1-e)*(1-e)*14; // the tips round down a little
       const th=(o.edge+(o.mid-o.edge)*m*m*(3-2*m)+Math.sin(x/37+ph[0])*7+Math.sin(x/13+ph[1])*4+Math.max(0,Math.sin(x/61+ph[2]))*10)*Math.sqrt(e);
-      const b=Math.min(t+Math.max(2,th),low); if(b-t<16&&e>=1) t=b-16;
+      const b=Math.min(t+Math.max(2,th),low); if(b-t<24&&e>=1) t=b-24;
       top[i]=t; bot[i]=b; }
     else { const s=Math.min(1,u/110), c=Math.min(t,shore); top[i]=c+(shore-c)*(1-s)*(1-s); bot[i]=Infinity; }
   }
   return {xa,xb,top,bot,wallL:!!o.wallL,wallR:!!o.wallR};
 }
 // Adds a floating level: count islands wmin..wmax wide, spaced apart, each kept CLEAR above whatever ground is already under it
-// (a thin spot gets its top raised to stay 22 thick)
+// (a thin spot gets its top raised to stay 33 thick)
 function addLevel(P,g,H,W,rnd,count,wmin,wmax,o){
   const R=(a,b)=>a+rnd()*(b-a), placed=[];
   for(let tries=0;placed.length<count&&tries<60;tries++){
@@ -1181,7 +1209,7 @@ function addLevel(P,g,H,W,rnd,count,wmin,wmax,o){
     placed.push({xa,xb});
     const p=shapePiece(g,H,xa,xb,rnd,{float:true,...o});
     for(let i=0;i<=w;i++){ const x=xa+i; let lt=Infinity; for(const q of P) if(x>=q.xa&&x<=q.xb) lt=Math.min(lt,q.top[x-q.xa]);
-      if(p.bot[i]>lt-CLEAR){ p.bot[i]=lt-CLEAR; if(p.bot[i]-p.top[i]<22) p.top[i]=p.bot[i]-22; } }
+      if(p.bot[i]>lt-CLEAR){ p.bot[i]=lt-CLEAR; if(p.bot[i]-p.top[i]<33) p.top[i]=p.bot[i]-33; } }
     P.push(p);
   }
 }
@@ -1195,22 +1223,31 @@ function makeLayout(lv,H,W,rnd,float,layout){
   const g=hillProfile(lv,H,W,rnd), P=[], R=(a,b)=>a+rnd()*(b-a);
   if(layout==='one'){
     if(!float) P.push({xa:0,xb:W-1,top:g,bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true});
-    else P.push(shapePiece(g,H,Math.round(W*R(0.03,0.06)),W-1-Math.round(W*R(0.03,0.06)),rnd,{float:true,base:H*0.5,amp:0.7,edge:40,mid:118}));
+    else P.push(shapePiece(g,H,Math.round(W*R(0.03,0.06)),W-1-Math.round(W*R(0.03,0.06)),rnd,{float:true,base:H*0.5,amp:0.7,edge:60,mid:118}));
+    if(float) liftFloat(P,H);
     return {pieces:P,hazard:float};
   }
   const tiers=layout==='tiers', n=tiers?1+Math.floor(rnd()*3):Math.max(2,Math.min(5,Math.round(W/1300+rnd())));
   const m0=float?Math.round(W*R(0.03,0.05)):0, m1=float?Math.round(W*R(0.03,0.05)):0, gaps=[];
   for(let i=0;i<n-1;i++) gaps.push(Math.round(R(110,230)));
   const land=W-m0-m1-gaps.reduce((a,b)=>a+b,0), wt=Array.from({length:n},()=>R(0.7,1.3)), ws=wt.reduce((a,b)=>a+b,0);
-  const lo=tiers?(float?{base:H*0.7,amp:0.32,edge:36,mid:72}:{base:H*0.72,amp:0.32}):(float?{base:H*0.52,amp:0.55,edge:40,mid:104}:{base:H*0.6,amp:0.5});
+  const lo=tiers?(float?{base:H*0.7,amp:0.32,edge:54,mid:72}:{base:H*0.72,amp:0.32}):(float?{base:H*0.52,amp:0.55,edge:60,mid:104}:{base:H*0.6,amp:0.5});
   let x=m0;
   for(let i=0;i<n;i++){ const w=i<n-1?Math.round(land*wt[i]/ws):W-m1-x, xb=Math.min(W-1,x+w-1);
     P.push(shapePiece(g,H,x,xb,rnd,{float,...lo,wallL:!float&&i===0,wallR:!float&&i===n-1})); x=xb+1+(gaps[i]||0); }
   if(tiers){
-    addLevel(P,g,H,W,rnd,Math.max(2,Math.round(W/1400+rnd())),260,600,{base:H*0.43,amp:0.2,edge:32,mid:60});
-    if(rnd()<0.5) addLevel(P,g,H,W,rnd,W>3000&&rnd()<0.5?2:1,200,380,{base:H*0.25,amp:0.12,edge:28,mid:44});
+    addLevel(P,g,H,W,rnd,Math.max(2,Math.round(W/1400+rnd())),260,600,{base:H*0.43,amp:0.2,edge:48,mid:60});
+    if(rnd()<0.5) addLevel(P,g,H,W,rnd,W>3000&&rnd()<0.5?2:1,200,380,{base:H*0.25,amp:0.12,edge:42,mid:44});
   }
+  if(float) liftFloat(P,H);
   return {pieces:P,hazard:true};
+}
+// Floating maps: everything lifted by FLOAT_LIFT times the gap left under its lowest underside, so that gap grows by that share
+// and more of the screen shows under the ground (the shapes, and each level's headroom over the one below, stay as they were)
+const FLOAT_LIFT=0.5;
+function liftFloat(P,H){
+  let gap=Infinity; for(const p of P) for(let i=0;i<p.bot.length;i++) gap=Math.min(gap,H-HAZ_D-p.bot[i]);
+  const d=Math.max(0,gap)*FLOAT_LIFT; for(const p of P) for(let i=0;i<p.top.length;i++){ p.top[i]-=d; p.bot[i]-=d; }
 }
 // Where the vehicles start. A spot is safe when the vehicle's whole footprint (SPAWN_HW either side) lies on one piece's
 // surface with nothing overhead anywhere across it, rising at most SPAWN_RISE across it and gently enough at its middle to
@@ -1286,6 +1323,7 @@ function genTerrain(n=2){ // n: how many vehicles need a start point (two teams 
   for(const p of L.pieces) for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; cols[x].push(t,p.bot[x-p.xa],0,t); }
   for(const c of cols) if(c.length>RS){ const rs=[]; for(let k=0;k<c.length;k+=RS) rs.push(c.slice(k,k+RS)); rs.sort((a,b)=>a[0]-b[0]); c.length=0; for(const r of rs) c.push(...r); }
   ground=new Float32Array(WORLD_W); pile=new Float32Array(WORLD_W); for(let x=0;x<WORLD_W;x++) syncCol(x);
+  placeDiamonds(xs); // (diamonds.js)
   base0=Float32Array.from(cols,c=>c.length?c[c.length-RS+1]:NaN); terra.pieces=L.pieces;
   ground0=ground.slice(); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
   terrainSeed=Math.floor(Math.random()*2e9)+1;
@@ -1308,7 +1346,7 @@ function syncCol(x){ const c=cols[x]; ground[x]=c.length?c[0]:Infinity; pile[x]=
 // a vehicle's y at x: on the ground under it, or for a hovering one (the Drifter), clear of the highest ground under its
 // gondola and propeller (out to HOVER_W either side), so a slope never cuts into it. It finds the ground from where its
 // wheels (or gondola) are now, so ground above it never catches it; one not placed yet goes on the topmost. Infinity over nothing
-const HOVER_W=44;
+const HOVER_W=44*VEH_SIZE;
 function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x,y); if(VEH[q.type].hover) for(let d=11;d<=HOVER_W;d+=11) g=Math.min(g,surfAt(x-d,y),surfAt(x+d,y)); return g-8; }
 // A blast takes its circle out of the ground. Ground left above the circle in a column stays only if it's at least roofMin
 // thick; a thinner roof falls in with it, so a hit from above opens its crater to the sky as it always has, while a hit into a
@@ -1329,14 +1367,15 @@ function carve(cx,cy,R){
     for(let k=out.length-RS;k>=0;k-=RS) if(out[k+1]-out[k]<1.5) out.splice(k,RS);
     cols[x]=out; syncCol(x);
   }
-  collapse(x0,x1);
+  keepDiamonds(x0,x1); // nothing breaks a diamond (diamonds.js)
+  collapse(x0,x1); revealDiamonds(cx,R);
   craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
   markTerrain(cx-R-TILE_M,cx+R+TILE_M);
 }
 // Grounded maps: ground a blast has cut off from everything holding it up (ground reaching down forever, or a floating island
 // the map was made with) falls, crumbling into chunks that carry its soil down to heap where they land. Each run near the blast
 // floods out to the piece it belongs to, stopping as soon as that piece turns out to be held up. Floating maps leave every
-// piece where it is
+// piece where it is, and so does ground holding a diamond
 function floatingAt(x,y){ for(const p of terra.pieces){ if(x<p.xa||x>p.xb) continue; const i=x-p.xa; if(p.bot[i]<Infinity&&y>=p.top[i]-PILE_MAX&&y<=p.bot[i]) return true; } return false; }
 function collapse(a,b){
   if(terra.float) return;
@@ -1345,7 +1384,7 @@ function collapse(a,b){
     if(seen.has(x+':'+cols[x][k])) continue;
     const me=++id, q=[[x,cols[x][k],cols[x][k+1]]], got=[]; let ok=false; seen.set(x+':'+cols[x][k],me);
     while(q.length&&!ok){ const n=q.pop(); got.push(n); const [cx,ct,cb]=n;
-      if(cb===Infinity||floatingAt(cx,(ct+cb)/2)||got.length>6000){ ok=true; break; }
+      if(cb===Infinity||floatingAt(cx,(ct+cb)/2)||gemInRun(cx,ct,cb)||got.length>6000){ ok=true; break; }
       for(const nx of [cx-1,cx+1]){ if(nx<0||nx>=WORLD_W) continue; const c=cols[nx];
         for(let j=0;j<c.length;j+=RS) if(c[j]<cb&&ct<c[j+1]){ const s=nx+':'+c[j], o=seen.get(s);
           if(o===undefined){ seen.set(s,me); q.push([nx,c[j],c[j+1]]); } else if(o!==me&&held.has(o)) ok=true; } } } // joined to a piece already found held up
@@ -1734,6 +1773,158 @@ function hazardSplash(x,k=1){
   if(Z.glow) effects.push({kind:'smoke',fire:true,x,y:y-4,r:5+4*k,vx:0,vy:-0.6,life:0.9,max:1.1});
 }
 </script>
+<script>/* js/diamonds.js */
+// Diamonds: gems set into the ground when a map is made (placeDiamonds, from genTerrain), a few to a map (more on wider ones), most
+// buried where only a blast will uncover them, some poking out of the surface, none near a start point. Each is part of the ground
+// (its columns' runs), so vehicles drive and sit on it and shells meet it as ground, but nothing breaks it: carve() puts it back
+// after every blast (keepDiamonds), and ground left hanging from it doesn't fall (collapse). A shell that meets one bounces off it
+// DIAMOND_KICK times as fast as it came, even one that goes off on ground, DIAMOND_MAX times; the next time it touches a diamond
+// it goes off there, whatever it is (even one that bounces off ground). One shows once anything round it is open air (shown)
+'use strict';
+
+const DIAMOND_KICK=0.75, DIAMOND_MAX=1, DIAMOND_CLEAR=150; // the bounce's speed against the speed it came in; bounces off diamonds per shell; how far its edge keeps from a start point
+const DIAMOND_R=14.5, DIAMOND_K=[3,6]; // a diamond's half width: DIAMOND_R times anything in DIAMOND_K
+let diamonds=[];
+// the stone side on, r its half width: a flat table on top, the crown sloping out to the girdle, the pavilion down to a point
+const GEM=[[-0.55,-0.62],[0.55,-0.62],[1,-0.18],[0,1],[-1,-0.18]];
+function gemFit(d){ // its outline in the world, and how far across it reaches
+  const c=Math.cos(d.rot), s=Math.sin(d.rot);
+  d.pts=GEM.map(([u,v])=>[d.x+(u*c-v*s)*d.r,d.y+(u*s+v*c)*d.r]);
+  d.x0=Math.min(...d.pts.map(p=>p[0])); d.x1=Math.max(...d.pts.map(p=>p[0]));
+}
+// where column x crosses it: [top, bottom], or null
+function gemSpan(d,x){
+  const P=d.pts; let lo=Infinity, hi=-Infinity;
+  for(let i=0;i<P.length;i++){ const [x1,y1]=P[i], [x2,y2]=P[(i+1)%P.length]; if(x<Math.min(x1,x2)||x>Math.max(x1,x2)) continue;
+    if(x1===x2){ lo=Math.min(lo,y1,y2); hi=Math.max(hi,y1,y2); continue; }
+    const y=y1+(y2-y1)*(x-x1)/(x2-x1); lo=Math.min(lo,y); hi=Math.max(hi,y); }
+  return lo<hi?[lo,hi]:null;
+}
+// makes a..b in column x solid, joining any runs it meets (the joined run keeps the top, and the heap and generated top, of the
+// highest run in it; the diamond's own top has neither)
+function fillSpan(x,a,b){
+  const c=cols[x], rs=[]; let t=a, bt=b, p=0, t0=NaN;
+  for(let k=0;k<c.length;k+=RS){ const rt=c[k], rb=c[k+1];
+    if(rt<=a&&rb>=b) return; // already solid all through
+    if(rb<t||rt>bt){ rs.push(c.slice(k,k+RS)); continue; }
+    if(rt<t){ t=rt; p=c[k+2]; t0=c[k+3]; } bt=Math.max(bt,rb); }
+  rs.push([t,bt,p,t0]); rs.sort((u,v)=>u[0]-v[0]); c.length=0; for(const r of rs) c.push(...r); syncCol(x);
+}
+// puts every diamond back into columns x0..x1 (after a blast, or once the map's ground is laid)
+function keepDiamonds(x0,x1){
+  for(const d of diamonds){ if(d.x1<x0||d.x0>x1) continue;
+    for(let x=Math.max(x0,Math.ceil(d.x0));x<=Math.min(x1,Math.floor(d.x1));x++){ const s=gemSpan(d,x); if(s) fillSpan(x,s[0],s[1]); } }
+}
+// does run t..b in column x hold a diamond (so it never falls)
+function gemInRun(x,t,b){ for(const d of diamonds){ if(x<d.x0||x>d.x1) continue; const s=gemSpan(d,x); if(s&&s[0]<b&&s[1]>t) return true; } return false; }
+// the diamond at (x,y), within a little, or null
+function diamondAt(x,y){
+  for(const d of diamonds){ if(x<d.x0-2||x>d.x1+2) continue; const s=gemSpan(d,clamp(x,d.x0,d.x1)); if(s&&y>=s[0]-2&&y<=s[1]+2) return d; }
+  return null;
+}
+// the outward normal of d's side nearest (x,y)
+function gemNormal(d,x,y){
+  const P=d.pts; let best=Infinity, n=[0,-1];
+  for(let i=0;i<P.length;i++){ const [x1,y1]=P[i], [x2,y2]=P[(i+1)%P.length], ex=x2-x1, ey=y2-y1, L=Math.hypot(ex,ey);
+    const u=clamp(((x-x1)*ex+(y-y1)*ey)/(L*L),0,1), dd=Math.hypot(x-x1-ex*u,y-y1-ey*u);
+    if(dd<best){ best=dd; let nx=ey/L, ny=-ex/L; if(nx*(x1+ex/2-d.x)+ny*(y1+ey/2-d.y)<0){ nx=-nx; ny=-ny; } n=[nx,ny]; } }
+  return n;
+}
+// shell pr met diamond d coming from (fx,fy), its last clear point: if it has bounces off diamonds left, it bounces off the side it
+// met, DIAMOND_KICK times as fast ('fly'); with none left it goes off there ('hit'). '' for no diamond, the frog leaping (it's the
+// vehicle, not a shell) or a tongue (it only lashes): those meet it as ground
+function gemBounce(pr,d,fx,fy){
+  if(!d||pr.arm.leap&&!pr.froglet||pr.arm.tongue) return '';
+  if((pr.gems||0)>=DIAMOND_MAX) return 'hit';
+  const [nx,ny]=gemNormal(d,fx,fy), dot=pr.vx*nx+pr.vy*ny; let vx=pr.vx, vy=pr.vy;
+  if(dot<0){ vx-=2*dot*nx; vy-=2*dot*ny; }
+  pr.vx=vx*DIAMOND_KICK; pr.vy=vy*DIAMOND_KICK; pr.x=fx; pr.y=fy; pr.gems=(pr.gems||0)+1; pr.gemHit=true;
+  return 'fly';
+}
+// is it out in the open anywhere: a little way out from any point of its outline is open air
+function gemOpen(d){
+  const P=d.pts;
+  for(let i=0;i<P.length;i++){ const [x1,y1]=P[i], [x2,y2]=P[(i+1)%P.length];
+    for(let f=0;f<1;f+=0.125){ const x=x1+(x2-x1)*f, y=y1+(y2-y1)*f, ox=x-d.x, oy=y-d.y, l=Math.hypot(ox,oy)||1, sx=x+ox/l*3, sy=y+oy/l*3;
+      if(sx<0||sx>=WORLD_W||!solidAt(sx,sy)) return true; } }
+  return false;
+}
+function revealDiamonds(cx,R){ for(const d of diamonds) if(!d.shown&&d.x1>cx-R-8&&d.x0<cx+R+8) d.shown=gemOpen(d); }
+// A new map's diamonds (once its ground is in the columns): spots across it away from the start points xs, each in the topmost
+// ground there, and clear of each other. Buried: its top 14 or more under the surface, its bottom clear of the ground's underside;
+// poking out: about a third of it above the surface, and on ground too thin to hold it (a floating island) out of the underside too
+function placeDiamonds(xs){
+  diamonds=[]; const want=clamp(Math.round(WORLD_W/700),4,8), floor=terra.hazard?worldH-HAZ_D-4:worldH-14;
+  for(let tries=0;diamonds.length<want&&tries<300;tries++){
+    const r=DIAMOND_R*(DIAMOND_K[0]+Math.random()*(DIAMOND_K[1]-DIAMOND_K[0])), x=Math.round(r+60+Math.random()*(WORLD_W-2*r-120));
+    if(xs.some(s=>Math.abs(s-x)<DIAMOND_CLEAR+r)) continue;
+    const c=cols[x]; if(!c.length) continue;
+    const t=c[0], b=Math.min(c[1],floor), poke=Math.random()<0.3;
+    let y;
+    if(poke){ y=t+r*0.25; if(b-t<r*0.8) continue; }
+    else { const lo=t+r*0.62+14, room=b-8-r-lo; if(room<0) continue; y=lo+Math.random()*Math.min(70,room); }
+    if(y+r>floor||diamonds.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+40)) continue;
+    const d={x,y,r,rot:(Math.random()-0.5)*(poke?0.4:0.8),ph:Math.random()*6,shown:false}; gemFit(d); diamonds.push(d);
+  }
+  keepDiamonds(0,WORLD_W-1);
+  for(const d of diamonds) d.shown=gemOpen(d);
+}
+// a shell bouncing off one: a glint of sparks and a ring
+function gemSpark(x,y){
+  for(let i=0;i<10;i++){ const a=Math.random()*6.283, s=1+Math.random()*2.5; particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.3+Math.random()*0.2,s:1.8,kind:'spark',c:i%2?'#ffffff':'#bfefff'}); }
+  effects.push({kind:'ring',x,y,r:16,col:'#dff6ff',life:0.35,max:0.35});
+}
+// Drawn like the vehicles: a brilliant cut seen side on (a crown of seven facets over a thin girdle band, a pavilion of four long ones
+// down to the point), each facet in its own tone for the way it faces the sun (mirrored when the sun is on the other side, so the side
+// toward it is lit and the far side shaded), with a lit band along its top and a shadow along its bottom, thin ink lines between the
+// facets, white glints, sparkles and faint streaks of light inside, and a glint that comes and goes. In the stone's own frame:
+// x across its half width, y down, the girdle at GIRDLE
+const GIRDLE=-0.18, TABLE=-0.62, GEM_TONE={hi:'#f4fdff',mid:'#a9e3f6',lo:'#5aaad6',dk:'#3a7fb8'};
+const GEM_CROWN=[[[-1,GIRDLE],[-0.55,TABLE],[-0.5,GIRDLE]],[[-0.55,TABLE],[-0.5,GIRDLE],[-0.18,TABLE]],[[-0.5,GIRDLE],[-0.18,TABLE],[0,GIRDLE]],
+  [[-0.18,TABLE],[0,GIRDLE],[0.18,TABLE]],[[0,GIRDLE],[0.18,TABLE],[0.5,GIRDLE]],[[0.18,TABLE],[0.5,GIRDLE],[0.55,TABLE]],[[0.5,GIRDLE],[0.55,TABLE],[1,GIRDLE]]];
+const GEM_PAV=[[[-1,GIRDLE],[-0.5,GIRDLE],[0,1]],[[-0.5,GIRDLE],[0,GIRDLE],[0,1]],[[0,GIRDLE],[0.5,GIRDLE],[0,1]],[[0.5,GIRDLE],[1,GIRDLE],[0,1]]];
+// tones with the sun on the left (left to right)
+const GEM_CROWN_T=['hi','mid','hi','mid','lo','mid','lo'], GEM_PAV_T=['mid','lo','hi','dk'];
+function drawDiamonds(t,ink,v0,v1){
+  for(const d of diamonds){ if(!d.shown||d.x1<v0-4||d.x0>v1+4) continue;
+    const sun=Math.sign(SUN.x-d.x)||1, w=1/d.r; // w: one world unit in the stone's frame
+    ctx.save(); ctx.translate(d.x,d.y); ctx.rotate(d.rot); ctx.scale(d.r,d.r); ctx.lineJoin='round'; ctx.lineCap='round';
+    const path=pts=>{ const P=new Path2D(); pts.forEach((p,k)=>k?P.lineTo(p[0],p[1]):P.moveTo(p[0],p[1])); P.closePath(); return P; };
+    const out=path(GEM);
+    ctx.strokeStyle=ink; ctx.lineWidth=OW*2*w; ctx.stroke(out); // outline: the fills cover its inner half
+    ctx.save(); ctx.clip(out);
+    // each facet: its tone, a lit band along its top, a shadow along its bottom
+    const facet=(pts,tone)=>{ const P=path(pts), ys=pts.map(p=>p[1]), y0=Math.min(...ys), h=Math.max(...ys)-y0;
+      ctx.fillStyle=GEM_TONE[tone]; ctx.fill(P);
+      ctx.save(); ctx.clip(P); ctx.globalAlpha=0.45; ctx.fillStyle=GEM_TONE.hi; ctx.fillRect(-1.2,y0-0.05,2.4,h*0.26+0.05);
+      ctx.globalAlpha=0.3; ctx.fillStyle=tone==='dk'?'#24507e':GEM_TONE.lo; ctx.fillRect(-1.2,y0+h*0.62,2.4,h); ctx.restore(); ctx.globalAlpha=1; return P; };
+    const mirror=pts=>sun<0?pts:pts.map(([x,y])=>[-x,y]); // (the facets are symmetric: mirroring swaps which gets which tone)
+    const faces=[];
+    GEM_CROWN.forEach((f,i)=>faces.push(facet(mirror(f),GEM_CROWN_T[i])));
+    GEM_PAV.forEach((f,i)=>faces.push(facet(mirror(f),GEM_PAV_T[i])));
+    ctx.fillStyle=GEM_TONE.lo; ctx.globalAlpha=0.55; ctx.fillRect(-1.1,GIRDLE,2.2,0.08); ctx.globalAlpha=1; // the girdle
+    // light caught inside: faint streaks, and sparkles strewn through it (the same for each stone, from its ph)
+    let r=Math.floor(d.ph*1e5)+7; const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+    ctx.strokeStyle='#ffffff'; ctx.lineWidth=1.2*w; ctx.globalAlpha=0.35; ctx.beginPath();
+    for(let k=0;k<3;k++){ const x=-0.6+rnd()*1.0, y=-0.05+rnd()*0.3; ctx.moveTo(x,y); ctx.lineTo(x+0.18+rnd()*0.12,y+0.35+rnd()*0.2); } ctx.stroke();
+    ctx.fillStyle='#ffffff';
+    for(let k=0;k<14;k++){ const x=-0.85+rnd()*1.7, y=TABLE+0.05+rnd()*1.3, rr=(0.9+rnd()*1.3)*w; ctx.globalAlpha=0.45+rnd()*0.45; ctx.beginPath(); ctx.ellipse(x,y,rr*1.4,rr,rnd()*3,0,7); ctx.fill(); }
+    ctx.globalAlpha=1;
+    // thin ink lines between the facets
+    ctx.strokeStyle=ink; ctx.lineWidth=OW*0.7*w; for(const P of faces) ctx.stroke(P);
+    ctx.beginPath(); ctx.moveTo(-1,GIRDLE+0.08); ctx.lineTo(1,GIRDLE+0.08); ctx.stroke();
+    // white glints on the crown, toward the sun
+    ctx.fillStyle='rgba(255,255,255,.9)';
+    for(const [x,y,l,a] of [[-0.72,-0.36,0.2,-0.75],[-0.36,-0.5,0.12,-0.75]]){ ctx.save(); ctx.translate(sun>0?-x:x,y); ctx.rotate(sun>0?-a:a); ctx.beginPath(); ctx.roundRect(-l/2,-2*w,l,4*w,2*w); ctx.fill(); ctx.restore(); }
+    ctx.restore(); // (the clip)
+    // the glint that comes and goes, over the outline
+    const k=reduceMotion?0.6:Math.max(0,Math.sin(t*1.7+d.ph)); if(k>0.05){ const x=sun>0?0.32:-0.32, y=-0.42, L=0.42*k;
+      ctx.fillStyle='#ffffff'; ctx.globalAlpha=k; ctx.beginPath(); ctx.moveTo(x,y-L); ctx.lineTo(x+L*0.16,y-L*0.16); ctx.lineTo(x+L,y); ctx.lineTo(x+L*0.16,y+L*0.16);
+      ctx.lineTo(x,y+L); ctx.lineTo(x-L*0.16,y+L*0.16); ctx.lineTo(x-L,y); ctx.lineTo(x-L*0.16,y-L*0.16); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1; }
+    ctx.restore();
+  }
+}
+</script>
 <script>/* js/props.js */
 // Ground props: a few small biome details (flowers, cacti, snowy rocks, crystals...) standing on the surface, for looks only
 'use strict';
@@ -1888,6 +2079,7 @@ function remapHeight(h){
     syncCol(x); base0[x]*=k; if(base0[x]===Infinity) ground0[x]=Math.min(h-12,ground0[x]*k); else ground0[x]*=k; }
   for(const p of terra.pieces){ for(let i=0;i<p.top.length;i++){ p.top[i]*=k; p.bot[i]*=k; } if(p.bot[0]===Infinity) for(let i=0;i<p.top.length;i++) p.top[i]=Math.min(h-12,p.top[i]); }
   for(const cr of craters) cr.y*=k;
+  for(const d of diamonds){ d.y*=k; gemFit(d); } keepDiamonds(0,WORLD_W-1);
   const sy=o=>{ if(o.y!==undefined) o.y*=k; };
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
@@ -2136,19 +2328,19 @@ function spawn(p,pw,A=armOf(p),o={}){
   // reach shrinks the whole path: launch speed and engine burn by its square root (gravity, thrust and wind stay), so the
   // shot keeps its shape and lands reach times as far, at every power and angle
   const k=Math.sqrt(A.reach??V.reach??1), f=P/100; // f: how far along the bar (POW_MIN in core.js sets its weakest end)
-  let spd=(5*POW_MIN+f*(18-5*POW_MIN))*(A.speed||V.speed)*SHOT_K*k;
+  let spd=(5*POW_MIN+f*(18*POW_MAX-5*POW_MIN))*(A.speed||V.speed)*SHOT_K*k;
   const pr={x:m.x,y:m.y,px:m.x,py:m.y,owner:p,arm:A,look:A.look,dmg:A.dmg??V.dmg,splash:A.splash??V.splash,crater:A.crater??V.crater,windF:A.wind??V.wind,
             splits:A.split||0,r:A.split?4:A.pierce?4.5:6,age:0,air:0,trail:[],bounces:A.bounce||0,chute:false,burn:0,pierce:A.pierce||0,wait:o.wait||0,gun:!!o.wait};
-  if(A.thrust){ spd=5*(POW_MIN+f*(1-POW_MIN))*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2*POW_MIN+f*(0.56-0.2*POW_MIN))*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
+  if(A.thrust){ spd=5*(POW_MIN+f*(POW_MAX-POW_MIN))*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2*POW_MIN+f*(0.56*POW_MAX-0.2*POW_MIN))*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
   if(A.arc) pr.r=8; // Ball Lightning: a big glowing ball
   if(A.quills){ pr.r=2.4; pr.quill=true; } // a quill: thin, and it sticks where it hits (quills.js)
   if(A.boulder) pr.r=22; // the Boulder, as tall as a vehicle
   if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
-  if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,P/100); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
-  if(A.snap){ spd=SNAP_V; pr.reach=A.snap*Math.max(0.12,P/100); pr.dist=0; pr.bore=A.bore||0; pr.r=A.bore?7:A.bounce?3.6:4.6; } // so does a snap's
+  if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,f*POW_MAX); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
+  if(A.snap){ spd=SNAP_V; pr.reach=A.snap*Math.max(0.12,f*POW_MAX); pr.dist=0; pr.bore=A.bore||0; pr.r=A.bore?7:A.bounce?3.6:4.6; } // so does a snap's
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
-  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*P/100),dir:p.facing}; }
+  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*f*POW_MAX),dir:p.facing}; }
   return pr;
 }
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
@@ -2236,7 +2428,10 @@ function advance(pr,w=wind){
   const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/4));
   if(pr.pierce>0){ // a sabot bores on through the ground it meets, slowing, until its reach runs out
     let dug=0; const step=Math.hypot(pr.x-pr.px,pr.y-pr.py)/n;
-    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)) dug+=step; }
+    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(!(sx>=0&&sx<WORLD_W&&solidAt(sx,sy))) continue;
+      const gm=gemBounce(pr,diamondAt(sx,sy),pr.px+(pr.x-pr.px)*(i-1)/n,pr.py+(pr.y-pr.py)*(i-1)/n); // off a diamond, still boring, or it goes off on it (diamonds.js)
+      if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; }
+      dug+=step; }
     if(!dug) return 'fly';
     pr.inGround=pr.x>=0&&pr.x<WORLD_W&&solidAt(pr.x,pr.y); pr.pierce-=dug; pr.vx*=0.97; pr.vy*=0.97;
     if(pr.pierce>0) return 'fly';
@@ -2244,7 +2439,10 @@ function advance(pr,w=wind){
   }
   let under=false;
   for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
-    if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)){ pr.x=sx; pr.y=sy; under=true; break; } }
+    if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)){
+      const gm=gemBounce(pr,diamondAt(sx,sy),pr.px+(pr.x-pr.px)*(i-1)/n,pr.py+(pr.y-pr.py)*(i-1)/n); // a diamond: it bounces off, whatever it is, or goes off on it (diamonds.js)
+      if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; }
+      pr.x=sx; pr.y=sy; under=true; break; } }
   if(under){
     if(pr.bounces>0){
       pr.bounces--;
@@ -2276,6 +2474,7 @@ function snapStep(pr){
     const n=Math.max(1,Math.ceil(sp*f/4)), st=sp*f/n; let fx=pr.px, fy=pr.py;
     for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
       if(!(sx>=0&&sx<WORLD_W&&solidAt(sx,sy))){ fx=sx; fy=sy; continue; }
+      const gm=gemBounce(pr,diamondAt(sx,sy),fx,fy); if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; } // off a diamond, or it pops on it (diamonds.js)
       if(pr.bore>0){ pr.bore-=st; pr.dug=true; if(pr.bore>0) continue; pr.x=sx; pr.y=sy; return 'hit'; } // spent inside the hill: it bursts there
       if(pr.bounces>0){ pr.bounces--; pr.x=fx; pr.y=fy; const v=reflect(pr,1); pr.vx=v.vx; pr.vy=v.vy; pr.bounced=true; return 'fly'; }
       pr.x=sx; pr.y=sy; return 'hit'; }
@@ -2393,7 +2592,7 @@ function tunnelStep(pr){
   if(pr.x<4||pr.x>WORLD_W-4){ pr.x=clamp(pr.x,4,WORLD_W-4); t.left=0; }
   const g=surfAt(pr.x,pr.y); if(!(g<Infinity)){ pr.x=pr.px; pr.y=pr.py-TUN_D; pr.tun=null; return 'hit'; } // the ground ends: it bursts at the edge
   pr.y=g+TUN_D;
-  if(t.left<=0){ pr.y=g; pr.tun=null; return 'hit'; }
+  if(t.left<=0||diamondAt(pr.x,pr.y)){ pr.y=g; pr.tun=null; return 'hit'; } // (a diamond stops it: it bursts over it)
   return 'fly';
 }
 // a froglet: short hops along the ground toward the enemy, a pause on each landing. Ground too steep to hop onto turns it back.
@@ -2466,6 +2665,7 @@ function stepProjectiles(){
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
+    if(pr.gemHit){ pr.gemHit=false; gemSpark(pr.x,pr.y); } // off a diamond (diamonds.js)
     if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,surfAt(pr.x,pr.y),5); } // a sabot going into, or out of, a hill
     if(pr.dug){ const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/BOIL_R)); // a Boiling Bubble cuts its trench, steaming
       for(let i=1;i<=n;i++) carve(pr.px+(pr.x-pr.px)*i/n,pr.py+(pr.y-pr.py)*i/n,BOIL_R);
@@ -3928,7 +4128,7 @@ function* planAI(p){
     const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
       if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
-    if(S) for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a++){ const l=simulate(p,a,100,perceived); yield; if(l) keep(a,clamp(Math.ceil(l.dist/S*100)+2,12,100),l); }
+    if(S) for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a++){ const l=simulate(p,a,100,perceived); yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
     else for(let a=Math.max(mn,-35);a<=Math.min(mx,80);a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield; keep(a,w,l); }
     return all?top:top[0]||null; }
   // is the shot safe for its own side, every piece of it, whichever way the wind it misread really blows: anywhere within its
@@ -4031,9 +4231,26 @@ function updateArms(){
       :'in '+left+(left===1?' turn':' turns')); // the prefix drops on a phone on its side, where the gold rim says it
     b.classList.toggle('on',i===(p.wpn||0)); b.setAttribute('aria-checked',i===(p.wpn||0)); b.classList.toggle('locked',!ok);
   });
+  updateModes();
 }
 function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
+// how Fire sets the strength, per team (#modes, kept on this device): hold, charging while it's held, or drag, the strength following the
+// pointer along the gauge (input.js). Space charges by holding either way
+const MODE_KEY='craterDerby.shootMode', FIRE_HINT={hold:'Hold to charge, release to shoot',drag:'Drag to the strength, release to shoot'};
+let shootMode=['hold','hold'];
+try{ const s=JSON.parse(localStorage.getItem(MODE_KEY)); if(Array.isArray(s)) shootMode=[0,1].map(t=>s[t]==='drag'?'drag':'hold'); } catch(e){}
+const dragMode=()=>shootMode[players[cur].team]==='drag';
+function updateModes(){
+  const m=shootMode[players[cur].team];
+  $$('#modes button').forEach(b=>{ const on=b.dataset.mode===m; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); });
+  $('#fire small').textContent=FIRE_HINT[m]; $('#fire').classList.toggle('drag',m==='drag');
+}
+function selectMode(m){
+  if(!canAct()||charging) return; shootMode[players[cur].team]=m; updateModes();
+  try{ localStorage.setItem(MODE_KEY,JSON.stringify(shootMode)); } catch(e){}
+}
+$$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
 // the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
 // greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge
@@ -4075,19 +4292,19 @@ function lastShotTick(p){
 }
 $('#wind').addEventListener('animationend',e=>{ if(e.animationName===(reduceMotion?'windBlink':'windZoom')) $('#wind').classList.remove('alert'); });
 
-// the moves left as a fuel gauge between the move buttons: full at the vehicle's own move, green, then amber under half and red
-// under a fifth; a crate's boost tops it past full, which shows as a gold glow
+// the moves left as a fuel gauge between the move buttons: full at the vehicle's own move, its five segments red at E to green at F
+// (play.css); a crate's boost tops it past full, which shows as a gold glow
 function fuelGauge(p){
   const f=p.moves/VEH[p.type].move, k=clamp(f,0,1), G=$('#fuel');
   if(G._k===k&&G._b===f>1) return; G._k=k; G._b=f>1;
-  G.style.setProperty('--fuel',k); G.classList.toggle('low',k<0.5); G.classList.toggle('empty',k<0.2); G.classList.toggle('boost',f>1);
+  G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1);
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
 function tickHud(p){
   fuelGauge(p);
   const ti=$('#timer i'); const frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
   ti.style.width=(frac*100)+'%'; ti.classList.toggle('low',frac<0.34);
-  $('#fire i').style.width=(charging?power:0)+'%';
+  $('#fire').style.setProperty('--pw',charging?power:0);
   const m=Math.floor(matchT/60), s=Math.floor(matchT%60); $('#clock').textContent=m+':'+(s<10?'0':'')+s;
 }
 </script>
@@ -4097,7 +4314,7 @@ function tickHud(p){
 
 /* ---------- match ---------- */
 // the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}, from the menu's slots
-// (setup.slots; a random vehicle for 'random'). Against the computer, its whole team is computer-driven
+// (setup.slots; a random vehicle for 'random' or an empty frame). Against the computer, its whole team is computer-driven
 const slotCPU=(t,s)=>setup.mode==='ai'&&t===1||setup.slots[t][s].cpu; // who drives it
 function roster(){
   const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
@@ -4251,7 +4468,7 @@ function update(dt){
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
       if((holds.left||holds.right) && !charging) driveStep(p,holds.left?-1:1,k);
-      if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
+      if(charging&&dragPtr===null) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100; // (a drag sets it: input.js)
       stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
     }
@@ -5288,6 +5505,7 @@ function render(){
     ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
   }
   drawProps(t,ink); // ground props (props.js)
+  drawDiamonds(t,ink,v0,v1); // diamonds uncovered (diamonds.js)
   // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
   const mTop=SCENE.biome.mote.fall?cam.y-worldH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
@@ -5736,8 +5954,10 @@ function vehicleParts(q,phi,t){
     // a pink pistol shrimp in a water-filled brass diving helmet, walking on thin legs, its tail fanned out behind it on the ground and
     // its antennae poking out of the helmet's top. The one giant claw is its gun: it points along the aim, the snapping finger on top
     const walk=k=>Math.sin(roll*0.5+k*2.1)*1.3;
-    const hx=13.4, hy=-13; // the helmet's faceplate
-    for(const [a,b] of [[[-6,-30],[-17,-29]],[[-2,-27],[-12,-24]]]) line([[hx-1,hy-6.4],[hx-3,hy-12],a,b],0.65,'shrimp',{ow:1.2}); // antennae
+    const hx=13.4, hy=-13; // the helmet's faceplate, as first drawn
+    // the helmet is drawn HK of that size, shrunk about its middle (ax, ay), with the collar moved up under it as a short neck
+    const HK=0.5, ax=hx-0.4, ay=hy-0.6, X=x=>ax+(x-ax)*HK, Y=y=>ay+(y-ay)*HK;
+    for(const [a,b] of [[[-6,-30],[-17,-29]],[[-2,-27],[-12,-24]]]) line([[X(hx-1),Y(hy-6.4)],[X(hx-3),Y(hy-12)],a,b],0.65,'shrimp',{ow:1.2}); // antennae
     for(const x of [-3.6,0.6,4.8]) line([[x,-2.6],[x-1.6,3.2],[x-0.8+walk(x),9]],1.05,'shrimp',{gnd:true}); // far legs
     shape([[-17.2,1.4],[-25.2,4.6],[-26,8.2],[-22.6,9.2],[-18.8,8.8],[-15.4,5.6]],'shrimp',{gnd:true}); // tail fan
     seam([-17,3],[-24,7.8]); seam([-16.6,4.4],[-20.4,8.8]);
@@ -5748,14 +5968,14 @@ function vehicleParts(q,phi,t){
     seam([-1,-12],[0.4,-0.6]);
     for(const x of [-1.6,2.6,6.8]) line([[x,-1.6],[x+1.8,3.6],[x+0.6+walk(x+9),9]],1.15,'shrimp',{gnd:true}); // near legs
     // the helmet: brass bonnet and collar, a round glass port full of water with an eye and bubbles in it, rivets round the port
-    part(rrP(5.6,-7.8,13.6,3.2,1.2),'brass',-7.8,-4.6); // collar
-    part(rrP(hx-3,hy-9.8,3.4,2.4,0.6),'brass',hy-9.8,hy-7.4); // antenna fitting on top
-    part(circP(hx-0.4,hy-0.6,8.2),'brass',hy-8.8,hy+7.6,{side:true,gl:[hx-6.2,hy-6]});
-    const port=circP(hx+0.9,hy+0.2,5.7); part(port,'glass',hy-5.5,hy+5.9,{det:true});
-    const wl=sway(2.2,0,0.5); part(polyP([[hx-5,hy-0.6+wl],[hx+7,hy-1.2-wl],[hx+7,hy+6],[hx-5,hy+6]]),'water',hy-1.6,hy+5.2,{det:true,clip:port});
-    part(circP(hx+0.6,hy+0.4,1.5),'ink',hy-1.1,hy+1.9,{det:true}); part(circP(hx+0.2,hy-0.1,0.5),'ivory',hy-0.6,hy+0.4,{det:true}); // its eye
-    const bu=live?(t*0.9+q.id*0.3)%1:0.4; for(const [bx,k] of [[hx+3,0],[hx+1.6,0.5]]){ const f=(bu+k)%1; part(circP(bx+Math.sin(f*9)*0.4,hy+4-f*7,0.45+f*0.25),'ivory',hy-4,hy+4,{det:true,clip:port}); }
-    bolts([0,1,2,3,4,5].map(i=>[hx+0.9+Math.cos(i*Math.PI/3+0.3)*6.8,hy+0.2+Math.sin(i*Math.PI/3+0.3)*6.8]));
+    part(rrP(X(5.6),Y(hy+7.6)-0.6,13.6*HK,3.2,1.2),'brass',Y(hy+7.6)-0.6,Y(hy+7.6)+2.6); // collar
+    part(rrP(X(hx-3),Y(hy-9.8),3.4*HK,2.4*HK,0.6*HK),'brass',Y(hy-9.8),Y(hy-7.4)); // antenna fitting on top
+    part(circP(X(hx-0.4),Y(hy-0.6),8.2*HK),'brass',Y(hy-8.8),Y(hy+7.6),{side:true,gl:[X(hx-6.2),Y(hy-6)]});
+    const port=circP(X(hx+0.9),Y(hy+0.2),5.7*HK); part(port,'glass',Y(hy-5.5),Y(hy+5.9),{det:true});
+    const wl=sway(2.2,0,0.5)*HK; part(polyP([[X(hx-5),Y(hy-0.6)+wl],[X(hx+7),Y(hy-1.2)-wl],[X(hx+7),Y(hy+6)],[X(hx-5),Y(hy+6)]]),'water',Y(hy-1.6),Y(hy+5.2),{det:true,clip:port});
+    part(circP(X(hx+0.6),Y(hy+0.4),1.5*HK),'ink',Y(hy-1.1),Y(hy+1.9),{det:true}); part(circP(X(hx+0.2),Y(hy-0.1),0.5*HK),'ivory',Y(hy-0.6),Y(hy+0.4),{det:true}); // its eye
+    const bu=live?(t*0.9+q.id*0.3)%1:0.4; for(const [bx,k] of [[hx+3,0],[hx+1.6,0.5]]){ const f=(bu+k)%1; part(circP(X(bx+Math.sin(f*9)*0.4),Y(hy+4-f*7),(0.45+f*0.25)*HK),'ivory',Y(hy-4),Y(hy+4),{det:true,clip:port}); }
+    bolts([0,1,2,3,4,5].map(i=>[X(hx+0.9+Math.cos(i*Math.PI/3+0.3)*6.8),Y(hy+0.2+Math.sin(i*Math.PI/3+0.3)*6.8)]));
     // the giant claw, drawn in its own frame along the aim: the arm with a brass band at the wrist, a fat palm, the fixed finger under
     // it and the big snapping finger hinged on top, cocked a little open
     const gx=7.4, gy=-2.4, M=at(gx,gy,phi), cl=(p,tone)=>P.push({p:moved(p,M),tone,flat:true,ang:phi});
@@ -6259,7 +6479,7 @@ function demoTop(kind,x0,x1,gy,W){
 function demoGround(top){
   const W=top.length; WORLD_W=W; MAP_K=Math.ceil(W/TILE_W); buildLattices();
   Object.assign(terra,{float:false,layout:'one',hazard:false,spawnHow:'strict'});
-  cols=Array.from(top,t=>[t,Infinity,0,t]);
+  cols=Array.from(top,t=>[t,Infinity,0,t]); diamonds=[];
   ground=new Float32Array(W); pile=new Float32Array(W); for(let x=0;x<W;x++) syncCol(x);
   base0=new Float32Array(W).fill(Infinity); ground0=ground.slice(); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
   terra.pieces=[{xa:0,xb:W-1,top:Float32Array.from(top),bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true}];
@@ -6338,7 +6558,7 @@ function* demoAim(p,tgt,A,bank){
   let best={a:startAim(p.type),pw:60,e:Infinity};
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
     const l=flySim(p,pr,wind,vs); if(!l||bank&&(a>-2||pr.bounces===(A.bounce||0))) return; // (a bank shot aims down, to bounce well clear of the gun)
-    if(S) pw=clamp(Math.ceil(l.dist/S*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
+    if(S) pw=clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
     const e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
     if(e<best.e) best={a,pw,e}; };
   if(S){ for(let a=a0;a<=a1;a++){ take(a,100); if(a%4===0) yield; } return best; }
@@ -6489,7 +6709,7 @@ function playShots(){
 
 /* ---------- menu previews ---------- */
 // a vehicle drawn into canvas cv as the menu shows it: the real in-game model on a strip of ground, facing into the arena (facing).
-// 'random' is the tank's shadow with a question mark on it
+// 'random' is the tank's shadow with a question mark on it. Drawn at the size it was first made (1/VEH_SIZE of the battlefield's)
 let shadowCv=null; // (the spare canvas the shadow is cut from)
 function paintVeh(cv,veh,facing=1){
   const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // hidden
@@ -6500,10 +6720,10 @@ function paintVeh(cv,veh,facing=1){
   const q={preview:true,id:0,type,hp:VEH[type].hp,x:w/2-9*facing,y:h-17,facing,angle:startAim(type)};
   c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
   c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
-  const main=ctx;
-  if(!rnd){ ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; } return; }
+  const main=ctx, big=g=>{ g.translate(q.x,q.y+VEH_A); g.scale(1/VEH_SIZE,1/VEH_SIZE); g.translate(-q.x,-q.y-VEH_A); };
+  if(!rnd){ c.save(); big(c); ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; c.restore(); } return; }
   if(!shadowCv) shadowCv=document.createElement('canvas');
-  shadowCv.width=cv.width; shadowCv.height=cv.height; const g=shadowCv.getContext('2d'); g.setTransform(d*s,0,0,d*s,0,0);
+  shadowCv.width=cv.width; shadowCv.height=cv.height; const g=shadowCv.getContext('2d'); g.setTransform(d*s,0,0,d*s,0,0); big(g);
   ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
   g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-in'; g.fillStyle=muted; g.fillRect(0,0,cv.width,cv.height); g.globalCompositeOperation='source-over';
   c.save(); c.setTransform(1,0,0,1,0,0); c.globalAlpha=0.4; c.drawImage(shadowCv,0,0); c.restore();
@@ -6586,7 +6806,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreview
 // Each team has a panel beside the gallery with setup.teamSize frames, one per vehicle. Drag a card (or Random) from the gallery into
 // a frame to pick it, a frame's vehicle onto another frame to swap the two, or off the frames to empty its frame. Each frame also has a
 // player / CPU switch (against the computer, its whole team is CPU). Random all fills every frame of its team with a real vehicle, all
-// different (pressing it again picks again). The match can start once every frame is filled.
+// different (pressing it again picks again), and Random all for both teams (#rndBoth, over the gallery) does that for both. The match can
+// start any time: a frame still empty then gets a random vehicle (roster in match.js).
 // Dragging runs on pointer events, so touch works too. Hovering over a card or focusing it shows its details (#vehInfo); tapping it
 // (or Enter) opens its shots under its row (demo.js).
 const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
@@ -6598,10 +6819,13 @@ function buildTeams(){
     f.querySelector('.who').addEventListener('click',()=>{ if(!(setup.mode==='ai'&&t===1)){ S.cpu=!S.cpu; showPicks(); } });
     f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
   for(const t of [0,1]) $(`#team${t} .tname`).addEventListener('click',()=>renameTeam(t));
-  for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{
-    const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
-    setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; }); showPicks(); });
+  for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{ randomTeam(t); showPicks(); });
 }
+function randomTeam(t){
+  const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
+  setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; });
+}
+$('#rndBoth').addEventListener('click',()=>{ randomTeam(0); randomTeam(1); showPicks(); });
 function showPicks(){
   const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags();
   for(const t of [0,1]){ const T=$('#team'+t), nb=T.querySelector('button.tname'); T.classList.toggle('solo',n===1);
@@ -6614,9 +6838,6 @@ function showPicks(){
       const w=f.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
       w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
   paintFrames();
-  const left=[0,1].reduce((a,t)=>a+setup.slots[t].slice(0,n).filter(S=>!S.veh).length,0);
-  $('#pickHint').textContent=left?'Drag a vehicle into each frame, tap one to see its shots · '+left+' to go':'Every frame is filled. Ready to start!';
-  $('#start').disabled=left>0;
 }
 function paintFrames(){
   $$('.team .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
@@ -6858,13 +7079,32 @@ fuelEl.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!canAct()) ret
 fuelEl.addEventListener('pointermove',e=>{ const k=fuelWay(e); if(!holds[k]&&(holdPtr.left===e.pointerId||holdPtr.right===e.pointerId)&&canAct()) fuelDrive(e,k); });
 fuelEl.addEventListener('contextmenu',e=>e.preventDefault());
 // a finger lifted after its button was disabled never reaches the button, so catch it here
-function dropPointer(e){ for(const k in holdPtr) if(holdPtr[k]===e.pointerId){ holds[k]=false; delete holdPtr[k]; } }
+function dropPointer(e){ for(const k in holdPtr) if(holdPtr[k]===e.pointerId){ holds[k]=false; delete holdPtr[k]; }
+  if(dragPtr===e.pointerId){ dragPtr=null; fireBtn.classList.remove('off'); } }
 window.addEventListener('pointerup',dropPointer); window.addEventListener('pointercancel',dropPointer);
 const fireBtn=$('#fire');
-function startCharge(){ if(canAct()&&!charging){ charging=true; chargeStart=performance.now(); power=0; } }
-function release(){ if(canAct()&&charging){ fire(players[cur],Math.max(3,power)); } }
-fireBtn.addEventListener('pointerdown',e=>{ e.preventDefault(); startCharge(); });
-fireBtn.addEventListener('pointerup',release); fireBtn.addEventListener('pointercancel',release); fireBtn.addEventListener('pointerleave',()=>{ if(charging) release(); });
+let dragPtr=null; // the pointer dragging Fire's strength (Drag-Shoot); while it's set, the clock doesn't move the charge (match.js)
+function startCharge(){ if(canAct()&&!charging){ charging=true; chargeStart=performance.now(); power=0; dragPtr=null; } }
+function release(){ if(canAct()&&charging&&dragPtr===null){ fire(players[cur],Math.max(3,power)); } }
+// Drag-Shoot: the strength follows the pointer along the gauge, holding at 0 or 100 past its ends. Taken more than DRAG_SLOP off its
+// top or bottom, the fill dims (.off) and letting go there calls the shot off
+const DRAG_SLOP=24;
+function dragTo(e){ const r=fireBtn.getBoundingClientRect(); power=clamp((e.clientX-r.left)/r.width*100,0,100);
+  fireBtn.classList.toggle('off',e.clientY<r.top-DRAG_SLOP||e.clientY>r.bottom+DRAG_SLOP); }
+function endDrag(e,go){
+  if(dragPtr!==e.pointerId) return false;
+  const off=fireBtn.classList.contains('off'); dragPtr=null; fireBtn.classList.remove('off');
+  if(canAct()&&charging){ if(go&&!off) fire(players[cur],Math.max(3,power)); else { charging=false; power=0; } }
+  return true;
+}
+fireBtn.addEventListener('pointerdown',e=>{ e.preventDefault();
+  if(!dragMode()){ startCharge(); return; }
+  if(!canAct()||charging) return;
+  charging=true; dragPtr=e.pointerId; if(fireBtn.setPointerCapture) fireBtn.setPointerCapture(e.pointerId); dragTo(e); });
+fireBtn.addEventListener('pointermove',e=>{ if(dragPtr===e.pointerId&&charging) dragTo(e); });
+fireBtn.addEventListener('pointerup',e=>{ if(!endDrag(e,true)) release(); });
+fireBtn.addEventListener('pointercancel',e=>{ if(!endDrag(e,false)) release(); });
+fireBtn.addEventListener('pointerleave',()=>{ if(charging) release(); });
 fireBtn.addEventListener('contextmenu',e=>e.preventDefault());
 // by physical key (e.code), so WASD works with any layout, Caps Lock or Shift
 const keyMap={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};

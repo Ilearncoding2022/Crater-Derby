@@ -290,8 +290,10 @@ function vehicleParts(q,phi,t){
     // a pink pistol shrimp in a water-filled brass diving helmet, walking on thin legs, its tail fanned out behind it on the ground and
     // its antennae poking out of the helmet's top. The one giant claw is its gun: it points along the aim, the snapping finger on top
     const walk=k=>Math.sin(roll*0.5+k*2.1)*1.3;
-    const hx=13.4, hy=-13; // the helmet's faceplate
-    for(const [a,b] of [[[-6,-30],[-17,-29]],[[-2,-27],[-12,-24]]]) line([[hx-1,hy-6.4],[hx-3,hy-12],a,b],0.65,'shrimp',{ow:1.2}); // antennae
+    const hx=13.4, hy=-13; // the helmet's faceplate, as first drawn
+    // the helmet is drawn HK of that size, shrunk about its middle (ax, ay), with the collar moved up under it as a short neck
+    const HK=0.5, ax=hx-0.4, ay=hy-0.6, X=x=>ax+(x-ax)*HK, Y=y=>ay+(y-ay)*HK;
+    for(const [a,b] of [[[-6,-30],[-17,-29]],[[-2,-27],[-12,-24]]]) line([[X(hx-1),Y(hy-6.4)],[X(hx-3),Y(hy-12)],a,b],0.65,'shrimp',{ow:1.2}); // antennae
     for(const x of [-3.6,0.6,4.8]) line([[x,-2.6],[x-1.6,3.2],[x-0.8+walk(x),9]],1.05,'shrimp',{gnd:true}); // far legs
     shape([[-17.2,1.4],[-25.2,4.6],[-26,8.2],[-22.6,9.2],[-18.8,8.8],[-15.4,5.6]],'shrimp',{gnd:true}); // tail fan
     seam([-17,3],[-24,7.8]); seam([-16.6,4.4],[-20.4,8.8]);
@@ -302,14 +304,14 @@ function vehicleParts(q,phi,t){
     seam([-1,-12],[0.4,-0.6]);
     for(const x of [-1.6,2.6,6.8]) line([[x,-1.6],[x+1.8,3.6],[x+0.6+walk(x+9),9]],1.15,'shrimp',{gnd:true}); // near legs
     // the helmet: brass bonnet and collar, a round glass port full of water with an eye and bubbles in it, rivets round the port
-    part(rrP(5.6,-7.8,13.6,3.2,1.2),'brass',-7.8,-4.6); // collar
-    part(rrP(hx-3,hy-9.8,3.4,2.4,0.6),'brass',hy-9.8,hy-7.4); // antenna fitting on top
-    part(circP(hx-0.4,hy-0.6,8.2),'brass',hy-8.8,hy+7.6,{side:true,gl:[hx-6.2,hy-6]});
-    const port=circP(hx+0.9,hy+0.2,5.7); part(port,'glass',hy-5.5,hy+5.9,{det:true});
-    const wl=sway(2.2,0,0.5); part(polyP([[hx-5,hy-0.6+wl],[hx+7,hy-1.2-wl],[hx+7,hy+6],[hx-5,hy+6]]),'water',hy-1.6,hy+5.2,{det:true,clip:port});
-    part(circP(hx+0.6,hy+0.4,1.5),'ink',hy-1.1,hy+1.9,{det:true}); part(circP(hx+0.2,hy-0.1,0.5),'ivory',hy-0.6,hy+0.4,{det:true}); // its eye
-    const bu=live?(t*0.9+q.id*0.3)%1:0.4; for(const [bx,k] of [[hx+3,0],[hx+1.6,0.5]]){ const f=(bu+k)%1; part(circP(bx+Math.sin(f*9)*0.4,hy+4-f*7,0.45+f*0.25),'ivory',hy-4,hy+4,{det:true,clip:port}); }
-    bolts([0,1,2,3,4,5].map(i=>[hx+0.9+Math.cos(i*Math.PI/3+0.3)*6.8,hy+0.2+Math.sin(i*Math.PI/3+0.3)*6.8]));
+    part(rrP(X(5.6),Y(hy+7.6)-0.6,13.6*HK,3.2,1.2),'brass',Y(hy+7.6)-0.6,Y(hy+7.6)+2.6); // collar
+    part(rrP(X(hx-3),Y(hy-9.8),3.4*HK,2.4*HK,0.6*HK),'brass',Y(hy-9.8),Y(hy-7.4)); // antenna fitting on top
+    part(circP(X(hx-0.4),Y(hy-0.6),8.2*HK),'brass',Y(hy-8.8),Y(hy+7.6),{side:true,gl:[X(hx-6.2),Y(hy-6)]});
+    const port=circP(X(hx+0.9),Y(hy+0.2),5.7*HK); part(port,'glass',Y(hy-5.5),Y(hy+5.9),{det:true});
+    const wl=sway(2.2,0,0.5)*HK; part(polyP([[X(hx-5),Y(hy-0.6)+wl],[X(hx+7),Y(hy-1.2)-wl],[X(hx+7),Y(hy+6)],[X(hx-5),Y(hy+6)]]),'water',Y(hy-1.6),Y(hy+5.2),{det:true,clip:port});
+    part(circP(X(hx+0.6),Y(hy+0.4),1.5*HK),'ink',Y(hy-1.1),Y(hy+1.9),{det:true}); part(circP(X(hx+0.2),Y(hy-0.1),0.5*HK),'ivory',Y(hy-0.6),Y(hy+0.4),{det:true}); // its eye
+    const bu=live?(t*0.9+q.id*0.3)%1:0.4; for(const [bx,k] of [[hx+3,0],[hx+1.6,0.5]]){ const f=(bu+k)%1; part(circP(X(bx+Math.sin(f*9)*0.4),Y(hy+4-f*7),(0.45+f*0.25)*HK),'ivory',Y(hy-4),Y(hy+4),{det:true,clip:port}); }
+    bolts([0,1,2,3,4,5].map(i=>[X(hx+0.9+Math.cos(i*Math.PI/3+0.3)*6.8),Y(hy+0.2+Math.sin(i*Math.PI/3+0.3)*6.8)]));
     // the giant claw, drawn in its own frame along the aim: the arm with a brass band at the wrist, a fat palm, the fixed finger under
     // it and the big snapping finger hinged on top, cocked a little open
     const gx=7.4, gy=-2.4, M=at(gx,gy,phi), cl=(p,tone)=>P.push({p:moved(p,M),tone,flat:true,ang:phi});
