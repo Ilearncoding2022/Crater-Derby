@@ -1,10 +1,9 @@
 // Vehicle artwork and animation (suspension, treads, gears, propeller, lamps, antennas, muzzle flash, hit flash) and the team flags, shared by the battlefield, menu previews and results screen
 'use strict';
 
-// Each vehicle is a list of parts. Drawing strokes every part thick in the outline colour first, then fills
-// them in order, so only the outer silhouette keeps the heavy outline. Parts are in local units, facing right, standing on y 9.
-// Detail parts (det) skip the heavy outline, since at this size it would swallow them: rims, plates, badges.
-// Seams and bolts are ink marks that only show where the vehicle is drawn big enough to read them.
+// Each vehicle is a list of parts, painted in order with a die-cast finish (dieCast, below drawVehicle). Parts are in local units,
+// facing right, standing on y 9. Detail parts (det: rims, plates, badges) sit flatter, so they cast a shorter shadow.
+// Seams (panel gaps) and bolts (rivets) only show where the vehicle is drawn big enough to read them.
 const rrP=(x,y,w,h,r)=>{ const p=new Path2D(); p.roundRect(x,y,w,h,r); return p; };
 const circP=(x,y,r)=>{ const p=new Path2D(); p.arc(x,y,r,0,7); return p; };
 const ellP=(x,y,a,b)=>{ const p=new Path2D(); p.ellipse(x,y,a,b,0,0,7); return p; };
@@ -566,6 +565,112 @@ function drawBurst(M,k,ink,odd){
 const hurtT={};
 function hurtTone(tn,k){ const key=tn.mid+k; return hurtT[key]||(hurtT[key]={hi:mixHex(tn.hi,'#2a2230',k),mid:mixHex(tn.mid,'#2a2230',k),lo:mixHex(tn.lo,'#2a2230',k)}); }
 
+// Die-cast finish: every vehicle is painted like a heavy die-cast model. A part's paint holds a horizon reflection (sky along its top, a
+// hard dark band where the horizon would be, warm ground light glowing up underneath), a crisp clear-coat highlight on its top edges and
+// a dark line under its bottom ones, and it casts a hard shadow onto the parts drawn before it. Gunmetal and steel turn to chrome.
+// The parts are painted on a layer of their own (dcCv) so those shadows land only on the vehicle, then the layer goes onto the canvas
+const DC_CHROME=new Set(['gun','steel']);
+const DC_BOX=[-48,-62,96,80]; // the layer's window round a vehicle, in local units (x, y, w, h): wide and tall enough for a raised gun, a crown or a beating wing
+const DC_SHADE='rgba(10,4,18,.45)', DC_SX=0.28, DC_SY=0.55; // a part's shadow on the parts behind it, and how far it falls (away from the sun, and down)
+// a colour with its saturation scaled by k
+function satHex(h,k){ const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), m=(r+g+b)/3, f=v=>clamp(Math.round(m+(v-m)*k),0,255).toString(16).padStart(2,'0'); return '#'+f(r)+f(g)+f(b); }
+// a material's die-cast tones (cached; a damaged or wrecked shade of it gets its own)
+const dcT=new Map();
+function dcTone(name,t){ const key=name+t.hi+t.mid; let d=dcT.get(key); if(d) return d;
+  if(DC_CHROME.has(name)) d={sky:'#f6f9ff',hi:mixHex(t.hi,'#ffffff',0.45),mid:t.mid,dark:mixHex(t.lo,'#05030a',0.55),lo:mixHex(t.lo,'#120c18',0.2),bounce:mixHex(t.mid,'#e0a878',0.4),edge:'#0a0610'};
+  else if(name==='brass') d={sky:'#fffbe6',hi:mixHex(t.hi,'#ffffff',0.3),mid:t.mid,dark:mixHex(t.lo,'#1a0c00',0.5),lo:t.lo,bounce:mixHex(t.mid,'#ffd890',0.3),edge:'#1a0c04'};
+  else if(name==='rubber') d={sky:mixHex(t.hi,'#c8d2e8',0.25),hi:t.hi,mid:t.mid,dark:t.lo,lo:t.lo,bounce:t.mid,edge:'#08060c'};
+  else { const mid=satHex(t.mid,1.15); d={sky:mixHex(t.hi,'#eef3ff',0.4),hi:satHex(t.hi,1.1),mid,dark:mixHex(t.lo,'#0c0614',0.4),lo:satHex(t.lo,1.1),bounce:mixHex(mid,'#ffc890',0.28),edge:mixHex(t.lo,'#0a0610',0.6)}; }
+  d.g=new Map(); dcT.set(key,d); return d; }
+// the horizon reflection down a part from y0 to y1 (cached per part height; dcCv's context makes them all)
+function dcGrad(d,y0,y1){ const key=y0.toFixed(2)+','+y1.toFixed(2); let g=d.g.get(key); if(g) return g;
+  if(d.g.size>48) d.g.clear(); // parts that move up and down (the Thunderbird's body) would otherwise pile up
+  g=ctx.createLinearGradient(0,y0,0,y1);
+  g.addColorStop(0,d.sky); g.addColorStop(0.1,d.hi); g.addColorStop(0.4,mixHex(d.mid,d.hi,0.35)); g.addColorStop(0.44,d.dark); g.addColorStop(0.62,d.lo); g.addColorStop(0.88,d.mid); g.addColorStop(1,d.bounce);
+  d.g.set(key,g); return g; }
+// a four-point glint
+function dcStar(x,y,r,a){ ctx.globalAlpha=a; ctx.fillStyle='#ffffff'; ctx.beginPath();
+  for(let i=0;i<8;i++){ const ang=i*Math.PI/4, R=i%2?r*0.25:r; ctx.lineTo(x+Math.sin(ang)*R,y-Math.cos(ang)*R); } ctx.closePath(); ctx.fill(); ctx.globalAlpha=1; }
+let dcCv=null;
+// paints parts P on the layer, then lays the layer onto ctx. o: bob, lod (device px per local unit), dead, hurt (darkening), sunSide (+1: the sun is toward local +x), roll
+function dieCast(P,o){
+  const M=ctx.getTransform(), [bx,by,bw,bh]=DC_BOX; let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
+  for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=M.a*u+M.c*v+M.e, y=M.b*u+M.d*v+M.f; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  x0=Math.max(0,Math.floor(x0)); y0=Math.max(0,Math.floor(y0)); x1=Math.min(ctx.canvas.width,Math.ceil(x1)); y1=Math.min(ctx.canvas.height,Math.ceil(y1));
+  const w=x1-x0, h=y1-y0; if(w<1||h<1) return; // off the canvas
+  dcCv=scratchCv(dcCv,w,h); const L=dcCv.getContext('2d');
+  L.setTransform(1,0,0,1,0,0); L.clearRect(0,0,w,h); L.setTransform(M.a,M.b,M.c,M.d,M.e-x0,M.f-y0);
+  const keep=ctx; ctx=L; try{ dcParts(P,o); } finally{ ctx=keep; }
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(dcCv,0,0,w,h,x0,y0,w,h); ctx.restore();
+}
+function dcParts(P,o){
+  const {bob,lod,dead,hurt}=o;
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  for(const p of P){
+    if(p.hide) continue;
+    const b=p.gnd?0:bob; if(b) ctx.translate(0,b);
+    if(p.seam){ if(lod>=2){ // a panel gap: a dark groove with light catching its lower lip
+        ctx.save(); if(p.clip) ctx.clip(p.clip); if(p.dash) ctx.setLineDash([0.9,0.9]);
+        ctx.lineWidth=0.42; ctx.strokeStyle='rgba(6,3,12,.75)'; strokeLine(p.seam);
+        ctx.translate(0.12,0.3); ctx.lineWidth=0.22; ctx.strokeStyle='rgba(255,255,255,.45)'; strokeLine(p.seam); ctx.restore(); } }
+    else if(p.bolts){ if(lod>=3) for(const [x,y] of p.bolts){ // chrome rivets
+        ctx.fillStyle='rgba(8,4,14,.6)'; ctx.beginPath(); ctx.arc(x,y,0.6,0,7); ctx.fill();
+        ctx.fillStyle='#b8c2d6'; ctx.beginPath(); ctx.arc(x,y,0.46,0,7); ctx.fill(); ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(x-0.15,y-0.17,0.2,0,7); ctx.fill(); } }
+    else {
+      let tn=dead&&p.tone!=='rubber'?TONES.dead:TONES[p.tone];
+      if(hurt&&p.tone!=='lamp'&&p.tone!=='glass') tn=hurtTone(tn,hurt);
+      if(p.line) dcLine(p,tn,dcTone(p.tone,tn)); else dcPart(p,tn,dcTone(p.tone,tn),o);
+    }
+    if(b) ctx.translate(0,-b);
+  }
+}
+// a line part: a chrome-edged rod, except sparks, which glow, and inked marks (a mouth), which stay flat
+function dcLine(p,tn,d){
+  if(p.tone==='spark'){ ctx.strokeStyle=tn.mid; ctx.lineWidth=p.w; strokeLine(p.line); ctx.strokeStyle=tn.hi; ctx.lineWidth=p.w*0.45; strokeLine(p.line); return; }
+  if(p.tone==='ink'||p.ow===0){ ctx.strokeStyle=tn.mid; ctx.lineWidth=p.w; strokeLine(p.line); return; }
+  ctx.strokeStyle=d.edge; ctx.lineWidth=p.w+0.35; strokeLine(p.line);
+  ctx.strokeStyle=d.lo; ctx.lineWidth=p.w; strokeLine(p.line);
+  ctx.save(); ctx.translate(0,-p.w*0.18); ctx.strokeStyle=d.hi; ctx.lineWidth=p.w*0.45; strokeLine(p.line);
+  ctx.translate(0,-p.w*0.08); ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=p.w*0.15; strokeLine(p.line); ctx.restore();
+}
+function dcPart(p,tn,d,o){
+  const {lod,dead,sunSide}=o, lit=p.lamp&&!dead;
+  ctx.save(); if(p.clip) ctx.clip(p.clip);
+  // its shadow, only on what is already drawn of the vehicle (detail parts sit flatter, so theirs is shorter)
+  const k=p.det?0.5:1, sx=-DC_SX*sunSide*k, sy=DC_SY*k;
+  ctx.globalCompositeOperation='source-atop'; ctx.fillStyle=DC_SHADE; ctx.translate(sx,sy); ctx.fill(p.p); ctx.translate(-sx,-sy); ctx.globalCompositeOperation='source-over';
+  ctx.save(); ctx.clip(p.p);
+  if(p.lamp){ const l=p.lamp;
+    ctx.fillStyle=lit&&l.L<1?mixHex(mixHex(tn.lo,'#2a2230',0.45),tn.mid,l.L):tn.mid; ctx.fill(p.p); // dimmer between blinks
+    if(lit){ const g=ctx.createRadialGradient(l.x-l.r*0.3,l.y-l.r*0.35,0,l.x,l.y,l.r); g.addColorStop(0,'#ffffff'); g.addColorStop(0.3,tn.hi); g.addColorStop(0.75,tn.mid); g.addColorStop(1,tn.lo);
+      ctx.globalAlpha=l.L; ctx.fillStyle=g; ctx.fill(p.p); ctx.globalAlpha=1; } }
+  else if(p.flat){ // a tube or a turning part: stacked offset fills leave bands along it, a white edge, sky, the dark horizon, paint, then shade
+    const a=p.ang||0, nx=-Math.sin(a)*(Math.cos(a)<0?-1:1), ny=Math.abs(Math.cos(a))+0.35, l=Math.hypot(nx,ny), ox=nx/l, oy=ny/l;
+    ctx.fillStyle='#ffffff'; ctx.fill(p.p);
+    for(const [s,c] of [[0.3,d.sky],[0.75,d.dark],[0.45,d.mid],[1.1,d.lo]]){ ctx.translate(ox*s,oy*s); ctx.fillStyle=c; ctx.fill(p.p); } }
+  else { const h=p.y1-p.y0, e1=Math.min(0.42,h*0.12), e2=Math.min(0.38,h*0.1);
+    // the clear coat: the part's edge colour shows only along its bottom edges, white only along its top ones, the reflection between
+    ctx.fillStyle=d.edge; ctx.fill(p.p);
+    ctx.translate(0,-e2); ctx.clip(p.p); ctx.fillStyle=d.mid; ctx.fill(p.p); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fill(p.p);
+    ctx.translate(0,e2+e1); ctx.fillStyle=dcGrad(d,p.y0,p.y1); ctx.fill(p.p); ctx.translate(0,-e1);
+    if(p.side&&h>3.5){ // window light slanting across the big panels, on the sun's side
+      if(sunSide>0) ctx.scale(-1,1);
+      ctx.fillStyle='rgba(255,255,255,.26)';
+      for(const [x,w] of [[-13,3.2],[-7.6,1.2]]){ ctx.beginPath(); ctx.moveTo(x,p.y0-1); ctx.lineTo(x+w,p.y0-1); ctx.lineTo(x+w-h*0.55,p.y1+1); ctx.lineTo(x-h*0.55,p.y1+1); ctx.closePath(); ctx.fill(); }
+      if(sunSide>0) ctx.scale(-1,1); }
+    if(p.tire){ const {x,y,r,rot}=p.tire, n=Math.round(r*2.2); ctx.strokeStyle='rgba(4,2,8,.6)'; ctx.lineWidth=0.6; ctx.beginPath(); // tread blocks
+      for(let i=0;i<n;i++){ const c=Math.cos(rot+i*2*Math.PI/n), s=Math.sin(rot+i*2*Math.PI/n); ctx.moveTo(x+c*r,y+s*r); ctx.lineTo(x+c*(r-1.2),y+s*(r-1.2)); } ctx.stroke(); }
+    if(p.rim){ const {x,y,r,n,rot}=p.rim; ctx.strokeStyle='#2a2e3c'; ctx.lineWidth=Math.min(0.85,r*0.3); ctx.beginPath(); // spokes, and a chrome glint round the rim
+      for(let i=0;i<n;i++){ const c=Math.cos(rot+i*2*Math.PI/n), s=Math.sin(rot+i*2*Math.PI/n); ctx.moveTo(x,y); ctx.lineTo(x+c*r,y+s*r); } ctx.stroke();
+      ctx.lineWidth=0.35; ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x,y,r*0.82,Math.PI*1.1,Math.PI*1.6); ctx.stroke(); }
+    if(p.belt) treadCleats(p.belt,o.roll,'rgba(4,2,8,.65)');
+  }
+  ctx.restore();
+  if(!dead&&lod>=2.5){ if(p.gl) dcStar(p.gl[0]+1,p.gl[1]+0.6,1.5,0.95); else if(lit) dcStar(p.lamp.x-p.lamp.r*0.3,p.lamp.y-p.lamp.r*0.35,p.lamp.r*0.9,0.9*p.lamp.L); }
+  ctx.lineWidth=0.3; ctx.strokeStyle=d.edge; ctx.globalAlpha=0.8; ctx.stroke(p.p); ctx.globalAlpha=1; // a fine edge round every part
+  ctx.restore();
+}
+
 function drawVehicle(q,t){
   const V=VEH[q.type];
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
@@ -605,49 +710,7 @@ function drawVehicle(q,t){
   const sunSide=ls*q.facing;
   // how big a local unit is on screen, in device pixels: seams need about 2, bolts about 3, or they turn to noise
   const M0=ctx.getTransform(), lod=Math.hypot(M0.a,M0.b);
-  const up=p=>{ const b=p.gnd?0:bob; if(b) ctx.translate(0,b); return b; };
-  ctx.lineJoin='round'; ctx.lineCap='round';
-  // outline pass: silhouette only, since the fills below cover the inner half of every stroke
-  ctx.strokeStyle=ink;
-  for(const p of P){ if(p.det||p.seam||p.bolts||p.hide) continue; const b=up(p); if(p.line){ ctx.lineWidth=p.w+(p.ow||OW*2/VEH_S); strokeLine(p.line); } else { ctx.lineWidth=OW*2/VEH_S; ctx.stroke(p.p); } if(b) ctx.translate(0,-b); }
-  // fill pass: flat base, then lit top band and shadow bottom band clipped to the part
-  for(const p of P){
-    if(p.hide) continue;
-    const b=up(p);
-    if(p.seam){ if(lod>=2){ ctx.save(); if(p.clip) ctx.clip(p.clip); ctx.strokeStyle=ink; ctx.globalAlpha=0.75; ctx.lineWidth=0.45; if(p.dash) ctx.setLineDash([0.9,0.9]); strokeLine(p.seam); ctx.restore(); } if(b) ctx.translate(0,-b); continue; }
-    if(p.bolts){ if(lod>=3) for(const [x,y] of p.bolts){ ctx.fillStyle='rgba(28,22,36,.6)'; ctx.beginPath(); ctx.arc(x,y,0.55,0,7); ctx.fill(); ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(x-0.18,y-0.2,0.24,0,7); ctx.fill(); } if(b) ctx.translate(0,-b); continue; }
-    let tn=dead&&p.tone!=='rubber'?TONES.dead:TONES[p.tone];
-    if(hurt&&p.tone!=='lamp'&&p.tone!=='glass') tn=hurtTone(tn,hurt);
-    if(p.line){ ctx.strokeStyle=tn.mid; ctx.lineWidth=p.w; strokeLine(p.line); if(b) ctx.translate(0,-b); continue; }
-    if(p.clip){ ctx.save(); ctx.clip(p.clip); }
-    const dim=p.lamp&&!dead&&p.lamp.L<1?mixHex(mixHex(tn.lo,'#2a2230',0.45),tn.mid,p.lamp.L):null; // a lamp between blinks
-    ctx.fillStyle=dim||tn.mid; ctx.fill(p.p);
-    ctx.save(); ctx.clip(p.p);
-    // round shading across a tube: lit edge, base, a soft shadow along the underside (offsets taken square to its axis)
-    if(p.flat){ const a=p.ang||0, nx=-Math.sin(a)*(Math.cos(a)<0?-1:1), ny=Math.abs(Math.cos(a))+0.35, l=Math.hypot(nx,ny), ox=nx/l, oy=ny/l;
-      ctx.fillStyle=tn.hi; ctx.fill(p.p); ctx.translate(ox*1.2,oy*1.2); ctx.fillStyle=tn.mid; ctx.fill(p.p); ctx.translate(ox*2.4,oy*2.4); ctx.fillStyle=tn.lo; ctx.globalAlpha=0.5; ctx.fill(p.p); ctx.globalAlpha=1; }
-    else if(p.lamp){ if(!dead){ ctx.globalAlpha=p.lamp.L; ctx.fillStyle=tn.hi; ctx.beginPath(); ctx.arc(p.lamp.x-p.lamp.r*0.3,p.lamp.y-p.lamp.r*0.3,p.lamp.r*0.5,0,7); ctx.fill(); } }
-    else { const h=p.y1-p.y0;
-      ctx.fillStyle=tn.lo; ctx.fillRect(-60,p.y0+h*0.62,120,h);
-      ctx.fillStyle=tn.hi; ctx.fillRect(-60,p.y0-1,120,h*0.26+1);
-      if(p.side){
-        // the side facing the sun catches light, the far side falls into shade
-        ctx.globalAlpha=0.55; ctx.fillStyle=tn.hi; ctx.fillRect(sunSide>0?V.w/2-6:-V.w/2-34,p.y0,40,h*0.62);
-        ctx.globalAlpha=0.35; ctx.fillStyle=tn.lo; ctx.fillRect(sunSide>0?-V.w/2-34:V.w/2-6,p.y0,40,h); ctx.globalAlpha=1;
-        if(p.gl&&!dead){ ctx.fillStyle='rgba(255,255,255,.85)'; ctx.beginPath(); ctx.roundRect(p.gl[0],p.gl[1],4.4,1.5,0.75); ctx.fill(); }
-      }
-      if(p.tire){ const {x,y,r,rot}=p.tire, n=Math.round(r*2.2); ctx.strokeStyle=ink; ctx.lineWidth=0.75; ctx.beginPath(); // tread blocks
-        for(let i=0;i<n;i++){ const c=Math.cos(rot+i*2*Math.PI/n), s=Math.sin(rot+i*2*Math.PI/n); ctx.moveTo(x+c*r,y+s*r); ctx.lineTo(x+c*(r-1.3),y+s*(r-1.3)); } ctx.stroke(); }
-      if(p.rim){ const {x,y,r,n,rot}=p.rim; ctx.strokeStyle=tn.lo; ctx.lineWidth=Math.min(0.9,r*0.3); ctx.beginPath(); // spokes
-        for(let i=0;i<n;i++){ const c=Math.cos(rot+i*2*Math.PI/n), s=Math.sin(rot+i*2*Math.PI/n); ctx.moveTo(x,y); ctx.lineTo(x+c*r,y+s*r); } ctx.stroke();
-        ctx.lineWidth=0.5; ctx.strokeStyle=tn.hi; ctx.beginPath(); ctx.arc(x,y,r*0.8,Math.PI*1.1,Math.PI*1.7); ctx.stroke(); }
-      if(p.belt) treadCleats(p.belt,roll(q),ink);
-    }
-    ctx.restore();
-    if(!p.rim||p.det){ ctx.strokeStyle=ink; ctx.lineWidth=OW*0.7/VEH_S; ctx.stroke(p.p); } // thin inner line between parts
-    if(p.clip) ctx.restore();
-    if(b) ctx.translate(0,-b);
-  }
+  dieCast(P,{bob,lod,dead,hurt,sunSide,roll:roll(q)});
   ctx.translate(0,bob); // the rest rides on the body
   // after dark lit lamps throw a small soft glow (a purely decorative extra, so it goes with the post pass)
   const nk=q.preview?0:SCENE.time.inkNight/0.55;

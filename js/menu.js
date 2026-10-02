@@ -4,8 +4,18 @@
 /* ---------- menu previews ---------- */
 // a vehicle drawn into canvas cv as the menu shows it: the real in-game model on a strip of ground, facing into the arena (facing).
 // 'random' is the tank's shadow with a question mark on it. Drawn at the size it was first made (1/VEH_SIZE of the battlefield's)
-let shadowCv=null; // (the spare canvas the shadow is cut from)
-function paintVeh(cv,veh,facing=1){
+let shadowCv=null, vehCv=null, floorCv=null; // (spare canvases: the shadow is cut from one, the model and its reflection drawn on the others)
+const FLOOR_A=0.34, FLOOR_FADE=0.16; // the reflection's strength at the wheels, and how far down it fades out, as a share of the picture's height
+// src (a canvas the size of c's) mirrored about device row gy onto c, below that row only, fading out over fade px
+function mirrorUnder(c,src,gy,fade){
+  const W=c.canvas.width, H=c.canvas.height; floorCv=scratchCv(floorCv,W,H); const m=floorCv.getContext('2d');
+  m.setTransform(1,0,0,1,0,0); m.clearRect(0,0,floorCv.width,floorCv.height);
+  m.save(); m.translate(0,2*gy); m.scale(1,-1); m.drawImage(src,0,0,W,H,0,0,W,H); m.restore();
+  m.globalCompositeOperation='destination-in'; const f=m.createLinearGradient(0,gy,0,gy+fade); f.addColorStop(0,`rgba(0,0,0,${FLOOR_A})`); f.addColorStop(1,'rgba(0,0,0,0)');
+  m.fillStyle=f; m.fillRect(0,0,W,H); m.globalCompositeOperation='source-over'; m.clearRect(0,0,W,gy);
+  c.save(); c.setTransform(1,0,0,1,0,0); c.drawImage(floorCv,0,0,W,H,0,0,W,H); c.restore();
+}
+function paintVeh(cv,veh,facing=1,floor=true){
   const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   const c=cv.getContext('2d'), s=Math.min(r.width/150,r.height/118); // world units shown: the tallest vehicle plus the ground strip
@@ -15,7 +25,12 @@ function paintVeh(cv,veh,facing=1){
   c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
   c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
   const main=ctx, big=g=>{ g.translate(q.x,q.y+VEH_A); g.scale(1/VEH_SIZE,1/VEH_SIZE); g.translate(-q.x,-q.y-VEH_A); };
-  if(!rnd){ c.save(); big(c); ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; c.restore(); } return; }
+  if(!rnd){ // the model on a polished floor (unless floor is off): drawn on its own, mirrored under its wheels fading out, then itself on top
+    if(!floor){ c.save(); big(c); ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; c.restore(); } return; }
+    vehCv=scratchCv(vehCv,cv.width,cv.height); const g=vehCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height);
+    g.setTransform(d*s,0,0,d*s,0,0); big(g); ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
+    mirrorUnder(c,vehCv,Math.round(d*s*(q.y+VEH_A+(9-VEH_A)*VEH_S/VEH_SIZE)),cv.height*FLOOR_FADE);
+    c.save(); c.setTransform(1,0,0,1,0,0); c.drawImage(vehCv,0,0,cv.width,cv.height,0,0,cv.width,cv.height); c.restore(); return; }
   if(!shadowCv) shadowCv=document.createElement('canvas');
   shadowCv.width=cv.width; shadowCv.height=cv.height; const g=shadowCv.getContext('2d'); g.setTransform(d*s,0,0,d*s,0,0); big(g);
   ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
@@ -167,7 +182,7 @@ function frameAt(x,y){ const f=document.elementFromPoint(x,y)?.closest('.frame')
 window.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id) return;
   if(!drag.ghost){ if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6) return;
-    const g=drag.ghost=document.createElement('canvas'); g.className='ghost'; document.body.appendChild(g); paintVeh(g,drag.veh,drag.from?.t?-1:1);
+    const g=drag.ghost=document.createElement('canvas'); g.className='ghost'; document.body.appendChild(g); paintVeh(g,drag.veh,drag.from?.t?-1:1,false);
     hideInfo(); document.body.classList.add('dragging'); if(drag.from) $(`#team${drag.from.t} .frame[data-s="${drag.from.s}"]`).classList.add('lifted'); }
   drag.ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;
   const at=frameAt(e.clientX,e.clientY); $$('.frame.over').forEach(f=>{ if(f!==at?.el) f.classList.remove('over'); }); if(at) at.el.classList.add('over');
