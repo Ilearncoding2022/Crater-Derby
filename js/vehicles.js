@@ -147,13 +147,14 @@ function vehicleParts(q,phi,t){
     seam([12,-15.4],[12,-4]); part(rrP(18.6,-5,3.4,3,0.8),'gun',-5,-2);
     [8,10.6,13.2].forEach((x,i)=>lamp(x,-17.1,1.15,lampL(q,0.18+0.82*Math.pow(Math.max(0,Math.cos(2*Math.PI*(t*1.1-i/3))),3)),'red')); // chase rear to front
     lamp(20.3,-7.4,1.1,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id)));
-    line([[-4,-9.4],L(11,0.4)],1.9,'steel'); // lifting ram
-    for(const v of [-7,-4.25,-1.5]) P.push({p:polyP(turn(hx,hy,phi,[[21,v-1.15],[24,v-1.15],[26.4,v],[24,v+1.15],[21,v+1.15]])),tone:'red',flat:true,ang:phi}); // rocket noses
-    P.push({p:polyP(turn(hx,hy,phi,[[0,0],[0,-8.5],[22,-8.5],[22,0]])),tone:'gun',flat:true,ang:phi}); // launcher box
-    P.push({p:polyP(turn(hx,hy,phi,[[2,-8.5],[5.6,-8.5],[5.6,0],[2,0]])),tone:'sun',flat:true,ang:phi,det:true});
-    seam(L(2.4,-2.6),L(5.2,-6.4)); seam(L(2.4,-6),L(4.4,-8.3)); seam(L(3.2,-0.2),L(5.2,-2.9)); // hazard stripes
-    seam(L(10,-8.3),L(10,-0.2)); seam(L(16,-8.3),L(16,-0.2)); bolts([11.5,13.5,17.5,19.5].map(u=>L(u,-1.2)));
-    P.gun={x:L(0,-4.25)[0],y:L(0,-4.25)[1],tx:L(26.4,-4.25)[0],ty:L(26.4,-4.25)[1],phi};
+    // the box is short enough that, lowered flat, its rocket noses stop clear of the cab (its back wall at x 6)
+    line([[-4,-9.4],L(9,0.4)],1.9,'steel'); // lifting ram
+    for(const v of [-7,-4.25,-1.5]) P.push({p:polyP(turn(hx,hy,phi,[[13,v-1.15],[16,v-1.15],[18.4,v],[16,v+1.15],[13,v+1.15]])),tone:'red',flat:true,ang:phi}); // rocket noses
+    P.push({p:polyP(turn(hx,hy,phi,[[0,0],[0,-8.5],[14,-8.5],[14,0]])),tone:'gun',flat:true,ang:phi}); // launcher box
+    P.push({p:polyP(turn(hx,hy,phi,[[1.5,-8.5],[4.2,-8.5],[4.2,0],[1.5,0]])),tone:'sun',flat:true,ang:phi,det:true});
+    seam(L(1.8,-2.6),L(3.9,-6.4)); seam(L(1.8,-6),L(3.3,-8.3)); seam(L(2.4,-0.2),L(3.9,-2.9)); // hazard stripes
+    seam(L(7.4,-8.3),L(7.4,-0.2)); seam(L(10.7,-8.3),L(10.7,-0.2)); bolts([8.4,9.7,11.7,13].map(u=>L(u,-1.2)));
+    P.gun={x:L(0,-4.25)[0],y:L(0,-4.25)[1],tx:L(18.4,-4.25)[0],ty:L(18.4,-4.25)[1],phi};
     wheel(-14,3.2,5.8,6); wheel(-3.4,3.2,5.8,6); wheel(12.6,3.2,5.8,6);
   } else if(q.type==='drifter'){
     // airship cart: a long striped, patched envelope on ropes over a plank gondola floating clear of the ground (no wheels: it hovers
@@ -405,8 +406,9 @@ function vehicleParts(q,phi,t){
     if(!q.dead) [W([[9,1.6]])[0],W([[19,1.4]])[0],[-5.6,-9.4],[hx-2.2,hy-2.6],[-17.4,-4.4]].forEach(([x,y],i)=>{
       const r=still?(i%2?0:1.3):1.6*Math.max(0,Math.sin(t*3.1+i*1.9+q.id)*1.4-0.4); if(r>0.3) glint(x,y,r); });
     // sparks: a forked gold spark snaps off a wingtip, the breast, the back, the tail, the belly or the crest, in three staggered slots,
-    // each lit about a fifth of a second every period (shorter in a strong wind); held still, one steady spark off the wingtip
-    if(!q.dead){
+    // each lit about a fifth of a second every period (shorter in a strong wind); held still, one steady spark off the wingtip.
+    // (q.bare: none, for measuring how high the bird itself reaches: artTopAt)
+    if(!q.dead&&!q.bare){
       const tip=W([[28.6,0.4]])[0], ftip=turn(1.4,-13.4,wa+0.3,[[25,0]])[0];
       const anchors=[[tip[0],tip[1],Math.cos(wa),Math.sin(wa)],[ftip[0],ftip[1],Math.cos(wa+0.3),Math.sin(wa+0.3)],[9,-5,1,0.3],[-5,-14,-0.4,-1],[-23.4,-2,-1,0.1],[-1,1.4,0.1,1],[hx-8,hy-3,-0.9,-0.6]];
       const spark=(i,k)=>{ const [x,y,dx,dy]=anchors[i], l=Math.hypot(dx,dy), ux=dx/l, uy=dy/l, nx=-uy, ny=ux, L=7+sHash(k,3)*5, pts=[[x+ux,y+uy]];
@@ -831,16 +833,34 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 // (each an equal share of its health) in the same colour. A hit leaves the lost part pale for TAG_HOLD s, then it drains away.
 // Under the bar, the vehicle's name and HP (not on the results screen, which lists HP left).
 // The vehicle whose turn it is gets a bouncing marker over it, pulsing between its side's colour and gold; a wreck's tag fades.
-// Drawn TAG_S times its local units about its centre, its bottom TAG_UP above the roof; outlines keep their world weight. The turn marker
+// Drawn TAG_S times its local units about its centre, its bottom TAG_UP above the roof or the art (tagFloor); outlines keep their world weight. The turn marker
 // keeps its own size (MARK_S), whatever the tag's.
 const TAG_S=1.8, TAG_UP=8, TAG_N=5, TAG_HOLD=0.4, TAG_DRAIN=1.6, MARK_S=2.4, TAG_LF=6; // drain: shares of full health per second; LF: label font
 const MARK_GOLD=['#ffc933','#fff1b0'], MARK_CREAM='#fff6e0'; // the marker's gold (body, highlight) and the cream it passes on the way
 const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the bar and extra gap between name and HP: 5 and 3 world units
 // the bar's height and the badge's radius, and how far the tag reaches below its middle with its label (in its own units)
 const TAG_SH=8.8, TAG_BR=9.6, TAG_BOT=Math.max(TAG_BR,TAG_SH/2+2+TAG_LF*0.55+TAG_LDROP+TAG_LF*0.6);
+// The tag floats over the roof (VEH_BOX.top) or over whatever the art lifts above it at q's aim (a raised launcher, a wing, an
+// antenna), whichever is higher. How high the art reaches is found by drawing the vehicle once, still, on a scratch canvas, per
+// ART_STEP degrees of aim (only when first needed), and eased between steps; world units above q.y. Sparks that flicker don't count; a still picture's steady one does
+const ART_STEP=5, artTops={}; let artCv=null;
+function artTopAt(type,a,bare){
+  if(!artCv){ artCv=document.createElement('canvas'); artCv.width=artCv.height=400; }
+  const c=artCv.getContext('2d',{willReadFrequently:true}), K=2, up=150, main=ctx; // (room for 150 units up, 50 down and 100 either side)
+  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,400,400); c.setTransform(K,0,0,K,200,up*K);
+  ctx=c; try{ drawVehicle({preview:true,bare,id:0,team:0,slot:0,type,facing:1,hp:VEH[type].hp,angle:a,x:0,y:0},0); } finally{ ctx=main; }
+  let d; try{ d=c.getImageData(0,0,400,400).data; } catch(e){ return 0; } // (a canvas it can't read: the roof alone)
+  for(let i=3;i<d.length;i+=4) if(d[i]>40) return up-Math.floor(i/4/400)/K;
+  return 0;
+}
+function tagFloor(q){
+  const bare=!(q.preview||reduceMotion), key=q.type+(bare?'':'/still'), T=artTops[key]||(artTops[key]={});
+  const f=(q.angle??45)/ART_STEP, i=Math.floor(f), m=k=>T[k]??(T[k]=artTopAt(q.type,k*ART_STEP,bare));
+  return Math.max(VEH_BOX[q.type].top,m(i)+(m(i+1)-m(i))*(f-i));
+}
 // Floating text over q stacks above its tag, clear of it, a line per slot: damage and heal numbers start in slot 0, words (a
 // blast's multiplier, Snared, Reeking...) in slot 1, each taking the first slot up from there that no live text over q holds
-const tagTextY=(q,k)=>q.y-VEH_BOX[q.type].top-TAG_UP-(TAG_BOT+TAG_BR)*TAG_S-13-k*22;
+const tagTextY=(q,k)=>q.y-tagFloor(q)-TAG_UP-(TAG_BOT+TAG_BR)*TAG_S-13-k*22;
 function tagSlot(q,k){ while(texts.some(x=>x.over===q&&x.slot===k)) k++; return k; }
 function tagText(q,t,c,life,k0=1){ const k=tagSlot(q,k0), tx={x:q.x,y:tagTextY(q,k),t,c,life,over:q,slot:k}; texts.push(tx); return tx; }
 function drawTag(q,t){
@@ -856,7 +876,7 @@ function drawTag(q,t){
   const sw=6, gap=1.2, sh=TAG_SH, br=TAG_BR, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
   const lab=!q.preview, ly=sh/2+2+TAG_LF*0.55+TAG_LDROP, bot=lab?TAG_BOT:br; // label's middle; the tag's lowest reach
   // while it aims, the tag rises clear of the aim dial and the angle riding on it (render.js), easing up and back down
-  let y=q.y-VEH_BOX[q.type].top-TAG_UP-bot*TAG_S, lift=0;
+  let y=q.y-tagFloor(q)-TAG_UP-bot*TAG_S, lift=0;
   if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(bot+2)*TAG_S; lift=Math.max(0,y-top); }
   q.tagLift=reduceMotion?lift:(q.tagLift||0)+(lift-(q.tagLift||0))*Math.min(1,dt*10); y-=q.tagLift;
   ctx.save(); ctx.translate(q.x,y+(still?0:Math.sin(t*2+q.id*1.7)*1.2)); ctx.scale(TAG_S,TAG_S);

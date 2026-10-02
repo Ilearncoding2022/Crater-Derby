@@ -66,7 +66,7 @@ function drawResult(){
   const R=resView; if(!R) return;
   const hero=$('#over .hero'), cv=$('#overVeh'), n=Math.max(...[0,1].map(t=>R.qs.filter(q=>q.team===t).length));
   const pw=62+(n-1)*RES_STEP/2, W0=4*pw+RES_GAP+2*RES_EDGE, lift=R.wt===null?0:RES_LIFT; // pw: a chunk's half width
-  const H0=Math.max(110,...R.qs.map(q=>VEH_BOX[q.type].top+(q.dead?20:102)))+lift+30; // world units tall: the tags, wrecks and smoke over the lower chunk, the step, the chunks' depth
+  const H0=Math.max(110,...R.qs.map(q=>q.dead?VEH_BOX[q.type].top+20:tagFloor(q)+102))+lift+30; // world units tall: the tags, wrecks and smoke over the lower chunk, the step, the chunks' depth
   const ar=Math.max(2,W0/H0); hero.style.aspectRatio=ar; hero.style.width=Math.min(W0*RES_K,RES_MAX,innerWidth-36,Math.max(180,innerHeight*0.34)*ar)+'px'; // (a third of the screen tall at most, so the table and buttons fit)
   const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // results hidden (its layout size: the opening pop scales it)
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
