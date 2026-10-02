@@ -202,7 +202,8 @@ function burstOf(pr){
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
-// a Roller rolling through an enemy grinds it: dps (ROLL_DPS) a second while they touch (double once double damage is on), paid out
+// a Roller rolling through an enemy grinds it: dps (ROLL_DPS) a second while they touch (double once double damage is on, and with its
+// owner's affinity: affinity.js), paid out
 // in whole points every GRIND_T seconds with sparks, and whatever is left over once they part. The ticks add up in one
 // running total over the target. A Boulder grinds what it shoves (dung.js) the same way
 function grind(pr,dps=ROLL_DPS){
@@ -211,7 +212,7 @@ function grind(pr,dps=ROLL_DPS){
     if(q.hp<=0||q===pr.owner) continue;
     const s=g[q.id]||(g[q.id]={owed:0,t:0,tx:null});
     if(pr.arm.boulder?vehHitR(q,pr.x,pr.y,pr.r):vehHit(q,pr.x,pr.y)){
-      s.owed+=dps/60*(doubleOn?2:1); s.t+=1/60;
+      s.owed+=dps/60*(doubleOn?2:1)*affK(pr.owner,q); s.t+=1/60;
       if(pr.age%3===0) particles.push({x:pr.x,y:pr.y-pr.r*0.5,vx:(Math.random()*2-1)*2.5-pr.rv,vy:-1-Math.random()*2.5,life:0.3,s:1.6,kind:'spark',c:'#ffd166'});
       if(s.t<GRIND_T) continue;
       s.t-=GRIND_T;
@@ -441,7 +442,7 @@ function impact(pr){
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=base*Math.max(0,1-d/sp);
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
-    if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
+    if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult*affK(pr.owner,q)),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.reek) reek(q,pr.owner); } // soaked in musk (stink.js)
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
     else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&(crater||shaft)>0) shove(q,q===pr.direct?1:1-d/splash,crater||shaft/2,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back (by half its shaft, for a shot with no blast)
@@ -490,7 +491,8 @@ function groundPuff(x,y,n){
 }
 // bx: blast x, for the knockback shove (fall damage has none). tx: a running total from an earlier call (a Roller's grind
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
-// by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos)
+// by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos).
+// amt already carries by's affinity (affK in affinity.js); damage() only shows its word
 function damage(q,amt,color,bx,tx,by){
   if(shieldBlocks(q)) return; // a crate's shield soaks it, and whatever else lands in the same moment (crates.js)
   if(amt>=HIT_STOP_DMG) hitStop(); // a big hit lands hard (viewport.js)
@@ -499,7 +501,7 @@ function damage(q,amt,color,bx,tx,by){
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
   if(tx&&texts.includes(tx)){ tx.n+=amt; tx.t='-'+tx.n; tx.x=q.x; tx.y=tagTextY(q,tx.slot); if(tx.max) tx.life=Math.max(tx.life,tx.max-0.2); } // past its pop, it stays up
   else { if(!tx) q.hitAt=performance.now()/1000; // white hit flash
-    tx=tagText(q,'-'+amt,color||'#ffffff',1.1,0); tx.n=amt; }
+    tx=tagText(q,'-'+amt,color||'#ffffff',1.1,0); tx.n=amt; if(by) affTag(q,by); } // (what the attacker's element did, if anything: affinity.js)
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
   return tx;

@@ -1,6 +1,6 @@
 # Affinities
 
-A proposal: give every vehicle an element, and let some elements hit others harder (water douses fire, and so on). Nothing here is built yet.
+Every vehicle has an element, and some elements hit others harder (water douses fire, and so on). **Built** as Option A below with ±10%: the rules as played are in the README's Elements section, and the code is `js/affinity.js`. The rest of this page is the design and the options it was picked from.
 
 ## What it has to do
 
@@ -82,17 +82,21 @@ Each vehicle carries two tags: what its shots are (say Blast, Pierce, Energy) an
 - **Stacking:** it multiplies with the long-flight bonus and double damage, rounded once at the end.
 - **Showing it:**
   - A small element badge on each gallery card, in the hover lines ("Beats Steel. Beaten by Water."), and on each health tag.
-  - A hit with the edge shows its damage number in the element's colour with a short word over it ("Doused!", "Melted!", "Grounded!"), like "Full snap!".
-  - A hit against your counter shows its number in grey with "Resisted", so a smaller number than usual is explained, not a surprise.
+  - A hit with the edge shows a short word over its damage number in the attacker's element colour ("Doused!", "Melted!", "Shot down!", "Eroded!", "Dammed!"), like "Full snap!". The number keeps its own colour (gold for lightning, green for stink), so what did the damage still reads.
+  - A hit against your counter shows a grey "Resisted" instead, so a smaller number than usual is explained, not a surprise.
+  - Once a vehicle shows a word, the rest of the same volley (pellets, quills, grind ticks) doesn't stack more.
   - The ring diagram on the setup screen beside the gallery and in the pause menu.
 - **Computer:** among targets it can reach about equally well, it picks the one it beats; it never goes out of its way more than that. Its own picks stay random.
 
 ## What it needs in the engine
 
-- **Tags:** an `el` field on each entry of `VEH` in `js/core.js`, plus a small `BEATS` table and `affinity(attacker, target)` returning 1.1, 0.9 or 1.
-- **One place to apply it:** `damage(q,amt,color,bx,tx,by)` in `js/combat.js` already gets the vehicle whose shot did it (`by`). Multiplying `amt` there covers every weapon at once, and fall damage and weather bolts pass no `by`, so they stay out without extra checks. The Roller's and Boulder's grind ticks are small and run many times a second, so round their running total, not each tick.
+As built:
+
+- **Tags and table:** `js/affinity.js` (loaded right after `js/core.js`) sets `VEH[type].el` from `VEH_ELEM`, keeps the ring in `ELEMS` (name, colour, word, icon path) and gives `affinity(attackerType, targetType)` (1.1, 0.9 or 1) and `affK(by, q)`, which is 1 with no attacker and while the setup screen films its shots (`demoOn`). `AFF_UP` and `AFF_DOWN` set the two sizes.
+- **Where it applies:** at the four places an attacker's damage is worked out, so each rounds once with everything else in it: a blast's damage in `impact()` and the grind in `grind()` (`js/combat.js`), `stinkDmg()` and the reek (`js/stink.js`), and `zapVehicle()` (`js/thunder.js`). The grind adds it to the running total it pays out in whole points, so small ticks still feel it. Falls and weather bolts pass no attacker and stay out.
+- **The word:** `damage()` calls `affTag()` when it shows a new damage number with an attacker.
 - **Shots and films:** the damage lines under each card stay as they are (against an even matchup). Small amounts round to whole points, so a 10 becomes 11 or 9 and a 12 becomes 13 or 11.
-- **AI:** `js/ai.js` scores targets; weigh in `affinity()` there.
+- **Computer:** `planAI()` in `js/ai.js` takes `(affinity - 1) * AI_AFF` off a target's score: 30 world units of miss (times `AI_K`) toward a target it beats, the same as its lean toward the one it shot at last, and as much away from one that beats it.
 
 ## Balance to watch
 
