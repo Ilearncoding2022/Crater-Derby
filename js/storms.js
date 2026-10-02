@@ -10,9 +10,13 @@ const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 // lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
 // lands; HP a vehicle standing in the column loses, once a turn
 const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=8;
-// cyclone: width range; frames a caught shell spins; its fling speed against its entry speed, narrowest to widest; the fling's
-// climb (its entry angle folded upward, held to this range)
-const CYC_W=[40,120], SPIN_F=24, FLING_K=[1.25,1.6], FLING_A=[15,60];
+// once the match clock passes WX_WIDE seconds, lightning covers the whole map (c.wide): a storm forms over all of it, and one
+// already up spreads over all of it at the next turn change. It no longer drifts; it still forms, lasts and fades as before
+const WX_WIDE=300;
+// cyclone: width range; frames a caught shell spins; the forward speed the fling adds to the shell's own; the fling's least climb
+// (degrees: a shell climbing more steeply as it went in keeps its own climb). Only the shell's forward speed and climb feed the
+// fling, so more power always carries farther through a cyclone, and every width flings the same
+const CYC_W=[40,120], SPIN_F=24, FLING_V=2.1*SHOT_K, FLING_A=35;
 // lightning's big strikes, for looks only: every STRIKE_GAP seconds (somewhere in that range) 2 to 4 forked bolts come down the
 // column at once from above the view, lit for STRIKE_T with a re-strike flicker or two; one in view flashes the scene, rumbles
 // the camera and throws sparks and a ring where each bolt lands. The column's own dimmer flicker goes on between them
@@ -42,15 +46,19 @@ function stormsTurn(p){
   if(stormTick()){
     for(const c of storms){ if(c.dying) continue;
       if(--c.left<=0){ c.dying=true; continue; }
+      if(c.wide) continue; // (nowhere to drift)
       c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
     if(stormTurn()/Math.max(1,setup.teamSize)>WX_T0) for(const kind of ['bolt','cyclone']){
       if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
-      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
-      if(x!==null){ newStorm(kind,x,w); news.push(kind==='bolt'?'Lightning storm rolls in':'A cyclone forms'); } }
+      const wide=kind==='bolt'&&matchT>=WX_WIDE, w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=wide?WORLD_W/2:stormSpot(w);
+      if(x!==null){ const c=newStorm(kind,x,w); if(wide) widen(c); news.push(kind==='cyclone'?'A cyclone forms':wide?'A lightning storm covers the map':'Lightning storm rolls in'); } }
   }
+  if(matchT>=WX_WIDE) for(const c of storms) if(c.kind==='bolt'&&!c.dying&&!c.wide){ widen(c); news.push('The lightning storm spreads over the whole map'); }
   stormVehicle(p); updateStormHud();
   return news.join(' · ');
 }
+// lightning over the whole map, past its edges (a shell is gone 60 out)
+function widen(c){ c.wide=true; c.x=c.dx=WORLD_W/2; c.w=WORLD_W+200; }
 // test hook for screenshot scripts: a column of that kind at x (default: amid the living vehicles)
 function stormForce(kind,x,w){
   storms=storms.filter(c=>c.kind!==kind);
@@ -68,12 +76,12 @@ function tickStorms(dt){
 }
 // a big strike on lightning column c: its bolts (each from far above the view to the ground, with forks branching off where they
 // can be seen), and if it's in view the flash, rumble, sparks and rings. Its shapes come from the column and the strike's number,
-// not Math.random, so the match's own random numbers are untouched
+// not Math.random, so the match's own random numbers are untouched. Over the whole map, its bolts land anywhere in view
 function boltStrike(c){
-  let i=0; const r=()=>sHash(c.sn*37+(++i),c.id), n=2+Math.floor(r()*3), vt=viewTop(), [v0,v1]=viewSpan(), seen=c.dx>v0-80&&c.dx<v1+80, bolts=[];
+  let i=0; const r=()=>sHash(c.sn*37+(++i),c.id), n=2+Math.floor(r()*3), vt=viewTop(), [v0,v1]=viewSpan(), seen=c.wide||c.dx>v0-80&&c.dx<v1+80, bolts=[];
   for(let b=0;b<n;b++){
-    const ex=clamp(c.dx+(r()*2-1)*c.w*0.8,0,WORLD_W-1), gy=gSky(ex), ey=Math.min(gy,worldH);
-    const pts=boltPath(c.dx+(r()*2-1)*c.w*0.5,Math.min(vt-400,ey-600),ex,ey,c.w*0.5,r), forks=[];
+    const ex=clamp(c.wide?v0+r()*(v1-v0):c.dx+(r()*2-1)*c.w*0.8,0,WORLD_W-1), gy=gSky(ex), ey=Math.min(gy,worldH), sx=c.wide?ex:c.dx, j=c.wide?BOLT_W:c.w;
+    const pts=boltPath(sx+(r()*2-1)*j*0.5,Math.min(vt-400,ey-600),ex,ey,j*0.5,r), forks=[];
     const low=pts.findIndex(p=>p[1]>vt+80), nf=2+Math.floor(r()*3); // forks only off the part of it in view
     if(low>=0&&low<pts.length-3) for(let f=0;f<nf;f++){ const [fx,fy]=pts[low+Math.floor(r()*(pts.length-3-low))], len=50+r()*110;
       forks.push(boltPath(fx,fy,fx+(r()<0.5?-1:1)*len*(0.5+r()*0.6),Math.min(fy+len,ey),7,r)); }
@@ -105,20 +113,21 @@ function stormFlight(pr){
   for(const c of storms){ if(c.dying) continue; const hw=c.w/2; if(b<c.x-hw||a>c.x+hw) continue;
     if(c.kind==='bolt'){ if(!pr.charged){ pr.charged=true; pr.chargedNow=true; } }
     else if(pr.spunId!==c.id){ pr.spunId=c.id;
-      pr.spin={c,t:0,th:pr.x<c.x?Math.PI:0,y:pr.y,dir:Math.sign(pr.vx)||pr.owner.facing,v:Math.hypot(pr.vx,pr.vy),e:Math.atan2(-pr.vy,Math.abs(pr.vx))};
+      const dir=Math.sign(pr.vx)||pr.owner.facing, edge=c.x-dir*hw, f=pr.x===pr.px?0:clamp((edge-pr.px)/(pr.x-pr.px),0,1); // (caught where it crossed the edge, not wherever this frame's step ended)
+      pr.spin={c,t:0,th:pr.x<c.x?Math.PI:0,y:pr.py+(pr.y-pr.py)*f,dir,h:Math.abs(pr.vx),up:-pr.vy};
       return true; } }
   return false;
 }
-// a caught shell circles the column, rising, then leaves by the far side on its way, faster and climbing. Spinning counts half as
-// flight for the long-flight bonus, as a parachute does
+// a caught shell circles the column, rising, then leaves by the far side on its way: its forward speed plus FLING_V, climbing at
+// FLING_A or its own steeper climb. Spinning counts half as flight for the long-flight bonus, as a parachute does
 function spinStep(pr){
   const s=pr.spin, c=s.c, hw=c.w/2;
   s.t++; pr.air+=0.5; pr.px=pr.x; pr.py=pr.y;
   const th=s.th+s.t*0.38*c.sp; pr.x=c.x+Math.cos(th)*hw*0.6; pr.y=s.y-s.t*1.4+Math.sin(th)*hw*0.18;
   pr.vx=pr.x-pr.px; pr.vy=pr.y-pr.py; // (a rocket points along its swirl)
   if(s.t>=SPIN_F){
-    const k=FLING_K[0]+(FLING_K[1]-FLING_K[0])*clamp((c.w-CYC_W[0])/(CYC_W[1]-CYC_W[0]),0,1), e=clamp(Math.abs(s.e),FLING_A[0]*Math.PI/180,FLING_A[1]*Math.PI/180);
-    pr.x=pr.px=c.x+s.dir*(hw+pr.r+2); pr.vx=s.dir*Math.cos(e)*s.v*k; pr.vy=-Math.sin(e)*s.v*k; pr.spin=null;
+    const h=s.h+FLING_V;
+    pr.x=pr.px=c.x+s.dir*(hw+pr.r+2); pr.vx=s.dir*h; pr.vy=-Math.max(h*Math.tan(FLING_A*Math.PI/180),s.up); pr.spin=null;
   }
   return 'fly';
 }
@@ -156,7 +165,7 @@ function stormVehicle(q){
     const reach=c.w/2+VEH_BOX[q.type].rx*0.5, d=Math.abs(q.x-c.x); if(d>=reach) continue;
     if(c.kind==='bolt'){ const n=stormTurn(); if(q.zapTurn===n) continue; q.zapTurn=n;
       const y=q.y-VEH_BOX[q.type].top;
-      effects.push({kind:'zap',pts:boltPath(c.x,Math.min(y-500,viewTop()),q.x,y,8,Math.random),life:0.28,max:0.28});
+      effects.push({kind:'zap',pts:boltPath(c.wide?q.x:c.x,Math.min(y-500,viewTop()),q.x,y,8,Math.random),life:0.28,max:0.28});
       damage(q,BOLT_ZAP*(doubleOn?2:1),'#bcd0ff',c.x); shake=Math.max(shake,reduceMotion?0:4); }
     else if(!q.shove&&!q.fall&&!VEH[q.type].rooted){ q.shove={left:reach+6-d,dir:Math.sign(q.x-c.x)||-q.facing}; puff(q.x,q.y+4,SCENE.biome.chunks[0],6); } }
 }
@@ -164,7 +173,7 @@ function stormVehicle(q){
 /* ---------- hud ---------- */
 function updateStormHud(){
   const el=$('#storms'); if(!el) return;
-  el.innerHTML=liveStorms().map(c=>`<span class="${c.kind}">${c.kind==='bolt'?'⚡':'🌀'} ${c.left} turn${c.left===1?'':'s'} left</span>`).join('');
+  el.innerHTML=liveStorms().map(c=>`<span class="${c.kind}">${c.kind==='bolt'?'⚡':'🌀'} ${c.wide?'whole map · ':''}${c.left} turn${c.left===1?'':'s'} left</span>`).join('');
 }
 
 /* ---------- drawing ---------- */
@@ -187,14 +196,19 @@ function drawStorms(t,glows,ink){
     ctx.restore(); }
 }
 // lightning: no cloud, the storm is above the view. A dark storm glow hangs from the view's top edge over the column, lighting up
-// as bolts come down; under it a blue haze and rain down the column, a bolt flickering down it every so often and the big strikes
+// as bolts come down; under it a blue haze and rain down the column, a bolt flickering down it every so often and the big strikes.
+// Over the whole map (c.wide) all of that spreads across the view: an even haze, rain fixed to the ground in RAIN_TILE-wide tiles
+// (so it doesn't slide as the view pans), the flickering bolt anywhere in view, and the storm's dark glow a band along its top
+const RAIN_TILE=140;
 function drawBoltColumn(c,t,glows,ink,top,bot){
-  const x=c.dx; softBand(x,60,top,bot,'165,192,255',0.26);
+  const W=c.wide, [v0,v1]=viewSpan(), x=W?(v0+v1)/2:c.dx;
+  if(W){ ctx.fillStyle='rgba(165,192,255,.12)'; ctx.fillRect(v0-20,top,v1-v0+40,bot-top); } else softBand(x,60,top,bot,'165,192,255',0.26);
   const line=(P,w,s)=>{ ctx.strokeStyle=s; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py)); ctx.stroke(); };
   // rain: streaks falling down the column, slanting with the wind, gone where they reach the ground
   const H=bot-top, sl=wind*0.05; ctx.strokeStyle='rgba(210,222,255,.6)'; ctx.lineWidth=1.6; ctx.lineCap='round'; ctx.beginPath();
-  for(let i=0;i<48;i++){ const y=top+(t*(reduceMotion?200:560+sHash(i,5)*160)+sHash(i,6)*H)%H, px=x+(sHash(i,7)*2-1)*70;
-    if(y<gSky(px)){ ctx.moveTo(px-sl*16,y-16); ctx.lineTo(px,y); } }
+  const drop=(k,px)=>{ const y=top+(t*(reduceMotion?200:560+sHash(k,5)*160)+sHash(k,6)*H)%H; if(y<gSky(px)){ ctx.moveTo(px-sl*16,y-16); ctx.lineTo(px,y); } };
+  if(W) for(let b=Math.floor((v0-20)/RAIN_TILE);b<=Math.floor((v1+20)/RAIN_TILE);b++) for(let i=0;i<24;i++){ const k=1000+b*24+i; drop(k,(b+sHash(k,7))*RAIN_TILE); }
+  else for(let i=0;i<48;i++) drop(i,x+(sHash(i,7)*2-1)*70);
   ctx.stroke();
   // the big strike, its forks drawn first, each bolt lit a moment after the last
   const S=c.strike, big=S?strikeOn(S.t):0;
@@ -207,13 +221,19 @@ function drawBoltColumn(c,t,glows,ink,top,bot){
   // between big strikes, a dimmer bolt: a new channel each slot, lit for part of it (steady and dim with reduced motion)
   const rate=reduceMotion?1.5:7, slot=Math.floor(t*rate+c.ph), f=t*rate+c.ph-slot;
   const on=big>0.1?0:reduceMotion?0.3:f<0.5?0.55*(0.6+0.4*Math.sin(f*60))*(1-f*1.4):0;
-  if(on>0.02){ let i=0; const r=()=>sHash(slot,++i), gy=Math.min(gSky(x),bot);
-    const P=boltPath(x+(r()*2-1)*c.w*0.3,top,x+(r()*2-1)*c.w*0.4,gy,c.w*0.35,r);
+  if(on>0.02){ let i=0; const r=()=>sHash(slot,++i), bx=W?v0+r()*(v1-v0):x, j=W?BOLT_W:c.w, gy=Math.min(gSky(bx),bot);
+    const P=boltPath(bx+(r()*2-1)*j*0.3,top,bx+(r()*2-1)*j*0.4,gy,j*0.35,r);
     ctx.save(); ctx.globalAlpha*=on; ctx.lineJoin='round'; ctx.lineCap='round';
     line(P,7,'rgba(140,170,255,.4)'); line(P,2.4+OW,ink); line(P,2.4,'#dfe8ff'); line(P,1,'#ffffff'); ctx.restore();
     const [ex,ey]=P[P.length-1]; glows.push({x:ex,y:ey-20,r:50,c:'190,205,255',a:0.7*on*c.a}); }
   // the storm glow at the view's top edge (centred 60 css px down it, under the top bar, and about 380 deep), dark, lit by whatever is striking
   const px=1/(scale*cam.z), R=380*px, ty=top+40+60*px, lit=Math.max(big,on*0.5);
+  if(W){ // (over the whole map: a band right across the view's top)
+    const g=ctx.createLinearGradient(0,top,0,ty+R); g.addColorStop(0,'rgba(14,18,36,.88)'); g.addColorStop((ty-top)/(ty+R-top),'rgba(20,25,48,.7)'); g.addColorStop(1,'rgba(26,32,60,0)');
+    ctx.fillStyle=g; ctx.fillRect(v0-20,top,v1-v0+40,ty+R-top);
+    if(lit>0.02){ const lg=ctx.createLinearGradient(0,top,0,ty+R*0.9); lg.addColorStop(0,`rgba(215,226,255,${0.5*Math.min(1,lit)})`); lg.addColorStop(1,'rgba(215,226,255,0)');
+      ctx.fillStyle=lg; ctx.fillRect(v0-20,top,v1-v0+40,ty+R*0.9-top); glows.push({x,y:ty,r:R*0.9,c:'170,190,255',a:0.6*Math.min(1,lit)*c.a}); }
+    return; }
   ctx.save(); ctx.translate(x,ty); ctx.scale(Math.max(1.4,200/R),1);
   const sg=ctx.createRadialGradient(0,0,0,0,0,R); sg.addColorStop(0,'rgba(14,18,36,.88)'); sg.addColorStop(0.5,'rgba(26,32,60,.5)'); sg.addColorStop(1,'rgba(26,32,60,0)');
   ctx.fillStyle=sg; ctx.fillRect(-R,-R,R*2,R*2);
@@ -230,14 +250,15 @@ function drawStormFlash(W,H){
   const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,`rgba(205,218,255,${0.5*a})`); g.addColorStop(1,`rgba(205,218,255,${0.15*a})`);
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H); ctx.restore();
 }
-// cyclone: a swaying funnel of streaks in the ground's colour, spinning, with bits of debris riding up it
+// cyclone: a swaying funnel of streaks in the ground's colour, spinning, with bits of debris riding up it. Its streaks reach just
+// to the width that catches shells (sway and all), so its edge reads true
 function drawCyclone(c,t,top,bot){
   const hw=c.w/2, col=hexRGB(SCENE.biome.chunks[0]), dk=hexRGB(SCENE.biome.chunks[1]), sp=(reduceMotion?1:4)*c.sp;
-  const sway=y=>Math.sin(y*0.004+t*0.8+c.ph)*c.w*0.08;
-  softBand(c.dx,hw*1.4,top,bot,col,0.32);
+  const sway=y=>Math.sin(y*0.004+t*0.8+c.ph)*hw*0.08;
+  softBand(c.dx,hw*1.15,top,bot,col,0.32);
   ctx.lineCap='round';
   for(let y=Math.floor(top/14)*14;y<=bot;y+=14){
-    const x=c.dx+sway(y), r=hw*(0.8+0.2*Math.sin(y*0.05+t*2)), a0=t*sp+y*0.03;
+    const x=c.dx+sway(y), r=hw*(0.76+0.16*Math.sin(y*0.05+t*2)), a0=t*sp+y*0.03;
     ctx.strokeStyle=`rgba(${dk},.35)`; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(x,y,r,r*0.16,0,a0+Math.PI,a0+Math.PI+2); ctx.stroke(); // the far side
     const near=()=>{ ctx.beginPath(); ctx.ellipse(x,y,r,r*0.16,0,a0,a0+2.2); ctx.stroke(); }; // the near side, a light streak on a dark one
     ctx.strokeStyle=`rgba(${dk},.7)`; ctx.lineWidth=4.2; near(); ctx.strokeStyle=`rgba(${col},.9)`; ctx.lineWidth=2; near(); }

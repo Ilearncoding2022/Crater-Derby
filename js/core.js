@@ -34,13 +34,13 @@ const POW_MIN=0.53, POW_MAX=1.25;
 // upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt), so it aims from the level.
 // aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
 // the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point
-// up, the rocket box's ram only lifts so far, the balloon over the Drifter's gondola blocks steep shots while it fires down over the side
+// up, the rocket box's ram only lifts so far, the Drifter's gun swings from down over the side right up and back over its gondola, 30 past straight up
 const VEH={
   tank:{name:'Tank', hp:240, dmg:36, splash:60, crater:34, wind:1.5, speed:0.9, move:180, w:40, h:16, aimC:25, aimS:35, aim0:25},
   buggy:{name:'Buggy', hp:180, dmg:15, splash:42, crater:20, wind:0.6, speed:1.15, move:330, w:34, h:12, aimC:43, aimS:43},
   mortar:{name:'Mortar', hp:220, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, aimC:67, aimS:23},
   rocket:{name:'Rocket', hp:200, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
-  drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:12, aimS:48},
+  drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:50, aimS:70},
   oak:{name:'Oak', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
   frog:{name:'Frog', hp:220, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
   skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkK:0.75},
