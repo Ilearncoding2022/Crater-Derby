@@ -72,29 +72,32 @@ Each vehicle carries two tags: what its shots are (say Blast, Pierce, Energy) an
 
 ## Rules (for any option)
 
-- **How much:** +15% damage to the element you beat, and nothing taken off the other way. One number, and no "my shot did less" moments. With both directions (say +25% and −20%) a countered matchup swings to over 1.5x, too much for open drafting.
-  - **Why +15% is enough:** what decides a matchup is how many hits a kill takes. Across all 29 counter pairs, +15% on the main shot's direct hit already saves one hit in 28 of them (the Rocket against the Tank is the one it misses: 6 hits either way). +25% saves the same one hit almost everywhere and only saves a second for the low-damage, many-hit shots (Buggy, Porcupine, Skunk). So +15% gets nearly all of the effect for a little over half the size.
-  - **Kept in mind:** this counts plain direct hits only; the long-flight bonus, blast falloff and the Oak's Regrowth all move the line. Five more damage on a 36 hit is hard to notice, so the coloured number and its word matter more at +15%.
+- **How much:** +10% damage to the element you beat, and −10% to the element that beats you. Together that's a 1.22x gap between the two (1.1 / 0.9), a little under what +25% one way would give.
+  - **What it does to a duel:** what decides a matchup is how many hits a kill takes. Across all 29 counter pairs, on the main shot's direct hit, the side with the edge saves a hit in 21 and the countered side needs one more in 19. A typical even duel goes from 5 - 5 to 4 - 6 (the Tank against the Drifter) or 5 - 7 (the Drifter against the Mortar or the Dung Beetle). Only the Pistol Shrimp against the Rocket stays where it was, 5 - 5.
+  - **Why both ways:** it reads as a true rock-paper-scissors (you deal more to what you beat, less to what beats you) and gives a reason to aim at someone else in a team game. Splitting it 10 and 10 keeps each hit's change small: a 36 hit becomes 40 or 32.
+  - **Kept in mind:** the effect is uneven, since it only bites where it pushes a kill past a breakpoint, so some pairs move by a hit and others by two. The figures count plain direct hits only; the long-flight bonus, blast falloff and the Oak's Regrowth all move the line. A 4-point change is hard to see, so the coloured numbers and their words carry it.
 - **Per vehicle, not per weapon.** The Pistol Shrimp's Boiling Bubble stays Water. Per weapon would be richer but means 36 tags to learn instead of 12.
 - **What counts:** everything a vehicle's weapons do, its stink and reek, arcs and jumps, grinds, froglets and stuck-quill bonuses included. Fall damage, the hazard and the weather don't count: they have no attacker.
-- **Teams:** it goes by element, not side. Fire still melts a Steel teammate, as blasts already hurt teammates.
+- **Teams:** it goes by element, not side. Fire still melts a Steel teammate, as blasts already hurt teammates, and a Steel blast still does 10% less to a Fire teammate.
 - **Stacking:** it multiplies with the long-flight bonus and double damage, rounded once at the end.
 - **Showing it:**
   - A small element badge on each gallery card, in the hover lines ("Beats Steel. Beaten by Water."), and on each health tag.
-  - A hit that counts shows its damage number in the element's colour with a short word over it ("Doused!", "Melted!", "Grounded!"), like "Full snap!".
+  - A hit with the edge shows its damage number in the element's colour with a short word over it ("Doused!", "Melted!", "Grounded!"), like "Full snap!".
+  - A hit against your counter shows its number in grey with "Resisted", so a smaller number than usual is explained, not a surprise.
   - The ring diagram on the setup screen beside the gallery and in the pause menu.
 - **Computer:** among targets it can reach about equally well, it picks the one it beats; it never goes out of its way more than that. Its own picks stay random.
 
 ## What it needs in the engine
 
-- **Tags:** an `el` field on each entry of `VEH` in `js/core.js`, plus a small `BEATS` table and `affinity(attacker, target)` returning 1.15 or 1.
+- **Tags:** an `el` field on each entry of `VEH` in `js/core.js`, plus a small `BEATS` table and `affinity(attacker, target)` returning 1.1, 0.9 or 1.
 - **One place to apply it:** `damage(q,amt,color,bx,tx,by)` in `js/combat.js` already gets the vehicle whose shot did it (`by`). Multiplying `amt` there covers every weapon at once, and fall damage and weather bolts pass no `by`, so they stay out without extra checks. The Roller's and Boulder's grind ticks are small and run many times a second, so round their running total, not each tick.
-- **Shots and films:** the damage lines under each card stay as they are (against an even matchup).
+- **Shots and films:** the damage lines under each card stay as they are (against an even matchup). Small amounts round to whole points, so a 10 becomes 11 or 9 and a 12 becomes 13 or 11.
 - **AI:** `js/ai.js` scores targets; weigh in `affinity()` there.
 
 ## Balance to watch
 
-- **Sky's frailty:** the Drifter (160 HP) loses to Steel, which has the Tank's Triple Salvo. If it suffers, give Sky the edge on Earth only, or lower the bonus to +10%. If counters barely register in play, raise it to +20%.
+- **Sky's frailty:** the Drifter (160 HP) loses to Steel, which has the Tank's Triple Salvo. It now needs 6 hits to sink the Tank while the Tank needs 4 (5 each before). If it suffers, drop the penalty (keep the +10% edge only). If counters barely register in play, raise the edge to +15% before raising the penalty.
 - **The Oak:** Earth's toughest member, but its Regrowth heals the same against everyone. Watch whether Sky players can keep it down.
-- **Skunk clouds:** stink lingers and hurts whoever starts a turn inside, so a Sky Skunk's cloud hits Earth vehicles 15% harder (10 a turn becomes 12 after rounding) for several turns. That may be strong.
+- **Many-hit shots:** the Buggy, Porcupine and Skunk need many hits, so ±10% moves them by two or three (the Tank against the Skunk goes from 6 - 20 to 5 - 22). Those duels were lopsided already; watch that they don't feel hopeless.
+- **Skunk clouds:** stink lingers and hurts whoever starts a turn inside, so a Sky Skunk's cloud hits Earth vehicles 10% harder (10 a turn becomes 11) for several turns, and Steel vehicles 10% softer (9). That may be strong against a slow Oak sitting in it.
 - **Random with Sky and Earth at three each:** until the 15 are in, those two turn up more often. A fair shake per element (pick an element, then a vehicle) would even it out.
