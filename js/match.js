@@ -22,6 +22,7 @@ function newMatch(){
   });
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
+  for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
   turnTeam=Math.random()<0.5?0:1; teamAt[0]=teamAt[1]=0; nextTurn(); // nextTurn hands the turn to the other team, so either may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
@@ -46,7 +47,6 @@ function nextTurn(){
   const earned=p.turns%ULT_EVERY===0&&p.ults<ULT_MAX; if(earned) p.ults++;
   if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
   charging=false; power=0; ai=null; clearHolds();
-  for(const q of players) faceFoe(q);
   const stink=stinkTurn(p); // stink clouds age and drift, and they and the reek act on p (stink.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)
@@ -63,7 +63,7 @@ function nextTurn(){
 }
 // one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
 // world's end, or it's falling or being knocked back). Going over a drop starts a fall. It turns to face dir first, even where it
-// can't move, so a vehicle can aim either way (each turn starts facing the nearest enemy: nextTurn)
+// can't move, so a vehicle can aim either way (it keeps that facing into its next turn; only the match's start faces the nearest enemy: newMatch)
 function driveStep(p,dir,k){
   if(p.fall||p.shove) return false;
   p.facing=dir; if(p.moves<=0) return false;
