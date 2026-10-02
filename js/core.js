@@ -22,8 +22,9 @@ function setMapSize(k,n=1){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=M
 const SHOT_K=1.9;
 const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, MOVE_SPEED=1.3*1.5;
 // The power bar runs straight from its weakest shot to its strongest. Weakest: POW_MIN times the launch speed (5) and, for an
-// engine, the push (0.2) it once had, for about a third the distance. Strongest: 18 (engines: 5 and 0.56), as before (spawn in combat.js)
-const POW_MIN=0.53;
+// engine, the push (0.2) it once had, for about a third the distance. Strongest: POW_MAX times 18 (engines: times 5 and 0.56), and a
+// reach the charge sets (a tongue, a snap, a root) POW_MAX times the reach its weapon lists (spawn in combat.js)
+const POW_MIN=0.53, POW_MAX=1.25;
 // dmg, splash, crater, wind and speed are each vehicle's defaults; its weapons (ARMS) change some of them.
 // hover: floats over the ground instead of riding it (restY), tilting with it like the rest, climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
@@ -54,10 +55,10 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
 // (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
 // counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks), leap (the vehicle itself
-// is the shell), tongue (a near-straight lash, reach in world units at full charge), spawn (froglets hatched), tunnel (a root's reach under
-// the ground at full charge; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
+// is the shell), tongue (a near-straight lash, reach in world units: full charge goes POW_MAX times that), spawn (froglets hatched), tunnel (a root's reach under
+// the ground, likewise; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
 // {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), reek (what it soaks reeks: stink.js), fan
-// (degrees between pellets), snap (a dead-straight shot: its reach in world units at full charge), peak (a snap hits hardest at the end
+// (degrees between pellets), snap (a dead-straight shot: its reach in world units, likewise), peak (a snap hits hardest at the end
 // of its reach), bore (world units of ground a snap boils through, leaving a trench), gust (its blast reaches farther downwind and
 // pushes vehicles downwind), float (gravity factor: it drifts), arc (lightning arcs from it to vehicles it passes), chain (jumps its
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
@@ -123,14 +124,16 @@ function armOK(p,i){ const A=ARMS[p.type][i]; return (!A.ult||ultReady(p))&&!(A.
 const BLAST_K=1.3; // every blast's reach (damage splash, crater and the explosion drawn over it) is the VEH value times this
 const BURN=42*SHOT_K;
 const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired it
-// vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact)
-const VEH_S=1.95, VEH_A=7;
+// vehicle art is drawn VEH_S times its local units, scaled about local y VEH_A (just above the ground contact); VEH_SIZE: the vehicles'
+// size on the battlefield against the 1.95 they were first drawn at (their hit boxes, VEH_BOX, and hover footprint, HOVER_W, follow;
+// the menu's pictures make up for it, paintVeh in menu.js)
+const VEH_SIZE=0.85, VEH_S=1.95*VEH_SIZE, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
 // top = world units from q.y up to the roof (the health tag floats over it)
-const VEH_BOX={tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
+const VEH_BOX=Object.fromEntries(Object.entries({tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
   rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
-  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:46,rx:36,ry:20,cy:12},thunderbird:{top:86,rx:31,ry:23,cy:32},
-  porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16}};
+  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:37,rx:36,ry:20,cy:12},thunderbird:{top:86,rx:31,ry:23,cy:32},
+  porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16}}).map(([k,b])=>[k,{top:b.top*VEH_SIZE,rx:b.rx*VEH_SIZE,ry:b.ry*VEH_SIZE,cy:b.cy*VEH_SIZE}]));
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 function vehHitR(q,x,y,r){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/(b.rx+r),(y-(q.y-b.cy))/(b.ry+r))<1; } // a ball r round touching it
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
@@ -181,7 +184,7 @@ const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to 
 let scale=1, worldH=520, dpr=1;
 let ground=null;
 // teamSize: vehicles per team, 1..TEAM_MAX. slots[team][slot]: {veh: a VEH key, 'random' (picked when the match starts) or null while
-// its frame on the setup screen is still empty, cpu: the computer drives it for a player}
+// its frame on the setup screen is empty (a random vehicle if the match starts so), cpu: the computer drives it for a player}
 const TEAM_MAX=4;
 const slotDef=()=>({veh:null,cpu:false});
 const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{hotseat:['',''], ai:['','']}}; // names: per mode, each team's own name ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'

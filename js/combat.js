@@ -11,19 +11,19 @@ function spawn(p,pw,A=armOf(p),o={}){
   // reach shrinks the whole path: launch speed and engine burn by its square root (gravity, thrust and wind stay), so the
   // shot keeps its shape and lands reach times as far, at every power and angle
   const k=Math.sqrt(A.reach??V.reach??1), f=P/100; // f: how far along the bar (POW_MIN in core.js sets its weakest end)
-  let spd=(5*POW_MIN+f*(18-5*POW_MIN))*(A.speed||V.speed)*SHOT_K*k;
+  let spd=(5*POW_MIN+f*(18*POW_MAX-5*POW_MIN))*(A.speed||V.speed)*SHOT_K*k;
   const pr={x:m.x,y:m.y,px:m.x,py:m.y,owner:p,arm:A,look:A.look,dmg:A.dmg??V.dmg,splash:A.splash??V.splash,crater:A.crater??V.crater,windF:A.wind??V.wind,
             splits:A.split||0,r:A.split?4:A.pierce?4.5:6,age:0,air:0,trail:[],bounces:A.bounce||0,chute:false,burn:0,pierce:A.pierce||0,wait:o.wait||0,gun:!!o.wait};
-  if(A.thrust){ spd=5*(POW_MIN+f*(1-POW_MIN))*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2*POW_MIN+f*(0.56-0.2*POW_MIN))*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
+  if(A.thrust){ spd=5*(POW_MIN+f*(POW_MAX-POW_MIN))*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2*POW_MIN+f*(0.56*POW_MAX-0.2*POW_MIN))*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
   if(A.arc) pr.r=8; // Ball Lightning: a big glowing ball
   if(A.quills){ pr.r=2.4; pr.quill=true; } // a quill: thin, and it sticks where it hits (quills.js)
   if(A.boulder) pr.r=22; // the Boulder, as tall as a vehicle
   if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
-  if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,P/100); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
-  if(A.snap){ spd=SNAP_V; pr.reach=A.snap*Math.max(0.12,P/100); pr.dist=0; pr.bore=A.bore||0; pr.r=A.bore?7:A.bounce?3.6:4.6; } // so does a snap's
+  if(A.tongue){ spd=TONGUE_V; pr.reach=A.tongue*Math.max(0.15,f*POW_MAX); pr.dist=0; pr.r=2.4; } // charge sets how far it reaches
+  if(A.snap){ spd=SNAP_V; pr.reach=A.snap*Math.max(0.12,f*POW_MAX); pr.dist=0; pr.bore=A.bore||0; pr.r=A.bore?7:A.bounce?3.6:4.6; } // so does a snap's
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
-  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*P/100),dir:p.facing}; }
+  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*f*POW_MAX),dir:p.facing}; }
   return pr;
 }
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
@@ -111,7 +111,10 @@ function advance(pr,w=wind){
   const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/4));
   if(pr.pierce>0){ // a sabot bores on through the ground it meets, slowing, until its reach runs out
     let dug=0; const step=Math.hypot(pr.x-pr.px,pr.y-pr.py)/n;
-    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)) dug+=step; }
+    for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(!(sx>=0&&sx<WORLD_W&&solidAt(sx,sy))) continue;
+      const gm=gemBounce(pr,diamondAt(sx,sy),pr.px+(pr.x-pr.px)*(i-1)/n,pr.py+(pr.y-pr.py)*(i-1)/n); // off a diamond, still boring, or it goes off on it (diamonds.js)
+      if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; }
+      dug+=step; }
     if(!dug) return 'fly';
     pr.inGround=pr.x>=0&&pr.x<WORLD_W&&solidAt(pr.x,pr.y); pr.pierce-=dug; pr.vx*=0.97; pr.vy*=0.97;
     if(pr.pierce>0) return 'fly';
@@ -119,7 +122,10 @@ function advance(pr,w=wind){
   }
   let under=false;
   for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
-    if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)){ pr.x=sx; pr.y=sy; under=true; break; } }
+    if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)){
+      const gm=gemBounce(pr,diamondAt(sx,sy),pr.px+(pr.x-pr.px)*(i-1)/n,pr.py+(pr.y-pr.py)*(i-1)/n); // a diamond: it bounces off, whatever it is, or goes off on it (diamonds.js)
+      if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; }
+      pr.x=sx; pr.y=sy; under=true; break; } }
   if(under){
     if(pr.bounces>0){
       pr.bounces--;
@@ -151,6 +157,7 @@ function snapStep(pr){
     const n=Math.max(1,Math.ceil(sp*f/4)), st=sp*f/n; let fx=pr.px, fy=pr.py;
     for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
       if(!(sx>=0&&sx<WORLD_W&&solidAt(sx,sy))){ fx=sx; fy=sy; continue; }
+      const gm=gemBounce(pr,diamondAt(sx,sy),fx,fy); if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; } // off a diamond, or it pops on it (diamonds.js)
       if(pr.bore>0){ pr.bore-=st; pr.dug=true; if(pr.bore>0) continue; pr.x=sx; pr.y=sy; return 'hit'; } // spent inside the hill: it bursts there
       if(pr.bounces>0){ pr.bounces--; pr.x=fx; pr.y=fy; const v=reflect(pr,1); pr.vx=v.vx; pr.vy=v.vy; pr.bounced=true; return 'fly'; }
       pr.x=sx; pr.y=sy; return 'hit'; }
@@ -268,7 +275,7 @@ function tunnelStep(pr){
   if(pr.x<4||pr.x>WORLD_W-4){ pr.x=clamp(pr.x,4,WORLD_W-4); t.left=0; }
   const g=surfAt(pr.x,pr.y); if(!(g<Infinity)){ pr.x=pr.px; pr.y=pr.py-TUN_D; pr.tun=null; return 'hit'; } // the ground ends: it bursts at the edge
   pr.y=g+TUN_D;
-  if(t.left<=0){ pr.y=g; pr.tun=null; return 'hit'; }
+  if(t.left<=0||diamondAt(pr.x,pr.y)){ pr.y=g; pr.tun=null; return 'hit'; } // (a diamond stops it: it bursts over it)
   return 'fly';
 }
 // a froglet: short hops along the ground toward the enemy, a pause on each landing. Ground too steep to hop onto turns it back.
@@ -341,6 +348,7 @@ function stepProjectiles(){
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
+    if(pr.gemHit){ pr.gemHit=false; gemSpark(pr.x,pr.y); } // off a diamond (diamonds.js)
     if(pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,surfAt(pr.x,pr.y),5); } // a sabot going into, or out of, a hill
     if(pr.dug){ const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/BOIL_R)); // a Boiling Bubble cuts its trench, steaming
       for(let i=1;i<=n;i++) carve(pr.px+(pr.x-pr.px)*i/n,pr.py+(pr.y-pr.py)*i/n,BOIL_R);

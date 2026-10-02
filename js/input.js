@@ -17,13 +17,32 @@ fuelEl.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!canAct()) ret
 fuelEl.addEventListener('pointermove',e=>{ const k=fuelWay(e); if(!holds[k]&&(holdPtr.left===e.pointerId||holdPtr.right===e.pointerId)&&canAct()) fuelDrive(e,k); });
 fuelEl.addEventListener('contextmenu',e=>e.preventDefault());
 // a finger lifted after its button was disabled never reaches the button, so catch it here
-function dropPointer(e){ for(const k in holdPtr) if(holdPtr[k]===e.pointerId){ holds[k]=false; delete holdPtr[k]; } }
+function dropPointer(e){ for(const k in holdPtr) if(holdPtr[k]===e.pointerId){ holds[k]=false; delete holdPtr[k]; }
+  if(dragPtr===e.pointerId){ dragPtr=null; fireBtn.classList.remove('off'); } }
 window.addEventListener('pointerup',dropPointer); window.addEventListener('pointercancel',dropPointer);
 const fireBtn=$('#fire');
-function startCharge(){ if(canAct()&&!charging){ charging=true; chargeStart=performance.now(); power=0; } }
-function release(){ if(canAct()&&charging){ fire(players[cur],Math.max(3,power)); } }
-fireBtn.addEventListener('pointerdown',e=>{ e.preventDefault(); startCharge(); });
-fireBtn.addEventListener('pointerup',release); fireBtn.addEventListener('pointercancel',release); fireBtn.addEventListener('pointerleave',()=>{ if(charging) release(); });
+let dragPtr=null; // the pointer dragging Fire's strength (Drag-Shoot); while it's set, the clock doesn't move the charge (match.js)
+function startCharge(){ if(canAct()&&!charging){ charging=true; chargeStart=performance.now(); power=0; dragPtr=null; } }
+function release(){ if(canAct()&&charging&&dragPtr===null){ fire(players[cur],Math.max(3,power)); } }
+// Drag-Shoot: the strength follows the pointer along the gauge, holding at 0 or 100 past its ends. Taken more than DRAG_SLOP off its
+// top or bottom, the fill dims (.off) and letting go there calls the shot off
+const DRAG_SLOP=24;
+function dragTo(e){ const r=fireBtn.getBoundingClientRect(); power=clamp((e.clientX-r.left)/r.width*100,0,100);
+  fireBtn.classList.toggle('off',e.clientY<r.top-DRAG_SLOP||e.clientY>r.bottom+DRAG_SLOP); }
+function endDrag(e,go){
+  if(dragPtr!==e.pointerId) return false;
+  const off=fireBtn.classList.contains('off'); dragPtr=null; fireBtn.classList.remove('off');
+  if(canAct()&&charging){ if(go&&!off) fire(players[cur],Math.max(3,power)); else { charging=false; power=0; } }
+  return true;
+}
+fireBtn.addEventListener('pointerdown',e=>{ e.preventDefault();
+  if(!dragMode()){ startCharge(); return; }
+  if(!canAct()||charging) return;
+  charging=true; dragPtr=e.pointerId; if(fireBtn.setPointerCapture) fireBtn.setPointerCapture(e.pointerId); dragTo(e); });
+fireBtn.addEventListener('pointermove',e=>{ if(dragPtr===e.pointerId&&charging) dragTo(e); });
+fireBtn.addEventListener('pointerup',e=>{ if(!endDrag(e,true)) release(); });
+fireBtn.addEventListener('pointercancel',e=>{ if(!endDrag(e,false)) release(); });
+fireBtn.addEventListener('pointerleave',()=>{ if(charging) release(); });
 fireBtn.addEventListener('contextmenu',e=>e.preventDefault());
 // by physical key (e.code), so WASD works with any layout, Caps Lock or Shift
 const keyMap={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};

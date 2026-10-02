@@ -77,13 +77,13 @@
 #pauseMenu button.go{background:var(--fire);color:var(--firetext)}
 #pauseMenu p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.6)}
 #controls{padding:8px 12px 10px;background:linear-gradient(180deg,var(--hud2),var(--hud1));display:flex;flex-direction:column;gap:8px;color:#fff}
-/* weapon chips: the picked one lit orange like Fire; the ultimate gold-rimmed, dimmed while locked */
+/* weapon chips: the picked one lit orange; the ultimate gold-rimmed, dimmed while locked */
 #arms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #arms button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:4px 6px 3px;line-height:1.15;color:#fff;
   background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.18);border-radius:12px}
 #arms b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #arms small{font-size:11px;color:rgba(255,255,255,.65);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#arms button.on{background:linear-gradient(180deg,#ff9a6a,#ff6a3a 60%,#e5522a);border-color:rgba(255,255,255,.45);box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+#arms button.on,#modes button.on{background:linear-gradient(180deg,#ff9a6a,#ff6a3a 60%,#e5522a);border-color:rgba(255,255,255,.45);box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 #arms button.on small{color:rgba(255,255,255,.9)}
 #arms button.ult{border-color:#e8b94a;box-shadow:inset 0 0 0 1px rgba(232,185,74,.35)}
 #arms button.ult small{color:#ffd978}
@@ -95,22 +95,34 @@
 #timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
 #timer i.low{background:var(--danger)}
 .row{display:flex;align-items:stretch;min-height:30px}
-/* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F with a tick each quarter; the level green, amber under
-   half, red under a fifth, and glowing gold while a crate's boost tops it past full. Held, it drives: its left half left, its right
-   half right (input.js) */
-#fuel{--fuel:1;--fc:#5fd16e;--fc2:#c6f7a8;flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px;cursor:pointer;touch-action:none}
+/* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F in five segments, each its own colour (red at E through
+   orange, yellow and lime to green at F); the level drains them from the F end, and the tank glows gold while a crate's boost tops it
+   past full. Held, it drives: its left half left, its right half right (input.js) */
+#fuel{--fuel:1;flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px;cursor:pointer;touch-action:none}
 #fuel span{font-size:13px;font-weight:700;line-height:1;color:rgba(255,255,255,.6)}
 #fuel .tank{position:relative;flex:1;min-width:0;height:18px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.38);box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.2)}
-#fuel .tank i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--fuel)*100%);border-radius:9px;background:linear-gradient(180deg,var(--fc2),var(--fc) 55%);transition:width .1s linear}
-#fuel .tank::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(10,8,24,.35) calc(25% - 1px) 25%)}
-#fuel.low{--fc:#f0b43a;--fc2:#ffe39a}
-#fuel.empty{--fc:#f0524a;--fc2:#ffb3a8}
-#fuel.boost{--fc:#f6c12d;--fc2:#fff3b0}
+#fuel .tank i{position:absolute;inset:0;clip-path:inset(0 calc((1 - var(--fuel))*100%) 0 0 round 9px);transition:clip-path .1s linear;
+  background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%),
+    linear-gradient(90deg,#f0524a 0 20%,#f78a3a 20% 40%,#f6c12d 40% 60%,#a6d64a 60% 80%,#5fd16e 80%)}
+#fuel .tank::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),rgba(10,8,24,.35) calc(20% - 1px) 20%)}
 #fuel.boost .tank{box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px #ffe08a,0 0 10px rgba(255,210,63,.7)}
-#fire{position:relative;overflow:hidden;padding:18px;font-size:20px;font-weight:700;background:linear-gradient(180deg,#ff9a6a,#ff6a3a 60%,#e5522a);color:#fff;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
-#fire i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.35)}
-#fire span{position:relative}
-#fire .tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(0,0,0,.22)}
+#fire{position:relative;overflow:hidden;padding:18px;font-size:20px;font-weight:700;background:linear-gradient(180deg,rgba(238,240,245,.2),rgba(217,220,229,.2) 60%,rgba(200,204,216,.2));color:#fff;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+/* Fire's charge: an empty gauge at rest, its light grey 80% see-through, then one green-yellow-red spectrum across the whole button,
+   uncovered from the left as it charges (--pw, tickHud in hud.js), under ten segment ticks; its label white over both */
+#fire{--pw:0}
+#fire i{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--pw)*1%) 0 0);
+  background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 50%),linear-gradient(90deg,#3fc25a,#9bd83c 25%,#ffd23f 50%,#ff8a2a 75%,#ec3a32)}
+#fire span{position:relative;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+#fire{touch-action:none}
+#fire.drag{cursor:ew-resize}
+#fire.off i{opacity:.3} /* a drag taken off the gauge: letting go calls the shot off (input.js) */
+/* Hold-Shoot over Drag-Shoot, right of Fire: how it sets the strength (hud.js), the picked one lit like a weapon chip; icons only on phones */
+#modes{display:flex;flex-direction:column;gap:6px}
+#modes button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 12px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;
+  background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.18);border-radius:12px}
+#modes svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#modes svg .f{fill:currentColor;stroke:none}
+#fire .tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.18)}
 #lastTick{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#39e07a;box-shadow:0 0 6px #39e07a}
 /* on it, a dark tag at the top (lastShotTick in hud.js): the wind that shot was fired in (an arrow the way it blew and its strength,
    in the wind gauge's colour: --wc) over the angle it was fired at; side by side on phones. Near either end of the gauge it hangs
@@ -131,13 +143,14 @@
 }
 @keyframes bannerFade{0%{opacity:0}100%{opacity:1}}
 
-/* landscape: Fire sits beside the weapons and the fuel gauge, its label one line along the bottom (the last shot's tag has the top) */
+/* landscape: Fire sits beside the weapons and the fuel gauge, its label (Fire over the hint) along the bottom (the last shot's tag has the top) */
 @media (min-width:760px){
-  #controls{display:grid;grid-template-columns:minmax(300px,1fr) 2fr;column-gap:12px;row-gap:8px} /* (the weapons and moving a third, Fire's gauge the rest) */
+  #controls{display:grid;grid-template-columns:minmax(300px,1fr) 2fr auto;column-gap:12px;row-gap:8px} /* (the weapons and moving a third, Fire's gauge the rest but the modes) */
   #timer{grid-column:1/-1}
   #arms,#controls .row{grid-column:1}
   #fire{grid-column:2;grid-row:2/4;display:flex;align-items:flex-end;justify-content:center;padding:0 14px 9px}
-  #fire small{display:inline;margin-left:10px}
+  #fire{line-height:1.15}
+  #modes{grid-column:3;grid-row:2/4}
 }
 /* phones held upright: a slimmer HUD and controls, so the battlefield gets the height */
 @media (max-width:759px){
@@ -147,7 +160,11 @@
   .roster .c s{width:15px;height:3px}
   #wind{font-size:22px;padding:2px 10px 2px 6px;gap:4px}
   #wind svg{width:60px;height:27px}
-  #controls{padding:5px 10px 6px;gap:5px}
+  #controls{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;row-gap:5px;padding:5px 10px 6px}
+  #timer,#arms,#controls .row{grid-column:1/-1}
+  #modes{gap:5px}
+  #modes span{display:none}
+  #modes button{padding:0 10px;border-radius:10px}
   #timer{height:4px}
   #arms{gap:6px}
   #arms button{padding:4px 4px 3px;border-radius:10px}
@@ -157,8 +174,8 @@
   #fuel{gap:6px;padding:0 2px}
   #fuel span{font-size:11px}
   #fuel .tank{height:14px}
-  #fire{padding:23px 7px 6px;font-size:17px;line-height:1.2;border-radius:14px} /* (the top: room for the last shot's tag; the label one line under it) */
-  #fire small{display:inline;margin-left:8px;font-size:10px}
+  #fire{padding:23px 7px 5px;font-size:17px;line-height:1.1;border-radius:14px} /* (the top: room for the last shot's tag; the label, Fire over the hint, under it) */
+  #fire small{font-size:10px}
   #lastTick .lw{top:3px;flex-direction:row;gap:8px;padding:0 8px 0 6px;font-size:14px;border-radius:999px}
   #lastTick .lw svg{width:16px;height:10px}
 }
@@ -176,7 +193,11 @@
   #wind small{display:none}
   #clock,#dbl{margin:0}
   #dbl{font-size:10px;padding:1px 5px}
-  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr);column-gap:8px;row-gap:3px;padding:3px 10px 4px}
+  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr) auto;column-gap:8px;row-gap:3px;padding:3px 10px 4px}
+  #modes{grid-column:4;grid-row:2;gap:3px}
+  #modes span{display:none}
+  #modes button{padding:0 7px;border-radius:7px}
+  #modes svg{width:13px;height:13px}
   #timer{grid-column:1/-1;height:3px}
   #arms{grid-column:1;grid-row:2;gap:5px}
   #controls .row{grid-column:2;grid-row:2;min-height:0}

@@ -3,7 +3,7 @@
 
 /* ---------- menu previews ---------- */
 // a vehicle drawn into canvas cv as the menu shows it: the real in-game model on a strip of ground, facing into the arena (facing).
-// 'random' is the tank's shadow with a question mark on it
+// 'random' is the tank's shadow with a question mark on it. Drawn at the size it was first made (1/VEH_SIZE of the battlefield's)
 let shadowCv=null; // (the spare canvas the shadow is cut from)
 function paintVeh(cv,veh,facing=1){
   const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // hidden
@@ -14,10 +14,10 @@ function paintVeh(cv,veh,facing=1){
   const q={preview:true,id:0,type,hp:VEH[type].hp,x:w/2-9*facing,y:h-17,facing,angle:startAim(type)};
   c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
   c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
-  const main=ctx;
-  if(!rnd){ ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; } return; }
+  const main=ctx, big=g=>{ g.translate(q.x,q.y+VEH_A); g.scale(1/VEH_SIZE,1/VEH_SIZE); g.translate(-q.x,-q.y-VEH_A); };
+  if(!rnd){ c.save(); big(c); ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; c.restore(); } return; }
   if(!shadowCv) shadowCv=document.createElement('canvas');
-  shadowCv.width=cv.width; shadowCv.height=cv.height; const g=shadowCv.getContext('2d'); g.setTransform(d*s,0,0,d*s,0,0);
+  shadowCv.width=cv.width; shadowCv.height=cv.height; const g=shadowCv.getContext('2d'); g.setTransform(d*s,0,0,d*s,0,0); big(g);
   ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
   g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-in'; g.fillStyle=muted; g.fillRect(0,0,cv.width,cv.height); g.globalCompositeOperation='source-over';
   c.save(); c.setTransform(1,0,0,1,0,0); c.globalAlpha=0.4; c.drawImage(shadowCv,0,0); c.restore();
@@ -100,7 +100,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreview
 // Each team has a panel beside the gallery with setup.teamSize frames, one per vehicle. Drag a card (or Random) from the gallery into
 // a frame to pick it, a frame's vehicle onto another frame to swap the two, or off the frames to empty its frame. Each frame also has a
 // player / CPU switch (against the computer, its whole team is CPU). Random all fills every frame of its team with a real vehicle, all
-// different (pressing it again picks again). The match can start once every frame is filled.
+// different (pressing it again picks again), and Random all for both teams (#rndBoth, over the gallery) does that for both. The match can
+// start any time: a frame still empty then gets a random vehicle (roster in match.js).
 // Dragging runs on pointer events, so touch works too. Hovering over a card or focusing it shows its details (#vehInfo); tapping it
 // (or Enter) opens its shots under its row (demo.js).
 const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
@@ -112,10 +113,13 @@ function buildTeams(){
     f.querySelector('.who').addEventListener('click',()=>{ if(!(setup.mode==='ai'&&t===1)){ S.cpu=!S.cpu; showPicks(); } });
     f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
   for(const t of [0,1]) $(`#team${t} .tname`).addEventListener('click',()=>renameTeam(t));
-  for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{
-    const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
-    setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; }); showPicks(); });
+  for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{ randomTeam(t); showPicks(); });
 }
+function randomTeam(t){
+  const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
+  setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; });
+}
+$('#rndBoth').addEventListener('click',()=>{ randomTeam(0); randomTeam(1); showPicks(); });
 function showPicks(){
   const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags();
   for(const t of [0,1]){ const T=$('#team'+t), nb=T.querySelector('button.tname'); T.classList.toggle('solo',n===1);
@@ -128,9 +132,6 @@ function showPicks(){
       const w=f.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
       w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
   paintFrames();
-  const left=[0,1].reduce((a,t)=>a+setup.slots[t].slice(0,n).filter(S=>!S.veh).length,0);
-  $('#pickHint').textContent=left?'Drag a vehicle into each frame, tap one to see its shots · '+left+' to go':'Every frame is filled. Ready to start!';
-  $('#start').disabled=left>0;
 }
 function paintFrames(){
   $$('.team .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');

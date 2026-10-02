@@ -3,7 +3,7 @@
 
 /* ---------- match ---------- */
 // the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}, from the menu's slots
-// (setup.slots; a random vehicle for 'random'). Against the computer, its whole team is computer-driven
+// (setup.slots; a random vehicle for 'random' or an empty frame). Against the computer, its whole team is computer-driven
 const slotCPU=(t,s)=>setup.mode==='ai'&&t===1||setup.slots[t][s].cpu; // who drives it
 function roster(){
   const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
@@ -157,7 +157,7 @@ function update(dt){
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
       if((holds.left||holds.right) && !charging) driveStep(p,holds.left?-1:1,k);
-      if(charging) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100;
+      if(charging&&dragPtr===null) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100; // (a drag sets it: input.js)
       stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
       if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
     }

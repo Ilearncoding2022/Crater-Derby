@@ -57,7 +57,7 @@ function demoTop(kind,x0,x1,gy,W){
 function demoGround(top){
   const W=top.length; WORLD_W=W; MAP_K=Math.ceil(W/TILE_W); buildLattices();
   Object.assign(terra,{float:false,layout:'one',hazard:false,spawnHow:'strict'});
-  cols=Array.from(top,t=>[t,Infinity,0,t]);
+  cols=Array.from(top,t=>[t,Infinity,0,t]); diamonds=[];
   ground=new Float32Array(W); pile=new Float32Array(W); for(let x=0;x<W;x++) syncCol(x);
   base0=new Float32Array(W).fill(Infinity); ground0=ground.slice(); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
   terra.pieces=[{xa:0,xb:W-1,top:Float32Array.from(top),bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true}];
@@ -136,7 +136,7 @@ function* demoAim(p,tgt,A,bank){
   let best={a:startAim(p.type),pw:60,e:Infinity};
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
     const l=flySim(p,pr,wind,vs); if(!l||bank&&(a>-2||pr.bounces===(A.bounce||0))) return; // (a bank shot aims down, to bounce well clear of the gun)
-    if(S) pw=clamp(Math.ceil(l.dist/S*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
+    if(S) pw=clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
     const e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
     if(e<best.e) best={a,pw,e}; };
   if(S){ for(let a=a0;a<=a1;a++){ take(a,100); if(a%4===0) yield; } return best; }
