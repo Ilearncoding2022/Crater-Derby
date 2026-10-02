@@ -12,8 +12,7 @@
 const DEMO={W:600,H:270,SPAN:760,ZMIN:0.5,FPS:8,HOLD:10,WORLD:3000,X0:800,SOIL:70,MAX_S:14,SLICE_MS:10,AIM_F:18,MORE:200,FLY_W:12000};
 // each weapon's stage: d, how far off the target tank stands (default 620); ground: flat (a gentle roll), ridge (a narrow crest
 // between them), hill (a broad one), down (the vehicle up a slope, the target at its foot), up (the other way) or ledge (a drop
-// just past the target); wind, blowing toward the target; more: extra tanks further on, DEMO.MORE apart; bank: it has to bounce
-// on the way; linger: seconds more it runs once the dust has settled (a stink cloud spreading)
+// just past the target); wind, blowing toward the target; more: extra tanks further on, DEMO.MORE apart; linger: seconds more it runs once the dust has settled (a stink cloud spreading)
 const DEMO_SETUP={
   heavy:{d:640}, sabot:{d:620,ground:'ridge'}, salvo:{d:640},
   splitter:{d:680}, scatter:{d:300}, cluster:{d:720},
@@ -23,7 +22,7 @@ const DEMO_SETUP={
   acorn:{d:620}, snare:{d:540}, uproot:{d:460},
   flop:{d:500}, tongue:{d:340,ground:'up'}, spawn:{d:520},
   stink:{d:560,wind:3,linger:1}, musk:{d:300,wind:2}, bigstink:{d:560,wind:2,linger:1.2},
-  snap:{d:600}, rico:{d:560,bank:true}, boil:{d:560,ground:'hill'},
+  snap:{d:600}, jets:{d:560,ground:'hill'}, boil:{d:560,ground:'hill'},
   feather:{d:600,wind:6}, ball:{d:600,wind:5}, chain:{d:380,wind:7,more:2},
   volley:{d:400}, burr:{d:560}, qstorm:{d:420},
   dung:{d:540,ground:'down'}, kick:{d:480,ground:'up'}, boulder:{d:500}
@@ -110,7 +109,7 @@ function shotDamage(type,i,f){
   if(A.pellets) lo=d*0.3;
   if(A.grow) hi*=1+0.75*(GROW_MAX-1);
   const [n,unit]=A.pellets?[A.pellets,A.reek?'droplet':'pellet']:A.quills?[A.quills,'quill']:A.salvo?[A.salvo,'shell']:A.swarm?[A.swarm,'pod']:
-    A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.split?[3**A.split,'bomblet']:[1,''];
+    A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.twin?[2,'stream']:A.split?[3**A.split,'bomblet']:[1,''];
   if(A.burst) more.push(`then ${A.burst} small bombs, ${r(d*BURST_DMG)} each`);
   if(A.roll&&!A.grow&&!A.boulder) more.push(`+${ROLL_DPS} a second rolling through a vehicle`);
   if(A.boulder) more.push(`+${BOULDER_DPS} a second grinding`);
@@ -129,13 +128,13 @@ function shotDamage(type,i,f){
 
 /* ---------- filming ---------- */
 // the shot the computer would take at tgt from p, aimed true: every aim and power it has, coarse then fine, scored like the
-// computer scores them, a direct hit best, and among those the aim nearest the middle of its range. bank: only shots that bounce
-// on the way count (simulate's own flight, keeping the shell to look at). {a, pw, e: how far off}
-function* demoAim(p,tgt,A,bank){
+// computer scores them, a direct hit best, and among those the aim nearest the middle of its range (simulate's own flight; a Twin Jets'
+// arc between its streams). {a, pw, e: how far off}
+function* demoAim(p,tgt,A){
   const [mn,mx]=aimRange(p.type), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
   let best={a:startAim(p.type),pw:60,e:Infinity};
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
-    const l=flySim(p,pr,wind,vs); if(!l||bank&&(a>-2||pr.bounces===(A.bounce||0))) return; // (a bank shot aims down, to bounce well clear of the gun)
+    const l=flySim(p,pr,wind,vs); if(!l) return;
     if(S) pw=clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
     const e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
     if(e<best.e) best={a,pw,e}; };
@@ -172,7 +171,7 @@ function* filmShot(type,i){
     demoGround(demoTop(kind,x0,x1,demoStage.gy,DEMO.WORLD)); demoScene(); wind=S.wind||0;
     p=demoVeh(type,0,x0,1); T=[demoVeh('tank',1,x1,-1)]; for(let k=1;k<=(S.more||0);k++) T.push(demoVeh('tank',1,x1+k*DEMO.MORE,-1));
     players=[p,...T]; players.forEach((q,k)=>{ q.id=k; }); demoReset(); p.wpn=i; p.ults=A.ult?1:0;
-    aim=yield* demoAim(p,T[0],A,S.bank); if(aim.e<60) break; }
+    aim=yield* demoAim(p,T[0],A); if(aim.e<60) break; }
   p.angle=aim.a; demoT=0; demoCam(true);
   const pics=[], hp0=T.map(q=>q.hp); let f=0, next=0, chargeAt=-1, hit=-1;
   for(;;){

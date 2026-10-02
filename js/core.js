@@ -42,7 +42,7 @@ const VEH={
   rocket:{name:'Rocket', hp:200, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
   drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:12, aimS:48},
   oak:{name:'Oak', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
-  frog:{name:'Frog', hp:180, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
+  frog:{name:'Frog', hp:220, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
   skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkK:0.75},
   shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
   thunderbird:{name:'Thunderbird', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
@@ -64,7 +64,9 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
 // quills.js), reach (as VEH reach, for this weapon only), burr (quills its burst throws out in a ring), grow (a roll grows as it
 // goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
-// into), dig (the share of its crater it actually digs out; its blast, look and knockback keep the full size). Stats not given come from VEH.
+// into), dig (the share of its crater it actually digs out; its blast, look and knockback keep the full size), twin (two streams weaving
+// round the one arc they share, each its own hit: combat.js), shaft (it bores a slim shaft this long where it lands, the way it
+// was going, instead of its crater, longer after a long flight; its blast keeps its crater's size: carveShaft in terrain.js). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -72,9 +74,9 @@ const ARMS={
     {id:'sabot',name:'Sabot Round',tip:'Fast, flat and barely drifts; punches through a ridge',look:'sabot',dmg:26,splash:40,crater:14,wind:0.35,speed:1.17,pierce:90},
     {id:'salvo',name:'Triple Salvo',tip:'Three heavy shells: short, on target, long',look:'slug',ult:true,dmg:30,salvo:3}],
   buggy:[
-    {id:'splitter',name:'Splitter',tip:'Splits into three at the top of its arc',look:'canister',split:1},
+    {id:'splitter',name:'Splitter',tip:'Splits into three at the top of its arc; each bomblet blasts a ragged tunnel',look:'canister',split:1,shaft:50},
     {id:'scatter',name:'Scattergun',tip:'Five pellets: brutal up close, weak far off',look:'pellet',dmg:11,splash:24,crater:9,pellets:5,speed:1.15*Math.SQRT2},
-    {id:'cluster',name:'Cluster Storm',tip:'Splits in three, then each splits in three again',look:'canister',ult:true,dmg:13,split:2}],
+    {id:'cluster',name:'Cluster Storm',tip:'Splits in three, then each splits in three again; each bomblet blasts a ragged tunnel',look:'canister',ult:true,dmg:13,split:2,shaft:50}],
   mortar:[
     {id:'bouncer',name:'Bouncer',tip:'Blows up, then throws two small bombs that blow where they land',look:'fuse',burst:2},
     {id:'roller',name:'Roller',tip:'Rolls downhill, grinding any enemy it rolls through; blows where it stops',look:'roller',dmg:30,roll:true},
@@ -101,7 +103,7 @@ const ARMS={
     {id:'bigstink',name:'Big Stink',tip:'One huge cloud that lasts four turns and hurts more each turn',look:'stinkbomb',ult:true,gas:true,dmg:16,splash:50,stink:{w:340,turns:8,dmg:8,grow:3}}],
   shrimp:[
     {id:'snap',name:'Snap Shot',tip:'A bubble dead straight, no drop, no wind; charge sets its reach, and it hits hardest at the very end',look:'bubble',snap:3000,peak:true},
-    {id:'rico',name:'Ricochet Snap',tip:'A smaller straight bubble that bounces off the ground twice: bank it round a ridge',look:'bubble',dmg:26,splash:26,crater:10,snap:3000,bounce:2},
+    {id:'jets',name:'Twin Jets',tip:'Two water jets lobbed together, weaving apart and back across each other as they fly; each one that lands hurts and blasts a ragged tunnel',look:'jet',dmg:14,splash:32,crater:0,wind:1,twin:true,shaft:50},
     {id:'boil',name:'Boiling Bubble',tip:'Burns a trench through about 300 units of ground and bursts on the first vehicle beyond',look:'boil',ult:true,dmg:60,splash:50,crater:30,snap:3400,bore:300}],
   thunderbird:[
     {id:'feather',name:'Gale Feather',tip:'Rides the wind its whole flight; its gust reaches farther downwind and pushes vehicles that way',look:'feather',wind:4,gust:true},

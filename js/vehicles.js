@@ -515,6 +515,9 @@ function hullSlope(q){
 // q.angle is measured from the hull; these turn it into the world's (0 = level toward the side it faces, 90 = straight up,
 // past 90 = back over itself) and back, in degrees
 function worldAim(q,deg=q.angle){ return deg-q.facing*hullSlope(q)*180/Math.PI; }
+// a launch angle as the player reads it: its height over the horizon, so one leaning back past straight up (91°, 138°) reads as
+// the same lift the other way (89°, 42°), and likewise below it (-100° reads -80°)
+function shownAim(a){ return a>90?180-a:a<-90?-180-a:a; }
 function hullAim(q,deg){ const r=deg+q.facing*hullSlope(q)*180/Math.PI; return r>180?r-360:r<=-180?r+360:r; }
 // world position and outward direction of the drawn muzzle (or the rocket's rear, unless front is set) for shells, smoke and glow
 // (building a vehicle's parts is costly and the AI asks hundreds of times a turn, so the gun's local geometry is cached per aim)

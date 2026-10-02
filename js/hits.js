@@ -71,6 +71,13 @@ function bubbleHit(x,y,R){
   blastWave(x,y,R,['#eefaff','#bfe3f3']);
   blastDebris(x,y,R,{n:0.6});
 }
+// a Twin Jet splashes down: a flash of spray, droplets thrown up, a ring of water and a little mist; it leaves no hole
+function jetHit(x,y){
+  blastFlash(x,y,26,'170,225,255',0.2,0.03);
+  blastRing(x,y,34,'200,240,255',0.03);
+  hitSpray(x,y,18,[TONES.water.hi,TONES.water.mid,'#ffffff'],7,0.9,-Math.PI/2,[1.4,3.2]);
+  blastPuffs(x,y,10,2,{col:['#f4fcff','#c4e8f7'],r:5,life:0.6});
+}
 // a Boiling Bubble: the same collapse, but in a burst of steam and scalding spray
 function boilHit(x,y,R){
   hfx('implode',x,y,{life:0.14,r:R*0.8});
