@@ -10,8 +10,8 @@ const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 // lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
 // lands; HP a vehicle standing in the column loses, once a turn
 const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=8;
-// once the match clock passes WX_WIDE seconds, lightning covers the whole map (c.wide): a storm forms over all of it, and one
-// already up spreads over all of it at the next turn change. It no longer drifts; it still forms, lasts and fades as before
+// once the match clock passes WX_WIDE seconds, lightning covers the whole map (c.wide) from the next turn change on: a column
+// already up spreads over all of it, or else a storm forms over all of it. It no longer drifts, and it stays until the match ends
 const WX_WIDE=300;
 // cyclone: width range; frames a caught shell spins; the forward speed the fling adds to the shell's own; the fling's least climb
 // (degrees: a shell climbing more steeply as it went in keeps its own climb). Only the shell's forward speed and climb feed the
@@ -44,16 +44,17 @@ function stormSpot(w){
 function stormsTurn(p){
   const news=[];
   if(stormTick()){
-    for(const c of storms){ if(c.dying) continue;
+    for(const c of storms){ if(c.dying||c.wide) continue; // (over the whole map: it stays, and has nowhere to drift)
       if(--c.left<=0){ c.dying=true; continue; }
-      if(c.wide) continue; // (nowhere to drift)
       c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
     if(stormTurn()/Math.max(1,setup.teamSize)>WX_T0) for(const kind of ['bolt','cyclone']){
-      if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
-      const wide=kind==='bolt'&&matchT>=WX_WIDE, w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=wide?WORLD_W/2:stormSpot(w);
-      if(x!==null){ const c=newStorm(kind,x,w); if(wide) widen(c); news.push(kind==='cyclone'?'A cyclone forms':wide?'A lightning storm covers the map':'Lightning storm rolls in'); } }
+      if(kind==='bolt'&&matchT>=WX_WIDE||storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue; // (from WX_WIDE on, lightning comes over the whole map, below)
+      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
+      if(x!==null){ newStorm(kind,x,w); news.push(kind==='cyclone'?'A cyclone forms':'Lightning storm rolls in'); } }
   }
-  if(matchT>=WX_WIDE) for(const c of storms) if(c.kind==='bolt'&&!c.dying&&!c.wide){ widen(c); news.push('The lightning storm spreads over the whole map'); }
+  if(matchT>=WX_WIDE&&!storms.some(c=>c.wide)){ const c=liveStorms().find(c=>c.kind==='bolt'); // the first turn change past WX_WIDE, every match
+    if(c){ widen(c); news.push('The lightning storm spreads over the whole map'); }
+    else { widen(newStorm('bolt',WORLD_W/2,BOLT_W)); news.push('A lightning storm covers the map'); } }
   stormVehicle(p); updateStormHud();
   return news.join(' · ');
 }
@@ -173,7 +174,7 @@ function stormVehicle(q){
 /* ---------- hud ---------- */
 function updateStormHud(){
   const el=$('#storms'); if(!el) return;
-  el.innerHTML=liveStorms().map(c=>`<span class="${c.kind}">${c.kind==='bolt'?'⚡':'🌀'} ${c.wide?'whole map · ':''}${c.left} turn${c.left===1?'':'s'} left</span>`).join('');
+  el.innerHTML=liveStorms().map(c=>`<span class="${c.kind}">${c.kind==='bolt'?'⚡':'🌀'} ${c.wide?'whole map · until the end':`${c.left} turn${c.left===1?'':'s'} left`}</span>`).join('');
 }
 
 /* ---------- drawing ---------- */
