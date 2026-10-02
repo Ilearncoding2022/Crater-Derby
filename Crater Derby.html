@@ -45,6 +45,7 @@
         <div class="card" tabindex="0" data-veh="thunderbird"><strong>Thunderbird</strong><small>A golden eagle hovering on its wingbeats. Its shots and lightning ride the wind hard.</small></div>
         <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the twelve, picked when the match starts.</small></div>
       </div>
+      <div class="elRing" id="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>
     </div>
     <div class="team" id="team1" data-team="1"></div>
   </div>
@@ -117,6 +118,7 @@
       <button id="resume" class="go">Resume</button>
       <button id="pauseRestart">Restart match</button>
       <button id="pauseQuit">New game</button>
+      <div class="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>
       <p>Esc or P to pause and resume</p>
     </div>
   </div>
@@ -138,6 +140,7 @@
 <!-- Classic scripts, not ES modules, so the game still runs when opened straight from disk (file://).
      They share one global scope: each file may use anything from the files above it. -->
 <script src="js/core.js"></script>
+<script src="js/affinity.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/skyline.js"></script>
 <script src="js/terrain.js"></script>

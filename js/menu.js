@@ -226,10 +226,12 @@ function vehRates(){
       (rates[v]??={})[k]=mob&&VEH[v].hover?5:Math.max(least,1+Math.round(top*(raw[v][k]-mn)/(mx-mn))); } }
   return rates;
 }
-// a card's details, beside it: what it does and its four ratings, five pips each in the level's colour (the shots open on a tap)
+// a card's details, beside it: what it does, its element (what it beats and what beats it) and its four ratings, five pips each in the
+// level's colour (the shots open on a tap)
 function showInfo(card){
   const v=card.dataset.veh, I=$('#vehInfo'), R=VEH[v]&&vehRates()[v];
-  I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+
+  const e=VEH[v]?.el, el=e?`<span class="aff">${elemSvg(e,16)}<b>${ELEMS[e].name}.</b> Beats ${ELEMS[elemBeats(e)].name}. Beaten by ${ELEMS[elemBeatenBy(e)].name}.</span>`:''; // (affinity.js)
+  I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+el+
     (R?'<div class="rates">'+RATE_KEYS.map(([k,name])=>`<span>${name}</span><i class="lv${R[k]}" role="img" aria-label="${R[k]} of 5">`+
       '<u class="on"></u>'.repeat(R[k])+'<u></u>'.repeat(5-R[k])+'</i>').join('')+'</div>':'');
   I.classList.remove('hidden');
@@ -243,6 +245,9 @@ function tapCard(card,how){
   if(VEH[card.dataset.veh]){ if(how!=='mouse') hideInfo(); toggleShots(card); }
   else if(how!=='mouse') showInfo(card);
 }
+// each card's element badge in its corner, and the ring of elements under the gallery and in the pause menu (affinity.js)
+$$('.card').forEach(c=>{ const e=VEH[c.dataset.veh]?.el; if(e) c.insertAdjacentHTML('beforeend',`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`); });
+$$('.elRing').forEach(r=>{ r.innerHTML=elemRingHtml(); });
 $$('.card').forEach(c=>{
   if(VEH[c.dataset.veh]) c.setAttribute('aria-expanded','false');
   c.addEventListener('pointerdown',e=>dragStart(e,c.dataset.veh,null,c));

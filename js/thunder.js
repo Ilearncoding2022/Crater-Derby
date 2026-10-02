@@ -34,11 +34,11 @@ function goldZap(x0,y0,x1,y1,life=0.26,w=1){
     particles.push({x:x1,y:y1,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1,life:0.25+Math.random()*0.2,s:1.6,kind:'spark',c:'#ffd84a'}); }
 }
 // lightning striking vehicle q from (x,y): a gold bolt to its hull (w times as big: a jump's is bigger), its flash there, and dmg
-// (twice that once double damage is on)
+// (twice that once double damage is on), with its owner's affinity (affinity.js)
 function zapVehicle(pr,q,x,y,dmg,w=1){
   const b=VEH_BOX[q.type], tx=q.x+(Math.random()*2-1)*b.rx*0.3, ty=q.y-b.cy+(Math.random()*2-1)*b.ry*0.3;
   goldZap(x,y,tx,ty,0.26*Math.sqrt(w),w); strikeFx(tx,ty,w);
-  damage(q,dmg*(doubleOn?2:1),GOLD_TXT,x,undefined,pr.owner);
+  damage(q,Math.round(dmg*(doubleOn?2:1)*affK(pr.owner,q)),GOLD_TXT,x,undefined,pr.owner);
   if(!reduceMotion){ cam.bump=Math.max(cam.bump,0.05); shake=Math.max(shake,3); }
 }
 

@@ -33,9 +33,10 @@ function stinkAt(q,x=q.x,y=q.y,pad=0){
     const f=stinkFloorAt(clamp(x,c.x-c.w/2,c.x+c.w/2),c.y,c.h); if(f!==null&&y>f-c.h-pad&&y<f+STINK_UNDER) return c; }
   return null;
 }
-// what a cloud costs vehicle q starting its turn in it: more for each turn it has aged, if it grows, less for a Skunk (stinkK), and double once double damage is on
+// what a cloud costs vehicle q starting its turn in it: more for each turn it has aged, if it grows, less for a Skunk (stinkK), double once
+// double damage is on, and with its owner's affinity (affinity.js)
 const stinkK=q=>VEH[q.type].stinkK??1;
-const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1));
+const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1)*affK(c.owner,q));
 // soaked by Musk Spray: it reeks for its next REEK_TURNS turns (a fresh soaking starts them over)
 function reek(q,by){
   if(q===by||q.hp<=0) return; // (its own musk never soaks a Skunk)
@@ -52,7 +53,7 @@ function stinkTurn(p){
   const news=[];
   if(p.hp>0){ const c=stinkAt(p);
     if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
-  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round(REEK_DMG*stinkK(p)*(doubleOn?2:1)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
+  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round(REEK_DMG*stinkK(p)*(doubleOn?2:1)*affK(p.reekBy,p)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
   return news.join(' · ');
 }
 function tickStinks(dt){

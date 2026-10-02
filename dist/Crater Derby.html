@@ -94,8 +94,9 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 #rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */
 /* the gallery: a card per vehicle, A to Z, then Random, four across (three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
+.card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
   touch-action:none;cursor:grab}
+.card .el{position:absolute;top:12px;left:12px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.2);pointer-events:none} /* its element (affinity.js) */
 .card:hover{border-color:color-mix(in srgb,var(--muted) 45%,transparent)}
 .card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .card canvas.veh{display:block;width:100%;height:78px;border-radius:10px;background:var(--panel2)}
@@ -130,6 +131,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   background:var(--panel);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.3);font-size:13px;line-height:1.4;pointer-events:none}
 #vehInfo strong{font-size:16px;color:var(--text)}
 /* its ratings: two to a row, five pips each, as many lit as the level in its colour, red (1) to blue (5) */
+#vehInfo .aff{display:flex;align-items:center;gap:5px} #vehInfo .aff b{font-weight:600}
 #vehInfo .rates{display:grid;grid-template-columns:auto auto auto auto;align-items:center;column-gap:8px;row-gap:3px;margin-top:2px}
 #vehInfo .rates span:nth-of-type(even){margin-left:8px}
 #vehInfo .rates i{display:flex;gap:3px}
@@ -178,6 +180,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
+/* the ring of elements under the gallery: each beats the next (affinity.js; the pause menu has one too, play.css) */
+.elRing{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:12px}
+.elChain{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 6px}
+.elCell{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:40px}
+.elCell small{font-size:12px;color:var(--muted)}
+.elArrow{font-style:normal;font-size:20px;line-height:1;color:var(--muted);margin-bottom:14px}
+.elNote{margin:0;font-size:13px;color:var(--muted);text-align:center}
+
 /* phones: a frame is its model over its name and switch */
 @media (max-width:600px){
   .frame{flex-wrap:wrap;gap:4px 6px;padding:6px}
@@ -202,9 +212,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
    Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
 @media (min-width:1280px){
   .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,646px) minmax(250px,1fr);column-gap:20px}
-  .vehicles{grid-template-areas:". hint ." "t0 cards t1";row-gap:8px}
+  .vehicles{grid-template-areas:". hint ." "t0 cards t1" "t0 ring t1";grid-template-rows:auto auto 1fr;row-gap:8px}
   .gallery{display:contents}
-  #rndBoth{grid-area:hint} .cards{grid-area:cards}
+  #rndBoth{grid-area:hint} .cards{grid-area:cards} #elRing{grid-area:ring;align-self:start;margin-top:4px}
   .top{display:grid;grid-template-areas:". title ." ". setup start";row-gap:16px;align-items:start}
   .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
   .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}
@@ -290,6 +300,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #pauseMenu button{padding:13px;font-size:17px;font-weight:600;background:rgba(255,255,255,.14);color:#fff}
 #pauseMenu button.go{background:var(--fire);color:var(--firetext)}
 #pauseMenu p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.6)}
+#pauseMenu .elRing{margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)} /* the elements' ring (affinity.js, styled in menu.css) */
+#pauseMenu .elChain{flex-wrap:nowrap;gap:0 2px} #pauseMenu .elCell{min-width:0} #pauseMenu .elCell small{font-size:11px} #pauseMenu .elArrow{font-size:16px}
+#pauseMenu .elCell small,#pauseMenu .elArrow,#pauseMenu .elNote{color:rgba(255,255,255,.7)}
 #controls{padding:8px 12px 10px;background:linear-gradient(180deg,var(--hud2),var(--hud1));display:flex;flex-direction:column;gap:8px;color:#fff}
 /* weapon chips: the picked one lit orange; the ultimate gold-rimmed, dimmed while locked */
 #arms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -534,6 +547,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
         <div class="card" tabindex="0" data-veh="thunderbird"><strong>Thunderbird</strong><small>A golden eagle hovering on its wingbeats. Its shots and lightning ride the wind hard.</small></div>
         <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the twelve, picked when the match starts.</small></div>
       </div>
+      <div class="elRing" id="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>
     </div>
     <div class="team" id="team1" data-team="1"></div>
   </div>
@@ -606,6 +620,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       <button id="resume" class="go">Resume</button>
       <button id="pauseRestart">Restart match</button>
       <button id="pauseQuit">New game</button>
+      <div class="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>
       <p>Esc or P to pause and resume</p>
     </div>
   </div>
@@ -660,6 +675,7 @@ const POW_MIN=0.53, POW_MAX=1.25;
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
 // stinkK: stink clouds and reek hurt it only this much (stink.js); a vehicle's own stink never hurts it.
+// el: its element, set from VEH_ELEM in affinity.js.
 // upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt), so it aims from the level.
 // aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
 // the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point
@@ -838,6 +854,53 @@ let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
 const holds={left:false,right:false,up:false,down:false}, holdPtr={};
 const AIM_WAIT=0.3; let aimHeld=-1; // seconds before a held aim button or key turns the gun smoothly; how long it's been held (-1: not)
 let slowT=0; // hit slow-motion timer
+</script>
+<script>/* js/affinity.js */
+// Affinities: each vehicle's element, which element beats which (+AFF_UP damage to the one it beats, -AFF_DOWN to the one that
+// beats it), the word a hit shows, and the element icons (SVG for the menus, the same paths on canvas for the health tags)
+'use strict';
+
+const AFF_UP=0.1, AFF_DOWN=0.1;
+// the ring, in order: each element beats the next, and the last beats the first. word: what a hit on the element it beats shows
+const ELEMS={
+  water:{name:'Water', c:'#2fc4d8', word:'Doused!', icon:'M12 2.5C12 2.5 5.5 10.6 5.5 15a6.5 6.5 0 0 0 13 0C18.5 10.6 12 2.5 12 2.5z'},
+  fire: {name:'Fire',  c:'#ff8a2a', word:'Melted!', icon:'M12 2C13 6.2 18.5 8.6 18.5 14.5a6.5 6.5 0 0 1-13 0c0-3.2 1.9-5.4 3.3-6.5.1 2.1 1 3.4 2.2 3.9C10.9 8.6 10.6 5.4 12 2z'},
+  steel:{name:'Steel', c:'#b9c6d4', word:'Shot down!', icon:'M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5zM12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8z', evenodd:true},
+  sky:  {name:'Sky',   c:'#b7a3ff', word:'Eroded!', icon:'M7.2 18.5a4.2 4.2 0 0 1-.7-8.35A5.8 5.8 0 0 1 17.6 8.8a4.85 4.85 0 0 1-.1 9.7z'},
+  earth:{name:'Earth', c:'#d39a55', word:'Dammed!', icon:'M1.8 19.5L8.6 7l4.2 6.4 2.6-3.7 6.8 9.8z'}
+};
+const ELEM_RING=Object.keys(ELEMS);
+const elemBeats=e=>ELEM_RING[(ELEM_RING.indexOf(e)+1)%ELEM_RING.length]; // the element e beats
+const elemBeatenBy=e=>ELEM_RING[(ELEM_RING.indexOf(e)+ELEM_RING.length-1)%ELEM_RING.length]; // the element that beats e
+const VEH_ELEM={water:['frog','shrimp'], fire:['rocket','buggy'], steel:['tank','porcupine'], sky:['drifter','thunderbird','skunk'], earth:['mortar','oak','beetle']};
+for(const e in VEH_ELEM) for(const v of VEH_ELEM[e]) VEH[v].el=e;
+// 1 + AFF_UP if a's element beats t's, 1 - AFF_DOWN if t's beats a's, else 1 (vehicle types)
+function affinity(a,t){ const ea=VEH[a]?.el, et=VEH[t]?.el; return !ea||!et?1:elemBeats(ea)===et?1+AFF_UP:elemBeats(et)===ea?1-AFF_DOWN:1; }
+// what by's weapons do to vehicle q, as a multiplier: 1 with no attacker (falls, the hazard, the weather), and in the setup
+// screen's films (demo.js), whose damage lines and pictures show an even matchup
+const affK=(by,q)=>!by||typeof demoOn!=='undefined'&&demoOn?1:affinity(by.type,q.type);
+const AFF_RESIST='#aeb4c2';
+// the word over q when by's hit counts: the attacker's element word in its colour, or Resisted in grey; once per vehicle while one shows
+function affTag(q,by){
+  const k=affK(by,q); if(k===1||texts.some(x=>x.over===q&&x.aff)) return;
+  const E=ELEMS[VEH[by.type].el], tx=k>1?tagText(q,E.word,E.c,1.3):tagText(q,'Resisted',AFF_RESIST,1.3); tx.aff=true;
+}
+// an element's icon as inline SVG (menus), size in CSS pixels
+const elemSvg=(e,size=18)=>`<svg class="elIcon" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${ELEMS[e].icon}" fill="${ELEMS[e].c}"${ELEMS[e].evenodd?' fill-rule="evenodd"':''} stroke="#1b2540" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+// the ring as a row: each element, an arrow to the one it beats, and the first again at the end to close it
+function elemRingHtml(){
+  const cell=e=>`<span class="elCell" title="${ELEMS[e].name} beats ${ELEMS[elemBeats(e)].name}">${elemSvg(e,22)}<small>${ELEMS[e].name}</small></span>`;
+  return '<div class="elChain">'+ELEM_RING.map(cell).join('<i class="elArrow" aria-hidden="true">›</i>')+'<i class="elArrow" aria-hidden="true">›</i>'+cell(ELEM_RING[0])+'</div>'+
+    `<p class="elNote">Each beats the next: +${Math.round(AFF_UP*100)}% damage to the one it beats, −${Math.round(AFF_DOWN*100)}% to the one that beats it.</p>`;
+}
+// an element's icon on canvas, centred on (x,y), r its half-width, with an ink outline lw wide
+const elemPaths={};
+function drawElemIcon(c,e,x,y,r,lw){
+  const E=ELEMS[e], p=elemPaths[e]||(elemPaths[e]=new Path2D(E.icon)), k=r/12;
+  c.save(); c.translate(x-12*k,y-12*k); c.scale(k,k);
+  c.lineJoin='round'; c.lineWidth=lw/k; c.strokeStyle=VEH_INK; c.stroke(p); c.fillStyle=E.c; c.fill(p,E.evenodd?'evenodd':'nonzero');
+  c.restore();
+}
 </script>
 <script>/* js/scene.js */
 // The time-of-day cycle and random biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun), each spread over the span its layer can show
@@ -2552,7 +2615,8 @@ function burstOf(pr){
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
-// a Roller rolling through an enemy grinds it: dps (ROLL_DPS) a second while they touch (double once double damage is on), paid out
+// a Roller rolling through an enemy grinds it: dps (ROLL_DPS) a second while they touch (double once double damage is on, and with its
+// owner's affinity: affinity.js), paid out
 // in whole points every GRIND_T seconds with sparks, and whatever is left over once they part. The ticks add up in one
 // running total over the target. A Boulder grinds what it shoves (dung.js) the same way
 function grind(pr,dps=ROLL_DPS){
@@ -2561,7 +2625,7 @@ function grind(pr,dps=ROLL_DPS){
     if(q.hp<=0||q===pr.owner) continue;
     const s=g[q.id]||(g[q.id]={owed:0,t:0,tx:null});
     if(pr.arm.boulder?vehHitR(q,pr.x,pr.y,pr.r):vehHit(q,pr.x,pr.y)){
-      s.owed+=dps/60*(doubleOn?2:1); s.t+=1/60;
+      s.owed+=dps/60*(doubleOn?2:1)*affK(pr.owner,q); s.t+=1/60;
       if(pr.age%3===0) particles.push({x:pr.x,y:pr.y-pr.r*0.5,vx:(Math.random()*2-1)*2.5-pr.rv,vy:-1-Math.random()*2.5,life:0.3,s:1.6,kind:'spark',c:'#ffd166'});
       if(s.t<GRIND_T) continue;
       s.t-=GRIND_T;
@@ -2791,7 +2855,7 @@ function impact(pr){
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=base*Math.max(0,1-d/sp);
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
-    if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
+    if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult*affK(pr.owner,q)),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.reek) reek(q,pr.owner); } // soaked in musk (stink.js)
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
     else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&(crater||shaft)>0) shove(q,q===pr.direct?1:1-d/splash,crater||shaft/2,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back (by half its shaft, for a shot with no blast)
@@ -2840,7 +2904,8 @@ function groundPuff(x,y,n){
 }
 // bx: blast x, for the knockback shove (fall damage has none). tx: a running total from an earlier call (a Roller's grind
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
-// by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos)
+// by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos).
+// amt already carries by's affinity (affK in affinity.js); damage() only shows its word
 function damage(q,amt,color,bx,tx,by){
   if(shieldBlocks(q)) return; // a crate's shield soaks it, and whatever else lands in the same moment (crates.js)
   if(amt>=HIT_STOP_DMG) hitStop(); // a big hit lands hard (viewport.js)
@@ -2849,7 +2914,7 @@ function damage(q,amt,color,bx,tx,by){
   if(bx!==undefined){ q.kick=(Math.sign(q.x-bx)||q.facing*-1)*clamp(amt/35,0.4,1.5); q.kickT=0.4; }
   if(tx&&texts.includes(tx)){ tx.n+=amt; tx.t='-'+tx.n; tx.x=q.x; tx.y=tagTextY(q,tx.slot); if(tx.max) tx.life=Math.max(tx.life,tx.max-0.2); } // past its pop, it stays up
   else { if(!tx) q.hitAt=performance.now()/1000; // white hit flash
-    tx=tagText(q,'-'+amt,color||'#ffffff',1.1,0); tx.n=amt; }
+    tx=tagText(q,'-'+amt,color||'#ffffff',1.1,0); tx.n=amt; if(by) affTag(q,by); } // (what the attacker's element did, if anything: affinity.js)
   if(q.hp<=0 && !q.dead) killVehicle(q);
   updateHud();
   return tx;
@@ -2939,8 +3004,8 @@ const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 // lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
 // lands; HP a vehicle standing in the column loses, once a turn
 const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=8;
-// once the match clock passes WX_WIDE seconds, lightning covers the whole map (c.wide): a storm forms over all of it, and one
-// already up spreads over all of it at the next turn change. It no longer drifts; it still forms, lasts and fades as before
+// once the match clock passes WX_WIDE seconds, lightning covers the whole map (c.wide) from the next turn change on: a column
+// already up spreads over all of it, or else a storm forms over all of it. It no longer drifts, and it stays until the match ends
 const WX_WIDE=300;
 // cyclone: width range; frames a caught shell spins; the forward speed the fling adds to the shell's own; the fling's least climb
 // (degrees: a shell climbing more steeply as it went in keeps its own climb). Only the shell's forward speed and climb feed the
@@ -2973,16 +3038,17 @@ function stormSpot(w){
 function stormsTurn(p){
   const news=[];
   if(stormTick()){
-    for(const c of storms){ if(c.dying) continue;
+    for(const c of storms){ if(c.dying||c.wide) continue; // (over the whole map: it stays, and has nowhere to drift)
       if(--c.left<=0){ c.dying=true; continue; }
-      if(c.wide) continue; // (nowhere to drift)
       c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
     if(stormTurn()/Math.max(1,setup.teamSize)>WX_T0) for(const kind of ['bolt','cyclone']){
-      if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
-      const wide=kind==='bolt'&&matchT>=WX_WIDE, w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=wide?WORLD_W/2:stormSpot(w);
-      if(x!==null){ const c=newStorm(kind,x,w); if(wide) widen(c); news.push(kind==='cyclone'?'A cyclone forms':wide?'A lightning storm covers the map':'Lightning storm rolls in'); } }
+      if(kind==='bolt'&&matchT>=WX_WIDE||storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue; // (from WX_WIDE on, lightning comes over the whole map, below)
+      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
+      if(x!==null){ newStorm(kind,x,w); news.push(kind==='cyclone'?'A cyclone forms':'Lightning storm rolls in'); } }
   }
-  if(matchT>=WX_WIDE) for(const c of storms) if(c.kind==='bolt'&&!c.dying&&!c.wide){ widen(c); news.push('The lightning storm spreads over the whole map'); }
+  if(matchT>=WX_WIDE&&!storms.some(c=>c.wide)){ const c=liveStorms().find(c=>c.kind==='bolt'); // the first turn change past WX_WIDE, every match
+    if(c){ widen(c); news.push('The lightning storm spreads over the whole map'); }
+    else { widen(newStorm('bolt',WORLD_W/2,BOLT_W)); news.push('A lightning storm covers the map'); } }
   stormVehicle(p); updateStormHud();
   return news.join(' · ');
 }
@@ -3102,7 +3168,7 @@ function stormVehicle(q){
 /* ---------- hud ---------- */
 function updateStormHud(){
   const el=$('#storms'); if(!el) return;
-  el.innerHTML=liveStorms().map(c=>`<span class="${c.kind}">${c.kind==='bolt'?'⚡':'🌀'} ${c.wide?'whole map · ':''}${c.left} turn${c.left===1?'':'s'} left</span>`).join('');
+  el.innerHTML=liveStorms().map(c=>`<span class="${c.kind}">${c.kind==='bolt'?'⚡':'🌀'} ${c.wide?'whole map · until the end':`${c.left} turn${c.left===1?'':'s'} left`}</span>`).join('');
 }
 
 /* ---------- drawing ---------- */
@@ -3232,9 +3298,10 @@ function stinkAt(q,x=q.x,y=q.y,pad=0){
     const f=stinkFloorAt(clamp(x,c.x-c.w/2,c.x+c.w/2),c.y,c.h); if(f!==null&&y>f-c.h-pad&&y<f+STINK_UNDER) return c; }
   return null;
 }
-// what a cloud costs vehicle q starting its turn in it: more for each turn it has aged, if it grows, less for a Skunk (stinkK), and double once double damage is on
+// what a cloud costs vehicle q starting its turn in it: more for each turn it has aged, if it grows, less for a Skunk (stinkK), double once
+// double damage is on, and with its owner's affinity (affinity.js)
 const stinkK=q=>VEH[q.type].stinkK??1;
-const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1));
+const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1)*affK(c.owner,q));
 // soaked by Musk Spray: it reeks for its next REEK_TURNS turns (a fresh soaking starts them over)
 function reek(q,by){
   if(q===by||q.hp<=0) return; // (its own musk never soaks a Skunk)
@@ -3251,7 +3318,7 @@ function stinkTurn(p){
   const news=[];
   if(p.hp>0){ const c=stinkAt(p);
     if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
-  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round(REEK_DMG*stinkK(p)*(doubleOn?2:1)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
+  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round(REEK_DMG*stinkK(p)*(doubleOn?2:1)*affK(p.reekBy,p)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
   return news.join(' · ');
 }
 function tickStinks(dt){
@@ -3536,11 +3603,11 @@ function goldZap(x0,y0,x1,y1,life=0.26,w=1){
     particles.push({x:x1,y:y1,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1,life:0.25+Math.random()*0.2,s:1.6,kind:'spark',c:'#ffd84a'}); }
 }
 // lightning striking vehicle q from (x,y): a gold bolt to its hull (w times as big: a jump's is bigger), its flash there, and dmg
-// (twice that once double damage is on)
+// (twice that once double damage is on), with its owner's affinity (affinity.js)
 function zapVehicle(pr,q,x,y,dmg,w=1){
   const b=VEH_BOX[q.type], tx=q.x+(Math.random()*2-1)*b.rx*0.3, ty=q.y-b.cy+(Math.random()*2-1)*b.ry*0.3;
   goldZap(x,y,tx,ty,0.26*Math.sqrt(w),w); strikeFx(tx,ty,w);
-  damage(q,dmg*(doubleOn?2:1),GOLD_TXT,x,undefined,pr.owner);
+  damage(q,Math.round(dmg*(doubleOn?2:1)*affK(pr.owner,q)),GOLD_TXT,x,undefined,pr.owner);
   if(!reduceMotion){ cam.bump=Math.max(cam.bump,0.05); shake=Math.max(shake,3); }
 }
 
@@ -4255,9 +4322,10 @@ function safeLand(l){
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 // Which enemy: it keeps working on the one it shot at last while its misses are closing in and it hasn't moved; otherwise
-// it tries the nearest three with a coarse solve and takes the one it can hit best, leaning toward the weaker and the last.
+// it tries the nearest three with a coarse solve and takes the one it can hit best, leaning toward the weaker and the last, toward one
+// its element beats and away from one whose element beats it (AI_AFF: what a whole 1.0 of affinity is worth, in world units of miss).
 // AI_REACH: a best miss wider than this means that enemy is out of reach from here; AI_HIT: close enough for its blast to tell
-const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
+const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12, AI_AFF=300*AI_K; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
   const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
   const a1=mx>90?mx:Math.min(mx,80); // the highest aim it tries: 80, or all of a range that reaches back over the top (the Drifter's)
@@ -4293,7 +4361,7 @@ function* planAI(p){
     const hpF=q=>q.hp/VEH[q.type].hp, cand=foes(p).sort((a,b)=>Math.abs(a.x-p.x)+hpF(a)*400-Math.abs(b.x-p.x)-hpF(b)*400).slice(0,3);
     p.wpn=Math.max(0,ARMS[p.type].findIndex((A,i)=>!A.ult&&armOK(p,i))); // judged with its standard shot
     let best=null;
-    for(const t of cand){ face(t); const b=yield* solve(t,okLand,10), e=b?b.e:1e9, sc=e+hpF(t)*60*AI_K-(t===lt?30*AI_K:0);
+    for(const t of cand){ face(t); const b=yield* solve(t,okLand,10), e=b?b.e:1e9, sc=e+hpF(t)*60*AI_K-(t===lt?30*AI_K:0)-(affinity(p.type,t.type)-1)*AI_AFF;
       if(!best||sc<best.sc) best={t,sc,e}; }
     tgt=best.t; reach=best.e; others=cand;
   }
@@ -6667,7 +6735,7 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 
 // Health tag floating over a vehicle: the player's number on a disc in the side's red or blue, then a bar of TAG_N segments
 // (each an equal share of its health) in the same colour. A hit leaves the lost part pale for TAG_HOLD s, then it drains away.
-// Under the bar, the vehicle's name and HP (not on the results screen, which lists HP left).
+// Under the bar, the vehicle's element icon, name and HP (not on the results screen, which lists HP left).
 // The vehicle whose turn it is gets a bouncing marker over it, pulsing between its side's colour and gold; a wreck's tag fades.
 // Drawn TAG_S times its local units about its centre, its bottom TAG_UP above the roof or the art (tagFloor); outlines keep their world weight. The turn marker
 // keeps its own size (MARK_S), whatever the tag's.
@@ -6734,8 +6802,9 @@ function drawTag(q,t){
   ctx.strokeText(num,cx,0.8); ctx.fillStyle='#fff'; ctx.fillText(num,cx,0.8);
   // the vehicle's name and HP, centred under the bar
   if(lab){ ctx.font='600 '+TAG_LF+'px Fredoka, sans-serif'; ctx.textAlign='left'; ctx.lineWidth=1.8;
-    const a=V.name, b=Math.max(0,Math.ceil(q.hp))+' HP', wa=ctx.measureText(a).width, g=ctx.measureText(' ').width+TAG_LGAP;
-    let x=bx+bw/2-(wa+g+ctx.measureText(b).width)/2;
+    const a=V.name, b=Math.max(0,Math.ceil(q.hp))+' HP', wa=ctx.measureText(a).width, g=ctx.measureText(' ').width+TAG_LGAP, iw=V.el?TAG_LF*1.5:0;
+    let x=bx+bw/2-(iw+wa+g+ctx.measureText(b).width)/2;
+    if(V.el){ drawElemIcon(ctx,V.el,x+TAG_LF*0.6,ly,TAG_LF*0.8,1.1); x+=iw; } // its element's icon first (affinity.js)
     ctx.strokeText(a,x,ly); ctx.fillText(a,x,ly); x+=wa+g; ctx.strokeText(b,x,ly); ctx.fillText(b,x,ly); }
   ctx.globalAlpha=1;
   if(hot){ ctx.translate(0,-sh/2-1); ctx.scale(MARK_S/TAG_S,MARK_S/TAG_S); // from the frame's top edge, at the marker's own size
@@ -7258,10 +7327,12 @@ function vehRates(){
       (rates[v]??={})[k]=mob&&VEH[v].hover?5:Math.max(least,1+Math.round(top*(raw[v][k]-mn)/(mx-mn))); } }
   return rates;
 }
-// a card's details, beside it: what it does and its four ratings, five pips each in the level's colour (the shots open on a tap)
+// a card's details, beside it: what it does, its element (what it beats and what beats it) and its four ratings, five pips each in the
+// level's colour (the shots open on a tap)
 function showInfo(card){
   const v=card.dataset.veh, I=$('#vehInfo'), R=VEH[v]&&vehRates()[v];
-  I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+
+  const e=VEH[v]?.el, el=e?`<span class="aff">${elemSvg(e,16)}<b>${ELEMS[e].name}.</b> Beats ${ELEMS[elemBeats(e)].name}. Beaten by ${ELEMS[elemBeatenBy(e)].name}.</span>`:''; // (affinity.js)
+  I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+el+
     (R?'<div class="rates">'+RATE_KEYS.map(([k,name])=>`<span>${name}</span><i class="lv${R[k]}" role="img" aria-label="${R[k]} of 5">`+
       '<u class="on"></u>'.repeat(R[k])+'<u></u>'.repeat(5-R[k])+'</i>').join('')+'</div>':'');
   I.classList.remove('hidden');
@@ -7275,6 +7346,9 @@ function tapCard(card,how){
   if(VEH[card.dataset.veh]){ if(how!=='mouse') hideInfo(); toggleShots(card); }
   else if(how!=='mouse') showInfo(card);
 }
+// each card's element badge in its corner, and the ring of elements under the gallery and in the pause menu (affinity.js)
+$$('.card').forEach(c=>{ const e=VEH[c.dataset.veh]?.el; if(e) c.insertAdjacentHTML('beforeend',`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`); });
+$$('.elRing').forEach(r=>{ r.innerHTML=elemRingHtml(); });
 $$('.card').forEach(c=>{
   if(VEH[c.dataset.veh]) c.setAttribute('aria-expanded','false');
   c.addEventListener('pointerdown',e=>dragStart(e,c.dataset.veh,null,c));

@@ -831,7 +831,7 @@ function strokeLine(pts){ ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(p[0],
 
 // Health tag floating over a vehicle: the player's number on a disc in the side's red or blue, then a bar of TAG_N segments
 // (each an equal share of its health) in the same colour. A hit leaves the lost part pale for TAG_HOLD s, then it drains away.
-// Under the bar, the vehicle's name and HP (not on the results screen, which lists HP left).
+// Under the bar, the vehicle's element icon, name and HP (not on the results screen, which lists HP left).
 // The vehicle whose turn it is gets a bouncing marker over it, pulsing between its side's colour and gold; a wreck's tag fades.
 // Drawn TAG_S times its local units about its centre, its bottom TAG_UP above the roof or the art (tagFloor); outlines keep their world weight. The turn marker
 // keeps its own size (MARK_S), whatever the tag's.
@@ -898,8 +898,9 @@ function drawTag(q,t){
   ctx.strokeText(num,cx,0.8); ctx.fillStyle='#fff'; ctx.fillText(num,cx,0.8);
   // the vehicle's name and HP, centred under the bar
   if(lab){ ctx.font='600 '+TAG_LF+'px Fredoka, sans-serif'; ctx.textAlign='left'; ctx.lineWidth=1.8;
-    const a=V.name, b=Math.max(0,Math.ceil(q.hp))+' HP', wa=ctx.measureText(a).width, g=ctx.measureText(' ').width+TAG_LGAP;
-    let x=bx+bw/2-(wa+g+ctx.measureText(b).width)/2;
+    const a=V.name, b=Math.max(0,Math.ceil(q.hp))+' HP', wa=ctx.measureText(a).width, g=ctx.measureText(' ').width+TAG_LGAP, iw=V.el?TAG_LF*1.5:0;
+    let x=bx+bw/2-(iw+wa+g+ctx.measureText(b).width)/2;
+    if(V.el){ drawElemIcon(ctx,V.el,x+TAG_LF*0.6,ly,TAG_LF*0.8,1.1); x+=iw; } // its element's icon first (affinity.js)
     ctx.strokeText(a,x,ly); ctx.fillText(a,x,ly); x+=wa+g; ctx.strokeText(b,x,ly); ctx.fillText(b,x,ly); }
   ctx.globalAlpha=1;
   if(hot){ ctx.translate(0,-sh/2-1); ctx.scale(MARK_S/TAG_S,MARK_S/TAG_S); // from the frame's top edge, at the marker's own size
