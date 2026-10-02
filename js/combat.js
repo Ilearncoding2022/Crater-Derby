@@ -343,11 +343,13 @@ function nearOnPath(pr,qx,qy){
 }
 function stepProjectiles(){
   const next=[];
+  for(const q of players) if(q.windT>0) q.windT--; // a trebuchet arm whipping up, in step with its shell's wait (fire, match.js)
   for(const pr of projectiles){
     if(pr.skyBolt&&pr.wait<=0){ skyStrike(pr); continue; } // a charged shell's bolt comes down (storms.js)
     if(pr.chain){ if(chainStep(pr)) next.push(pr); continue; } // Chain Lightning jumping on downwind (thunder.js)
     if(pr.wait>0){ // a salvo's or swarm's later shell, still in the gun (it leaves from wherever the gun is now), or a missile not yet called in
-      if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
+      if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner);
+        if(MUZ[pr.owner.type].windup) pr.owner.throwS=-1; else pr.owner.recoil=6; } // a trebuchet doesn't kick (that would shift the spoon off the shell it just let go): its arm swings on instead (oakArm)
       next.push(pr); continue; }
     const r=advance(pr);
     if(pr.arm.arc&&r==='fly'&&!pr.spin) ballArcs(pr); // Ball Lightning arcs to vehicles it passes (thunder.js)

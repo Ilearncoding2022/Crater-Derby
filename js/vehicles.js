@@ -27,6 +27,15 @@ function beltP(C){
   const cum=[0]; for(let i=1;i<=pts.length;i++){ const a=pts[i-1], b=pts[i%pts.length]; cum.push(cum[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1])); }
   return {p,pts,cum};
 }
+// a tapering limb along a polyline, smoothed (Chaikin, three passes): its outline, w0 thick at the start and w1 at the end
+function limbPts(pts,w0,w1){
+  for(let k=0;k<3;k++){ const o=[pts[0]]; for(let i=0;i<pts.length-1;i++){ const a=pts[i],b=pts[i+1];
+    o.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75]); } o.push(pts[pts.length-1]); pts=o; }
+  const L=[], R=[];
+  pts.forEach((p,i)=>{ const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1, w=(w0+(w1-w0)*i/(pts.length-1))/2;
+    L.push([p[0]-dy/l*w,p[1]+dx/l*w]); R.push([p[0]+dy/l*w,p[1]-dx/l*w]); });
+  return L.concat(R.reverse());
+}
 // each vehicle's own paint (wreck debris flies off in it)
 const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
@@ -176,8 +185,9 @@ function vehicleParts(q,phi,t){
     gun(12.9,-12.2,[[-1.6,7,4.2,'gun'],[3,4.2,5,'brass'],[6.6,10.6,6.4,'brass']],10.6);
     line([[-11.4,-8.6],[-11.4,-6.4]],0.6,'wood',{ow:1.2}); part(polyP([[-12.4,-6.6],[-10.4,-6.6],[-9.3,-3.6],[-10,-1.8],[-12.8,-1.8],[-13.5,-3.6]]),'canvas',-6.6,-1.8); // sandbag
   } else if(q.type==='oak'){
-    // an old oak growing out of an iron-banded barrel on a plank cart: a bough lashed with rope is the catapult arm, with a
-    // carved bucket at its tip; acorns hang under the crown and a lantern swings off a side branch
+    // the oak is a trebuchet: an old tree on a timber sled, its crown leaning out over the front, with a rope-lashed limb pivoted
+    // in a fork at the back as the throwing arm. Cocked, the arm lies back on a forked rest, its carved spoon holding an acorn; a
+    // sack of stones hangs off its short end. When it throws, see oakArm
     const cartWheel=(x,y,r)=>{ P.push({p:circP(x,y,r),tone:'gun',y0:y-r,y1:y+r,gnd:true}); // iron tyre, wooden felloe and spokes, brass hub
       P.push({p:circP(x,y,r*0.8),tone:'wood',y0:y-r*0.8,y1:y+r*0.8,gnd:true,det:true,rim:{x,y,r:r*0.8,n:8,rot:roll/r}});
       P.push({p:circP(x,y,r*0.24),tone:'brass',y0:y-r*0.24,y1:y+r*0.24,gnd:true,det:true}); };
@@ -187,35 +197,51 @@ function vehicleParts(q,phi,t){
         if(!i){ p.moveTo(x,y); continue; }
         const m=ph+(i-0.5)/n*2*Math.PI, k=b*(1+0.35*Math.sin(i*2.7+ph*5)); p.quadraticCurveTo(cx+Math.cos(m)*(rx+2*k),cy+Math.sin(m)*(ry+2*k),x,y); }
       p.closePath(); return p; };
-    const lw=sway(1.1,0,0.5), bx=-16+sway(1.7,1,0.5); // the crown sways, the lantern swings
-    part(scallop(-5+lw*0.6,-37,16.6,8.2,11,1.5,0.3),'leafdk',-47.4,-27); // back of the crown, in shade
-    // gnarled trunk forking into two limbs, a side branch that holds the lantern, a knot hole
-    part(polyP([[-10,-16.5],[-8.6,-20.6],[-9.4,-24.6],[-12.8,-29.6],[-10.4,-30.8],[-6.8,-27.4],[-5,-32.2],[-2.2,-31.8],[-2.6,-27],[0.4,-24.2],[2.2,-21.6],[2.2,-16.5]]),'bark',-32.2,-16.5,{side:true});
-    seam([-6.2,-17],[-5.6,-21.6],[-6.6,-25.6]); seam([-2.4,-17],[-1.8,-21],[-0.4,-23.4]);
-    line([[-8.8,-23.4],[-12.8,-24.8],[-16.4,-24.2]],1.3,'bark');
-    part(ellP(-4.4,-20.4,0.9,1.3),'ink',-21.7,-19.1,{det:true});
-    // the barrel planter: bulging staves, two iron hoops, roots spilling over the rim
-    const bar=new Path2D(); bar.moveTo(-13.4,-4); bar.quadraticCurveTo(-16,-10.6,-13.4,-17.2); bar.lineTo(5.4,-17.2); bar.quadraticCurveTo(8,-10.6,5.4,-4); bar.closePath();
-    part(bar,'wood',-17.2,-4,{side:true,gl:[-12.4,-15.6]});
-    for(const x of [-9,-4,1]) seam([x,-16.9],[x-0.6,-10.6],[x,-4.3]);
-    part(rrP(-17,-15.8,26,1.8,0.6),'gun',-15.8,-14,{det:true,clip:bar}); part(rrP(-17,-7.4,26,1.8,0.6),'gun',-7.4,-5.6,{det:true,clip:bar});
-    bolts([[-12.2,-14.9],[4.2,-14.9],[-12.2,-6.5],[4.2,-6.5]]);
-    line([[-9,-17],[-12.2,-16.6],[-14.4,-13.8],[-14.9,-10.4]],1.3,'bark'); line([[1.6,-17],[4.6,-16.8],[6.8,-13.6]],1.1,'bark'); line([[-3.4,-17.1],[-4.2,-15.4],[-3.2,-13.6]],0.8,'bark');
-    // plank cart on iron-shod wheels
-    part(rrP(-21.5,-4.4,43,4.6,1.2),'wood',-4.4,0.2,{side:true}); seam([-7,-4.2],[-7,0]); seam([7,-4.2],[7,0]); bolts([-19,-9,-5,5,9,19].map(x=>[x,-1.8]));
-    cartWheel(-12.5,3.2,5.8); cartWheel(12.5,3.2,5.8);
-    // front of the crown, lit, with lighter leaf clumps
-    const F=scallop(-6.4+lw,-35.2,13.6,7.6,10,1.4,0.9); part(F,'leaf',-44.6,-26,{side:true,gl:[-12.6,-41.4]});
-    for(const [x,y,r] of [[-13,-37.6,3.4],[-4.4,-40,3.8],[3.2,-36,3]]) part(scallop(x+lw,y,r,r*0.62,5,0.55,0.4),'leaflt',y-r,y+r*0.7,{det:true,clip:F});
-    for(const [x,y] of [[-11.6,-27.6],[-1,-26.4],[5,-28]]){ const ax=x+lw; part(ellP(ax,y+2,1.5,2),'acorn',y,y+4,{det:true}); part(ellP(ax,y+0.5,1.9,1.1),'bark',y-0.6,y+1.6,{det:true}); } // acorns
-    line([[-15.8,-24.3],[bx,-21.8]],0.5,'gun',{ow:1.1}); // the lantern on its chain
-    part(rrP(bx-1.2,-22,2.4,1,0.3),'brass',-22,-21); lamp(bx,-19.5,1.5,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id))); part(rrP(bx-1.1,-18.2,2.2,1,0.3),'brass',-18.2,-17.2);
-    // the catapult bough, lashed near the pivot, and a carved wooden bucket at its tip, hollow side up, bound with iron
-    gun(2,-23.4,[[-2,13.6,3.4,'bark',0,1.5],[0.6,3.4,3.9,'canvas',0,0.5]],15.2);
-    const R=at(2,-23.4,phi), bk=new Path2D(); bk.moveTo(10.2,-2.2); bk.bezierCurveTo(10.2,3,12.8,4.2,15,4.2); bk.bezierCurveTo(17.2,4.2,19.8,3,19.8,-2.2); bk.closePath();
-    const bkT=moved(bk,R); P.push({p:bkT,tone:'wood',flat:true,ang:phi});
-    P.push({p:moved(rrP(9,0.6,12,1.6,0.4),R),tone:'gun',flat:true,ang:phi,det:true,clip:bkT});
-    P.push({p:moved(ellP(15,-2.2,4.9,1.4),R),tone:'wood',flat:true,ang:phi}); P.push({p:moved(ellP(15,-2.3,3.8,0.8),R),tone:'seed',flat:true,ang:phi,det:true});
+    const A=oakArm(q,phi), [ax,ay]=OAK_PV;
+    const lw=sway(1.1,0,0.5)+A.shake, bx=18.6+sway(1.7,1,0.5); // the crown sways (and shudders as the arm hits its stop), the lantern swings
+    part(scallop(7+lw*0.6,-37,14.6,8.4,11,1.5,0.3),'leafdk',-47.8,-26.2); // back of the crown, in shade
+    // the sled: a heavy beam with its sawn end at the front, on iron-shod wheels
+    part(rrP(-23,-6.4,46,5.6,1.6),'wood',-6.4,-0.8,{side:true}); seam([-22.6,-3.6],[22.6,-3.6]); bolts([-20,-15,-5,5,15,20].map(x=>[x,-5]));
+    part(ellP(22.6,-3.6,1.8,2.9),'wood',-6.5,-0.7,{det:true}); part(ellP(22.6,-3.6,0.9,1.5),'acorn',-5.1,-2.1,{det:true});
+    cartWheel(-13,2.6,6.4); cartWheel(13,2.6,6.4);
+    // the arm's rest at the back: a forked stick lashed to the beam
+    line([[-21,-6.4],[-21.4,-14.4]],1.5,'bark'); line([[-21.4,-14],[-23.4,-16.6]],1,'bark'); line([[-21.4,-14],[-19.8,-16.8]],1,'bark');
+    part(rrP(-22.5,-9.6,2.4,1.4,0.4),'canvas',-9.6,-8.2,{det:true});
+    // the gnarled trunk, leaning forward, and the short back limb whose fork holds the arm's axle
+    shape(limbPts([[-8,-5],[-8.6,-13],[-7,-21],[-2,-27],[4,-31]],10,4.2),'bark',{side:true,gl:[-12,-12]});
+    shape(limbPts([[-8.4,-17],[-10.6,-21.4],[-12,-26]],4.8,2.6),'bark');
+    seam([-10.6,-7],[-11,-13],[-9.6,-19]); seam([-5.6,-8],[-5.2,-14],[-3.8,-19.4]); part(ellP(-5.4,-11.6,0.9,1.3),'ink',-12.9,-10.3,{det:true});
+    line([[-12.6,-6],[-16,-5.6],[-18,-2.6]],1.5,'bark'); line([[-4,-6],[-0.4,-5.6],[1.2,-2.6]],1.2,'bark'); line([[-8.4,-6],[-9,-2.8]],1,'bark'); // roots over the beam
+    // the ratchet quadrant round the axle, and its brass pin set at the release (it moves round as the Oak aims)
+    const quad=new Path2D(); quad.arc(ax,ay,6.6,OAK_COCK-0.12,OAK_STOP+0.12); quad.arc(ax,ay,4.6,OAK_STOP+0.12,OAK_COCK-0.12,true); quad.closePath();
+    part(quad,'gun',ay-6.6,ay+6.6,{det:true});
+    const pin=[ax+Math.cos(A.rel)*5.6,ay+Math.sin(A.rel)*5.6]; part(circP(pin[0],pin[1],1),'brass',pin[1]-1,pin[1]+1,{det:true});
+    // the lantern's branch, out under the front of the crown
+    line([[1,-28.6],[9,-28.8],[15,-28],[18.4,-27]],1.3,'bark');
+    // front of the crown, lit, with lighter leaf clumps and acorns hanging under it
+    const F=scallop(6+lw,-35.4,12,7.2,10,1.4,0.9); part(F,'leaf',-44.6,-26.4,{side:true,gl:[-0.6,-41]});
+    for(const [x,y,r] of [[0,-37.6,3.2],[8,-40.4,3.6],[14,-35.6,2.8]]) part(scallop(x+lw,y,r,r*0.62,5,0.55,0.4),'leaflt',y-r,y+r*0.7,{det:true,clip:F});
+    for(const [x,y] of [[1.4,-28],[11.6,-28.4]]){ const X=x+lw; part(ellP(X,y+2,1.5,2),'acorn',y,y+4,{det:true}); part(ellP(X,y+0.5,1.9,1.1),'bark',y-0.6,y+1.6,{det:true}); }
+    line([[18.4,-27],[bx,-24.6]],0.5,'gun',{ow:1.1}); // the lantern on its chain
+    part(rrP(bx-1.2,-24.8,2.4,1,0.3),'brass',-24.8,-23.8); lamp(bx,-22.3,1.5,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id))); part(rrP(bx-1.1,-21,2.2,1,0.3),'brass',-21,-20);
+    // the counterweight: a sack of stones on a rope from the arm's short end, always hanging straight down
+    const ca=Math.cos(A.a), sa=Math.sin(A.a), sx=ax-ca*5.2, sy=ay-sa*5.2;
+    line([[sx,sy],[sx,sy+2.6]],0.6,'canvas',{ow:1}); part(ellP(sx,sy+4.6,2.3,2.5),'canvas',sy+2.1,sy+7.1); P.push({seam:[[sx-1.2,sy+3],[sx,sy+3.6],[sx+1.2,sy+3]]});
+    // the arm, in its own frame turned by A.a: the bough, rope lashings, an iron band on the short end, and the carved spoon
+    // near its tip, opening toward +v (the way the tip swings), so at the release it faces the aim
+    const R=at(ax,ay,A.a), seg=(s0,s1,w,tone,r)=>P.push({p:segP(ax,ay,A.a,s0,s1,w,0,r),tone,flat:true,ang:A.a});
+    seg(-5.8,20.6,3.8,'bark',1.8); seg(-5.8,-3.8,4.4,'gun',0.6); seg(-1.4,1.6,4.6,'canvas',0.6); seg(7.6,9.2,4.3,'canvas',0.5);
+    const cup=new Path2D(); cup.moveTo(15.8,5.6); cup.bezierCurveTo(15.8,1.2,17.8,0.2,19.5,0.2); cup.bezierCurveTo(21.2,0.2,23.2,1.2,23.2,5.6); cup.closePath();
+    const cupT=moved(cup,R); P.push({p:cupT,tone:'wood',flat:true,ang:A.a}); P.push({p:moved(rrP(15,2.4,9,1.4,0.4),R),tone:'gun',flat:true,ang:A.a,det:true,clip:cupT}); // iron band
+    P.push({p:moved(ellP(19.5,5.6,3.9,1.1),R),tone:'wood',flat:true,ang:A.a}); P.push({p:moved(ellP(19.5,5.6,2.9,0.6),R),tone:'seed',flat:true,ang:A.a,det:true}); // its rim and dark hollow
+    if(A.nut>0){ const k=A.nut, [nu,nv]=OAK_NUT; // the acorn in the spoon, cap outward (a new one grows in after each throw)
+      P.push({p:moved(ellP(nu,nv-2.6*(1-k),2.2*k,2.6*k),R),tone:'acorn',flat:true,ang:A.a,det:true});
+      P.push({p:moved(ellP(nu,nv+1.9*k-2.6*(1-k),2.5*k,1.3*k),R),tone:'bark',flat:true,ang:A.a,det:true}); }
+    P.push({p:gearP(ax,ay,3.4,9,A.a),tone:'brass',y0:ay-3.4,y1:ay+3.4}); part(circP(ax,ay,1.2),'gun',ay-1.2,ay+1.2,{det:true}); // the axle's ratchet turns with the arm
+    // the shell leaves from the acorn's place in the spoon at the release, along the aim. The aim dial rings that point, not the
+    // axle: the shooting line starts there, so the dial's knob always sits on it (dial: its centre and reach, gunPivot). The point
+    // swings round the axle as the Oak aims, and the dial goes with it
+    const [tx,ty]=turn(ax,ay,A.rel,[OAK_NUT])[0]; P.gun={x:ax,y:ay,tx,ty,phi,dial:{x:tx,y:ty,len:15}}; // (len: the old Oak's bough, so its ring is as big as before)
   } else if(q.type==='frog'){
     // a chunky bullfrog sitting on its haunches, in brass flying goggles and a leather girth strap. It has no gun (it leaps
     // itself), so its eyes follow the aim. Sketched small, drawn K times bigger about the ground
@@ -484,6 +510,30 @@ function vehicleParts(q,phi,t){
   return P;
 }
 const BIRD_LIFT=6; // how far the Thunderbird hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
+// The Oak's trebuchet arm (local units and radians, facing right; an angle is the long end's direction): its axle in the back
+// fork, the angle it lies cocked at on its rest, the angle its stop catches it at, nearly upright, and the acorn's place in the
+// spoon in the arm's own frame. A spoon swinging round the axle throws square to the arm, so the arm lets go at the aim less a
+// quarter turn: there the spoon faces, and moves, along the aim
+const OAK_PV=[-11,-23.4], OAK_COCK=Math.atan2(7.2,-10.6)-2*Math.PI, OAK_STOP=-1.4, OAK_NUT=[19.5,6.2];
+const OAK_HOLD=0.9, OAK_WIND=1.1, OAK_GROW=0.35; // seconds: on its stop before it is wound back, winding back, a new acorn growing in
+// where the arm is now: a (its angle), rel (its angle at the release, for this aim), nut (0..1: the acorn in the spoon), shake
+// (the crown's shudder when the arm hits its stop). Firing (fire, match.js) holds the shell in the spoon for MUZ.oak.windup frames
+// while the arm whips up from cocked (q.windT counts them down with the shell's own wait, stepProjectiles); the frame the shell
+// leaves, q.throwS starts counting seconds (tickEffects). The arm swings on into its stop at the speed it let go, bounces, rests,
+// and is wound back down
+function oakArm(q,phi){
+  const c=OAK_COCK, rel=phi-Math.PI/2, still={a:c,rel,nut:1,shake:0};
+  if(q.preview||q.dead) return still;
+  if(q.windT>0){ const u=clamp((q.windN-q.windT+acc*60)/q.windN,0,1); return {a:c+(rel-c)*u*u,rel,nut:1,shake:0}; }
+  const s=q.throwS; if(s===undefined) return still;
+  const w=2*(rel-c)*60/(q.windN||1), T1=clamp(2*(OAK_STOP-rel)/w,0.06,0.3), r0=T1+OAK_HOLD, r1=r0+OAK_WIND, tau=s-T1; // w: its speed at the release
+  let a;
+  if(s<T1){ const x=s/T1; a=rel+(OAK_STOP-rel)*(1-(1-x)*(1-x)); }
+  else if(s<r0) a=OAK_STOP-(reduceMotion?0:0.2*Math.exp(-5*tau)*Math.abs(Math.sin(11*tau)));
+  else { const y=clamp((s-r0)/OAK_WIND,0,1); a=OAK_STOP+(c-OAK_STOP)*y*y*(3-2*y); }
+  const g=clamp((s-r1)/OAK_GROW,0,1), shake=tau>0&&!reduceMotion?0.9*Math.exp(-4*tau)*Math.sin(22*tau):0;
+  return {a,rel,nut:g?Math.min(1,g*(1+0.25*Math.sin(Math.PI*g))):0,shake};
+}
 // Vehicles drawn smaller than they were sketched: every part scaled by k about the ground line (local y 9), gun and all.
 // Outline weights stay as they are, like the rest
 const ART_K={skunk:0.85,shrimp:0.85};
@@ -503,14 +553,15 @@ function moveParts(P,M){
 
 // muzzle flash per vehicle: t = seconds on screen (2-3 frames), L/W = starburst length/width, n = spikes,
 // smoke = puffs, rise = extra lift for them, glow = bloom flash radius; the rocket's backblast leaves the rear of the launcher instead.
-// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does
+// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does; the Oak's trebuchet throws
+// with no flash, only a puff of dust off the spoon
 const MUZ={
   tank:{t:0.06,L:15,W:9,n:7,smoke:4,sr:5,rise:0,glow:16},
   buggy:{t:0.04,L:8,W:5,n:5,smoke:2,sr:3,rise:0,glow:10},
   mortar:{t:0.06,L:17,W:6.5,n:6,smoke:5,sr:4.5,rise:0.6,glow:15},
   rocket:{t:0.07,L:13,W:7,n:6,smoke:5,sr:4.5,rise:0.3,glow:16,back:true},
   drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9},
-  oak:{t:0.06,L:12,W:8,n:6,smoke:3,sr:4,rise:0.2,glow:12},
+  oak:{t:0.06,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true,windup:10}, // windup: frames the shell waits in the spoon while the arm whips up (oakArm)
   frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8},
   skunk:{t:0.05,L:0,W:0,n:0,smoke:4,sr:4.5,rise:0.4,glow:0,gas:true},
   shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14},
@@ -550,8 +601,9 @@ function muzzleTip(q,front){
   const {g,a,at}=gunAt(q), back=MUZ[q.type].back&&!front, m=back?at(g.x,g.y):at(g.tx,g.ty), s=back?-1:1;
   return {x:m.x, y:m.y, dx:s*q.facing*Math.cos(a), dy:-s*Math.sin(a)};
 }
-// world position of the gun's pivot, and how far out its tip reaches (the aim dial rings it: render.js)
-function gunPivot(q){ const {g,at}=gunAt(q), o=at(g.x,g.y); o.len=VEH_S*Math.hypot(g.tx-g.x,g.ty-g.y); return o; }
+// world position of the gun's pivot, and how far out its tip reaches (the aim dial rings it: render.js), or the dial's own
+// centre and reach where the gun says (the Oak's trebuchet: its dial rings the spoon's release point, where its shots start)
+function gunPivot(q){ const {g,at}=gunAt(q), d=g.dial, o=d?at(d.x,d.y):at(g.x,g.y); o.len=VEH_S*(d?d.len:Math.hypot(g.tx-g.x,g.ty-g.y)); return o; }
 // flat cel starburst in lamp tones, pointing along +x; k shrinks it as the flash dies, odd frames turn it half a spike
 function drawBurst(M,k,ink,odd){
   const star=f=>{ ctx.beginPath(); for(let i=0;i<M.n*2;i++){ const a=(i+(odd?1:0))*Math.PI/M.n, r=(i%2?0.42:1)*f;

@@ -44,7 +44,7 @@ function nextTurn(){
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
   p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
-  const earned=p.turns%ULT_EVERY===0&&p.ults<ULT_MAX; if(earned) p.ults++;
+  const earned=(doubleOn||p.turns%ULT_EVERY===0)&&p.ults<ULT_MAX; if(earned) p.ults++; // every ULT_EVERY-th turn, or every turn in Sudden Death
   if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
   charging=false; power=0; ai=null; clearHolds();
   const stink=stinkTurn(p); // stink clouds age and drift, and they and the reek act on p (stink.js)
@@ -121,9 +121,14 @@ window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears 
 
 function fire(p,pw){
   p.lastPower=pw; p.lastWind=wind; p.lastAngle=worldAim(p); p.shots++;
-  projectiles.push(...volleyOf(p,pw));
+  const vol=volleyOf(p,pw), W=MUZ[p.type].windup||0;
+  // a wind-up (the Oak's trebuchet): every shell waits in the spoon while the arm whips up, and leaves it, in a puff of dust,
+  // the frame the arm lets go (stepProjectiles; oakArm in vehicles.js counts the same frames down in windT)
+  if(W){ for(const pr of vol){ pr.wait+=W; pr.gun=true; } p.windT=p.windN=W; p.throwS=undefined; }
+  projectiles.push(...vol);
   if(armOf(p).ult){ p.ults--; p.wpn=Math.max(0,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); } // back to the classic shot, so the next ultimate is always a choice
-  muzzleBlast(p); p.recoil=6; charging=false; power=0; phase='flight'; acc=0;
+  if(!W){ muzzleBlast(p); p.recoil=6; }
+  charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds(); updateArms();
 }
 
@@ -170,8 +175,8 @@ function update(dt){
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
       if(!teamAlive(0)||!teamAlive(1)) gameOver(); // a team wiped out (or both: a draw)
-      else if(!doubleOn && players.every(q=>q.hp<=0||q.turns>=DOUBLE_TURNS)){ // every vehicle still in it has had its DOUBLE_TURNS turns:
-        doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Double damage','Every hit now counts twice',1600); endT=1.6; } // (then the next turn, once it's read)
+      else if(!doubleOn && players.every(q=>q.hp<=0||q.turns>=DOUBLE_TURNS)){ // every vehicle still in it has had its DOUBLE_TURNS turns: Sudden Death
+        doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Sudden Death','Every hit counts twice · every turn earns an ultimate charge',2200); endT=2.2; } // (then the next turn, once it's read)
       else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);

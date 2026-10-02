@@ -110,7 +110,8 @@ function tickEffects(dt){
   for(const t of texts){ t.y-=18*dt; t.life-=dt; } texts=texts.filter(t=>t.life>0);
   const [c0,c1]=layerSpan(CLOUD_D); // clouds wrap round the span their layer can show
   for(const cl of clouds){ cl.x+=wind*cl.sp*0.03*k; if(cl.x>c1+120) cl.x=c0-120; if(cl.x<c0-120) cl.x=c1+120; }
-  for(const q of players){ if(q.recoil) q.recoil*=Math.pow(0.85,k); if(q.muzT>0) q.muzT-=dt; if(q.kickT>0) q.kickT-=dt; }
+  for(const q of players){ if(q.recoil) q.recoil*=Math.pow(0.85,k); if(q.muzT>0) q.muzT-=dt; if(q.kickT>0) q.kickT-=dt;
+    if(q.throwS!==undefined) q.throwS=q.throwS<0?0:q.throwS+dt; } // seconds since a trebuchet arm let go: -1 on that frame, so it is drawn right at the release
   shake*=Math.pow(0.05,dt);
   for(const q of players){ vehicleSmoke(q,dt); wheelDust(q,dt); if(q.dead) q.deathT+=dt; }
   tickWeather(dt);
