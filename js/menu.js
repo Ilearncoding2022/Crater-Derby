@@ -186,11 +186,37 @@ function dragEnd(e,drop){
 }
 window.addEventListener('pointerup',e=>dragEnd(e,true)); window.addEventListener('pointercancel',e=>dragEnd(e,false));
 
-// a card's details, beside it: what it does, its other weapon and ultimate (ARMS in core.js) and the angles it can aim at
+// each vehicle's ratings, 1 to 5 and spread from the gallery's worst to its best: health (hp), mobility (a hoverer 5, as it climbs
+// any hill; the rest 1 to 4 by how far they drive a turn), aim (how little its main shot drifts: wind over speed, an engine's flat
+// flight drifting less and a parachute's sail more, a snap not at all) and damage (its main shot's hit, n shells counting √n of one, a
+// wider blast more, a burst's small bombs half, a growing ball halfway grown, a stink cloud one turn of it). RATE_LEAST lifts a rating
+// the numbers undersell to at least a level, for a vehicle with any weapon that has the trait. Worked out the first time asked
+const RATE_KEYS=[['hp','Health'],['mob','Mobility'],['aim','Aim'],['dmg','Damage']];
+const RATE_LEAST=[
+  ['mob',A=>A.leap,4],         // a leap carries the vehicle along with its shot
+  ['aim',A=>A.arc||A.chain,3], // lightning arcs or jumps to vehicles it only passes near
+  ['aim',A=>A.stink,4],        // a stink cloud spreads and drifts over whoever's near
+  ['dmg',A=>A.stink,3]];       // and goes on hurting, turn after turn
+let rates=null;
+function vehRates(){
+  if(rates) return rates;
+  const raw={}; rates={};
+  for(const v in VEH){ const V=VEH[v], A={...V,...ARMS[v][0]}, n=A.pellets||A.quills||A.salvo||A.swarm||3**(A.split||0);
+    const drift=A.snap?0:A.wind*(A.chute?2:1)*(A.thrust?0.7:1)/A.speed;
+    raw[v]={hp:V.hp, mob:V.move, aim:-Math.sqrt(drift),
+      dmg:(A.dmg*Math.sqrt(n)*(1+A.splash/200)+(A.burst||0)*A.dmg*BURST_DMG/2)*(A.grow?1+(GROW_MAX-1)*0.375:1)+(A.stink?.dmg||0)}; }
+  for(const [k] of RATE_KEYS){ const mob=k==='mob', top=mob?3:4, xs=Object.keys(raw).filter(v=>!mob||!VEH[v].hover).map(v=>raw[v][k]),
+      mn=Math.min(...xs), mx=Math.max(...xs);
+    for(const v in raw){ const least=Math.max(1,...RATE_LEAST.filter(([rk,f])=>rk===k&&ARMS[v].some(f)).map(r=>r[2]));
+      (rates[v]??={})[k]=mob&&VEH[v].hover?5:Math.max(least,1+Math.round(top*(raw[v][k]-mn)/(mx-mn))); } }
+  return rates;
+}
+// a card's details, beside it: what it does and its four ratings, five pips each in the level's colour (the shots open on a tap)
 function showInfo(card){
-  const v=card.dataset.veh, I=$('#vehInfo'), A=ARMS[v], V=VEH[v];
+  const v=card.dataset.veh, I=$('#vehInfo'), R=VEH[v]&&vehRates()[v];
   I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+
-    (A?`<span>Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${V.aimC}° ± ${V.aimS}°</b> off the hull</span>`:'');
+    (R?'<div class="rates">'+RATE_KEYS.map(([k,name])=>`<span>${name}</span><i class="lv${R[k]}" role="img" aria-label="${R[k]} of 5">`+
+      '<u class="on"></u>'.repeat(R[k])+'<u></u>'.repeat(5-R[k])+'</i>').join('')+'</div>':'');
   I.classList.remove('hidden');
   const r=card.getBoundingClientRect(), w=I.offsetWidth, h=I.offsetHeight; let x=r.right+10, y=r.top+r.height/2-h/2;
   if(x+w>innerWidth-8) x=r.left-10-w;

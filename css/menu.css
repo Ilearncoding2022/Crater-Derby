@@ -84,7 +84,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #vehInfo{position:fixed;z-index:40;display:flex;flex-direction:column;gap:5px;width:max-content;max-width:min(290px,calc(100vw - 16px));padding:10px 13px;border-radius:12px;
   background:var(--panel);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.3);font-size:13px;line-height:1.4;pointer-events:none}
 #vehInfo strong{font-size:16px;color:var(--text)}
-#vehInfo b{color:var(--text);font-weight:600}
+/* its ratings: two to a row, five pips each, as many lit as the level in its colour, red (1) to blue (5) */
+#vehInfo .rates{display:grid;grid-template-columns:auto auto auto auto;align-items:center;column-gap:8px;row-gap:3px;margin-top:2px}
+#vehInfo .rates span:nth-of-type(even){margin-left:8px}
+#vehInfo .rates i{display:flex;gap:3px}
+#vehInfo .rates u{width:9px;height:9px;border-radius:50%;background:var(--hpbg)}
+#vehInfo .rates u.on{background:var(--lv)}
+#vehInfo .lv1{--lv:#e5484d} #vehInfo .lv2{--lv:#f2811d} #vehInfo .lv3{--lv:#f2c21b} #vehInfo .lv4{--lv:#3fb950} #vehInfo .lv5{--lv:#3b8cf0}
 #start{padding:16px;font-size:20px;font-weight:600;background:var(--fire);color:var(--firetext);border-radius:16px}
 .fx{font-size:15px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:8px}
 .fx input{width:18px;height:18px}

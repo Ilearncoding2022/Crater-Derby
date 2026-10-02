@@ -213,23 +213,55 @@ function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x
 // bedrock floor 12 up from the world's bottom. Slivers thinner than 1.5 go too
 const ROOF_MIN=16;
 function carve(cx,cy,R){
-  const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R)), bed=worldH-12, roofMin=Math.max(ROOF_MIN,R*0.5);
+  cutGround(Math.floor(cx-R),Math.ceil(cx+R),x=>{ const dx=x-cx, d=Math.sqrt(Math.max(0,R*R-dx*dx)); return [cy-d,cy+d]; },Math.max(ROOF_MIN,R*0.5));
+  craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
+  markTerrain(cx-R-TILE_M,cx+R+TILE_M);
+}
+// A shaft: a ragged blasted tunnel about SHAFT_W wide bored D on from (cx,cy) the way the shot was going (a: its heading, radians)
+// (a Splitter's bomblets, a Twin Jet), so a steep hit bores down and a glancing one cuts a long slanting groove. Its walls bulge and
+// pinch along it, its line wanders a little, its edges are rough, and it ends in a wider pocket where the shot went off; all of it
+// from where it is, not the match's random numbers. It cuts as a blast does (a roof thinner than SHAFT_ROOF falls in, ground cut
+// off falls) but no wider than the tunnel; burnt: soot round it, as a blast leaves
+const SHAFT_W=16, SHAFT_ROOF=4; // its width; the thinnest roof left over a slanting one (thinner than a blast's, so it keeps its slant)
+function carveShaft(cx,cy,D,a,burnt){
+  const h=SHAFT_W/2, L=Math.max(0,D-h), c=Math.cos(a), s=Math.sin(a), n=Math.ceil(L), P=[];
+  const rnd=k=>{ const v=Math.sin(cx*12.9898+cy*78.233+k*37.719)*43758.5453; return v-Math.floor(v); }, p1=rnd(1)*6.28, p2=rnd(2)*6.28, p3=rnd(3)*6.28;
+  for(let i=0;i<=n;i++){ const d=n?L*i/n:0, w=h*0.45*Math.sin(d*0.3+p3)*Math.min(1,d/h), // along it, and how far its line has wandered off
+      bulge=0.65+0.7*(0.5+0.3*Math.sin(d*0.48+p1)+0.2*Math.sin(d*1.1+p2)), end=clamp((d-(L-14))/14,0,1);
+    P.push(cx+c*d-s*w, cy+s*d+c*w, h*bulge*(1+0.5*end*end)*(0.8+0.4*rnd(10+i))); } // (and a little rougher step by step)
+  let xa=Infinity, xb=-Infinity; for(let i=0;i<P.length;i+=3){ xa=Math.min(xa,P[i]-P[i+2]); xb=Math.max(xb,P[i]+P[i+2]); }
+  const rough=(x,k)=>{ const v=Math.sin(x*91.17+k*17.3+p1*5)*24634.6345; return (v-Math.floor(v))*3.5; }; // a ragged edge, up to 3.5 more
+  cutGround(Math.floor(xa),Math.ceil(xb),x=>{ const I=[], out=[]; // where column x crosses it (every circle swept along it), which can be
+    for(let i=0;i<P.length;i+=3){ const dx=x-P[i], r=P[i+2]; if(Math.abs(dx)>r) continue; const q=Math.sqrt(r*r-dx*dx); I.push([P[i+1]-q,P[i+1]+q]); } // in pieces where it pinches
+    I.sort((u,v)=>u[0]-v[0]);
+    for(const [l,b] of I){ const k=out.length; if(k&&l<=out[k-1]+1) out[k-1]=Math.max(out[k-1],b); else out.push(l,b); }
+    for(let k=0;k<out.length;k+=2){ out[k]-=rough(x,k+1); out[k+1]+=rough(x,k+2); }
+    return out; },SHAFT_ROOF);
+  const mx=cx+c*L/2, my=cy+s*L/2;
+  if(burnt){ craters.push({x:mx,y:my,r:h}); if(soilKey) for(const T of soilTiles) if(xb+20>T.x0&&xa-20<T.x0+T.w) scorch(T.cv.getContext('2d'),mx,my,h); }
+  markTerrain(xa-TILE_M,xb+TILE_M);
+}
+// takes span(x) = [top, bottom, top, bottom, ...] (top down) out of each column x0..x1, each under the roof rule above (roofMin: the
+// thinnest roof that stays)
+function cutGround(x0,x1,span,roofMin){
+  x0=Math.max(0,x0); x1=Math.min(WORLD_W-1,x1); const bed=worldH-12;
   lastDug=0;
-  for(let x=x0;x<=x1;x++){
-    const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx)), lo=cy-d, c=cols[x], out=[];
-    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(bed,cy+d):cy+d;
+  for(let x=x0;x<=x1;x++){ const S=span(x);
+   for(let j=0;j<S.length;j+=2){
+    const lo=S[j], bot=S[j+1], c=cols[x], out=[];
+    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(bed,bot):bot;
       if(t>=hi||b<=lo||hi-Math.max(t,lo)<1.5){ out.push(t,b,p,t0); continue; } // (a graze at the circle's edge cuts nothing)
       const roof=lo-t>=roofMin; // otherwise nothing above the circle, or too little to hold
       if(roof) out.push(t,lo,p,t0);
       lastDug+=Math.min(b,hi)-(roof?lo:t);
       if(b>hi) out.push(hi,b,roof?0:Math.max(0,p-(hi-t)),roof?NaN:t0); } // loose debris goes first
     for(let k=out.length-RS;k>=0;k-=RS) if(out[k+1]-out[k]<1.5) out.splice(k,RS);
-    cols[x]=out; syncCol(x);
+    cols[x]=out;
+   }
+    syncCol(x);
   }
   keepDiamonds(x0,x1); // nothing breaks a diamond (diamonds.js)
-  collapse(x0,x1); revealDiamonds(cx,R);
-  craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
-  markTerrain(cx-R-TILE_M,cx+R+TILE_M);
+  collapse(x0,x1);
 }
 // Grounded maps: ground a blast has cut off from everything holding it up (ground reaching down forever, or a floating island
 // the map was made with) falls, crumbling into chunks that carry its soil down to heap where they land. Each run near the blast

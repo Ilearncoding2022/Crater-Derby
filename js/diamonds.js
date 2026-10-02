@@ -1,9 +1,9 @@
 // Diamonds: gems set into the ground when a map is made (placeDiamonds, from genTerrain), a few to a map (more on wider ones), most
-// buried where only a blast will uncover them, some poking out of the surface, none near a start point. Each is part of the ground
+// buried (seen through the ground all the same), some poking out of the surface, none near a start point. Each is part of the ground
 // (its columns' runs), so vehicles drive and sit on it and shells meet it as ground, but nothing breaks it: carve() puts it back
 // after every blast (keepDiamonds), and ground left hanging from it doesn't fall (collapse). A shell that meets one bounces off it
 // DIAMOND_KICK times as fast as it came, even one that goes off on ground, DIAMOND_MAX times; the next time it touches a diamond
-// it goes off there, whatever it is (even one that bounces off ground). One shows once anything round it is open air (shown)
+// it goes off there, whatever it is (even one that bounces off ground)
 'use strict';
 
 const DIAMOND_KICK=0.75, DIAMOND_MAX=1, DIAMOND_CLEAR=150; // the bounce's speed against the speed it came in; bounces off diamonds per shell; how far its edge keeps from a start point
@@ -65,15 +65,6 @@ function gemBounce(pr,d,fx,fy){
   pr.vx=vx*DIAMOND_KICK; pr.vy=vy*DIAMOND_KICK; pr.x=fx; pr.y=fy; pr.gems=(pr.gems||0)+1; pr.gemHit=true;
   return 'fly';
 }
-// is it out in the open anywhere: a little way out from any point of its outline is open air
-function gemOpen(d){
-  const P=d.pts;
-  for(let i=0;i<P.length;i++){ const [x1,y1]=P[i], [x2,y2]=P[(i+1)%P.length];
-    for(let f=0;f<1;f+=0.125){ const x=x1+(x2-x1)*f, y=y1+(y2-y1)*f, ox=x-d.x, oy=y-d.y, l=Math.hypot(ox,oy)||1, sx=x+ox/l*3, sy=y+oy/l*3;
-      if(sx<0||sx>=WORLD_W||!solidAt(sx,sy)) return true; } }
-  return false;
-}
-function revealDiamonds(cx,R){ for(const d of diamonds) if(!d.shown&&d.x1>cx-R-8&&d.x0<cx+R+8) d.shown=gemOpen(d); }
 // A new map's diamonds (once its ground is in the columns): spots across it away from the start points xs, each in the topmost
 // ground there, and clear of each other. Buried: its top 14 or more under the surface, its bottom clear of the ground's underside;
 // poking out: about a third of it above the surface, and on ground too thin to hold it (a floating island) out of the underside too
@@ -88,10 +79,9 @@ function placeDiamonds(xs){
     if(poke){ y=t+r*0.25; if(b-t<r*0.8) continue; }
     else { const lo=t+r*0.62+14, room=b-8-r-lo; if(room<0) continue; y=lo+Math.random()*Math.min(70,room); }
     if(y+r>floor||diamonds.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+40)) continue;
-    const d={x,y,r,rot:(Math.random()-0.5)*(poke?0.4:0.8),ph:Math.random()*6,shown:false}; gemFit(d); diamonds.push(d);
+    const d={x,y,r,rot:(Math.random()-0.5)*(poke?0.4:0.8),ph:Math.random()*6}; gemFit(d); diamonds.push(d);
   }
   keepDiamonds(0,WORLD_W-1);
-  for(const d of diamonds) d.shown=gemOpen(d);
 }
 // a shell bouncing off one: a glint of sparks and a ring
 function gemSpark(x,y){
@@ -110,7 +100,7 @@ const GEM_PAV=[[[-1,GIRDLE],[-0.5,GIRDLE],[0,1]],[[-0.5,GIRDLE],[0,GIRDLE],[0,1]
 // tones with the sun on the left (left to right)
 const GEM_CROWN_T=['hi','mid','hi','mid','lo','mid','lo'], GEM_PAV_T=['mid','lo','hi','dk'];
 function drawDiamonds(t,ink,v0,v1){
-  for(const d of diamonds){ if(!d.shown||d.x1<v0-4||d.x0>v1+4) continue;
+  for(const d of diamonds){ if(d.x1<v0-4||d.x0>v1+4) continue;
     const sun=Math.sign(SUN.x-d.x)||1, w=1/d.r; // w: one world unit in the stone's frame
     ctx.save(); ctx.translate(d.x,d.y); ctx.rotate(d.rot); ctx.scale(d.r,d.r); ctx.lineJoin='round'; ctx.lineCap='round';
     const path=pts=>{ const P=new Path2D(); pts.forEach((p,k)=>k?P.lineTo(p[0],p[1]):P.moveTo(p[0],p[1])); P.closePath(); return P; };

@@ -5,7 +5,7 @@
 // shells leave the tip of the drawn gun (the front of the rocket's launcher)
 function muzzle(p){ const m=muzzleTip(p,true); return {x:m.x,y:m.y}; }
 // one shell of weapon A leaving p's gun at power pw. o: da = extra angle (degrees), pk = power factor,
-// wait = frames it sits in the gun first (a salvo's later shells), wob = a swarm pod's wander phase
+// wait = frames it sits in the gun first (a salvo's later shells), wob = a swarm pod's wander phase, weave = a Twin Jet's side
 function spawn(p,pw,A=armOf(p),o={}){
   const V=VEH[p.type], a=(worldAim(p)+(o.da||0))*Math.PI/180, m=muzzle(p), P=clamp(pw*(o.pk||1),0,100);
   // reach shrinks the whole path: launch speed and engine burn by its square root (gravity, thrust and wind stay), so the
@@ -17,6 +17,7 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.thrust){ spd=5*(POW_MIN+f*(POW_MAX-POW_MIN))*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2*POW_MIN+f*(0.56*POW_MAX-0.2*POW_MIN))*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
   if(A.arc) pr.r=8; // Ball Lightning: a big glowing ball
+  if(A.twin){ pr.r=4.8; pr.weave=o.weave||0; pr.ox=pr.oy=0; } // a Twin Jet, weaving to one side first (weave: 1 or -1; 0 flies the arc they share)
   if(A.quills){ pr.r=2.4; pr.quill=true; } // a quill: thin, and it sticks where it hits (quills.js)
   if(A.boulder) pr.r=22; // the Boulder, as tall as a vehicle
   if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
@@ -26,6 +27,12 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*f*POW_MAX),dir:p.facing}; }
   return pr;
 }
+// a Twin Jet swings across the arc the two share (where it'd be without its offset ox,oy), out JET_W to either side square to the
+// way it's going and back, the two always opposite, so they part, cross, part the other way and cross again
+function weaveStep(pr){
+  const l=Math.hypot(pr.vx,pr.vy)||1, o=pr.weave*JET_W*Math.min(1,pr.age/JET_RAMP)*Math.sin(pr.age*2*Math.PI/JET_T), ox=-pr.vy/l*o, oy=pr.vx/l*o;
+  pr.x+=ox-pr.ox; pr.y+=oy-pr.oy; pr.ox=ox; pr.oy=oy;
+}
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
 function volleyOf(p,pw){
   const A=armOf(p), piece=v=>{ for(const pr of v) pr.piece=true; return v; }; // pieces: a charged one's bolt is smaller (storms.js)
@@ -33,6 +40,7 @@ function volleyOf(p,pw){
   if(A.quills) return piece(Array.from({length:A.quills},(_,i)=>spawn(p,pw,A,{da:(i-(A.quills-1)/2)*A.fan})));
   if(A.salvo) return piece([0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16})));
   if(A.swarm) return piece([0,1,2].map(i=>spawn(p,pw,A,{da:(1-i)*0.8,wait:i*5,wob:i?i*2.1:undefined})));
+  if(A.twin) return piece([1,-1].map(weave=>spawn(p,pw,A,{weave})));
   return [spawn(p,pw,A)];
 }
 // scattergun: air drag per frame, frames before a pellet fizzles out, and the distance over which its damage fades. Every pellet
@@ -51,6 +59,9 @@ const TONGUE_V=9*SHOT_K; // tongue lash: its speed, whatever the charge
 const HOP_VX=1.9, HOP_VY=5.2, HOP_REST=6, HOPS=8; // froglets: each hop's speed out and up (about 60 along, 40 high), the pause between hops, hops before they pop
 const TUN_V=11, TUN_D=14; // root snare: how fast it tunnels along the ground, and how deep under it
 const SNARE_W=0.8; // root snare: it snares a vehicle whose hull (VEH_BOX rx) is within this share of the burst
+// Twin Jets: how far each stream swings out from the arc they share (world units), the frames of one weave (out, back across
+// the other, out the other side and back), and the frames they take to open out from the claw
+const JET_W=68, JET_T=48, JET_RAMP=14;
 // Pistol Shrimp's snaps: their speed, whatever the charge; a Snap Shot's damage popping at the start of its reach against the end
 // (it rises with the square of how far along it is); the radius of the trench a Boiling Bubble leaves
 const SNAP_V=15*SHOT_K, SNAP_MIN=0.35, BOIL_R=13;
@@ -97,6 +108,7 @@ function advance(pr,w=wind){
   pr.vy+=g; pr.vx+=w*WIND_K*wf;
   if(pr.arm.pellets){ pr.vx*=PELLET_DRAG; pr.vy*=PELLET_DRAG; if(pr.age>PELLET_LIFE) return 'out'; }
   pr.x+=pr.vx; pr.y+=pr.vy;
+  if(pr.weave) weaveStep(pr);
   if(storms.length&&stormFlight(pr)) return 'fly'; // lightning charges it, a cyclone catches it (storms.js)
   if(pr.vy<0) pr.rose=true;
   if(pr.chute && pr.vy>2.6*SHOT_K) pr.vy=2.6*SHOT_K;
@@ -143,7 +155,7 @@ function advance(pr,w=wind){
   return 'fly';
 }
 // a Pistol Shrimp's snap: dead straight, with no gravity, no wind and no long-flight bonus, until its charged reach runs out (it
-// pops there, in the air if need be) or it meets the ground. A Ricochet Snap bounces off it from the last clear point (pr.bounces),
+// pops there, in the air if need be) or it meets the ground. A snap with bounces left bounces off it from the last clear point (pr.bounces),
 // a Boiling Bubble boils on through pr.bore units of it (pr.dug: it did this step, and stepProjectiles cuts the trench), anything
 // else pops on it. Free of effects, like advance: the computer's aim simulation flies it too
 function snapStep(pr){
@@ -403,13 +415,16 @@ function impact(pr){
   const f=Math.min(1,pr.air*AIR_RATE/T_MAX), gk=pr.arm.grow?growK(pr):1; // gk: how much a Dung Beetle's ball has grown (dung.js)
   const dmgM=(1+f)*(1+0.75*(gk-1)), radM=BLAST_K*(1+0.5*f)*(0.6+0.4*gk);
   const crater=pr.crater*radM, splash=pr.splash*radM;
+  // a Splitter's bomblets and a Twin Jet bore a slim shaft this long, not a crater, on the way it was going (a Twin Jet's own way, weave and all: terrain.js)
+  const shaft=(pr.arm.shaft||0)*(1+0.5*f), mvx=pr.x-pr.px, mvy=pr.y-pr.py, heading=mvx||mvy?Math.atan2(mvy,mvx):Math.atan2(pr.vy||1,pr.vx||0);
   cam.hitX=pr.x; // the settle camera holds here
   if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else if(pr.arm.tongue){ tongueHit(pr.x,pr.y,!!pr.direct); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast (hits.js)
   else if(pr.quill) quillThunk(pr); // a quill thuds in: no fire, a puff, and the quill left standing if it found ground (quills.js)
   else if(pr.arm.gust||pr.arm.arc||pr.arm.chain){ carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater,true); shake=Math.max(shake,reduceMotion?0:crater/4); thunderImpact(pr,splash); } // the Thunderbird's: lightning, not fire (thunder.js)
+  else if(pr.arm.twin){ carveShaft(pr.x,pr.y,shaft,heading); jetHit(pr.x,pr.y); shake=Math.max(shake,reduceMotion?0:shaft/16); } // a splash of water, no fire (hits.js)
   else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)
-  else { carve(pr.x,pr.y,crater*(pr.arm.dig??1)); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
+  else { if(shaft) carveShaft(pr.x,pr.y,shaft,heading,true); else carve(pr.x,pr.y,crater*(pr.arm.dig??1)); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
   // a Snap Shot hits hardest at the very end of its reach: SNAP_MIN of its damage at the start, rising with the square of how far along it is
   const u=pr.arm.peak?clamp(pr.dist/pr.reach,0,1):0, snapK=SNAP_MIN+(1-SNAP_MIN)*u*u;
   const mult=(doubleOn?2:1)*dmgM;
@@ -427,7 +442,7 @@ function impact(pr){
     if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.reek) reek(q,pr.owner); } // soaked in musk (stink.js)
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
-    else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
+    else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&(crater||shaft)>0) shove(q,q===pr.direct?1:1-d/splash,crater||shaft/2,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back (by half its shaft, for a shot with no blast)
   }
   if(hurt&&1+f>=HIT_STOP_FLIGHT) hitStop(); // a long flight's hit lands hard (viewport.js)
   if(hurt&&(f>0.15||gk>1.15)) tagText(hurt,(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),'#c8ffb0',1.2); // over the vehicle it hurt most

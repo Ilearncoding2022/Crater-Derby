@@ -71,11 +71,11 @@ function updateHud(){
 const WIND_ALERT=3;
 function windColor(a){ const k=clamp(a/10,0,1); return k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1); } // calm white, gold, gale red
 // the last shot's mark on the Fire gauge (#lastTick): where its power was, and a tag on it with the wind it was fired in (an arrow
-// the way it blew and its strength, coloured as on the wind gauge) over the angle it was fired at (the real launch angle, as the dial
-// shows it), turned inward near either end of the gauge so it stays on it
+// the way it blew and its strength, coloured as on the wind gauge) over the angle it was fired at (the launch angle as the dial
+// shows it, never past 90°), turned inward near either end of the gauge so it stays on it
 function lastShotTick(p){
   const lt=$('#lastTick'); if(p.lastPower===undefined){ lt.classList.add('hidden'); return; }
-  const a=Math.abs(p.lastWind||0), pw=p.lastPower, ang=Math.round(p.lastAngle);
+  const a=Math.abs(p.lastWind||0), pw=p.lastPower, ang=Math.round(shownAim(p.lastAngle));
   lt.style.left=pw+'%'; lt.classList.remove('hidden'); lt.classList.toggle('l',pw<12); lt.classList.toggle('r',pw>88);
   lt.innerHTML=`<em class="lw" style="--wc:${windColor(a)}"><span class="w${p.lastWind<0?' west':''}">${a?'<svg viewBox="0 0 18 10" aria-hidden="true"><path d="M2 5H15M11 1.5L15.5 5L11 8.5"/></svg>'+a:'calm'}</span><span class="a">${ang}°</span></em>`;
   lt.title='Last shot: '+Math.round(pw)+'% power, '+ang+'°, wind '+(a?(p.lastWind<0?'← ':'→ ')+a:'calm');
@@ -83,11 +83,11 @@ function lastShotTick(p){
 $('#wind').addEventListener('animationend',e=>{ if(e.animationName===(reduceMotion?'windBlink':'windZoom')) $('#wind').classList.remove('alert'); });
 
 // the moves left as a fuel gauge between the move buttons: full at the vehicle's own move, its five segments red at E to green at F
-// (play.css); a crate's boost tops it past full, which shows as a gold glow
+// (play.css), with the moves left as a number in its middle; a crate's boost tops it past full, which shows as a gold glow
 function fuelGauge(p){
-  const f=p.moves/VEH[p.type].move, k=clamp(f,0,1), G=$('#fuel');
-  if(G._k===k&&G._b===f>1) return; G._k=k; G._b=f>1;
-  G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1);
+  const f=p.moves/VEH[p.type].move, k=clamp(f,0,1), n=Math.max(0,Math.round(p.moves)), G=$('#fuel');
+  if(G._k===k&&G._b===f>1&&G._n===n) return; G._k=k; G._b=f>1; G._n=n;
+  G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1); G.querySelector('b').textContent=n;
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
 function tickHud(p){

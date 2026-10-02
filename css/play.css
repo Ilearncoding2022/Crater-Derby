@@ -105,6 +105,8 @@
   background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%),
     linear-gradient(90deg,#f0524a 0 20%,#f78a3a 20% 40%,#f6c12d 40% 60%,#a6d64a 60% 80%,#5fd16e 80%)}
 #fuel .tank::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),rgba(10,8,24,.35) calc(20% - 1px) 20%)}
+#fuel .tank b{position:absolute;z-index:1;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;line-height:1;
+  color:#fff;text-shadow:0 0 2px rgba(10,8,24,.9),0 1px 2px rgba(10,8,24,.8);font-variant-numeric:tabular-nums;pointer-events:none} /* the moves left, over the middle (yellow) segment */
 #fuel.boost .tank{box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px #ffe08a,0 0 10px rgba(255,210,63,.7)}
 #fire{position:relative;overflow:hidden;padding:18px;font-size:20px;font-weight:700;background:linear-gradient(180deg,rgba(238,240,245,.2),rgba(217,220,229,.2) 60%,rgba(200,204,216,.2));color:#fff;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 /* Fire's charge: an empty gauge at rest, its light grey 80% see-through, then one green-yellow-red spectrum across the whole button,
@@ -173,7 +175,7 @@
   .row{min-height:20px}
   #fuel{gap:6px;padding:0 2px}
   #fuel span{font-size:11px}
-  #fuel .tank{height:14px}
+  #fuel .tank{height:14px} #fuel .tank b{font-size:10px}
   #fire{padding:23px 7px 5px;font-size:17px;line-height:1.1;border-radius:14px} /* (the top: room for the last shot's tag; the label, Fire over the hint, under it) */
   #fire small{font-size:10px}
   #lastTick .lw{top:3px;flex-direction:row;gap:8px;padding:0 8px 0 6px;font-size:14px;border-radius:999px}
@@ -207,7 +209,7 @@
   #fire small{display:none}
   #fuel{gap:4px;padding:0}
   #fuel span{font-size:10px}
-  #fuel .tank{height:12px}
+  #fuel .tank{height:12px} #fuel .tank b{font-size:9px}
   #arms button{padding:1px 4px;border-radius:9px}
   #arms b{font-size:12px}
   #arms small{font-size:9px}

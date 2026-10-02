@@ -23,7 +23,7 @@ function render(){
     ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
   }
   drawProps(t,ink); // ground props (props.js)
-  drawDiamonds(t,ink,v0,v1); // diamonds uncovered (diamonds.js)
+  drawDiamonds(t,ink,v0,v1); // diamonds, buried ones too (diamonds.js)
   // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
   const mTop=SCENE.biome.mote.fall?cam.y-worldH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
@@ -101,7 +101,7 @@ function drawDialKnob(p,D,ink){
   ctx.fillStyle=tc; ctx.beginPath(); ctx.arc(x,y,D.knob*0.45,0,7); ctx.fill();
   // the angle rides just outside the knob, two-tone like the floating text. It reads the real launch angle (from level ground),
   // not the one from the hull, so a number means the same shot on any slope
-  const r=D.R+D.knob+D.font*0.95, tx=D.x+c*r, ty=D.y+s*r, t=Math.round(worldAim(p))+'°';
+  const r=D.R+D.knob+D.font*0.95, tx=D.x+c*r, ty=D.y+s*r, t=Math.round(shownAim(worldAim(p)))+'°';
   ctx.save(); ctx.font='700 '+D.font+'px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
   ctx.strokeStyle=ink; ctx.lineWidth=D.font*0.3; ctx.strokeText(t,tx,ty);
   const tg=ctx.createLinearGradient(0,ty-D.font*0.45,0,ty+D.font*0.45); tg.addColorStop(0,'#ffffff'); tg.addColorStop(0.5,'#ffffff'); tg.addColorStop(0.5,mixHex(tc,'#ffffff',0.7)); tg.addColorStop(1,mixHex(tc,'#ffffff',0.7));

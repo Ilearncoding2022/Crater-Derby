@@ -129,7 +129,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #vehInfo{position:fixed;z-index:40;display:flex;flex-direction:column;gap:5px;width:max-content;max-width:min(290px,calc(100vw - 16px));padding:10px 13px;border-radius:12px;
   background:var(--panel);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.3);font-size:13px;line-height:1.4;pointer-events:none}
 #vehInfo strong{font-size:16px;color:var(--text)}
-#vehInfo b{color:var(--text);font-weight:600}
+/* its ratings: two to a row, five pips each, as many lit as the level in its colour, red (1) to blue (5) */
+#vehInfo .rates{display:grid;grid-template-columns:auto auto auto auto;align-items:center;column-gap:8px;row-gap:3px;margin-top:2px}
+#vehInfo .rates span:nth-of-type(even){margin-left:8px}
+#vehInfo .rates i{display:flex;gap:3px}
+#vehInfo .rates u{width:9px;height:9px;border-radius:50%;background:var(--hpbg)}
+#vehInfo .rates u.on{background:var(--lv)}
+#vehInfo .lv1{--lv:#e5484d} #vehInfo .lv2{--lv:#f2811d} #vehInfo .lv3{--lv:#f2c21b} #vehInfo .lv4{--lv:#3fb950} #vehInfo .lv5{--lv:#3b8cf0}
 #start{padding:16px;font-size:20px;font-weight:600;background:var(--fire);color:var(--firetext);border-radius:16px}
 .fx{font-size:15px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:8px}
 .fx input{width:18px;height:18px}
@@ -313,6 +319,8 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%),
     linear-gradient(90deg,#f0524a 0 20%,#f78a3a 20% 40%,#f6c12d 40% 60%,#a6d64a 60% 80%,#5fd16e 80%)}
 #fuel .tank::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),rgba(10,8,24,.35) calc(20% - 1px) 20%)}
+#fuel .tank b{position:absolute;z-index:1;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;line-height:1;
+  color:#fff;text-shadow:0 0 2px rgba(10,8,24,.9),0 1px 2px rgba(10,8,24,.8);font-variant-numeric:tabular-nums;pointer-events:none} /* the moves left, over the middle (yellow) segment */
 #fuel.boost .tank{box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 1px #ffe08a,0 0 10px rgba(255,210,63,.7)}
 #fire{position:relative;overflow:hidden;padding:18px;font-size:20px;font-weight:700;background:linear-gradient(180deg,rgba(238,240,245,.2),rgba(217,220,229,.2) 60%,rgba(200,204,216,.2));color:#fff;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 /* Fire's charge: an empty gauge at rest, its light grey 80% see-through, then one green-yellow-red spectrum across the whole button,
@@ -381,7 +389,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .row{min-height:20px}
   #fuel{gap:6px;padding:0 2px}
   #fuel span{font-size:11px}
-  #fuel .tank{height:14px}
+  #fuel .tank{height:14px} #fuel .tank b{font-size:10px}
   #fire{padding:23px 7px 5px;font-size:17px;line-height:1.1;border-radius:14px} /* (the top: room for the last shot's tag; the label, Fire over the hint, under it) */
   #fire small{font-size:10px}
   #lastTick .lw{top:3px;flex-direction:row;gap:8px;padding:0 8px 0 6px;font-size:14px;border-radius:999px}
@@ -415,7 +423,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #fire small{display:none}
   #fuel{gap:4px;padding:0}
   #fuel span{font-size:10px}
-  #fuel .tank{height:12px}
+  #fuel .tank{height:12px} #fuel .tank b{font-size:9px}
   #arms button{padding:1px 4px;border-radius:9px}
   #arms b{font-size:12px}
   #arms small{font-size:9px}
@@ -512,18 +520,18 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     <div class="gallery">
       <button id="rndBoth">Random all for both teams</button>
       <div class="cards">
-        <div class="card" tabindex="0" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind. Fragile.</small></div>
-        <div class="card" tabindex="0" data-veh="drifter"><strong>Drifter</strong><small>Floating airship: drives up any hill. Parachute mine that sails with the wind. Biggest blast, weakest armor.</small></div>
-        <div class="card" tabindex="0" data-veh="beetle"><strong>Dung Beetle</strong><small>Its hind legs fling dung balls that roll on, carving a groove and growing as they go: the farther they roll, the bigger they burst.</small></div>
+        <div class="card" tabindex="0" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind.</small></div>
+        <div class="card" tabindex="0" data-veh="drifter"><strong>Drifter</strong><small>Floating airship that drives up any hill. Its parachute mine sails with the wind.</small></div>
+        <div class="card" tabindex="0" data-veh="beetle"><strong>Dung Beetle</strong><small>Flings dung balls that roll on, carving a groove and growing into a bigger burst.</small></div>
         <div class="card" tabindex="0" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></div>
         <div class="card" tabindex="0" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></div>
-        <div class="card" tabindex="0" data-veh="oak"><strong>Oak</strong><small>Old oak on a cart. Slowest of all, but regrows 5 HP a turn and can't be dragged. Lobs heavy acorns.</small></div>
-        <div class="card" tabindex="0" data-veh="shrimp"><strong>Pistol Shrimp</strong><small>Its claw snaps bubbles dead straight: no drop, no wind. Charge sets the reach; they hit hardest at its very end.</small></div>
-        <div class="card" tabindex="0" data-veh="porcupine"><strong>Porcupine</strong><small>Its tail fires fans of quills, flat and short. Quills stick in what they hit, and the next blast drives them home for more.</small></div>
-        <div class="card" tabindex="0" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn. Hits hard, small crater.</small></div>
-        <div class="card" tabindex="0" data-veh="skunk"><strong>Skunk</strong><small>Its tail lobs stink bombs: green clouds that drift with the wind and hurt anyone who starts a turn inside. Other skunks take only 75%.</small></div>
-        <div class="card" tabindex="0" data-veh="tank"><strong>Tank</strong><small>One heavy shell. Big crater, hard hit, drifts a lot in wind. Slow to move.</small></div>
-        <div class="card" tabindex="0" data-veh="thunderbird"><strong>Thunderbird</strong><small>A golden eagle hovering on its wingbeats. Its shots ride the wind hard, and its gold lightning arcs far downwind, so read the wind.</small></div>
+        <div class="card" tabindex="0" data-veh="oak"><strong>Oak</strong><small>Old oak on a cart. Regrows 5 HP a turn, can't be dragged and lobs heavy acorns.</small></div>
+        <div class="card" tabindex="0" data-veh="shrimp"><strong>Pistol Shrimp</strong><small>Its claw snaps bubbles dead straight, no drop, no wind, hardest at the end of reach.</small></div>
+        <div class="card" tabindex="0" data-veh="porcupine"><strong>Porcupine</strong><small>Fires flat, short fans of quills that stick in; the next blast drives them home.</small></div>
+        <div class="card" tabindex="0" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn.</small></div>
+        <div class="card" tabindex="0" data-veh="skunk"><strong>Skunk</strong><small>Lobs stink bombs: green clouds that drift and hurt anyone who starts a turn inside.</small></div>
+        <div class="card" tabindex="0" data-veh="tank"><strong>Tank</strong><small>One heavy shell: big crater, hard hit, drifts a lot in wind. Slow to move.</small></div>
+        <div class="card" tabindex="0" data-veh="thunderbird"><strong>Thunderbird</strong><small>A golden eagle hovering on its wingbeats. Its shots and lightning ride the wind hard.</small></div>
         <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the twelve, picked when the match starts.</small></div>
       </div>
     </div>
@@ -587,7 +595,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       <button data-w="2" role="radio" class="ult"><b></b><small></small></button>
     </div>
     <div class="row">
-      <div id="fuel" role="meter" aria-label="Moves left: hold its left or right half to drive that way" title="Moves left: hold the left or right half to drive that way" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>E</span><div class="tank"><i></i></div><span>F</span></div>
+      <div id="fuel" role="meter" aria-label="Moves left: hold its left or right half to drive that way" title="Moves left: hold the left or right half to drive that way" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>E</span><div class="tank"><i></i><b></b></div><span>F</span></div>
     </div>
     <button id="fire"><i></i><b class="tick" style="left:10%"></b><b class="tick" style="left:20%"></b><b class="tick" style="left:30%"></b><b class="tick" style="left:40%"></b><b class="tick" style="left:50%"></b><b class="tick" style="left:60%"></b><b class="tick" style="left:70%"></b><b class="tick" style="left:80%"></b><b class="tick" style="left:90%"></b><b class="tick" style="left:100%"></b><b id="lastTick" class="hidden"></b><span>Fire<small>Hold to charge, release to shoot</small></span></button>
     <div id="modes" role="radiogroup" aria-label="How Fire sets the strength"><button data-mode="hold" role="radio" title="Hold-Shoot: hold Fire (or Space) to charge, release to shoot"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="f" cx="10" cy="10" r="3.2"/><path d="M10 3a7 7 0 1 1-7 7"/></svg><span>Hold-Shoot</span></button><button data-mode="drag" role="radio" title="Drag-Shoot: press on Fire and drag to the strength you want, release to shoot (drag off it to call the shot off)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="f" cx="5" cy="10" r="3"/><path d="M10 10H17.5M14 6.5L17.5 10L14 13.5"/></svg><span>Drag-Shoot</span></button></div>
@@ -663,7 +671,7 @@ const VEH={
   rocket:{name:'Rocket', hp:200, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
   drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:12, aimS:48},
   oak:{name:'Oak', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
-  frog:{name:'Frog', hp:180, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
+  frog:{name:'Frog', hp:220, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
   skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkK:0.75},
   shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
   thunderbird:{name:'Thunderbird', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
@@ -685,7 +693,9 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
 // quills.js), reach (as VEH reach, for this weapon only), burr (quills its burst throws out in a ring), grow (a roll grows as it
 // goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
-// into), dig (the share of its crater it actually digs out; its blast, look and knockback keep the full size). Stats not given come from VEH.
+// into), dig (the share of its crater it actually digs out; its blast, look and knockback keep the full size), twin (two streams weaving
+// round the one arc they share, each its own hit: combat.js), shaft (it bores a slim shaft this long where it lands, the way it
+// was going, instead of its crater, longer after a long flight; its blast keeps its crater's size: carveShaft in terrain.js). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -693,9 +703,9 @@ const ARMS={
     {id:'sabot',name:'Sabot Round',tip:'Fast, flat and barely drifts; punches through a ridge',look:'sabot',dmg:26,splash:40,crater:14,wind:0.35,speed:1.17,pierce:90},
     {id:'salvo',name:'Triple Salvo',tip:'Three heavy shells: short, on target, long',look:'slug',ult:true,dmg:30,salvo:3}],
   buggy:[
-    {id:'splitter',name:'Splitter',tip:'Splits into three at the top of its arc',look:'canister',split:1},
+    {id:'splitter',name:'Splitter',tip:'Splits into three at the top of its arc; each bomblet blasts a ragged tunnel',look:'canister',split:1,shaft:50},
     {id:'scatter',name:'Scattergun',tip:'Five pellets: brutal up close, weak far off',look:'pellet',dmg:11,splash:24,crater:9,pellets:5,speed:1.15*Math.SQRT2},
-    {id:'cluster',name:'Cluster Storm',tip:'Splits in three, then each splits in three again',look:'canister',ult:true,dmg:13,split:2}],
+    {id:'cluster',name:'Cluster Storm',tip:'Splits in three, then each splits in three again; each bomblet blasts a ragged tunnel',look:'canister',ult:true,dmg:13,split:2,shaft:50}],
   mortar:[
     {id:'bouncer',name:'Bouncer',tip:'Blows up, then throws two small bombs that blow where they land',look:'fuse',burst:2},
     {id:'roller',name:'Roller',tip:'Rolls downhill, grinding any enemy it rolls through; blows where it stops',look:'roller',dmg:30,roll:true},
@@ -722,7 +732,7 @@ const ARMS={
     {id:'bigstink',name:'Big Stink',tip:'One huge cloud that lasts four turns and hurts more each turn',look:'stinkbomb',ult:true,gas:true,dmg:16,splash:50,stink:{w:340,turns:8,dmg:8,grow:3}}],
   shrimp:[
     {id:'snap',name:'Snap Shot',tip:'A bubble dead straight, no drop, no wind; charge sets its reach, and it hits hardest at the very end',look:'bubble',snap:3000,peak:true},
-    {id:'rico',name:'Ricochet Snap',tip:'A smaller straight bubble that bounces off the ground twice: bank it round a ridge',look:'bubble',dmg:26,splash:26,crater:10,snap:3000,bounce:2},
+    {id:'jets',name:'Twin Jets',tip:'Two water jets lobbed together, weaving apart and back across each other as they fly; each one that lands hurts and blasts a ragged tunnel',look:'jet',dmg:14,splash:32,crater:0,wind:1,twin:true,shaft:50},
     {id:'boil',name:'Boiling Bubble',tip:'Burns a trench through about 300 units of ground and bursts on the first vehicle beyond',look:'boil',ult:true,dmg:60,splash:50,crater:30,snap:3400,bore:300}],
   thunderbird:[
     {id:'feather',name:'Gale Feather',tip:'Rides the wind its whole flight; its gust reaches farther downwind and pushes vehicles that way',look:'feather',wind:4,gust:true},
@@ -1354,23 +1364,55 @@ function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x
 // bedrock floor 12 up from the world's bottom. Slivers thinner than 1.5 go too
 const ROOF_MIN=16;
 function carve(cx,cy,R){
-  const x0=Math.max(0,Math.floor(cx-R)), x1=Math.min(WORLD_W-1,Math.ceil(cx+R)), bed=worldH-12, roofMin=Math.max(ROOF_MIN,R*0.5);
+  cutGround(Math.floor(cx-R),Math.ceil(cx+R),x=>{ const dx=x-cx, d=Math.sqrt(Math.max(0,R*R-dx*dx)); return [cy-d,cy+d]; },Math.max(ROOF_MIN,R*0.5));
+  craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
+  markTerrain(cx-R-TILE_M,cx+R+TILE_M);
+}
+// A shaft: a ragged blasted tunnel about SHAFT_W wide bored D on from (cx,cy) the way the shot was going (a: its heading, radians)
+// (a Splitter's bomblets, a Twin Jet), so a steep hit bores down and a glancing one cuts a long slanting groove. Its walls bulge and
+// pinch along it, its line wanders a little, its edges are rough, and it ends in a wider pocket where the shot went off; all of it
+// from where it is, not the match's random numbers. It cuts as a blast does (a roof thinner than SHAFT_ROOF falls in, ground cut
+// off falls) but no wider than the tunnel; burnt: soot round it, as a blast leaves
+const SHAFT_W=16, SHAFT_ROOF=4; // its width; the thinnest roof left over a slanting one (thinner than a blast's, so it keeps its slant)
+function carveShaft(cx,cy,D,a,burnt){
+  const h=SHAFT_W/2, L=Math.max(0,D-h), c=Math.cos(a), s=Math.sin(a), n=Math.ceil(L), P=[];
+  const rnd=k=>{ const v=Math.sin(cx*12.9898+cy*78.233+k*37.719)*43758.5453; return v-Math.floor(v); }, p1=rnd(1)*6.28, p2=rnd(2)*6.28, p3=rnd(3)*6.28;
+  for(let i=0;i<=n;i++){ const d=n?L*i/n:0, w=h*0.45*Math.sin(d*0.3+p3)*Math.min(1,d/h), // along it, and how far its line has wandered off
+      bulge=0.65+0.7*(0.5+0.3*Math.sin(d*0.48+p1)+0.2*Math.sin(d*1.1+p2)), end=clamp((d-(L-14))/14,0,1);
+    P.push(cx+c*d-s*w, cy+s*d+c*w, h*bulge*(1+0.5*end*end)*(0.8+0.4*rnd(10+i))); } // (and a little rougher step by step)
+  let xa=Infinity, xb=-Infinity; for(let i=0;i<P.length;i+=3){ xa=Math.min(xa,P[i]-P[i+2]); xb=Math.max(xb,P[i]+P[i+2]); }
+  const rough=(x,k)=>{ const v=Math.sin(x*91.17+k*17.3+p1*5)*24634.6345; return (v-Math.floor(v))*3.5; }; // a ragged edge, up to 3.5 more
+  cutGround(Math.floor(xa),Math.ceil(xb),x=>{ const I=[], out=[]; // where column x crosses it (every circle swept along it), which can be
+    for(let i=0;i<P.length;i+=3){ const dx=x-P[i], r=P[i+2]; if(Math.abs(dx)>r) continue; const q=Math.sqrt(r*r-dx*dx); I.push([P[i+1]-q,P[i+1]+q]); } // in pieces where it pinches
+    I.sort((u,v)=>u[0]-v[0]);
+    for(const [l,b] of I){ const k=out.length; if(k&&l<=out[k-1]+1) out[k-1]=Math.max(out[k-1],b); else out.push(l,b); }
+    for(let k=0;k<out.length;k+=2){ out[k]-=rough(x,k+1); out[k+1]+=rough(x,k+2); }
+    return out; },SHAFT_ROOF);
+  const mx=cx+c*L/2, my=cy+s*L/2;
+  if(burnt){ craters.push({x:mx,y:my,r:h}); if(soilKey) for(const T of soilTiles) if(xb+20>T.x0&&xa-20<T.x0+T.w) scorch(T.cv.getContext('2d'),mx,my,h); }
+  markTerrain(xa-TILE_M,xb+TILE_M);
+}
+// takes span(x) = [top, bottom, top, bottom, ...] (top down) out of each column x0..x1, each under the roof rule above (roofMin: the
+// thinnest roof that stays)
+function cutGround(x0,x1,span,roofMin){
+  x0=Math.max(0,x0); x1=Math.min(WORLD_W-1,x1); const bed=worldH-12;
   lastDug=0;
-  for(let x=x0;x<=x1;x++){
-    const dx=x-cx; const d=Math.sqrt(Math.max(0,R*R-dx*dx)), lo=cy-d, c=cols[x], out=[];
-    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(bed,cy+d):cy+d;
+  for(let x=x0;x<=x1;x++){ const S=span(x);
+   for(let j=0;j<S.length;j+=2){
+    const lo=S[j], bot=S[j+1], c=cols[x], out=[];
+    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(bed,bot):bot;
       if(t>=hi||b<=lo||hi-Math.max(t,lo)<1.5){ out.push(t,b,p,t0); continue; } // (a graze at the circle's edge cuts nothing)
       const roof=lo-t>=roofMin; // otherwise nothing above the circle, or too little to hold
       if(roof) out.push(t,lo,p,t0);
       lastDug+=Math.min(b,hi)-(roof?lo:t);
       if(b>hi) out.push(hi,b,roof?0:Math.max(0,p-(hi-t)),roof?NaN:t0); } // loose debris goes first
     for(let k=out.length-RS;k>=0;k-=RS) if(out[k+1]-out[k]<1.5) out.splice(k,RS);
-    cols[x]=out; syncCol(x);
+    cols[x]=out;
+   }
+    syncCol(x);
   }
   keepDiamonds(x0,x1); // nothing breaks a diamond (diamonds.js)
-  collapse(x0,x1); revealDiamonds(cx,R);
-  craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
-  markTerrain(cx-R-TILE_M,cx+R+TILE_M);
+  collapse(x0,x1);
 }
 // Grounded maps: ground a blast has cut off from everything holding it up (ground reaching down forever, or a floating island
 // the map was made with) falls, crumbling into chunks that carry its soil down to heap where they land. Each run near the blast
@@ -1775,11 +1817,11 @@ function hazardSplash(x,k=1){
 </script>
 <script>/* js/diamonds.js */
 // Diamonds: gems set into the ground when a map is made (placeDiamonds, from genTerrain), a few to a map (more on wider ones), most
-// buried where only a blast will uncover them, some poking out of the surface, none near a start point. Each is part of the ground
+// buried (seen through the ground all the same), some poking out of the surface, none near a start point. Each is part of the ground
 // (its columns' runs), so vehicles drive and sit on it and shells meet it as ground, but nothing breaks it: carve() puts it back
 // after every blast (keepDiamonds), and ground left hanging from it doesn't fall (collapse). A shell that meets one bounces off it
 // DIAMOND_KICK times as fast as it came, even one that goes off on ground, DIAMOND_MAX times; the next time it touches a diamond
-// it goes off there, whatever it is (even one that bounces off ground). One shows once anything round it is open air (shown)
+// it goes off there, whatever it is (even one that bounces off ground)
 'use strict';
 
 const DIAMOND_KICK=0.75, DIAMOND_MAX=1, DIAMOND_CLEAR=150; // the bounce's speed against the speed it came in; bounces off diamonds per shell; how far its edge keeps from a start point
@@ -1841,15 +1883,6 @@ function gemBounce(pr,d,fx,fy){
   pr.vx=vx*DIAMOND_KICK; pr.vy=vy*DIAMOND_KICK; pr.x=fx; pr.y=fy; pr.gems=(pr.gems||0)+1; pr.gemHit=true;
   return 'fly';
 }
-// is it out in the open anywhere: a little way out from any point of its outline is open air
-function gemOpen(d){
-  const P=d.pts;
-  for(let i=0;i<P.length;i++){ const [x1,y1]=P[i], [x2,y2]=P[(i+1)%P.length];
-    for(let f=0;f<1;f+=0.125){ const x=x1+(x2-x1)*f, y=y1+(y2-y1)*f, ox=x-d.x, oy=y-d.y, l=Math.hypot(ox,oy)||1, sx=x+ox/l*3, sy=y+oy/l*3;
-      if(sx<0||sx>=WORLD_W||!solidAt(sx,sy)) return true; } }
-  return false;
-}
-function revealDiamonds(cx,R){ for(const d of diamonds) if(!d.shown&&d.x1>cx-R-8&&d.x0<cx+R+8) d.shown=gemOpen(d); }
 // A new map's diamonds (once its ground is in the columns): spots across it away from the start points xs, each in the topmost
 // ground there, and clear of each other. Buried: its top 14 or more under the surface, its bottom clear of the ground's underside;
 // poking out: about a third of it above the surface, and on ground too thin to hold it (a floating island) out of the underside too
@@ -1864,10 +1897,9 @@ function placeDiamonds(xs){
     if(poke){ y=t+r*0.25; if(b-t<r*0.8) continue; }
     else { const lo=t+r*0.62+14, room=b-8-r-lo; if(room<0) continue; y=lo+Math.random()*Math.min(70,room); }
     if(y+r>floor||diamonds.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+40)) continue;
-    const d={x,y,r,rot:(Math.random()-0.5)*(poke?0.4:0.8),ph:Math.random()*6,shown:false}; gemFit(d); diamonds.push(d);
+    const d={x,y,r,rot:(Math.random()-0.5)*(poke?0.4:0.8),ph:Math.random()*6}; gemFit(d); diamonds.push(d);
   }
   keepDiamonds(0,WORLD_W-1);
-  for(const d of diamonds) d.shown=gemOpen(d);
 }
 // a shell bouncing off one: a glint of sparks and a ring
 function gemSpark(x,y){
@@ -1886,7 +1918,7 @@ const GEM_PAV=[[[-1,GIRDLE],[-0.5,GIRDLE],[0,1]],[[-0.5,GIRDLE],[0,GIRDLE],[0,1]
 // tones with the sun on the left (left to right)
 const GEM_CROWN_T=['hi','mid','hi','mid','lo','mid','lo'], GEM_PAV_T=['mid','lo','hi','dk'];
 function drawDiamonds(t,ink,v0,v1){
-  for(const d of diamonds){ if(!d.shown||d.x1<v0-4||d.x0>v1+4) continue;
+  for(const d of diamonds){ if(d.x1<v0-4||d.x0>v1+4) continue;
     const sun=Math.sign(SUN.x-d.x)||1, w=1/d.r; // w: one world unit in the stone's frame
     ctx.save(); ctx.translate(d.x,d.y); ctx.rotate(d.rot); ctx.scale(d.r,d.r); ctx.lineJoin='round'; ctx.lineCap='round';
     const path=pts=>{ const P=new Path2D(); pts.forEach((p,k)=>k?P.lineTo(p[0],p[1]):P.moveTo(p[0],p[1])); P.closePath(); return P; };
@@ -2322,7 +2354,7 @@ function tickEffects(dt){
 // shells leave the tip of the drawn gun (the front of the rocket's launcher)
 function muzzle(p){ const m=muzzleTip(p,true); return {x:m.x,y:m.y}; }
 // one shell of weapon A leaving p's gun at power pw. o: da = extra angle (degrees), pk = power factor,
-// wait = frames it sits in the gun first (a salvo's later shells), wob = a swarm pod's wander phase
+// wait = frames it sits in the gun first (a salvo's later shells), wob = a swarm pod's wander phase, weave = a Twin Jet's side
 function spawn(p,pw,A=armOf(p),o={}){
   const V=VEH[p.type], a=(worldAim(p)+(o.da||0))*Math.PI/180, m=muzzle(p), P=clamp(pw*(o.pk||1),0,100);
   // reach shrinks the whole path: launch speed and engine burn by its square root (gravity, thrust and wind stay), so the
@@ -2334,6 +2366,7 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.thrust){ spd=5*(POW_MIN+f*(POW_MAX-POW_MIN))*SHOT_K*k; pr.burn=BURN*k; pr.thrust=(0.2*POW_MIN+f*(0.56*POW_MAX-0.2*POW_MIN))*A.thrust; pr.r=A.swarm?3.4:5; pr.wob=o.wob; }
   if(A.pellets){ pr.r=2.6; pr.x0=m.x; pr.y0=m.y; }
   if(A.arc) pr.r=8; // Ball Lightning: a big glowing ball
+  if(A.twin){ pr.r=4.8; pr.weave=o.weave||0; pr.ox=pr.oy=0; } // a Twin Jet, weaving to one side first (weave: 1 or -1; 0 flies the arc they share)
   if(A.quills){ pr.r=2.4; pr.quill=true; } // a quill: thin, and it sticks where it hits (quills.js)
   if(A.boulder) pr.r=22; // the Boulder, as tall as a vehicle
   if(A.leap){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-4; pr.r=9; } // the frog itself leaps, from where it sits
@@ -2343,6 +2376,12 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*f*POW_MAX),dir:p.facing}; }
   return pr;
 }
+// a Twin Jet swings across the arc the two share (where it'd be without its offset ox,oy), out JET_W to either side square to the
+// way it's going and back, the two always opposite, so they part, cross, part the other way and cross again
+function weaveStep(pr){
+  const l=Math.hypot(pr.vx,pr.vy)||1, o=pr.weave*JET_W*Math.min(1,pr.age/JET_RAMP)*Math.sin(pr.age*2*Math.PI/JET_T), ox=-pr.vy/l*o, oy=pr.vx/l*o;
+  pr.x+=ox-pr.ox; pr.y+=oy-pr.oy; pr.ox=ox; pr.oy=oy;
+}
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
 function volleyOf(p,pw){
   const A=armOf(p), piece=v=>{ for(const pr of v) pr.piece=true; return v; }; // pieces: a charged one's bolt is smaller (storms.js)
@@ -2350,6 +2389,7 @@ function volleyOf(p,pw){
   if(A.quills) return piece(Array.from({length:A.quills},(_,i)=>spawn(p,pw,A,{da:(i-(A.quills-1)/2)*A.fan})));
   if(A.salvo) return piece([0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16})));
   if(A.swarm) return piece([0,1,2].map(i=>spawn(p,pw,A,{da:(1-i)*0.8,wait:i*5,wob:i?i*2.1:undefined})));
+  if(A.twin) return piece([1,-1].map(weave=>spawn(p,pw,A,{weave})));
   return [spawn(p,pw,A)];
 }
 // scattergun: air drag per frame, frames before a pellet fizzles out, and the distance over which its damage fades. Every pellet
@@ -2368,6 +2408,9 @@ const TONGUE_V=9*SHOT_K; // tongue lash: its speed, whatever the charge
 const HOP_VX=1.9, HOP_VY=5.2, HOP_REST=6, HOPS=8; // froglets: each hop's speed out and up (about 60 along, 40 high), the pause between hops, hops before they pop
 const TUN_V=11, TUN_D=14; // root snare: how fast it tunnels along the ground, and how deep under it
 const SNARE_W=0.8; // root snare: it snares a vehicle whose hull (VEH_BOX rx) is within this share of the burst
+// Twin Jets: how far each stream swings out from the arc they share (world units), the frames of one weave (out, back across
+// the other, out the other side and back), and the frames they take to open out from the claw
+const JET_W=68, JET_T=48, JET_RAMP=14;
 // Pistol Shrimp's snaps: their speed, whatever the charge; a Snap Shot's damage popping at the start of its reach against the end
 // (it rises with the square of how far along it is); the radius of the trench a Boiling Bubble leaves
 const SNAP_V=15*SHOT_K, SNAP_MIN=0.35, BOIL_R=13;
@@ -2414,6 +2457,7 @@ function advance(pr,w=wind){
   pr.vy+=g; pr.vx+=w*WIND_K*wf;
   if(pr.arm.pellets){ pr.vx*=PELLET_DRAG; pr.vy*=PELLET_DRAG; if(pr.age>PELLET_LIFE) return 'out'; }
   pr.x+=pr.vx; pr.y+=pr.vy;
+  if(pr.weave) weaveStep(pr);
   if(storms.length&&stormFlight(pr)) return 'fly'; // lightning charges it, a cyclone catches it (storms.js)
   if(pr.vy<0) pr.rose=true;
   if(pr.chute && pr.vy>2.6*SHOT_K) pr.vy=2.6*SHOT_K;
@@ -2460,7 +2504,7 @@ function advance(pr,w=wind){
   return 'fly';
 }
 // a Pistol Shrimp's snap: dead straight, with no gravity, no wind and no long-flight bonus, until its charged reach runs out (it
-// pops there, in the air if need be) or it meets the ground. A Ricochet Snap bounces off it from the last clear point (pr.bounces),
+// pops there, in the air if need be) or it meets the ground. A snap with bounces left bounces off it from the last clear point (pr.bounces),
 // a Boiling Bubble boils on through pr.bore units of it (pr.dug: it did this step, and stepProjectiles cuts the trench), anything
 // else pops on it. Free of effects, like advance: the computer's aim simulation flies it too
 function snapStep(pr){
@@ -2720,13 +2764,16 @@ function impact(pr){
   const f=Math.min(1,pr.air*AIR_RATE/T_MAX), gk=pr.arm.grow?growK(pr):1; // gk: how much a Dung Beetle's ball has grown (dung.js)
   const dmgM=(1+f)*(1+0.75*(gk-1)), radM=BLAST_K*(1+0.5*f)*(0.6+0.4*gk);
   const crater=pr.crater*radM, splash=pr.splash*radM;
+  // a Splitter's bomblets and a Twin Jet bore a slim shaft this long, not a crater, on the way it was going (a Twin Jet's own way, weave and all: terrain.js)
+  const shaft=(pr.arm.shaft||0)*(1+0.5*f), mvx=pr.x-pr.px, mvy=pr.y-pr.py, heading=mvx||mvy?Math.atan2(mvy,mvx):Math.atan2(pr.vy||1,pr.vx||0);
   cam.hitX=pr.x; // the settle camera holds here
   if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else if(pr.arm.tongue){ tongueHit(pr.x,pr.y,!!pr.direct); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast (hits.js)
   else if(pr.quill) quillThunk(pr); // a quill thuds in: no fire, a puff, and the quill left standing if it found ground (quills.js)
   else if(pr.arm.gust||pr.arm.arc||pr.arm.chain){ carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater,true); shake=Math.max(shake,reduceMotion?0:crater/4); thunderImpact(pr,splash); } // the Thunderbird's: lightning, not fire (thunder.js)
+  else if(pr.arm.twin){ carveShaft(pr.x,pr.y,shaft,heading); jetHit(pr.x,pr.y); shake=Math.max(shake,reduceMotion?0:shaft/16); } // a splash of water, no fire (hits.js)
   else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)
-  else { carve(pr.x,pr.y,crater*(pr.arm.dig??1)); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
+  else { if(shaft) carveShaft(pr.x,pr.y,shaft,heading,true); else carve(pr.x,pr.y,crater*(pr.arm.dig??1)); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
   // a Snap Shot hits hardest at the very end of its reach: SNAP_MIN of its damage at the start, rising with the square of how far along it is
   const u=pr.arm.peak?clamp(pr.dist/pr.reach,0,1):0, snapK=SNAP_MIN+(1-SNAP_MIN)*u*u;
   const mult=(doubleOn?2:1)*dmgM;
@@ -2744,7 +2791,7 @@ function impact(pr){
     if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.reek) reek(q,pr.owner); } // soaked in musk (stink.js)
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
-    else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&crater>0) shove(q,q===pr.direct?1:1-d/splash,crater,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back
+    else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&(crater||shaft)>0) shove(q,q===pr.direct?1:1-d/splash,crater||shaft/2,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back (by half its shaft, for a shot with no blast)
   }
   if(hurt&&1+f>=HIT_STOP_FLIGHT) hitStop(); // a long flight's hit lands hard (viewport.js)
   if(hurt&&(f>0.15||gk>1.15)) tagText(hurt,(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),'#c8ffb0',1.2); // over the vehicle it hurt most
@@ -3736,6 +3783,13 @@ function bubbleHit(x,y,R){
   blastWave(x,y,R,['#eefaff','#bfe3f3']);
   blastDebris(x,y,R,{n:0.6});
 }
+// a Twin Jet splashes down: a flash of spray, droplets thrown up, a ring of water and a little mist; it leaves no hole
+function jetHit(x,y){
+  blastFlash(x,y,26,'170,225,255',0.2,0.03);
+  blastRing(x,y,34,'200,240,255',0.03);
+  hitSpray(x,y,18,[TONES.water.hi,TONES.water.mid,'#ffffff'],7,0.9,-Math.PI/2,[1.4,3.2]);
+  blastPuffs(x,y,10,2,{col:['#f4fcff','#c4e8f7'],r:5,life:0.6});
+}
 // a Boiling Bubble: the same collapse, but in a burst of steam and scalding spray
 function boilHit(x,y,R){
   hfx('implode',x,y,{life:0.14,r:R*0.8});
@@ -4087,7 +4141,7 @@ function pickArm(p){
   if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target off a ledge
   if(p.type==='frog') return p.snaredNow||Math.abs(tgt.x-p.x)<560&&R()<0.75?1:0; // the tongue when it can reach (or can't leap), else flop at it
   if(p.type==='skunk') return Math.abs(tgt.x-p.x)<420&&R()<0.7?1:0; // the musk when it can soak them, else a stink bomb
-  if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (its solve finds bank shots for the ricochet)
+  if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (with no clear line, its solve turns to the jets)
   if(p.type==='porcupine') return tgt.quills>=3&&R()<0.8||Math.abs(tgt.x-p.x)>1100||R()<0.2?1:0; // the burr to cash in quills, or past the volley's reach
   if(p.type==='beetle') return tgt.y-p.y<-30&&R()<0.6||R()<0.25?1:0; // the kick mostly for a target uphill (a dung ball rolls down to one below)
   if(p.type==='thunderbird') return Math.abs(wind)>=4&&R()<0.6||R()<0.2?1:0; // ball lightning mostly in a good wind, whose arcs reach far
@@ -4166,14 +4220,14 @@ function* planAI(p){
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon or target flies differently: start over rather than correct from the last one's miss. A straight snap always
   // starts over: it misses by its angle, not its power, and a fresh solve finds the line
-  const straight=!!ARMS[p.type][p.wpn].snap;
+  let straight=!!ARMS[p.type][p.wpn].snap;
   const fresh=straight||selfOk||!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
     let best=(yield* solve(tgt,okLand,5,false,selfOk))||(yield* solve(tgt,okLand,5,false,true)); // with no safe shot, one that may catch itself
-    // a straight snap with no clear line to its target: the other straight shot may have one (a bank shot, or a clear line)
-    if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&A.snap&&!A.ult);
-      const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); } else p.wpn=w0; }
+    // a straight snap with no clear line to its target: the other standard weapon may get there (the Twin Jets lob over what's in the way)
+    if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&!A.ult);
+      const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); straight=!!ARMS[p.type][p.wpn].snap; } else p.wpn=w0; }
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     if(straight){ ang=best.a+rnd(-1.5,1.5); pw=best.w+rnd(-2,6); } // (a hair long only loses a little; short, it pops before it arrives)
     else { ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14); }
@@ -4281,11 +4335,11 @@ function updateHud(){
 const WIND_ALERT=3;
 function windColor(a){ const k=clamp(a/10,0,1); return k<0.5?mixHex('#ffffff','#ffc23a',k*2):mixHex('#ffc23a','#ff4a3a',k*2-1); } // calm white, gold, gale red
 // the last shot's mark on the Fire gauge (#lastTick): where its power was, and a tag on it with the wind it was fired in (an arrow
-// the way it blew and its strength, coloured as on the wind gauge) over the angle it was fired at (the real launch angle, as the dial
-// shows it), turned inward near either end of the gauge so it stays on it
+// the way it blew and its strength, coloured as on the wind gauge) over the angle it was fired at (the launch angle as the dial
+// shows it, never past 90°), turned inward near either end of the gauge so it stays on it
 function lastShotTick(p){
   const lt=$('#lastTick'); if(p.lastPower===undefined){ lt.classList.add('hidden'); return; }
-  const a=Math.abs(p.lastWind||0), pw=p.lastPower, ang=Math.round(p.lastAngle);
+  const a=Math.abs(p.lastWind||0), pw=p.lastPower, ang=Math.round(shownAim(p.lastAngle));
   lt.style.left=pw+'%'; lt.classList.remove('hidden'); lt.classList.toggle('l',pw<12); lt.classList.toggle('r',pw>88);
   lt.innerHTML=`<em class="lw" style="--wc:${windColor(a)}"><span class="w${p.lastWind<0?' west':''}">${a?'<svg viewBox="0 0 18 10" aria-hidden="true"><path d="M2 5H15M11 1.5L15.5 5L11 8.5"/></svg>'+a:'calm'}</span><span class="a">${ang}°</span></em>`;
   lt.title='Last shot: '+Math.round(pw)+'% power, '+ang+'°, wind '+(a?(p.lastWind<0?'← ':'→ ')+a:'calm');
@@ -4293,11 +4347,11 @@ function lastShotTick(p){
 $('#wind').addEventListener('animationend',e=>{ if(e.animationName===(reduceMotion?'windBlink':'windZoom')) $('#wind').classList.remove('alert'); });
 
 // the moves left as a fuel gauge between the move buttons: full at the vehicle's own move, its five segments red at E to green at F
-// (play.css); a crate's boost tops it past full, which shows as a gold glow
+// (play.css), with the moves left as a number in its middle; a crate's boost tops it past full, which shows as a gold glow
 function fuelGauge(p){
-  const f=p.moves/VEH[p.type].move, k=clamp(f,0,1), G=$('#fuel');
-  if(G._k===k&&G._b===f>1) return; G._k=k; G._b=f>1;
-  G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1);
+  const f=p.moves/VEH[p.type].move, k=clamp(f,0,1), n=Math.max(0,Math.round(p.moves)), G=$('#fuel');
+  if(G._k===k&&G._b===f>1&&G._n===n) return; G._k=k; G._b=f>1; G._n=n;
+  G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1); G.querySelector('b').textContent=n;
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
 function tickHud(p){
@@ -4836,6 +4890,7 @@ const TRAILS={
   storm:{h:1.4,t:0,s:[[0,'rgba(120,150,220,0)'],[1,'rgba(170,195,255,.6)']]},
   stink:{h:2.2,t:0.8,s:[[0,'rgba(170,200,90,0)'],[0.6,'rgba(190,215,110,.35)'],[1,'rgba(220,235,150,.6)']]},
   musk:{h:1.1,t:0,s:[[0,'rgba(180,210,90,0)'],[1,'rgba(215,235,140,.7)']]},
+  jet:{h:5.5,t:0.8,s:[[0,'rgba(60,150,220,0)'],[0.35,'rgba(70,165,230,.55)'],[0.8,'rgba(130,205,245,.85)'],[1,'rgba(225,247,255,1)']]},
   bubble:{h:0.5,k:true,t:0,s:[[0,'rgba(200,240,255,0)'],[0.6,'rgba(200,240,255,.35)'],[1,'rgba(235,250,255,.8)']]},
   boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]},
   gold:{h:1.1,t:0,s:[[0,'rgba(255,200,80,0)'],[0.6,'rgba(255,215,110,.4)'],[1,'rgba(255,245,190,.85)']]},
@@ -4880,7 +4935,7 @@ function celBall(x,y,r,tn,ink,lx,ly){
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
-  stinkbomb:'stink',musk:'musk',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter'};
+  stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
 const NO_SHELL={frog:1,root:1,throw:1,chain:1}; // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
@@ -4895,6 +4950,7 @@ function shellGlow(pr,glows){
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
   else if(L==='boil') glows.push({x:pr.x,y:pr.y,r:pr.r*4,c:'255,170,90',a:0.9});
   else if(L==='bubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.4,c:'190,235,255',a:0.4});
+  else if(L==='jet') glows.push({x:pr.x,y:pr.y,r:16,c:'150,215,255',a:0.55});
   else if(L==='ball') glows.push({x:pr.x,y:pr.y,r:pr.r*5,c:'255,205,90',a:0.75+0.25*Math.sin(pr.age*0.7)});
   else if(L==='thunder') glows.push({x:pr.x,y:pr.y,r:26,c:'255,210,100',a:0.85});
   else if(L==='feather') glows.push({x:pr.x,y:pr.y,r:14,c:'255,215,120',a:0.45});
@@ -5032,6 +5088,17 @@ function drawBubble(pr,ink,lx,ly){
   ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.beginPath(); ctx.arc(x,y,r+OW*0.5,0,7); ctx.stroke();
   ctx.strokeStyle='#ffffff'; ctx.lineWidth=Math.max(0.8,r*0.22); const a=Math.atan2(ly,lx); ctx.beginPath(); ctx.arc(x,y,r*0.66,a-0.8,a+0.5); ctx.stroke(); // lit rim
   ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x+lx*r*0.3,y+ly*r*0.3,Math.max(0.7,r*0.18),0,7); ctx.fill();
+}
+// a Twin Jet's head: a drop of water drawn out the way it's going (the weave's way, not just the arc's), lit on top, a white glint
+function drawJet(pr,ink,lx,ly){
+  const h=Math.atan2(pr.y-pr.py,pr.x-pr.px), r=pr.r;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
+  const drop=()=>{ ctx.beginPath(); ctx.moveTo(r*1.3,0); ctx.bezierCurveTo(r*1.3,-r*1.05,-r*0.6,-r*1.05,-r*2.6,0); ctx.bezierCurveTo(-r*0.6,r*1.05,r*1.3,r*1.05,r*1.3,0); ctx.closePath(); };
+  drop(); ctx.strokeStyle=ink; ctx.lineWidth=OW*1.6; ctx.stroke(); ctx.fillStyle=TONES.water.mid; ctx.fill();
+  ctx.save(); drop(); ctx.clip(); const s=-Math.sin(h)*lx+Math.cos(h)*ly<0?-1:1; // the lit side, in the drop's frame
+  ctx.fillStyle=TONES.water.lo; ctx.fillRect(-r*3,-s*r*0.35,r*5,-s*r*2); ctx.fillStyle=TONES.water.hi; ctx.fillRect(-r*3,s*r*0.3,r*5,s*r*2); ctx.restore();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(r*0.35,s*r*0.4,r*0.45,r*0.22,0,0,7); ctx.fill();
+  ctx.restore();
 }
 // the tongue: a pink lash from the frog's mouth to its sticky tip
 function drawTongue(pr,ink){
@@ -5185,6 +5252,7 @@ function drawShells(glows,ink){
     else if(L==='stinkbomb') drawStinkBomb(pr,ink,lx,ly);
     else if(L==='musk') celBall(pr.x,pr.y,pr.r,STINK_GLASS,ink,lx,ly);
     else if(L==='bubble'||L==='boil') drawBubble(pr,ink,lx,ly);
+    else if(L==='jet') drawJet(pr,ink,lx,ly);
     else if(L==='feather') drawFeather(pr,ink);
     else if(L==='ball') drawBallLightning(pr,ink);
     else if(L==='thunder') drawThunderbolt(pr,ink);
@@ -5505,7 +5573,7 @@ function render(){
     ctx.strokeStyle=tf.c; ctx.lineWidth=1.6; blades();
   }
   drawProps(t,ink); // ground props (props.js)
-  drawDiamonds(t,ink,v0,v1); // diamonds uncovered (diamonds.js)
+  drawDiamonds(t,ink,v0,v1); // diamonds, buried ones too (diamonds.js)
   // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
   const mTop=SCENE.biome.mote.fall?cam.y-worldH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
@@ -5583,7 +5651,7 @@ function drawDialKnob(p,D,ink){
   ctx.fillStyle=tc; ctx.beginPath(); ctx.arc(x,y,D.knob*0.45,0,7); ctx.fill();
   // the angle rides just outside the knob, two-tone like the floating text. It reads the real launch angle (from level ground),
   // not the one from the hull, so a number means the same shot on any slope
-  const r=D.R+D.knob+D.font*0.95, tx=D.x+c*r, ty=D.y+s*r, t=Math.round(worldAim(p))+'°';
+  const r=D.R+D.knob+D.font*0.95, tx=D.x+c*r, ty=D.y+s*r, t=Math.round(shownAim(worldAim(p)))+'°';
   ctx.save(); ctx.font='700 '+D.font+'px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
   ctx.strokeStyle=ink; ctx.lineWidth=D.font*0.3; ctx.strokeText(t,tx,ty);
   const tg=ctx.createLinearGradient(0,ty-D.font*0.45,0,ty+D.font*0.45); tg.addColorStop(0,'#ffffff'); tg.addColorStop(0.5,'#ffffff'); tg.addColorStop(0.5,mixHex(tc,'#ffffff',0.7)); tg.addColorStop(1,mixHex(tc,'#ffffff',0.7));
@@ -6179,6 +6247,9 @@ function hullSlope(q){
 // q.angle is measured from the hull; these turn it into the world's (0 = level toward the side it faces, 90 = straight up,
 // past 90 = back over itself) and back, in degrees
 function worldAim(q,deg=q.angle){ return deg-q.facing*hullSlope(q)*180/Math.PI; }
+// a launch angle as the player reads it: its height over the horizon, so one leaning back past straight up (91°, 138°) reads as
+// the same lift the other way (89°, 42°), and likewise below it (-100° reads -80°)
+function shownAim(a){ return a>90?180-a:a<-90?-180-a:a; }
 function hullAim(q,deg){ const r=deg+q.facing*hullSlope(q)*180/Math.PI; return r>180?r-360:r<=-180?r+360:r; }
 // world position and outward direction of the drawn muzzle (or the rocket's rear, unless front is set) for shells, smoke and glow
 // (building a vehicle's parts is costly and the AI asks hundreds of times a turn, so the gun's local geometry is cached per aim)
@@ -6434,8 +6505,7 @@ function drawTag(q,t){
 const DEMO={W:600,H:270,SPAN:760,ZMIN:0.5,FPS:8,HOLD:10,WORLD:3000,X0:800,SOIL:70,MAX_S:14,SLICE_MS:10,AIM_F:18,MORE:200,FLY_W:12000};
 // each weapon's stage: d, how far off the target tank stands (default 620); ground: flat (a gentle roll), ridge (a narrow crest
 // between them), hill (a broad one), down (the vehicle up a slope, the target at its foot), up (the other way) or ledge (a drop
-// just past the target); wind, blowing toward the target; more: extra tanks further on, DEMO.MORE apart; bank: it has to bounce
-// on the way; linger: seconds more it runs once the dust has settled (a stink cloud spreading)
+// just past the target); wind, blowing toward the target; more: extra tanks further on, DEMO.MORE apart; linger: seconds more it runs once the dust has settled (a stink cloud spreading)
 const DEMO_SETUP={
   heavy:{d:640}, sabot:{d:620,ground:'ridge'}, salvo:{d:640},
   splitter:{d:680}, scatter:{d:300}, cluster:{d:720},
@@ -6445,7 +6515,7 @@ const DEMO_SETUP={
   acorn:{d:620}, snare:{d:540}, uproot:{d:460},
   flop:{d:500}, tongue:{d:340,ground:'up'}, spawn:{d:520},
   stink:{d:560,wind:3,linger:1}, musk:{d:300,wind:2}, bigstink:{d:560,wind:2,linger:1.2},
-  snap:{d:600}, rico:{d:560,bank:true}, boil:{d:560,ground:'hill'},
+  snap:{d:600}, jets:{d:560,ground:'hill'}, boil:{d:560,ground:'hill'},
   feather:{d:600,wind:6}, ball:{d:600,wind:5}, chain:{d:380,wind:7,more:2},
   volley:{d:400}, burr:{d:560}, qstorm:{d:420},
   dung:{d:540,ground:'down'}, kick:{d:480,ground:'up'}, boulder:{d:500}
@@ -6532,7 +6602,7 @@ function shotDamage(type,i,f){
   if(A.pellets) lo=d*0.3;
   if(A.grow) hi*=1+0.75*(GROW_MAX-1);
   const [n,unit]=A.pellets?[A.pellets,A.reek?'droplet':'pellet']:A.quills?[A.quills,'quill']:A.salvo?[A.salvo,'shell']:A.swarm?[A.swarm,'pod']:
-    A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.split?[3**A.split,'bomblet']:[1,''];
+    A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.twin?[2,'stream']:A.split?[3**A.split,'bomblet']:[1,''];
   if(A.burst) more.push(`then ${A.burst} small bombs, ${r(d*BURST_DMG)} each`);
   if(A.roll&&!A.grow&&!A.boulder) more.push(`+${ROLL_DPS} a second rolling through a vehicle`);
   if(A.boulder) more.push(`+${BOULDER_DPS} a second grinding`);
@@ -6551,13 +6621,13 @@ function shotDamage(type,i,f){
 
 /* ---------- filming ---------- */
 // the shot the computer would take at tgt from p, aimed true: every aim and power it has, coarse then fine, scored like the
-// computer scores them, a direct hit best, and among those the aim nearest the middle of its range. bank: only shots that bounce
-// on the way count (simulate's own flight, keeping the shell to look at). {a, pw, e: how far off}
-function* demoAim(p,tgt,A,bank){
+// computer scores them, a direct hit best, and among those the aim nearest the middle of its range (simulate's own flight; a Twin Jets'
+// arc between its streams). {a, pw, e: how far off}
+function* demoAim(p,tgt,A){
   const [mn,mx]=aimRange(p.type), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
   let best={a:startAim(p.type),pw:60,e:Infinity};
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
-    const l=flySim(p,pr,wind,vs); if(!l||bank&&(a>-2||pr.bounces===(A.bounce||0))) return; // (a bank shot aims down, to bounce well clear of the gun)
+    const l=flySim(p,pr,wind,vs); if(!l) return;
     if(S) pw=clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
     const e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
     if(e<best.e) best={a,pw,e}; };
@@ -6594,7 +6664,7 @@ function* filmShot(type,i){
     demoGround(demoTop(kind,x0,x1,demoStage.gy,DEMO.WORLD)); demoScene(); wind=S.wind||0;
     p=demoVeh(type,0,x0,1); T=[demoVeh('tank',1,x1,-1)]; for(let k=1;k<=(S.more||0);k++) T.push(demoVeh('tank',1,x1+k*DEMO.MORE,-1));
     players=[p,...T]; players.forEach((q,k)=>{ q.id=k; }); demoReset(); p.wpn=i; p.ults=A.ult?1:0;
-    aim=yield* demoAim(p,T[0],A,S.bank); if(aim.e<60) break; }
+    aim=yield* demoAim(p,T[0],A); if(aim.e<60) break; }
   p.angle=aim.a; demoT=0; demoCam(true);
   const pics=[], hp0=T.map(q=>q.hp); let f=0, next=0, chargeAt=-1, hit=-1;
   for(;;){
@@ -6892,11 +6962,37 @@ function dragEnd(e,drop){
 }
 window.addEventListener('pointerup',e=>dragEnd(e,true)); window.addEventListener('pointercancel',e=>dragEnd(e,false));
 
-// a card's details, beside it: what it does, its other weapon and ultimate (ARMS in core.js) and the angles it can aim at
+// each vehicle's ratings, 1 to 5 and spread from the gallery's worst to its best: health (hp), mobility (a hoverer 5, as it climbs
+// any hill; the rest 1 to 4 by how far they drive a turn), aim (how little its main shot drifts: wind over speed, an engine's flat
+// flight drifting less and a parachute's sail more, a snap not at all) and damage (its main shot's hit, n shells counting √n of one, a
+// wider blast more, a burst's small bombs half, a growing ball halfway grown, a stink cloud one turn of it). RATE_LEAST lifts a rating
+// the numbers undersell to at least a level, for a vehicle with any weapon that has the trait. Worked out the first time asked
+const RATE_KEYS=[['hp','Health'],['mob','Mobility'],['aim','Aim'],['dmg','Damage']];
+const RATE_LEAST=[
+  ['mob',A=>A.leap,4],         // a leap carries the vehicle along with its shot
+  ['aim',A=>A.arc||A.chain,3], // lightning arcs or jumps to vehicles it only passes near
+  ['aim',A=>A.stink,4],        // a stink cloud spreads and drifts over whoever's near
+  ['dmg',A=>A.stink,3]];       // and goes on hurting, turn after turn
+let rates=null;
+function vehRates(){
+  if(rates) return rates;
+  const raw={}; rates={};
+  for(const v in VEH){ const V=VEH[v], A={...V,...ARMS[v][0]}, n=A.pellets||A.quills||A.salvo||A.swarm||3**(A.split||0);
+    const drift=A.snap?0:A.wind*(A.chute?2:1)*(A.thrust?0.7:1)/A.speed;
+    raw[v]={hp:V.hp, mob:V.move, aim:-Math.sqrt(drift),
+      dmg:(A.dmg*Math.sqrt(n)*(1+A.splash/200)+(A.burst||0)*A.dmg*BURST_DMG/2)*(A.grow?1+(GROW_MAX-1)*0.375:1)+(A.stink?.dmg||0)}; }
+  for(const [k] of RATE_KEYS){ const mob=k==='mob', top=mob?3:4, xs=Object.keys(raw).filter(v=>!mob||!VEH[v].hover).map(v=>raw[v][k]),
+      mn=Math.min(...xs), mx=Math.max(...xs);
+    for(const v in raw){ const least=Math.max(1,...RATE_LEAST.filter(([rk,f])=>rk===k&&ARMS[v].some(f)).map(r=>r[2]));
+      (rates[v]??={})[k]=mob&&VEH[v].hover?5:Math.max(least,1+Math.round(top*(raw[v][k]-mn)/(mx-mn))); } }
+  return rates;
+}
+// a card's details, beside it: what it does and its four ratings, five pips each in the level's colour (the shots open on a tap)
 function showInfo(card){
-  const v=card.dataset.veh, I=$('#vehInfo'), A=ARMS[v], V=VEH[v];
+  const v=card.dataset.veh, I=$('#vehInfo'), R=VEH[v]&&vehRates()[v];
   I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+
-    (A?`<span>Also <b>${A[1].name}</b> · Ultimate <b>${A[2].name}</b><br>Aims <b>${V.aimC}° ± ${V.aimS}°</b> off the hull</span>`:'');
+    (R?'<div class="rates">'+RATE_KEYS.map(([k,name])=>`<span>${name}</span><i class="lv${R[k]}" role="img" aria-label="${R[k]} of 5">`+
+      '<u class="on"></u>'.repeat(R[k])+'<u></u>'.repeat(5-R[k])+'</i>').join('')+'</div>':'');
   I.classList.remove('hidden');
   const r=card.getBoundingClientRect(), w=I.offsetWidth, h=I.offsetHeight; let x=r.right+10, y=r.top+r.height/2-h/2;
   if(x+w>innerWidth-8) x=r.left-10-w;

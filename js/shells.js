@@ -19,6 +19,7 @@ const TRAILS={
   storm:{h:1.4,t:0,s:[[0,'rgba(120,150,220,0)'],[1,'rgba(170,195,255,.6)']]},
   stink:{h:2.2,t:0.8,s:[[0,'rgba(170,200,90,0)'],[0.6,'rgba(190,215,110,.35)'],[1,'rgba(220,235,150,.6)']]},
   musk:{h:1.1,t:0,s:[[0,'rgba(180,210,90,0)'],[1,'rgba(215,235,140,.7)']]},
+  jet:{h:5.5,t:0.8,s:[[0,'rgba(60,150,220,0)'],[0.35,'rgba(70,165,230,.55)'],[0.8,'rgba(130,205,245,.85)'],[1,'rgba(225,247,255,1)']]},
   bubble:{h:0.5,k:true,t:0,s:[[0,'rgba(200,240,255,0)'],[0.6,'rgba(200,240,255,.35)'],[1,'rgba(235,250,255,.8)']]},
   boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]},
   gold:{h:1.1,t:0,s:[[0,'rgba(255,200,80,0)'],[0.6,'rgba(255,215,110,.4)'],[1,'rgba(255,245,190,.85)']]},
@@ -63,7 +64,7 @@ function celBall(x,y,r,tn,ink,lx,ly){
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
-  stinkbomb:'stink',musk:'musk',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter'};
+  stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
 const NO_SHELL={frog:1,root:1,throw:1,chain:1}; // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
@@ -78,6 +79,7 @@ function shellGlow(pr,glows){
   else if(L==='storm') glows.push({x:pr.x,y:pr.y,r:14,c:'150,180,255',a:0.6});
   else if(L==='boil') glows.push({x:pr.x,y:pr.y,r:pr.r*4,c:'255,170,90',a:0.9});
   else if(L==='bubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.4,c:'190,235,255',a:0.4});
+  else if(L==='jet') glows.push({x:pr.x,y:pr.y,r:16,c:'150,215,255',a:0.55});
   else if(L==='ball') glows.push({x:pr.x,y:pr.y,r:pr.r*5,c:'255,205,90',a:0.75+0.25*Math.sin(pr.age*0.7)});
   else if(L==='thunder') glows.push({x:pr.x,y:pr.y,r:26,c:'255,210,100',a:0.85});
   else if(L==='feather') glows.push({x:pr.x,y:pr.y,r:14,c:'255,215,120',a:0.45});
@@ -215,6 +217,17 @@ function drawBubble(pr,ink,lx,ly){
   ctx.strokeStyle=ink; ctx.lineWidth=OW; ctx.beginPath(); ctx.arc(x,y,r+OW*0.5,0,7); ctx.stroke();
   ctx.strokeStyle='#ffffff'; ctx.lineWidth=Math.max(0.8,r*0.22); const a=Math.atan2(ly,lx); ctx.beginPath(); ctx.arc(x,y,r*0.66,a-0.8,a+0.5); ctx.stroke(); // lit rim
   ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x+lx*r*0.3,y+ly*r*0.3,Math.max(0.7,r*0.18),0,7); ctx.fill();
+}
+// a Twin Jet's head: a drop of water drawn out the way it's going (the weave's way, not just the arc's), lit on top, a white glint
+function drawJet(pr,ink,lx,ly){
+  const h=Math.atan2(pr.y-pr.py,pr.x-pr.px), r=pr.r;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
+  const drop=()=>{ ctx.beginPath(); ctx.moveTo(r*1.3,0); ctx.bezierCurveTo(r*1.3,-r*1.05,-r*0.6,-r*1.05,-r*2.6,0); ctx.bezierCurveTo(-r*0.6,r*1.05,r*1.3,r*1.05,r*1.3,0); ctx.closePath(); };
+  drop(); ctx.strokeStyle=ink; ctx.lineWidth=OW*1.6; ctx.stroke(); ctx.fillStyle=TONES.water.mid; ctx.fill();
+  ctx.save(); drop(); ctx.clip(); const s=-Math.sin(h)*lx+Math.cos(h)*ly<0?-1:1; // the lit side, in the drop's frame
+  ctx.fillStyle=TONES.water.lo; ctx.fillRect(-r*3,-s*r*0.35,r*5,-s*r*2); ctx.fillStyle=TONES.water.hi; ctx.fillRect(-r*3,s*r*0.3,r*5,s*r*2); ctx.restore();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(r*0.35,s*r*0.4,r*0.45,r*0.22,0,0,7); ctx.fill();
+  ctx.restore();
 }
 // the tongue: a pink lash from the frog's mouth to its sticky tip
 function drawTongue(pr,ink){
@@ -368,6 +381,7 @@ function drawShells(glows,ink){
     else if(L==='stinkbomb') drawStinkBomb(pr,ink,lx,ly);
     else if(L==='musk') celBall(pr.x,pr.y,pr.r,STINK_GLASS,ink,lx,ly);
     else if(L==='bubble'||L==='boil') drawBubble(pr,ink,lx,ly);
+    else if(L==='jet') drawJet(pr,ink,lx,ly);
     else if(L==='feather') drawFeather(pr,ink);
     else if(L==='ball') drawBallLightning(pr,ink);
     else if(L==='thunder') drawThunderbolt(pr,ink);
