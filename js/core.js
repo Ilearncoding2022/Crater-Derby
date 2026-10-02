@@ -31,6 +31,7 @@ const POW_MIN=0.53, POW_MAX=1.25;
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
 // stinkK: stink clouds and reek hurt it only this much (stink.js); a vehicle's own stink never hurts it.
+// el: its element, set from VEH_ELEM in affinity.js.
 // upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt), so it aims from the level.
 // aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
 // the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point

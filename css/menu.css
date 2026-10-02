@@ -49,8 +49,9 @@
 #rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */
 /* the gallery: a card per vehicle, A to Z, then Random, four across (three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
+.card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
   touch-action:none;cursor:grab}
+.card .el{position:absolute;top:12px;left:12px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.2);pointer-events:none} /* its element (affinity.js) */
 .card:hover{border-color:color-mix(in srgb,var(--muted) 45%,transparent)}
 .card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .card canvas.veh{display:block;width:100%;height:78px;border-radius:10px;background:var(--panel2)}
@@ -85,6 +86,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   background:var(--panel);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.3);font-size:13px;line-height:1.4;pointer-events:none}
 #vehInfo strong{font-size:16px;color:var(--text)}
 /* its ratings: two to a row, five pips each, as many lit as the level in its colour, red (1) to blue (5) */
+#vehInfo .aff{display:flex;align-items:center;gap:5px} #vehInfo .aff b{font-weight:600}
 #vehInfo .rates{display:grid;grid-template-columns:auto auto auto auto;align-items:center;column-gap:8px;row-gap:3px;margin-top:2px}
 #vehInfo .rates span:nth-of-type(even){margin-left:8px}
 #vehInfo .rates i{display:flex;gap:3px}
@@ -133,6 +135,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
+/* the ring of elements under the gallery: each beats the next (affinity.js; the pause menu has one too, play.css) */
+.elRing{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:12px}
+.elChain{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 6px}
+.elCell{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:40px}
+.elCell small{font-size:12px;color:var(--muted)}
+.elArrow{font-style:normal;font-size:20px;line-height:1;color:var(--muted);margin-bottom:14px}
+.elNote{margin:0;font-size:13px;color:var(--muted);text-align:center}
+
 /* phones: a frame is its model over its name and switch */
 @media (max-width:600px){
   .frame{flex-wrap:wrap;gap:4px 6px;padding:6px}
@@ -157,9 +167,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
    Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
 @media (min-width:1280px){
   .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,646px) minmax(250px,1fr);column-gap:20px}
-  .vehicles{grid-template-areas:". hint ." "t0 cards t1";row-gap:8px}
+  .vehicles{grid-template-areas:". hint ." "t0 cards t1" "t0 ring t1";grid-template-rows:auto auto 1fr;row-gap:8px}
   .gallery{display:contents}
-  #rndBoth{grid-area:hint} .cards{grid-area:cards}
+  #rndBoth{grid-area:hint} .cards{grid-area:cards} #elRing{grid-area:ring;align-self:start;margin-top:4px}
   .top{display:grid;grid-template-areas:". title ." ". setup start";row-gap:16px;align-items:start}
   .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
   .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}
