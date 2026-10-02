@@ -168,8 +168,8 @@ const TONES={
   // the Porcupine's brown fur, a tan snout, and its quills (cream shafts, dark tips)
   pfur:{hi:'#9a7458',mid:'#6b4d39',lo:'#43301f'}, pfurdk:{hi:'#6e523f',mid:'#4a3527',lo:'#2e2018'}, snout:{hi:'#f2d3b0',mid:'#cfa47c',lo:'#94704f'},
   quill:{hi:'#ffffff',mid:'#f1ead8',lo:'#bdb29a'}, qtip:{hi:'#5a4a40',mid:'#2e2522',lo:'#1a1412'},
-  // the Dung Beetle's glossy bronze-green shell, its dark legs, and dung
-  scarab:{hi:'#c8eb8c',mid:'#4f9a55',lo:'#25553a'}, bronze:{hi:'#f6cf8a',mid:'#b8803e',lo:'#6e4720'}, legdk:{hi:'#4c4a3e',mid:'#2c2b25',lo:'#181814'},
+  // the Dung Beetle's glossy black-maroon shell (and its far side, in shade), the rusty fuzz at its joints, and dung
+  rhino:{hi:'#7d6377',mid:'#3e2a39',lo:'#1b1118'}, rhinodk:{hi:'#4a3846',mid:'#271b25',lo:'#120b11'}, rfuzz:{hi:'#f0a868',mid:'#b2602c',lo:'#713818'},
   dung:{hi:'#b99a6c',mid:'#7d5d3c',lo:'#4e3824'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1

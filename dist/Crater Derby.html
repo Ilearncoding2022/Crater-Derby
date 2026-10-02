@@ -797,8 +797,8 @@ const TONES={
   // the Porcupine's brown fur, a tan snout, and its quills (cream shafts, dark tips)
   pfur:{hi:'#9a7458',mid:'#6b4d39',lo:'#43301f'}, pfurdk:{hi:'#6e523f',mid:'#4a3527',lo:'#2e2018'}, snout:{hi:'#f2d3b0',mid:'#cfa47c',lo:'#94704f'},
   quill:{hi:'#ffffff',mid:'#f1ead8',lo:'#bdb29a'}, qtip:{hi:'#5a4a40',mid:'#2e2522',lo:'#1a1412'},
-  // the Dung Beetle's glossy bronze-green shell, its dark legs, and dung
-  scarab:{hi:'#c8eb8c',mid:'#4f9a55',lo:'#25553a'}, bronze:{hi:'#f6cf8a',mid:'#b8803e',lo:'#6e4720'}, legdk:{hi:'#4c4a3e',mid:'#2c2b25',lo:'#181814'},
+  // the Dung Beetle's glossy black-maroon shell (and its far side, in shade), the rusty fuzz at its joints, and dung
+  rhino:{hi:'#7d6377',mid:'#3e2a39',lo:'#1b1118'}, rhinodk:{hi:'#4a3846',mid:'#271b25',lo:'#120b11'}, rfuzz:{hi:'#f0a868',mid:'#b2602c',lo:'#713818'},
   dung:{hi:'#b99a6c',mid:'#7d5d3c',lo:'#4e3824'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
@@ -2939,14 +2939,20 @@ const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,spla
 // cyclone: width range; frames a caught shell spins; its fling speed against its entry speed, narrowest to widest; the fling's
 // climb (its entry angle folded upward, held to this range)
 const CYC_W=[40,120], SPIN_F=24, FLING_K=[1.25,1.6], FLING_A=[15,60];
+// lightning's big strikes, for looks only: every STRIKE_GAP seconds (somewhere in that range) 2 to 4 forked bolts come down the
+// column at once from above the view, lit for STRIKE_T with a re-strike flicker or two; one in view flashes the scene, rumbles
+// the camera and throws sparks and a ring where each bolt lands. The column's own dimmer flicker goes on between them
+const STRIKE_GAP=[1,2], STRIKE_T=0.5;
 let storms=[], stormN=0; // live columns: {id,kind:'bolt'|'cyclone',x,w,left,dx,a,dying,sp,ph}. x is where it acts; dx eases after it on screen
+// (lightning also has bigT: seconds to its next big strike, sn: strikes so far, strike: the one lit now, {t, bolts})
+let stormFlash=0; // the scene's flash from a big strike in view: 1 as it strikes, fading fast (drawStormFlash)
 
-function resetStorms(){ storms=[]; updateStormHud(); }
+function resetStorms(){ storms=[]; stormFlash=0; updateStormHud(); }
 const stormTurn=()=>players.reduce((s,q)=>s+q.turns,0); // turns played so far, both sides
 const stormTick=()=>stormTurn()%Math.max(1,setup.teamSize)===0; // this turn change ages, drifts and forms weather (every turn in 1v1)
 const liveStorms=()=>storms.filter(c=>!c.dying);
 function newStorm(kind,x,w){
-  const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(Math.random()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:Math.random()<0.5?-1:1,ph:Math.random()*100};
+  const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(Math.random()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:Math.random()<0.5?-1:1,ph:Math.random()*100,bigT:0.3,sn:0,strike:null};
   storms.push(c); return c;
 }
 // somewhere on the map clear of every living vehicle, or null if nowhere is (a tiny or crowded map)
@@ -2980,6 +2986,40 @@ function tickStorms(dt){
   const e=1-Math.exp(-dt*3);
   for(const c of storms){ c.dx+=(c.x-c.dx)*e; c.a=clamp(c.a+(c.dying?-dt:dt)*1.5,0,1); }
   if(storms.some(c=>c.dying&&c.a<=0)){ storms=storms.filter(c=>!(c.dying&&c.a<=0)); updateStormHud(); }
+  stormFlash*=Math.exp(-dt*10);
+  for(const c of storms){ if(c.kind!=='bolt') continue;
+    if(c.strike&&(c.strike.t+=dt)>STRIKE_T) c.strike=null;
+    if(c.dying||c.a<0.5) continue;
+    if((c.bigT-=dt)<=0){ c.sn++; c.bigT=STRIKE_GAP[0]+sHash(c.id,c.sn)*(STRIKE_GAP[1]-STRIKE_GAP[0]); boltStrike(c); } }
+}
+// a big strike on lightning column c: its bolts (each from far above the view to the ground, with forks branching off where they
+// can be seen), and if it's in view the flash, rumble, sparks and rings. Its shapes come from the column and the strike's number,
+// not Math.random, so the match's own random numbers are untouched
+function boltStrike(c){
+  let i=0; const r=()=>sHash(c.sn*37+(++i),c.id), n=2+Math.floor(r()*3), vt=viewTop(), [v0,v1]=viewSpan(), seen=c.dx>v0-80&&c.dx<v1+80, bolts=[];
+  for(let b=0;b<n;b++){
+    const ex=clamp(c.dx+(r()*2-1)*c.w*0.8,0,WORLD_W-1), gy=gSky(ex), ey=Math.min(gy,worldH);
+    const pts=boltPath(c.dx+(r()*2-1)*c.w*0.5,Math.min(vt-400,ey-600),ex,ey,c.w*0.5,r), forks=[];
+    const low=pts.findIndex(p=>p[1]>vt+80), nf=2+Math.floor(r()*3); // forks only off the part of it in view
+    if(low>=0&&low<pts.length-3) for(let f=0;f<nf;f++){ const [fx,fy]=pts[low+Math.floor(r()*(pts.length-3-low))], len=50+r()*110;
+      forks.push(boltPath(fx,fy,fx+(r()<0.5?-1:1)*len*(0.5+r()*0.6),Math.min(fy+len,ey),7,r)); }
+    bolts.push({pts,forks,x:ex,y:ey,d:b*0.035}); // (d: each lands a moment after the last)
+    if(!seen) continue;
+    if(!(gAt(ex)<Infinity)&&hazardOn()) hazardSplash(ex,1); // it strikes the hazard
+    else if(gy<Infinity){ blastFlash(ex,gy,46,'200,215,255',0.3); blastRing(ex,gy,34,'215,228,255');
+      for(let k=0;k<8;k++){ const a=-Math.PI/2+(r()*2-1)*1.1, s=2+r()*4;
+        particles.push({x:ex,y:gy-2,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.3+r()*0.4,s:1.5+r()*2.5,kind:'spark',c:'#cfe0ff'}); } }
+  }
+  c.strike={t:0,bolts};
+  if(seen){ stormFlash=1; shake=Math.max(shake,reduceMotion?0:5); }
+}
+// how lit a big strike is s seconds in: a bright stroke, two weaker re-strikes, and the channel glowing faintly between them as it
+// fades (steady with reduced motion)
+function strikeOn(s){
+  if(s>=STRIKE_T) return 0;
+  const fade=1-s/STRIKE_T; if(reduceMotion) return 0.7*fade;
+  let on=0.25*fade; for(const [p,k] of [[0,1],[0.09,0.8],[0.22,0.6]]) if(s>=p) on=Math.max(on,k*Math.exp(-(s-p)*14));
+  return on;
 }
 
 /* ---------- shells ---------- */
@@ -3056,7 +3096,13 @@ function updateStormHud(){
 /* ---------- drawing ---------- */
 const hexRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join();
 const sHash=(i,k)=>{ const s=Math.sin(i*127.1+k*311.7)*43758.5453; return s-Math.floor(s); };
-const WX_LOBES=[[-46,4,22],[-20,-8,28],[12,-4,26],[40,4,20],[-2,12,24]];
+// a column's haze, top to bot: colour rgb ('r,g,b') at alpha a down its middle, easing out to nothing hw either side along a raised
+// cosine, so it has no edge to see (a straight ramp's corners read as one)
+function softBand(x,hw,top,bot,rgb,a){
+  const g=ctx.createLinearGradient(x-hw,0,x+hw,0);
+  for(let i=0;i<=12;i++){ const u=i/12; g.addColorStop(u,`rgba(${rgb},${(a*0.5*(1-Math.cos(u*Math.PI*2))).toFixed(4)})`); }
+  ctx.fillStyle=g; ctx.fillRect(x-hw,top,hw*2,bot-top);
+}
 // both kinds, from above the view to below it, in front of the ground and behind the vehicles
 function drawStorms(t,glows,ink){
   if(!storms.length) return;
@@ -3066,34 +3112,55 @@ function drawStorms(t,glows,ink){
     if(c.kind==='bolt') drawBoltColumn(c,t,glows,ink,top,bot); else drawCyclone(c,t,top,bot);
     ctx.restore(); }
 }
-// lightning: a blue haze down the column under a dark cloud bank, and a bolt flickering down it every so often
+// lightning: no cloud, the storm is above the view. A dark storm glow hangs from the view's top edge over the column, lighting up
+// as bolts come down; under it a blue haze and rain down the column, a bolt flickering down it every so often and the big strikes
 function drawBoltColumn(c,t,glows,ink,top,bot){
-  const x=c.dx, g=ctx.createLinearGradient(x-50,0,x+50,0);
-  g.addColorStop(0,'rgba(140,170,255,0)'); g.addColorStop(0.5,'rgba(160,190,255,.2)'); g.addColorStop(1,'rgba(140,170,255,0)');
-  ctx.fillStyle=g; ctx.fillRect(x-50,top,100,bot-top);
-  ctx.fillStyle='rgba(215,228,255,.12)'; ctx.fillRect(x-c.w/2,top,c.w,bot-top);
-  // the bolt: a new channel each slot, lit for part of it (steady and dim with reduced motion)
-  // the cloud bank hangs 130 css px below the view's top edge, clear of the minimap and the weather chips
-  const rate=reduceMotion?1.5:7, slot=Math.floor(t*rate+c.ph), f=t*rate+c.ph-slot, cy=top+40+130/(scale*cam.z);
-  const on=reduceMotion?0.45:f<0.5?(0.6+0.4*Math.sin(f*60))*(1-f*1.4):0;
+  const x=c.dx; softBand(x,60,top,bot,'165,192,255',0.26);
+  const line=(P,w,s)=>{ ctx.strokeStyle=s; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py)); ctx.stroke(); };
+  // rain: streaks falling down the column, slanting with the wind, gone where they reach the ground
+  const H=bot-top, sl=wind*0.05; ctx.strokeStyle='rgba(210,222,255,.6)'; ctx.lineWidth=1.6; ctx.lineCap='round'; ctx.beginPath();
+  for(let i=0;i<48;i++){ const y=top+(t*(reduceMotion?200:560+sHash(i,5)*160)+sHash(i,6)*H)%H, px=x+(sHash(i,7)*2-1)*70;
+    if(y<gSky(px)){ ctx.moveTo(px-sl*16,y-16); ctx.lineTo(px,y); } }
+  ctx.stroke();
+  // the big strike, its forks drawn first, each bolt lit a moment after the last
+  const S=c.strike, big=S?strikeOn(S.t):0;
+  if(S){ ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round'; const a0=ctx.globalAlpha;
+    for(const B of S.bolts){ const on=Math.min(1,S.t<B.d?0:strikeOn(S.t-B.d)); if(on<0.02) continue; ctx.globalAlpha=a0*on;
+      for(const F of B.forks){ line(F,7,'rgba(140,170,255,.35)'); line(F,1.8+OW,ink); line(F,1.8,'#dfe8ff'); }
+      line(B.pts,16,'rgba(140,170,255,.35)'); line(B.pts,4.2+OW,ink); line(B.pts,4.2,'#e8efff'); line(B.pts,1.6,'#ffffff');
+      glows.push({x:B.x,y:B.y-20,r:90,c:'190,205,255',a:0.9*on*c.a}); }
+    ctx.restore(); }
+  // between big strikes, a dimmer bolt: a new channel each slot, lit for part of it (steady and dim with reduced motion)
+  const rate=reduceMotion?1.5:7, slot=Math.floor(t*rate+c.ph), f=t*rate+c.ph-slot;
+  const on=big>0.1?0:reduceMotion?0.3:f<0.5?0.55*(0.6+0.4*Math.sin(f*60))*(1-f*1.4):0;
   if(on>0.02){ let i=0; const r=()=>sHash(slot,++i), gy=Math.min(gSky(x),bot);
-    const P=boltPath(x+(r()*2-1)*c.w*0.3,cy,x+(r()*2-1)*c.w*0.4,gy,c.w*0.35,r), line=(w,s)=>{ ctx.strokeStyle=s; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py)); ctx.stroke(); };
+    const P=boltPath(x+(r()*2-1)*c.w*0.3,top,x+(r()*2-1)*c.w*0.4,gy,c.w*0.35,r);
     ctx.save(); ctx.globalAlpha*=on; ctx.lineJoin='round'; ctx.lineCap='round';
-    line(8,'rgba(140,170,255,.45)'); line(3+OW,ink); line(3,'#dfe8ff'); line(1.2,'#ffffff'); ctx.restore();
-    const [ex,ey]=P[P.length-1]; glows.push({x:ex,y:ey-20,r:60,c:'190,205,255',a:0.8*on*c.a}); glows.push({x,y:cy,r:90,c:'170,190,255',a:0.5*on*c.a}); }
-  // the cloud bank the bolts come out of
-  const lobes=(gw,dy)=>{ ctx.beginPath(); for(const [lx,ly,r] of WX_LOBES){ ctx.moveTo(x+lx+r+gw,cy+ly+dy-24); ctx.arc(x+lx,cy+ly+dy-24,r+gw,0,7); } };
-  lobes(OW*1.5,0); ctx.fillStyle=ink; ctx.fill();
-  lobes(0,0); ctx.fillStyle=on>0.3?'#6a7598':'#434b69'; ctx.fill();
-  lobes(-6,-6); ctx.fillStyle=on>0.3?'#8a94b8':'#565f80'; ctx.fill();
+    line(P,7,'rgba(140,170,255,.4)'); line(P,2.4+OW,ink); line(P,2.4,'#dfe8ff'); line(P,1,'#ffffff'); ctx.restore();
+    const [ex,ey]=P[P.length-1]; glows.push({x:ex,y:ey-20,r:50,c:'190,205,255',a:0.7*on*c.a}); }
+  // the storm glow at the view's top edge (centred 60 css px down it, under the top bar, and about 380 deep), dark, lit by whatever is striking
+  const px=1/(scale*cam.z), R=380*px, ty=top+40+60*px, lit=Math.max(big,on*0.5);
+  ctx.save(); ctx.translate(x,ty); ctx.scale(Math.max(1.4,200/R),1);
+  const sg=ctx.createRadialGradient(0,0,0,0,0,R); sg.addColorStop(0,'rgba(14,18,36,.88)'); sg.addColorStop(0.5,'rgba(26,32,60,.5)'); sg.addColorStop(1,'rgba(26,32,60,0)');
+  ctx.fillStyle=sg; ctx.fillRect(-R,-R,R*2,R*2);
+  if(lit>0.02){ const lg=ctx.createRadialGradient(0,0,0,0,0,R*0.9); lg.addColorStop(0,`rgba(215,226,255,${0.75*Math.min(1,lit)})`); lg.addColorStop(1,'rgba(215,226,255,0)');
+    ctx.fillStyle=lg; ctx.fillRect(-R,-R,R*2,R*2); }
+  ctx.restore();
+  if(lit>0.02) glows.push({x,y:ty,r:R*0.9,c:'170,190,255',a:0.6*Math.min(1,lit)*c.a});
+}
+// a big strike in view whitens the scene for a moment, the sky most (screen space, after the effects; a screen blend lightens
+// without washing out the ink)
+function drawStormFlash(W,H){
+  const a=stormFlash*(reduceMotion?0.25:1); if(a<0.01) return;
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalCompositeOperation='screen';
+  const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,`rgba(205,218,255,${0.5*a})`); g.addColorStop(1,`rgba(205,218,255,${0.15*a})`);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H); ctx.restore();
 }
 // cyclone: a swaying funnel of streaks in the ground's colour, spinning, with bits of debris riding up it
 function drawCyclone(c,t,top,bot){
   const hw=c.w/2, col=hexRGB(SCENE.biome.chunks[0]), dk=hexRGB(SCENE.biome.chunks[1]), sp=(reduceMotion?1:4)*c.sp;
   const sway=y=>Math.sin(y*0.004+t*0.8+c.ph)*c.w*0.08;
-  const g=ctx.createLinearGradient(c.dx-hw*1.2,0,c.dx+hw*1.2,0);
-  g.addColorStop(0,`rgba(${col},0)`); g.addColorStop(0.5,`rgba(${col},.32)`); g.addColorStop(1,`rgba(${col},0)`);
-  ctx.fillStyle=g; ctx.fillRect(c.dx-hw*1.2,top,c.w*1.2*2,bot-top);
+  softBand(c.dx,hw*1.4,top,bot,col,0.32);
   ctx.lineCap='round';
   for(let y=Math.floor(top/14)*14;y<=bot;y+=14){
     const x=c.dx+sway(y), r=hw*(0.8+0.2*Math.sin(y*0.05+t*2)), a0=t*sp+y*0.03;
@@ -5503,13 +5570,15 @@ function groundLight(){
   const dw=clamp(Math.ceil(M.a*x1+M.e),0,canvas.width)-dx, dh=clamp(Math.ceil(M.d*y1+M.f),0,canvas.height)-dy;
   if(dw<1||dh<1) return L;
   lightCv=scratchCv(lightCv,dw,dh); albedoCv=scratchCv(albedoCv,dw,dh);
-  // light map: warm gradients added on black at half strength (so overlapping lights don't saturate to white); the lip catches it hardest
+  // light map: warm gradients added on black at half strength (so overlapping lights don't saturate to white); the lip catches it
+  // hardest from the blast's own light. Not from fiery smoke: a blast lights some 8 puffs, and stroking the lip (a point every column)
+  // for each of them, every frame, was most of what the light cost the GPU, for a glow too faint to show on it
   const g=lightCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,dw,dh);
   g.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); g.globalCompositeOperation='lighter'; g.lineWidth=6; g.lineJoin='round';
   const a0=clamp(Math.floor(x0),0,WORLD_W-1), a1=clamp(Math.ceil(x1),a0,WORLD_W-1), lip=topsPath(a0,a1,3), body=fillPath(a0,a1); // the ground's shape and its surfaces (terrain.js)
   for(const l of L){ const rg=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
     rg.addColorStop(0,`rgba(255,170,70,${l.a*0.5})`); rg.addColorStop(0.35,`rgba(255,130,50,${l.a*0.25})`); rg.addColorStop(1,'rgba(255,110,40,0)');
-    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); g.strokeStyle=rg; g.stroke(lip); }
+    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); if(l.veh){ g.strokeStyle=rg; g.stroke(lip); } }
   // times the ground's own colour (the cached terrain)
   const c=albedoCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
   c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); drawTerrain(c,x0,x1);
@@ -5523,12 +5592,16 @@ function groundLight(){
   addOn(albedoCv,dx,dy,dw,dh,k);
   return L;
 }
-// the side of each vehicle facing the nearest strong light (call after the vehicles are drawn)
+// the side of each vehicle facing the nearest strong light (call after the vehicles are drawn). Only the RIM_MAX most brightly lit:
+// each one redraws its vehicle and adds it on, every frame, and a blast in a crowd of eight (team battles) dropped frames
+const RIM_MAX=3;
 function vehicleLight(L,t){
-  const k=lightK()*0.75;
+  const k=lightK()*0.75, lit=[];
   for(const q of players){ let best=0,bx=0,by=0;
     for(const l of L){ if(!l.veh) continue; const s=l.a*(1-Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)/l.r); if(s>best){ best=s; bx=l.x; by=l.y; } }
-    if(best*k>0.02) rimLight(q,bx,by,best*k,t); }
+    if(best*k>0.02) lit.push({q,bx,by,s:best*k}); }
+  if(lit.length>RIM_MAX) lit.sort((a,b)=>b.s-a.s);
+  for(const o of lit.slice(0,RIM_MAX)) rimLight(o.q,o.bx,o.by,o.s,t);
 }
 // the vehicle redrawn on a small scratch canvas, times a warm gradient from the light's side, added on
 function rimLight(q,lx,ly,s,t){
@@ -5548,7 +5621,7 @@ function rimLight(q,lx,ly,s,t){
 }
 </script>
 <script>/* js/render.js */
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, crates, vehicles (and shields) and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, the post pass, the kill cam's bars, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, crates, vehicles (and shields) and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, a lightning strike's flash, the post pass, the kill cam's bars, then the minimap
 'use strict';
 
 function render(){
@@ -5611,6 +5684,7 @@ function render(){
     const tg=ctx.createLinearGradient(0,-8,0,8); tg.addColorStop(0,mixHex(tx.c,'#ffffff',0.7)); tg.addColorStop(0.5,mixHex(tx.c,'#ffffff',0.7)); tg.addColorStop(0.5,tx.c); tg.addColorStop(1,tx.c);
     ctx.fillStyle=tg; ctx.fillText(tx.t,0,0); ctx.restore(); }
   ctx.globalAlpha=1; ctx.textBaseline='alphabetic';
+  drawStormFlash(W,H); // a big lightning strike's flash (storms.js)
   if(FX.post) postFX(glows,W,H);
   drawKillBars(); // the kill cam's letterbox (viewport.js)
   drawMinimap(); drawEnemyArrow(); // screen space, after the post pass so neither is bloomed or graded (minimap.js)
@@ -5761,7 +5835,7 @@ function beltP(C){
   return {p,pts,cum};
 }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'scarab'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -6167,34 +6241,51 @@ function vehicleParts(q,phi,t){
     if((q.recoil||0)<1.5) for(const v of [-1.5,0,1.5]){ tl(polyP([[9.4,v-0.7],[17,v],[9.4,v+0.7]]),'quill'); tl(polyP([[14.4,v-0.3],[17,v],[14.4,v+0.3]]),'qtip'); }
     P.gun={x:C[0],y:C[1],tx:C[0]+Math.cos(phi)*12,ty:C[1]+Math.sin(phi)*12,phi};
   } else if(q.type==='beetle'){
-    // a glossy bronze-green dung beetle, head down behind a riveted brass horn guard, standing on four legs. Its hind legs reach up over its
-    // back along the aim, holding the next dung ball between their tips (gone a moment as it flings one). Its legs scuttle as it drives
-    const walk=k=>Math.sin(roll*0.45+k*2.1)*1.4;
-    const H=[-11.6,-8.4], dx=Math.cos(phi), dy=Math.sin(phi), nx=-dy, ny=dx; // the hind legs' hips, and along and across the aim
-    const hind=(o,tone)=>{ const h=[H[0]+o,H[1]-o*0.4], k=[h[0]+dx*8-nx*3.6,h[1]+dy*8-ny*3.6], tp=[h[0]+dx*15,h[1]+dy*15];
-      line([h,k,tp],1.6,tone); line([tp,[tp[0]+dx*2.4+nx*1.6,tp[1]+dy*2.4+ny*1.6]],0.9,tone,{ow:1}); };
-    hind(1.6,'legdk'); // the far hind leg
-    // far legs, in shade, then the body: the shell (elytra) tipped nose-down, the pronotum ahead of it, and the head under the horn guard
-    line([[6,1],[9.6,-1.6],[13.4+walk(1),9]],1.3,'legdk'); line([[0,2],[-3,-0.4],[-6.4+walk(2),9]],1.3,'legdk');
-    const E=ellR(-4,-7,12.6,8.2,0.3); part(E,'scarab',-15.6,1.6,{side:true,gl:[-11.6,-12.6]});
-    seam([-15.6,-10.4],[-9,-14.4],[-1,-13.6],[6.6,-8.6]); // where the wing cases meet
-    part(ellR(-5,-11.4,6.2,1.3,0.32),'ivory',-13,-10,{det:true,clip:E}); // the gloss on the shell
-    for(const x of [-10,-5,0]) seam([x,-12.6+(x+10)*0.12],[x+2.4,-2+(x+10)*0.2]); // its ridges
-    const Pn=ellR(7.6,-2.4,6.6,5.6,0.36); part(Pn,'scarab',-8,3.2,{side:true,gl:[4.6,-6.4]});
-    shape([[11,0],[16,1.2],[19.8,4.4],[18.6,6.8],[12.6,6],[9.6,3]],'bronze'); // the head's shovel edge
-    for(const x of [14,16,18]) line([[x,5.8],[x+0.8,7.4]],0.6,'bronze',{ow:0.9});
-    part(circP(13.4,2.6,1),'ink',1.6,3.6,{det:true}); part(circP(13.1,2.2,0.35),'ivory',1.9,2.5,{det:true});
-    for(const s of [0,1]) line([[16.6,5.6],[19.4+s,7.6-s*1.6],[21.4+s*0.6,6.4-s*2.2]],0.55,'bronze',{ow:0.9}); // clubbed antennae
-    shape([[11.6,1.6],[12.8,-3.4],[14.4,-8.6],[13.6,-13.4],[15.8,-12.4],[18,-8.6],[18.8,-3.8],[17.8,1.4]],'brass'); // the riveted brass horn guard
-    seam([13.4,-1.6],[17.6,-1.2]); bolts([[14.4,-0.2],[16.6,0],[15.4,-5.6],[15.6,-9.6]]);
-    // near legs over the body, then the near hind leg and the ball it holds
-    line([[8,2.2],[11.6,-0.2],[15.6+walk(3),9]],1.5,'legdk'); line([[1.6,3],[-1.4,0.6],[-4.4+walk(4),9]],1.5,'legdk');
-    for(const [x,y] of [[11.6,-0.2],[-1.4,0.6]]) part(circP(x,y,0.9),'bronze',y-0.9,y+0.9,{det:true}); // knee joints
-    hind(-0.6,'legdk');
-    const bc=[H[0]-0.6+dx*19.4,H[1]+0.24+dy*19.4], br=4.4;
-    if((q.recoil||0)<0.8){ const D=circP(bc[0],bc[1],br); part(D,'dung',bc[1]-br,bc[1]+br,{side:true});
-      for(let i=0;i<4;i++){ const a=i*1.7+0.4; part(circP(bc[0]+Math.cos(a)*br*0.5,bc[1]+Math.sin(a)*br*0.5,0.55),'seed',bc[1]-br,bc[1]+br,{det:true,clip:D}); } }
-    P.gun={x:H[0],y:H[1],tx:bc[0],ty:bc[1],phi};
+    // a rhinoceros beetle, side on: a long glossy dome of wing cases, a stepped shield over the thorax with a scooped front, a low head with a
+    // tall curved horn, rusty fuzz at the joints, and six spiny legs that scuttle as it drives. It flings its dung balls with its hind legs:
+    // they kick up along the aim as it fires, and the ball leaves from over its back
+    const walk=k=>Math.sin(roll*0.45+k*2.1)*1.4, U=-2.6; // U: the body stands this far up on its legs
+    const H=[-11.6,-8.4], dx=Math.cos(phi), dy=Math.sin(phi), nx=-dy, ny=dx, kf=q.preview||q.dead?0:1-Math.pow(1-clamp((q.recoil||0)/6,0,1),2);
+    // a jointed leg: thick thigh, spined shin, a thin foot ending in a claw
+    const leg=(hip,knee,ank,foot,tone,w)=>{ line([hip,knee],w*1.35,tone); line([knee,ank],w,tone);
+      const ax=ank[0]-knee[0], ay=ank[1]-knee[1], L=Math.hypot(ax,ay)||1, ux=ax/L, uy=ay/L, s=ux>0?-1:1;
+      for(const f of [0.45,0.8]){ const px=knee[0]+ax*f, py=knee[1]+ay*f; line([[px,py],[px+s*uy*2.2+ux*0.8,py-s*ux*2.2+uy*0.8]],0.45,tone,{ow:0.9}); }
+      const fx=foot[0]-ank[0], fy=foot[1]-ank[1], fl=Math.hypot(fx,fy)||1;
+      line([ank,foot],w*0.5,tone,{ow:1}); line([foot,[foot[0]+fx/fl*1.2-fy/fl*0.8,foot[1]+fy/fl*1.2+fx/fl*0.8]],0.4,tone,{ow:0.8}); };
+    // a hind leg: standing, or kicked out over its back to where the ball leaves (T), bent back at the knee, as it flings (kf)
+    const T=[H[0]-0.6+dx*19.4,H[1]+0.24+dy*19.4];
+    const hind=(hip,knee,ank,wk,tone)=>{ const mix=(a,b)=>[a[0]+(b[0]-a[0])*kf,a[1]+(b[1]-a[1])*kf], ex=T[0]-dx*3-hip[0], ey=T[1]-dy*3-hip[1];
+      const k=mix([knee[0],knee[1]],[hip[0]+ex*0.45-ey*0.22,hip[1]+ey*0.45+ex*0.22]), a=mix([ank[0]+wk,ank[1]],[hip[0]+ex,hip[1]+ey]);
+      leg(hip,k,a,mix([a[0]-2.6,9],T),tone,1.5); };
+    // far legs, in shade
+    hind([-5.6,-1],[-10.6,-2.8],[-12.6,6.6],walk(5),'rhinodk');
+    leg([7,-2],[10.6,-3.6],[13.2+walk(1),6.6],[15.8+walk(1),9],'rhinodk',1.3); leg([-1,-0.6],[-4.4,-2],[-6.6+walk(2),6.6],[-9.2+walk(2),9],'rhinodk',1.3);
+    const i0=P.length;
+    part(ellR(0,1.6,11,2.6,0),'rfuzz',-1,4.2); // the furry underside
+    // the wing cases: a long low dome, their rolled lower edge, rows of fine pits, and the gloss
+    const E=ellR(-5,-5.4,13.6,8.6,-0.04); part(E,'rhino',-14,3.2,{side:true,gl:[-9,-12]});
+    seam([-18.2,-3.4],[-12,-1.2],[-2,-0.4],[7.6,-2.2]);
+    for(const [y,k] of [[-9.6,0.7],[-6.4,0.86]]) P.push({seam:[[-5-13.6*k,y+3],[-5-7*k,y-1.4],[-5,y-2],[-5+7*k,y-1.2],[-5+12*k,y+2]],dash:true,clip:E});
+    part(ellR(-6,-11.2,7.4,1.5,-0.06),'ivory',-12.6,-9.8,{det:true,clip:E}); part(ellR(2.6,-9.4,2,0.7,-0.3),'ivory',-10,-8.8,{det:true,clip:E});
+    shape([[6.6,-9.6],[9.4,-8],[9.6,-1],[6.6,0]],'rfuzz'); // fuzz where the shield meets the wing cases
+    // the shield over the thorax: high at the back, stepping down to a scooped front lip
+    const sh=[[6.2,-11.6],[9.4,-13.8],[13.2,-13.2],[15.6,-10.6],[15.2,-8.8],[13.6,-7.4],[14.4,-4.2],[16.6,-1.4],[14,1.4],[9.4,1.6],[6.6,-1]];
+    shape(sh,'rhino',{side:true,gl:[11,-12]});
+    part(ellR(10.8,-11.8,3,0.8,0.12),'ivory',-12.6,-11,{det:true,clip:polyP(sh)});
+    seam([13.2,-13.2],[14.2,-9.6],[13.6,-7.4]);
+    // the head, low in front, its eye, a short antenna, and the horn curving up and back from its snout, with a glint along it
+    part(ellR(17.4,1.4,3.8,2.9,0.25),'rhino',-1.5,4.3,{side:true});
+    part(circP(16,0.6,0.8),'ink',-0.2,1.4,{det:true}); part(circP(15.8,0.3,0.28),'ivory',0,0.6,{det:true});
+    { const L=[], R=[], C=[]; for(let i=0;i<=10;i++){ const u=i/10, a=(1-u)*(1-u), b=2*u*(1-u), c=u*u;
+        const x=a*19.6+b*22.4+c*15.6, y=a*0.4+b*-9.6+c*-18.6, tx=2*(1-u)*2.8+2*u*-6.8, ty=2*(1-u)*-10+2*u*-9, tl=Math.hypot(tx,ty), w=1.9*(1-u)+0.35;
+        L.push([x-ty/tl*w,y+tx/tl*w]); R.push([x+ty/tl*w,y-tx/tl*w]); C.push([x-ty/tl*w*0.45,y+tx/tl*w*0.45]); }
+      shape([...L,...R.reverse()],'rhino',{side:true}); line(C.slice(2,8),0.45,'ivory',{det:true}); }
+    line([[20,2.6],[21.6,3.6],[22.6,2.6]],0.5,'rfuzz',{ow:0.9});
+    moveParts(P.slice(i0),new DOMMatrix().translate(0,U));
+    // near legs over the body
+    leg([10.4,-1],[13.6,-2.4],[16.4+walk(3),6.6],[19+walk(3),9],'rhino',1.5); leg([0.6,0],[-2.6,-1.4],[-4.8+walk(4),6.6],[-7.4+walk(4),9],'rhino',1.5);
+    hind([-7,-0.4],[-12.4,-2],[-14.8,6.6],walk(6),'rhino');
+    P.gun={x:H[0],y:H[1],tx:T[0],ty:T[1],phi}; // the ball leaves from over its back, where its hind legs fling it
   }
   if(ART_K[q.type]) shrinkParts(P,ART_K[q.type]);
   return P;

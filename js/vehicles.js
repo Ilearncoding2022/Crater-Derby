@@ -29,7 +29,7 @@ function beltP(C){
   return {p,pts,cum};
 }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'scarab'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -435,34 +435,51 @@ function vehicleParts(q,phi,t){
     if((q.recoil||0)<1.5) for(const v of [-1.5,0,1.5]){ tl(polyP([[9.4,v-0.7],[17,v],[9.4,v+0.7]]),'quill'); tl(polyP([[14.4,v-0.3],[17,v],[14.4,v+0.3]]),'qtip'); }
     P.gun={x:C[0],y:C[1],tx:C[0]+Math.cos(phi)*12,ty:C[1]+Math.sin(phi)*12,phi};
   } else if(q.type==='beetle'){
-    // a glossy bronze-green dung beetle, head down behind a riveted brass horn guard, standing on four legs. Its hind legs reach up over its
-    // back along the aim, holding the next dung ball between their tips (gone a moment as it flings one). Its legs scuttle as it drives
-    const walk=k=>Math.sin(roll*0.45+k*2.1)*1.4;
-    const H=[-11.6,-8.4], dx=Math.cos(phi), dy=Math.sin(phi), nx=-dy, ny=dx; // the hind legs' hips, and along and across the aim
-    const hind=(o,tone)=>{ const h=[H[0]+o,H[1]-o*0.4], k=[h[0]+dx*8-nx*3.6,h[1]+dy*8-ny*3.6], tp=[h[0]+dx*15,h[1]+dy*15];
-      line([h,k,tp],1.6,tone); line([tp,[tp[0]+dx*2.4+nx*1.6,tp[1]+dy*2.4+ny*1.6]],0.9,tone,{ow:1}); };
-    hind(1.6,'legdk'); // the far hind leg
-    // far legs, in shade, then the body: the shell (elytra) tipped nose-down, the pronotum ahead of it, and the head under the horn guard
-    line([[6,1],[9.6,-1.6],[13.4+walk(1),9]],1.3,'legdk'); line([[0,2],[-3,-0.4],[-6.4+walk(2),9]],1.3,'legdk');
-    const E=ellR(-4,-7,12.6,8.2,0.3); part(E,'scarab',-15.6,1.6,{side:true,gl:[-11.6,-12.6]});
-    seam([-15.6,-10.4],[-9,-14.4],[-1,-13.6],[6.6,-8.6]); // where the wing cases meet
-    part(ellR(-5,-11.4,6.2,1.3,0.32),'ivory',-13,-10,{det:true,clip:E}); // the gloss on the shell
-    for(const x of [-10,-5,0]) seam([x,-12.6+(x+10)*0.12],[x+2.4,-2+(x+10)*0.2]); // its ridges
-    const Pn=ellR(7.6,-2.4,6.6,5.6,0.36); part(Pn,'scarab',-8,3.2,{side:true,gl:[4.6,-6.4]});
-    shape([[11,0],[16,1.2],[19.8,4.4],[18.6,6.8],[12.6,6],[9.6,3]],'bronze'); // the head's shovel edge
-    for(const x of [14,16,18]) line([[x,5.8],[x+0.8,7.4]],0.6,'bronze',{ow:0.9});
-    part(circP(13.4,2.6,1),'ink',1.6,3.6,{det:true}); part(circP(13.1,2.2,0.35),'ivory',1.9,2.5,{det:true});
-    for(const s of [0,1]) line([[16.6,5.6],[19.4+s,7.6-s*1.6],[21.4+s*0.6,6.4-s*2.2]],0.55,'bronze',{ow:0.9}); // clubbed antennae
-    shape([[11.6,1.6],[12.8,-3.4],[14.4,-8.6],[13.6,-13.4],[15.8,-12.4],[18,-8.6],[18.8,-3.8],[17.8,1.4]],'brass'); // the riveted brass horn guard
-    seam([13.4,-1.6],[17.6,-1.2]); bolts([[14.4,-0.2],[16.6,0],[15.4,-5.6],[15.6,-9.6]]);
-    // near legs over the body, then the near hind leg and the ball it holds
-    line([[8,2.2],[11.6,-0.2],[15.6+walk(3),9]],1.5,'legdk'); line([[1.6,3],[-1.4,0.6],[-4.4+walk(4),9]],1.5,'legdk');
-    for(const [x,y] of [[11.6,-0.2],[-1.4,0.6]]) part(circP(x,y,0.9),'bronze',y-0.9,y+0.9,{det:true}); // knee joints
-    hind(-0.6,'legdk');
-    const bc=[H[0]-0.6+dx*19.4,H[1]+0.24+dy*19.4], br=4.4;
-    if((q.recoil||0)<0.8){ const D=circP(bc[0],bc[1],br); part(D,'dung',bc[1]-br,bc[1]+br,{side:true});
-      for(let i=0;i<4;i++){ const a=i*1.7+0.4; part(circP(bc[0]+Math.cos(a)*br*0.5,bc[1]+Math.sin(a)*br*0.5,0.55),'seed',bc[1]-br,bc[1]+br,{det:true,clip:D}); } }
-    P.gun={x:H[0],y:H[1],tx:bc[0],ty:bc[1],phi};
+    // a rhinoceros beetle, side on: a long glossy dome of wing cases, a stepped shield over the thorax with a scooped front, a low head with a
+    // tall curved horn, rusty fuzz at the joints, and six spiny legs that scuttle as it drives. It flings its dung balls with its hind legs:
+    // they kick up along the aim as it fires, and the ball leaves from over its back
+    const walk=k=>Math.sin(roll*0.45+k*2.1)*1.4, U=-2.6; // U: the body stands this far up on its legs
+    const H=[-11.6,-8.4], dx=Math.cos(phi), dy=Math.sin(phi), nx=-dy, ny=dx, kf=q.preview||q.dead?0:1-Math.pow(1-clamp((q.recoil||0)/6,0,1),2);
+    // a jointed leg: thick thigh, spined shin, a thin foot ending in a claw
+    const leg=(hip,knee,ank,foot,tone,w)=>{ line([hip,knee],w*1.35,tone); line([knee,ank],w,tone);
+      const ax=ank[0]-knee[0], ay=ank[1]-knee[1], L=Math.hypot(ax,ay)||1, ux=ax/L, uy=ay/L, s=ux>0?-1:1;
+      for(const f of [0.45,0.8]){ const px=knee[0]+ax*f, py=knee[1]+ay*f; line([[px,py],[px+s*uy*2.2+ux*0.8,py-s*ux*2.2+uy*0.8]],0.45,tone,{ow:0.9}); }
+      const fx=foot[0]-ank[0], fy=foot[1]-ank[1], fl=Math.hypot(fx,fy)||1;
+      line([ank,foot],w*0.5,tone,{ow:1}); line([foot,[foot[0]+fx/fl*1.2-fy/fl*0.8,foot[1]+fy/fl*1.2+fx/fl*0.8]],0.4,tone,{ow:0.8}); };
+    // a hind leg: standing, or kicked out over its back to where the ball leaves (T), bent back at the knee, as it flings (kf)
+    const T=[H[0]-0.6+dx*19.4,H[1]+0.24+dy*19.4];
+    const hind=(hip,knee,ank,wk,tone)=>{ const mix=(a,b)=>[a[0]+(b[0]-a[0])*kf,a[1]+(b[1]-a[1])*kf], ex=T[0]-dx*3-hip[0], ey=T[1]-dy*3-hip[1];
+      const k=mix([knee[0],knee[1]],[hip[0]+ex*0.45-ey*0.22,hip[1]+ey*0.45+ex*0.22]), a=mix([ank[0]+wk,ank[1]],[hip[0]+ex,hip[1]+ey]);
+      leg(hip,k,a,mix([a[0]-2.6,9],T),tone,1.5); };
+    // far legs, in shade
+    hind([-5.6,-1],[-10.6,-2.8],[-12.6,6.6],walk(5),'rhinodk');
+    leg([7,-2],[10.6,-3.6],[13.2+walk(1),6.6],[15.8+walk(1),9],'rhinodk',1.3); leg([-1,-0.6],[-4.4,-2],[-6.6+walk(2),6.6],[-9.2+walk(2),9],'rhinodk',1.3);
+    const i0=P.length;
+    part(ellR(0,1.6,11,2.6,0),'rfuzz',-1,4.2); // the furry underside
+    // the wing cases: a long low dome, their rolled lower edge, rows of fine pits, and the gloss
+    const E=ellR(-5,-5.4,13.6,8.6,-0.04); part(E,'rhino',-14,3.2,{side:true,gl:[-9,-12]});
+    seam([-18.2,-3.4],[-12,-1.2],[-2,-0.4],[7.6,-2.2]);
+    for(const [y,k] of [[-9.6,0.7],[-6.4,0.86]]) P.push({seam:[[-5-13.6*k,y+3],[-5-7*k,y-1.4],[-5,y-2],[-5+7*k,y-1.2],[-5+12*k,y+2]],dash:true,clip:E});
+    part(ellR(-6,-11.2,7.4,1.5,-0.06),'ivory',-12.6,-9.8,{det:true,clip:E}); part(ellR(2.6,-9.4,2,0.7,-0.3),'ivory',-10,-8.8,{det:true,clip:E});
+    shape([[6.6,-9.6],[9.4,-8],[9.6,-1],[6.6,0]],'rfuzz'); // fuzz where the shield meets the wing cases
+    // the shield over the thorax: high at the back, stepping down to a scooped front lip
+    const sh=[[6.2,-11.6],[9.4,-13.8],[13.2,-13.2],[15.6,-10.6],[15.2,-8.8],[13.6,-7.4],[14.4,-4.2],[16.6,-1.4],[14,1.4],[9.4,1.6],[6.6,-1]];
+    shape(sh,'rhino',{side:true,gl:[11,-12]});
+    part(ellR(10.8,-11.8,3,0.8,0.12),'ivory',-12.6,-11,{det:true,clip:polyP(sh)});
+    seam([13.2,-13.2],[14.2,-9.6],[13.6,-7.4]);
+    // the head, low in front, its eye, a short antenna, and the horn curving up and back from its snout, with a glint along it
+    part(ellR(17.4,1.4,3.8,2.9,0.25),'rhino',-1.5,4.3,{side:true});
+    part(circP(16,0.6,0.8),'ink',-0.2,1.4,{det:true}); part(circP(15.8,0.3,0.28),'ivory',0,0.6,{det:true});
+    { const L=[], R=[], C=[]; for(let i=0;i<=10;i++){ const u=i/10, a=(1-u)*(1-u), b=2*u*(1-u), c=u*u;
+        const x=a*19.6+b*22.4+c*15.6, y=a*0.4+b*-9.6+c*-18.6, tx=2*(1-u)*2.8+2*u*-6.8, ty=2*(1-u)*-10+2*u*-9, tl=Math.hypot(tx,ty), w=1.9*(1-u)+0.35;
+        L.push([x-ty/tl*w,y+tx/tl*w]); R.push([x+ty/tl*w,y-tx/tl*w]); C.push([x-ty/tl*w*0.45,y+tx/tl*w*0.45]); }
+      shape([...L,...R.reverse()],'rhino',{side:true}); line(C.slice(2,8),0.45,'ivory',{det:true}); }
+    line([[20,2.6],[21.6,3.6],[22.6,2.6]],0.5,'rfuzz',{ow:0.9});
+    moveParts(P.slice(i0),new DOMMatrix().translate(0,U));
+    // near legs over the body
+    leg([10.4,-1],[13.6,-2.4],[16.4+walk(3),6.6],[19+walk(3),9],'rhino',1.5); leg([0.6,0],[-2.6,-1.4],[-4.8+walk(4),6.6],[-7.4+walk(4),9],'rhino',1.5);
+    hind([-7,-0.4],[-12.4,-2],[-14.8,6.6],walk(6),'rhino');
+    P.gun={x:H[0],y:H[1],tx:T[0],ty:T[1],phi}; // the ball leaves from over its back, where its hind legs fling it
   }
   if(ART_K[q.type]) shrinkParts(P,ART_K[q.type]);
   return P;

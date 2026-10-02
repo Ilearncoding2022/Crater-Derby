@@ -222,13 +222,15 @@ function groundLight(){
   const dw=clamp(Math.ceil(M.a*x1+M.e),0,canvas.width)-dx, dh=clamp(Math.ceil(M.d*y1+M.f),0,canvas.height)-dy;
   if(dw<1||dh<1) return L;
   lightCv=scratchCv(lightCv,dw,dh); albedoCv=scratchCv(albedoCv,dw,dh);
-  // light map: warm gradients added on black at half strength (so overlapping lights don't saturate to white); the lip catches it hardest
+  // light map: warm gradients added on black at half strength (so overlapping lights don't saturate to white); the lip catches it
+  // hardest from the blast's own light. Not from fiery smoke: a blast lights some 8 puffs, and stroking the lip (a point every column)
+  // for each of them, every frame, was most of what the light cost the GPU, for a glow too faint to show on it
   const g=lightCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,dw,dh);
   g.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); g.globalCompositeOperation='lighter'; g.lineWidth=6; g.lineJoin='round';
   const a0=clamp(Math.floor(x0),0,WORLD_W-1), a1=clamp(Math.ceil(x1),a0,WORLD_W-1), lip=topsPath(a0,a1,3), body=fillPath(a0,a1); // the ground's shape and its surfaces (terrain.js)
   for(const l of L){ const rg=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
     rg.addColorStop(0,`rgba(255,170,70,${l.a*0.5})`); rg.addColorStop(0.35,`rgba(255,130,50,${l.a*0.25})`); rg.addColorStop(1,'rgba(255,110,40,0)');
-    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); g.strokeStyle=rg; g.stroke(lip); }
+    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); if(l.veh){ g.strokeStyle=rg; g.stroke(lip); } }
   // times the ground's own colour (the cached terrain)
   const c=albedoCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
   c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); drawTerrain(c,x0,x1);
@@ -242,12 +244,16 @@ function groundLight(){
   addOn(albedoCv,dx,dy,dw,dh,k);
   return L;
 }
-// the side of each vehicle facing the nearest strong light (call after the vehicles are drawn)
+// the side of each vehicle facing the nearest strong light (call after the vehicles are drawn). Only the RIM_MAX most brightly lit:
+// each one redraws its vehicle and adds it on, every frame, and a blast in a crowd of eight (team battles) dropped frames
+const RIM_MAX=3;
 function vehicleLight(L,t){
-  const k=lightK()*0.75;
+  const k=lightK()*0.75, lit=[];
   for(const q of players){ let best=0,bx=0,by=0;
     for(const l of L){ if(!l.veh) continue; const s=l.a*(1-Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)/l.r); if(s>best){ best=s; bx=l.x; by=l.y; } }
-    if(best*k>0.02) rimLight(q,bx,by,best*k,t); }
+    if(best*k>0.02) lit.push({q,bx,by,s:best*k}); }
+  if(lit.length>RIM_MAX) lit.sort((a,b)=>b.s-a.s);
+  for(const o of lit.slice(0,RIM_MAX)) rimLight(o.q,o.bx,o.by,o.s,t);
 }
 // the vehicle redrawn on a small scratch canvas, times a warm gradient from the light's side, added on
 function rimLight(q,lx,ly,s,t){
