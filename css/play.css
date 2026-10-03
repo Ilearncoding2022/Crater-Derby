@@ -95,7 +95,7 @@
 #arms button.locked{opacity:.5;pointer-events:none}
 #arms button.locked small{color:rgba(255,255,255,.7)}
 #timer{height:6px;border-radius:4px;background:rgba(0,0,0,.35);overflow:hidden}
-#timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
+#timer i{display:block;height:100%;width:100%;transform-origin:left;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
 #timer i.low{background:var(--danger)}
 .row{display:flex;align-items:stretch;min-height:30px}
 /* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F in five segments, each its own colour (red at E through

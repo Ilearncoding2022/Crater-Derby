@@ -319,7 +319,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #arms button.locked{opacity:.5;pointer-events:none}
 #arms button.locked small{color:rgba(255,255,255,.7)}
 #timer{height:6px;border-radius:4px;background:rgba(0,0,0,.35);overflow:hidden}
-#timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
+#timer i{display:block;height:100%;width:100%;transform-origin:left;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
 #timer i.low{background:var(--danger)}
 .row{display:flex;align-items:stretch;min-height:30px}
 /* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F in five segments, each its own colour (red at E through
@@ -3350,19 +3350,24 @@ function stinkLobes(c,t){
 function drawStinks(t,ink){
   if(!stinks.length) return;
   const [v0,v1]=viewSpan(), vis=stinks.filter(c=>c.a>0.01&&c.dx+c.w/2>v0-40&&c.dx-c.w/2<v1+40); if(!vis.length) return;
-  const W=canvas.width, H=canvas.height;
-  if(!stinkCv) stinkCv=document.createElement('canvas');
-  if(stinkCv.width!==W||stinkCv.height!==H){ stinkCv.width=W; stinkCv.height=H; }
-  const g=stinkCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(ctx.getTransform());
-  const main=ctx; ctx=g;
-  const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95), shade=stinkGlow('shade','142,165,64',0.5), lit=stinkGlow('lit','238,247,184',0.6);
-  try{ for(const c of vis){ const L=stinkLobes(c,t), pass=(cv,a,k,dx,dy)=>{ ctx.globalAlpha=c.a*a; for(const [x,y,r] of L) stampGlow(ctx,cv,x+dx*r,y+dy*r,r*k); };
-      pass(haze,0.5,2.1,0,0.1); // the faint haze it trails off into
-      pass(body,1,1.45,0,0);
-      pass(shade,0.4,0.95,0,0.4); // its shaded underside
-      pass(lit,0.75,0.8,-0.15,-0.35); } // lit crowns
-  } finally{ ctx=main; }
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=STINK_A; ctx.drawImage(stinkCv,0,0); ctx.restore();
+  // the layer covers only the clouds: every stamp below lies within 2.5 r of its lobe (the haze: 2.1 r across, 0.1 r down)
+  const W=canvas.width, H=canvas.height, M=ctx.getTransform(), lobes=vis.map(c=>stinkLobes(c,t));
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const L of lobes) for(const [x,y,r] of L){ const e=r*2.5; x0=Math.min(x0,x-e); y0=Math.min(y0,y-e); x1=Math.max(x1,x+e); y1=Math.max(y1,y+e); }
+  const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+  if(dw>0&&dh>0){
+    stinkCv=scratchCv(stinkCv,dw,dh);
+    const g=stinkCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,dw,dh); g.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+    const main=ctx; ctx=g;
+    const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95), shade=stinkGlow('shade','142,165,64',0.5), lit=stinkGlow('lit','238,247,184',0.6);
+    try{ vis.forEach((c,i)=>{ const L=lobes[i], pass=(cv,a,k,dx,dy)=>{ ctx.globalAlpha=c.a*a; for(const [x,y,r] of L) stampGlow(ctx,cv,x+dx*r,y+dy*r,r*k); };
+        pass(haze,0.5,2.1,0,0.1); // the faint haze it trails off into
+        pass(body,1,1.45,0,0);
+        pass(shade,0.4,0.95,0,0.4); // its shaded underside
+        pass(lit,0.75,0.8,-0.15,-0.35); }); // lit crowns
+    } finally{ ctx=main; }
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=STINK_A; ctx.drawImage(stinkCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
+  }
   for(const c of vis){ const n=Math.max(2,Math.round(c.w/70)); // stink lines wafting up out of it
     for(let i=0;i<n;i++){ const u=(i+0.5)/n, x=c.dx-c.w/2+u*c.w, ph=reduceMotion?0.5:((t*0.3+sHash(c.id,i+30))%1);
       const f=stinkFloorAt(x,c.dy,c.h); if(f!==null) stinkLine(x,f-c.h*(0.5+ph*0.45),18,c.a*Math.sin(ph*Math.PI),t*0.7+i*2.3,ink); } }
@@ -4467,16 +4472,20 @@ function selectMode(m){
 $$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
 // the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
-// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge
+// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
+// Called on every hit (several in one frame, or a grind's every few frames), so the markup is rebuilt as text and only what
+// changed goes into the page (each element keeps what it was last given)
+const setText=(el,v)=>{ if(el._t!==v){ el._t=v; el.textContent=v; } }, setHtml=(el,v)=>{ if(el._h!==v){ el._h=v; el.innerHTML=v; } };
+const setVar=(el,k,v)=>{ const c=el._v||(el._v={}); if(c[k]!==v){ c[k]=v; el.style.setProperty(k,v); } };
 function updateHud(){
   if(!players.length) return;
   for(const t of [0,1]){
     const h=$('#hud'+t), T=players.filter(q=>q.team===t);
-    h.querySelector('.who').textContent=teamName(t); h.style.setProperty('--tc',COLORS[t]);
+    setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]);
     h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
     const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
-    if(T.length>1) R.innerHTML=T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
-      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join('');
+    if(T.length>1) setHtml(R,T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
+      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join(''));
   }
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
   // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
@@ -4485,8 +4494,8 @@ function updateHud(){
   const arrow=a===0?`<circle cx="40" cy="16" r="5" fill="#fff" stroke="${ink}" stroke-width="2.4"/>`
     :`<line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${ink}" stroke-width="9" stroke-linecap="round"/><polygon points="${x1+dir*2},16 ${hx},7 ${hx},25" fill="${col}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${col}" stroke-width="4.6" stroke-linecap="round"/>`;
   let pips=''; for(let i=0;i<10;i++){ const x=dir>0?13+i*6:67-i*6; pips+=`<rect x="${x-2}" y="30" width="4" height="5" rx="1.2" fill="${i<a?col:'rgba(255,255,255,.18)'}"/>`; }
-  w.style.setProperty('--wc',col);
-  w.innerHTML=`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`;
+  setVar(w,'--wc',col);
+  setHtml(w,`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`);
   const prev=w._wind, same=w._m===players[0]; // (a new match starts quietly)
   if(same&&prev!==undefined&&prev!==wind&&(Math.sign(prev)*Math.sign(wind)<0||Math.abs(wind-prev)>=WIND_ALERT)){
     w.classList.remove('alert'); void w.offsetWidth; w.classList.add('alert'); } // reflow restarts the animation
@@ -4514,12 +4523,14 @@ function fuelGauge(p){
   G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1); G.querySelector('b').textContent=n;
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
+// every frame: each readout is written only when it changes, and the turn timer shrinks by transform, which needs no layout
+const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock')};
 function tickHud(p){
   fuelGauge(p);
-  const ti=$('#timer i'); const frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
-  ti.style.width=(frac*100)+'%'; ti.classList.toggle('low',frac<0.34);
-  $('#fire').style.setProperty('--pw',charging?power:0);
-  const m=Math.floor(matchT/60), s=Math.floor(matchT%60); $('#clock').textContent=m+':'+(s<10?'0':'')+s;
+  const ti=HUD_EL.timer, frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
+  if(ti._f!==frac){ ti._f=frac; ti.style.transform=frac<1?`scaleX(${frac})`:''; ti.classList.toggle('low',frac<0.34); }
+  setVar(HUD_EL.fire,'--pw',String(charging?power:0));
+  const m=Math.floor(matchT/60), s=Math.floor(matchT%60); setText(HUD_EL.clock,m+':'+(s<10?'0':'')+s);
 }
 </script>
 <script>/* js/match.js */
@@ -5477,14 +5488,18 @@ function drawEffects(glows,ink){
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
   for(const e of effects) if(e.kind==='gwave'&&!(e.delay>0)) wavePuffs(e,puffs);
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
-  // so each puff's outline doesn't show through its fill
+  // so each puff's outline doesn't show through its fill. The layer covers only the puffs (it runs most frames once vehicles are hurt)
   const faint=puffs.filter(u=>u.faint);
   if(faint.length){
-    if(!faintCv) faintCv=document.createElement('canvas');
-    if(faintCv.width!==W||faintCv.height!==H){ faintCv.width=W; faintCv.height=H; }
-    const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,W,H); fc.setTransform(ctx.getTransform());
-    drawPuffs(fc,faint,ink);
-    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0); ctx.restore();
+    const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(const u of faint){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
+    const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+    if(dw>0&&dh>0){
+      faintCv=scratchCv(faintCv,dw,dh);
+      const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+      drawPuffs(fc,faint,ink);
+      ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
+    }
   }
   drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
   ctx.globalAlpha=1;
@@ -5876,7 +5891,7 @@ function drawMinimap(){
   ctx.beginPath(); ctx.roundRect(a,R.iy-1,Math.max(4,b-a),R.ih+2,3);
   ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
   // weather events: a bar down the map where each stands
-  for(const c of storms){ ctx.globalAlpha=c.a*(c.wide?0.25:0.75); // (lightning over the whole map: a light wash, so the map still shows) ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]);
+  for(const c of storms){ ctx.globalAlpha=c.a*(c.wide?0.25:0.75); ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]); // (lightning over the whole map: a light wash, so the map still shows)
     const w=Math.max(2,c.w/WORLD_W*R.iw); ctx.fillRect(mx(c.dx)-w/2,R.iy,w,R.ih); }
   // stink clouds: a green blob on the ground where each hangs
   for(const c of stinks){ ctx.globalAlpha=c.a*0.85; ctx.fillStyle=STINK_C.mid; const w=Math.max(3,c.w/WORLD_W*R.iw), h=Math.max(3,c.h/worldH*R.ih);
@@ -6539,6 +6554,7 @@ function dcTone(name,t){ const key=name+t.hi+t.mid; let d=dcT.get(key); if(d) re
   else if(name==='brass') d={sky:'#fffbe6',hi:mixHex(t.hi,'#ffffff',0.3),mid:t.mid,dark:mixHex(t.lo,'#1a0c00',0.5),lo:t.lo,bounce:mixHex(t.mid,'#ffd890',0.3),edge:'#1a0c04'};
   else if(name==='rubber') d={sky:mixHex(t.hi,'#c8d2e8',0.25),hi:t.hi,mid:t.mid,dark:t.lo,lo:t.lo,bounce:t.mid,edge:'#08060c'};
   else { const mid=satHex(t.mid,1.15); d={sky:mixHex(t.hi,'#eef3ff',0.4),hi:satHex(t.hi,1.1),mid,dark:mixHex(t.lo,'#0c0614',0.4),lo:satHex(t.lo,1.1),bounce:mixHex(mid,'#ffc890',0.28),edge:mixHex(t.lo,'#0a0610',0.6)}; }
+  d.coat=mixHex(d.mid,'#ffffff',0.85); // the clear coat's light: white at 85% over the paint, as one colour
   d.g=new Map(); dcT.set(key,d); return d; }
 // the horizon reflection down a part from y0 to y1 (cached per part height; dcCv's context makes them all)
 function dcGrad(d,y0,y1){ const key=y0.toFixed(2)+','+y1.toFixed(2); let g=d.g.get(key); if(g) return g;
@@ -6593,7 +6609,7 @@ function dcLine(p,tn,d){
 }
 function dcPart(p,tn,d,o){
   const {lod,dead,sunSide}=o, lit=p.lamp&&!dead;
-  ctx.save(); if(p.clip) ctx.clip(p.clip);
+  if(p.clip){ ctx.save(); ctx.clip(p.clip); } // (only a clip needs undoing: every part sets the styles it uses)
   // its shadow, only on what is already drawn of the vehicle (detail parts sit flatter, so theirs is shorter)
   const k=p.det?0.5:1, sx=-DC_SX*sunSide*k, sy=DC_SY*k;
   ctx.globalCompositeOperation='source-atop'; ctx.fillStyle=DC_SHADE; ctx.translate(sx,sy); ctx.fill(p.p); ctx.translate(-sx,-sy); ctx.globalCompositeOperation='source-over';
@@ -6609,7 +6625,7 @@ function dcPart(p,tn,d,o){
   else { const h=p.y1-p.y0, e1=Math.min(0.42,h*0.12), e2=Math.min(0.38,h*0.1);
     // the clear coat: the part's edge colour shows only along its bottom edges, white only along its top ones, the reflection between
     ctx.fillStyle=d.edge; ctx.fill(p.p);
-    ctx.translate(0,-e2); ctx.clip(p.p); ctx.fillStyle=d.mid; ctx.fill(p.p); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fill(p.p);
+    ctx.translate(0,-e2); ctx.clip(p.p); ctx.fillStyle=d.coat; ctx.fill(p.p);
     ctx.translate(0,e2+e1); ctx.fillStyle=dcGrad(d,p.y0,p.y1); ctx.fill(p.p); ctx.translate(0,-e1);
     if(p.side&&h>3.5){ // window light slanting across the big panels, on the sun's side
       if(sunSide>0) ctx.scale(-1,1);
@@ -6626,7 +6642,7 @@ function dcPart(p,tn,d,o){
   ctx.restore();
   if(!dead&&lod>=2.5){ if(p.gl) dcStar(p.gl[0]+1,p.gl[1]+0.6,1.5,0.95); else if(lit) dcStar(p.lamp.x-p.lamp.r*0.3,p.lamp.y-p.lamp.r*0.35,p.lamp.r*0.9,0.9*p.lamp.L); }
   ctx.lineWidth=0.3; ctx.strokeStyle=d.edge; ctx.globalAlpha=0.8; ctx.stroke(p.p); ctx.globalAlpha=1; // a fine edge round every part
-  ctx.restore();
+  if(p.clip) ctx.restore();
 }
 
 function drawVehicle(q,t){

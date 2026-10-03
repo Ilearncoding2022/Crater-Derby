@@ -43,16 +43,20 @@ function selectMode(m){
 $$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
 // the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
-// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge
+// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
+// Called on every hit (several in one frame, or a grind's every few frames), so the markup is rebuilt as text and only what
+// changed goes into the page (each element keeps what it was last given)
+const setText=(el,v)=>{ if(el._t!==v){ el._t=v; el.textContent=v; } }, setHtml=(el,v)=>{ if(el._h!==v){ el._h=v; el.innerHTML=v; } };
+const setVar=(el,k,v)=>{ const c=el._v||(el._v={}); if(c[k]!==v){ c[k]=v; el.style.setProperty(k,v); } };
 function updateHud(){
   if(!players.length) return;
   for(const t of [0,1]){
     const h=$('#hud'+t), T=players.filter(q=>q.team===t);
-    h.querySelector('.who').textContent=teamName(t); h.style.setProperty('--tc',COLORS[t]);
+    setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]);
     h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
     const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
-    if(T.length>1) R.innerHTML=T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
-      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join('');
+    if(T.length>1) setHtml(R,T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
+      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join(''));
   }
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
   // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
@@ -61,8 +65,8 @@ function updateHud(){
   const arrow=a===0?`<circle cx="40" cy="16" r="5" fill="#fff" stroke="${ink}" stroke-width="2.4"/>`
     :`<line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${ink}" stroke-width="9" stroke-linecap="round"/><polygon points="${x1+dir*2},16 ${hx},7 ${hx},25" fill="${col}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${col}" stroke-width="4.6" stroke-linecap="round"/>`;
   let pips=''; for(let i=0;i<10;i++){ const x=dir>0?13+i*6:67-i*6; pips+=`<rect x="${x-2}" y="30" width="4" height="5" rx="1.2" fill="${i<a?col:'rgba(255,255,255,.18)'}"/>`; }
-  w.style.setProperty('--wc',col);
-  w.innerHTML=`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`;
+  setVar(w,'--wc',col);
+  setHtml(w,`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`);
   const prev=w._wind, same=w._m===players[0]; // (a new match starts quietly)
   if(same&&prev!==undefined&&prev!==wind&&(Math.sign(prev)*Math.sign(wind)<0||Math.abs(wind-prev)>=WIND_ALERT)){
     w.classList.remove('alert'); void w.offsetWidth; w.classList.add('alert'); } // reflow restarts the animation
@@ -90,10 +94,12 @@ function fuelGauge(p){
   G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1); G.querySelector('b').textContent=n;
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
+// every frame: each readout is written only when it changes, and the turn timer shrinks by transform, which needs no layout
+const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock')};
 function tickHud(p){
   fuelGauge(p);
-  const ti=$('#timer i'); const frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
-  ti.style.width=(frac*100)+'%'; ti.classList.toggle('low',frac<0.34);
-  $('#fire').style.setProperty('--pw',charging?power:0);
-  const m=Math.floor(matchT/60), s=Math.floor(matchT%60); $('#clock').textContent=m+':'+(s<10?'0':'')+s;
+  const ti=HUD_EL.timer, frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
+  if(ti._f!==frac){ ti._f=frac; ti.style.transform=frac<1?`scaleX(${frac})`:''; ti.classList.toggle('low',frac<0.34); }
+  setVar(HUD_EL.fire,'--pw',String(charging?power:0));
+  const m=Math.floor(matchT/60), s=Math.floor(matchT%60); setText(HUD_EL.clock,m+':'+(s<10?'0':'')+s);
 }
