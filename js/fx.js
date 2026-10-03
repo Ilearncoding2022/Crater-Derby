@@ -177,7 +177,7 @@ const EMBER=[[255,228,130],[255,196,84],[244,112,40],[168,40,26],[96,22,22]]; //
 function emberRGB(f){ const i=Math.min(3,Math.floor(f*4)), u=f*4-i, A=EMBER[i], B=EMBER[i+1]; return A.map((v,j)=>Math.round(v+(B[j]-v)*u)).join(','); }
 const emberHash=(x,i)=>{ const s=Math.sin(x*12.9898+i*78.233)*43758.5453; return s-Math.floor(s); }; // cosmetic, keeps Math.random's sequence untouched
 function blastLight(x,y,R){
-  effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5});
+  if(!mergeLook('light',x,y,R*3.6)) effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5}); // (effects.js)
   // columns this crater dug: carve() left them exactly on its circle
   const dug=px=>{ const dx=px-x; return px>=0&&px<WORLD_W&&Math.abs(dx)<R&&Math.abs(surfAt(px,y)-Math.min(worldH-12,y+Math.sqrt(R*R-dx*dx)))<0.6; };
   // older embers on ground this crater dug away are gone; its own embers take over
@@ -220,6 +220,14 @@ function addOn(cv,dx,dy,dw,dh,k){ // additive, k may exceed 1
   for(;k>0.01;k--){ ctx.globalAlpha=Math.min(1,k); ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); }
   ctx.restore();
 }
+const LIGHT_MAX=4; // the most lights painted at once
+// the ground's fill path over x0..x1, widened to whole LIGHT_SNAP steps so a growing light keeps the same one until the ground changes
+const LIGHT_SNAP=64; let lightBodyK='', lightBodyP=null;
+function lightBody(x0,x1){
+  const a=clamp(Math.floor(x0/LIGHT_SNAP)*LIGHT_SNAP,0,WORLD_W-1), b=clamp(Math.ceil(x1/LIGHT_SNAP)*LIGHT_SNAP,a,WORLD_W-1), k=a+','+b+','+terrainVer+','+worldH;
+  if(k!==lightBodyK){ lightBodyK=k; lightBodyP=fillPath(a,b); }
+  return lightBodyP;
+}
 // lights the ground (call right after the terrain is drawn); returns the live lights for vehicleLight, or null
 function groundLight(){
   let L=null;
@@ -230,6 +238,8 @@ function groundLight(){
     else continue;
     if(a>0.005) (L||(L=[])).push({x:e.x,y:e.y,r,a,veh}); }
   if(!L) return null;
+  if(L.length>LIGHT_MAX) L=L.sort((p,q)=>q.a*q.r-p.a*p.r).slice(0,LIGHT_MAX); // a salvo's worth of blasts: the strongest light the rest
+
   const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const l of L){ x0=Math.min(x0,l.x-l.r); y0=Math.min(y0,l.y-l.r); x1=Math.max(x1,l.x+l.r); y1=Math.max(y1,l.y+l.r); }
   const dx=clamp(Math.floor(M.a*x0+M.e),0,canvas.width), dy=clamp(Math.floor(M.d*y0+M.f),0,canvas.height);
@@ -241,10 +251,11 @@ function groundLight(){
   // for each of them, every frame, was most of what the light cost the GPU, for a glow too faint to show on it
   const g=lightCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,dw,dh);
   g.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); g.globalCompositeOperation='lighter'; g.lineWidth=6; g.lineJoin='round';
-  const a0=clamp(Math.floor(x0),0,WORLD_W-1), a1=clamp(Math.ceil(x1),a0,WORLD_W-1), lip=topsPath(a0,a1,3), body=fillPath(a0,a1); // the ground's shape and its surfaces (terrain.js)
+  const body=lightBody(x0,x1); // the ground's shape (terrain.js), kept while the ground and the span stay the same
   for(const l of L){ const rg=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
     rg.addColorStop(0,`rgba(255,170,70,${l.a*0.5})`); rg.addColorStop(0.35,`rgba(255,130,50,${l.a*0.25})`); rg.addColorStop(1,'rgba(255,110,40,0)');
-    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); if(l.veh){ g.strokeStyle=rg; g.stroke(lip); } }
+    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2);
+    if(l.veh){ g.strokeStyle=rg; g.stroke(topsPath(clamp(Math.floor(l.x-l.r),0,WORLD_W-1),clamp(Math.ceil(l.x+l.r),0,WORLD_W-1),3)); } } // the lip, only where this light reaches
   // times the ground's own colour (the cached terrain)
   const c=albedoCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
   c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); drawTerrain(c,x0,x1);

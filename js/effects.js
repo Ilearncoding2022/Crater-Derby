@@ -30,13 +30,25 @@ function blade(x,y,vx,vy,c){
     fp:Math.random()*6,fsp:reduceMotion?0:0.12+Math.random()*0.16,ph:Math.random()*6});
 }
 // The pieces every blast is made of; explode (fire) and the animals' own hits (hits.js) each put together their own set.
+// Blasts landing together (a cluster's bomblets, a salvo, a lightning bolt on top of its shell) would stack a flash, a ring and a
+// light each on the same spot. One already made this frame (not delayed, close enough) takes the new one in: it grows to the larger.
+// Only looks merge: damage, craters and debris are each blast's own
+const MERGE_K=0.5, MERGE_LOOK=40; // how near (a share of the larger reach); how many of the newest effects to look through
+function mergeLook(kind,x,y,r,c,life){ // c, life: its colour and length, which must match (a tinted flash stays its own)
+  for(let i=effects.length-1,n=0;i>=0&&n<MERGE_LOOK;i--,n++){ const e=effects[i];
+    if(e.kind!==kind||e.delay>0||e.life!==e.max||(e.c??e.col)!==c||life!==undefined&&e.max!==life) continue;
+    if(Math.hypot(e.x-x,e.y-y)<Math.max(e.r,r)*MERGE_K){ e.r=Math.max(e.r,r); return true; } }
+  return false;
+}
+// Cosmetic bits (sparks, grass blades) are halved while the field is already full of them; soil chunks never are (they heap ground)
+const PARTICLE_BUSY=400, busyK=()=>particles.length>PARTICLE_BUSY?0.5:1;
 // A pop: the blast's first instant, an ink-edged star burst with rays, r across; o: {n points, pal [rays, body, core], sharp: the
 // inner points' reach (0.48), sy: squashed flat, delay: seconds before it goes}
 function blastPop(x,y,r,o={}){ effects.push({kind:'pop',x,y,r,rot:Math.random()*6,n:o.n||9,pal:o.pal,sharp:o.sharp,sy:o.sy,life:0.1,max:0.1,delay:o.delay}); }
 // a shock ring racing out flat over the blast, r at its widest; col: its colour ('r,g,b'), cream by default
-function blastRing(x,y,r,col,delay){ effects.push({kind:'ring',x,y,r,col,life:0.5,max:0.5,delay}); }
+function blastRing(x,y,r,col,delay){ if(!(delay>0)&&mergeLook('ring',x,y,r,col)) return; effects.push({kind:'ring',x,y,r,col,life:0.5,max:0.5,delay}); }
 // a flash of light over the blast, r across; c: its colour ('r,g,b'), the warm fire flash by default
-function blastFlash(x,y,r,c,life=0.35,delay){ effects.push({kind:'flash',x,y,r,c,life,max:life,lit:true,delay}); }
+function blastFlash(x,y,r,c,life=0.35,delay){ if(!(delay>0)&&mergeLook('flash',x,y,r,c,life)) return; effects.push({kind:'flash',x,y,r,c,life,max:life,lit:true,delay}); }
 // a dust wave racing out along the ground both ways, if the blast is on the ground; col: its puffs' [lit, base] colours (the ground's
 // dust by default). Carve has already dug the crater, so its floor is about R under the blast
 function blastWave(x,y,R,col){ const gy=surfAt(x,y-4); if(gy<Infinity&&gy-y<R*1.3) effects.push({kind:'gwave',x,y,R,col,life:0.6,max:0.6}); }
@@ -58,7 +70,7 @@ function blastDebris(x,y,R,o={}){
   }
   spreadDebris(particles.slice(n0),R); // chunks tagged dep land as loose soil
   const gy=surfAt(x,y-4), top=surfAt(x,y-R*1.5); // top: the surface over it, far above when the blast is deep in the ground
-  if(gy<Infinity&&gy-y<R*1.3&&Math.abs(top-y)<R*1.2) for(let i=0;i<Math.round((5*k+3)*B.tuftH*(o.blades??1));i++){
+  if(gy<Infinity&&gy-y<R*1.3&&Math.abs(top-y)<R*1.2) for(let i=0,n=Math.round((5*k+3)*B.tuftH*(o.blades??1)*busyK());i<n;i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*1.2, v=(4+Math.random()*6*Math.sqrt(k))*sp;
     blade(x+(Math.random()*2-1)*R*0.5,y,Math.cos(ang)*v,Math.sin(ang)*v,B.tuft[i%2]); }
   tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05); // grass tufts that lost their ground
@@ -73,7 +85,7 @@ function explode(x,y,R,gold,o={}){
   blastLight(x,y,R); // light on the ground and vehicles, embers in the fresh crater (fx.js)
   if(!gold){ blastRing(x,y,R*2.6); blastWave(x,y,R); }
   blastDebris(x,y,R);
-  for(let i=0;i<Math.round((6*k+3)*(o.sparks??1));i++){
+  for(let i=0,n=Math.round((6*k+3)*(o.sparks??1)*busyK());i<n;i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*0.9, sp=2+Math.random()*4;
     particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.3+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:gold?'#ffe066':'#ffd166'});
   }
