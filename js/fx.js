@@ -213,7 +213,11 @@ function drawEmbers(glows,ink,t){
 // surface's own colour times a light map drawn on black, so the sky gets nothing and dark outlines next to nothing.
 // While no light is live nothing is drawn and no scratch canvas is touched.
 let lightCv=null, albedoCv=null, rimCv=null;
-function scratchCv(cv,w,h){ cv=cv||document.createElement('canvas'); if(cv.width<w||cv.height<h){ cv.width=Math.max(w,cv.width); cv.height=Math.max(h,cv.height); } return cv; }
+// grows only, and then a SCRATCH_STEP px at a time: a size change is new GPU memory, and growing a pixel at a time (a vehicle's
+// box as it turns) made one every few seconds. Callers draw within their own w x h of it
+const SCRATCH_STEP=128;
+function scratchCv(cv,w,h){ cv=cv||document.createElement('canvas'); const up=n=>Math.ceil(n/SCRATCH_STEP)*SCRATCH_STEP;
+  if(cv.width<w||cv.height<h){ cv.width=Math.max(up(w),cv.width); cv.height=Math.max(up(h),cv.height); } return cv; }
 const lightK=()=>(0.45+SCENE.time.inkNight*4.3)*(reduceMotion?0.6:1); // weak at noon, strong at night
 function warmOnBlack(c,w,h){ // tints what's drawn on c toward the light's colour, so blue surfaces still read warm-lit, then backs it with black
   c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-atop'; c.fillStyle='rgba(255,130,40,.4)'; c.fillRect(0,0,w,h);

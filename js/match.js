@@ -24,6 +24,7 @@ function newMatch(){
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
             isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
+  prepArtTops(players.map(q=>q.type)); // how high each one's art reaches at every aim, for its tag (vehicles.js)
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced

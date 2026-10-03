@@ -407,7 +407,7 @@ function vehicleParts(q,phi,t){
       const r=still?(i%2?0:1.3):1.6*Math.max(0,Math.sin(t*3.1+i*1.9+q.id)*1.4-0.4); if(r>0.3) glint(x,y,r); });
     // sparks: a forked gold spark snaps off a wingtip, the breast, the back, the tail, the belly or the crest, in three staggered slots,
     // each lit about a fifth of a second every period (shorter in a strong wind); held still, one steady spark off the wingtip.
-    // (q.bare: none, for measuring how high the bird itself reaches: artTopAt)
+    // (q.bare: none, for measuring how high the bird itself reaches: artTopsAt)
     if(!q.dead&&!q.bare){
       const tip=W([[28.6,0.4]])[0], ftip=turn(1.4,-13.4,wa+0.3,[[25,0]])[0];
       const anchors=[[tip[0],tip[1],Math.cos(wa),Math.sin(wa)],[ftip[0],ftip[1],Math.cos(wa+0.3),Math.sin(wa+0.3)],[9,-5,1,0.3],[-5,-14,-0.4,-1],[-23.4,-2,-1,0.1],[-1,1.4,0.1,1],[hx-8,hy-3,-0.9,-0.6]];
@@ -646,17 +646,17 @@ function dcGrad(d,y0,y1){ const key=y0.toFixed(2)+','+y1.toFixed(2); let g=d.g.g
 // a four-point glint
 function dcStar(x,y,r,a){ ctx.globalAlpha=a; ctx.fillStyle='#ffffff'; ctx.beginPath();
   for(let i=0;i<8;i++){ const ang=i*Math.PI/4, R=i%2?r*0.25:r; ctx.lineTo(x+Math.sin(ang)*R,y-Math.cos(ang)*R); } ctx.closePath(); ctx.fill(); ctx.globalAlpha=1; }
-let dcCv=null;
+let dcCv=null, dcCpu=null; // dcCpu: the layer while measuring the art (artTopsAt), kept off the GPU like the canvas it goes onto
 // paints parts P on the layer, then lays the layer onto ctx. o: bob, lod (device px per local unit), dead, hurt (darkening), sunSide (+1: the sun is toward local +x), roll
 function dieCast(P,o){
   const M=ctx.getTransform(), [bx,by,bw,bh]=DC_BOX; let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
   for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=M.a*u+M.c*v+M.e, y=M.b*u+M.d*v+M.f; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
   x0=Math.max(0,Math.floor(x0)); y0=Math.max(0,Math.floor(y0)); x1=Math.min(ctx.canvas.width,Math.ceil(x1)); y1=Math.min(ctx.canvas.height,Math.ceil(y1));
   const w=x1-x0, h=y1-y0; if(w<1||h<1) return; // off the canvas
-  dcCv=scratchCv(dcCv,w,h); const L=dcCv.getContext('2d');
+  const cpu=ctx.canvas===artCv, cv=cpu?dcCpu=scratchCv(dcCpu,w,h):dcCv=scratchCv(dcCv,w,h), L=cv.getContext('2d',{willReadFrequently:cpu});
   L.setTransform(1,0,0,1,0,0); L.clearRect(0,0,w,h); L.setTransform(M.a,M.b,M.c,M.d,M.e-x0,M.f-y0);
   const keep=ctx; ctx=L; try{ dcParts(P,o); } finally{ ctx=keep; }
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(dcCv,0,0,w,h,x0,y0,w,h); ctx.restore();
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(cv,0,0,w,h,x0,y0,w,h); ctx.restore();
 }
 function dcParts(P,o){
   const {bob,lod,dead,hurt}=o;
@@ -888,20 +888,40 @@ const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the b
 const TAG_SH=8.8, TAG_BR=9.6, TAG_BOT=Math.max(TAG_BR,TAG_SH/2+2+TAG_LF*0.55+TAG_LDROP+TAG_LF*0.6);
 // The tag floats over the roof (VEH_BOX.top) or over whatever the art lifts above it at q's aim (a raised launcher, a wing, an
 // antenna), whichever is higher. How high the art reaches is found by drawing the vehicle once, still, on a scratch canvas, per
-// ART_STEP degrees of aim (only when first needed), and eased between steps; world units above q.y. Sparks that flicker don't count; a still picture's steady one does
+// ART_STEP degrees of aim, and eased between steps; world units above q.y. Sparks that flicker don't count; a still picture's steady one does
 const ART_STEP=5, artTops={}; let artCv=null;
-function artTopAt(type,a,bare){
-  if(!artCv){ artCv=document.createElement('canvas'); artCv.width=artCv.height=400; }
-  const c=artCv.getContext('2d',{willReadFrequently:true}), K=2, up=150, main=ctx; // (room for 150 units up, 50 down and 100 either side)
-  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,400,400); c.setTransform(K,0,0,K,200,up*K);
-  ctx=c; try{ drawVehicle({preview:true,bare,id:0,team:0,slot:0,type,facing:1,hp:VEH[type].hp,angle:a,x:0,y:0},0); } finally{ ctx=main; }
-  let d; try{ d=c.getImageData(0,0,400,400).data; } catch(e){ return 0; } // (a canvas it can't read: the roof alone)
-  for(let i=3;i<d.length;i+=4) if(d[i]>40) return up-Math.floor(i/4/400)/K;
-  return 0;
+const artKey=(type,bare)=>type+(bare?'':'/still'), artSet=(type,bare)=>artTops[artKey(type,bare)]||(artTops[artKey(type,bare)]={});
+// how high type's art reaches at each aim step in ks: each drawn in its own 400 px square of one canvas (room for 150 units up,
+// 50 down and 100 either side), then all read back at once
+function artTopsAt(type,ks,bare){
+  if(!artCv) artCv=document.createElement('canvas');
+  artCv.width=400; artCv.height=400*ks.length; // (clears it)
+  const c=artCv.getContext('2d',{willReadFrequently:true}), K=2, up=150, S=400*400*4, main=ctx;
+  ctx=c; try{ ks.forEach((k,j)=>{ c.save(); c.beginPath(); c.rect(0,j*400,400,400); c.clip(); c.setTransform(K,0,0,K,200,j*400+up*K);
+    drawVehicle({preview:true,bare,id:0,team:0,slot:0,type,facing:1,hp:VEH[type].hp,angle:k*ART_STEP,x:0,y:0},0); c.restore(); }); } finally{ ctx=main; }
+  let d; try{ d=c.getImageData(0,0,400,400*ks.length).data; } catch(e){ return ks.map(()=>0); } // (a canvas it can't read: the roof alone)
+  return ks.map((k,j)=>{ for(let i=j*S+3;i<(j+1)*S;i+=4) if(d[i]>40) return up-Math.floor((i-j*S)/1600)/K; return 0; });
+}
+// the steps of aim type can take that aren't measured yet, and measuring them
+function artTodo(type,bare){ const T=artSet(type,bare), [mn,mx]=aimRange(type), ks=[];
+  for(let k=Math.floor(mn/ART_STEP);k<=Math.floor(mx/ART_STEP)+1;k++) if(T[k]===undefined) ks.push(k);
+  return ks; }
+function artFill(type,ks,bare){ const T=artSet(type,bare); if(ks.length) artTopsAt(type,ks,bare).forEach((v,j)=>T[ks[j]]=v); }
+// Every step of aim each of types can take, measured as the match starts (newMatch). Measured when first needed instead, mid-match,
+// each new step stalled its frame on the read back (5 to 80 ms), a turn's sweep of the dial met several, and a match of eight
+// kinds of vehicle kept meeting new ones
+function prepArtTops(types){ const bare=!reduceMotion; for(const type of new Set(types)) artFill(type,artTodo(type,bare),bare); }
+// From boot, every kind is measured while the menu is up, ART_CHUNK steps (about 10 ms) every ART_GAP ms, so a match seldom starts
+// with any left to do (all of them take a few seconds). Never during a match: its frames are what this keeps smooth
+const ART_CHUNK=4, ART_GAP=30;
+function idleArtTops(){
+  if(playing()){ setTimeout(idleArtTops,500); return; }
+  const bare=!reduceMotion, type=Object.keys(VEH).find(t=>artTodo(t,bare).length); if(!type) return;
+  artFill(type,artTodo(type,bare).slice(0,ART_CHUNK),bare); setTimeout(idleArtTops,ART_GAP);
 }
 function tagFloor(q){
-  const bare=!(q.preview||reduceMotion), key=q.type+(bare?'':'/still'), T=artTops[key]||(artTops[key]={});
-  const f=(q.angle??45)/ART_STEP, i=Math.floor(f), m=k=>T[k]??(T[k]=artTopAt(q.type,k*ART_STEP,bare));
+  const bare=!(q.preview||reduceMotion), T=artSet(q.type,bare);
+  const f=(q.angle??45)/ART_STEP, i=Math.floor(f), m=k=>T[k]??(T[k]=artTopsAt(q.type,[k],bare)[0]);
   return Math.max(VEH_BOX[q.type].top,m(i)+(m(i+1)-m(i))*(f-i));
 }
 // Floating text over q stacks above its tag, clear of it, a line per slot: damage and heal numbers start in slot 0, words (a

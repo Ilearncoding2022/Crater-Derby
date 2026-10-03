@@ -36,8 +36,22 @@ function watchPerf(ms,work){
 $('#fxToggle').addEventListener('change',e=>{ postAutoOff=false; if(e.target.checked){ FX.tier=3; tierSlowPx.fill(Infinity,1); } });
 
 /* ---------- loop ---------- */
-let last=0;
+// At most FPS_MAX frames a second. On a faster screen (144 or 240 Hz) every frame would repaint the whole picture, bloom and all,
+// up to four times as often as at 60 Hz for little to see, and every per-frame budget (the computer's thinking, the next sky's
+// build) would fill most of a frame. So the loop skips the vsyncs that come too soon: at 240 Hz every other one, at 144 none
+// (skipping there would judder). vsyncMs: the screen's own frame time: the low quartile of each VSYNC_N steps between vsyncs, and
+// the smallest of the last VSYNC_KEEP of those (several seconds). Late frames only ever run long, so a slow stretch doesn't pass
+// for a slower screen. Moved to a faster screen it follows at once, to a slower one after those seconds (meanwhile it only
+// skips no vsyncs, as it should there anyway)
+const FPS_MAX=120, VSYNC_N=31, VSYNC_KEEP=16;
+let last=0, rafLast=0, vsyncMs=1000/60; const rafSteps=[], rafLows=[];
+// the time between drawn frames the loop aims for: the fewest vsyncs that come to 1/FPS_MAX s (less half a vsync of slack)
+const frameGoal=()=>vsyncMs*Math.max(1,Math.ceil((1000/FPS_MAX-vsyncMs/2)/vsyncMs));
 function loop(ts){
+  const step=ts-rafLast; rafLast=ts;
+  if(step>0&&step<50){ rafSteps.push(step); if(rafSteps.length>=VSYNC_N){ rafLows.push(rafSteps.sort((a,b)=>a-b)[VSYNC_N>>2]); rafSteps.length=0;
+    if(rafLows.length>VSYNC_KEEP) rafLows.shift(); vsyncMs=Math.min(...rafLows); } }
+  if(ts-last<1000/FPS_MAX-vsyncMs/2){ requestAnimationFrame(loop); return; } // too soon at this screen's rate
   const ms=ts-last;
   let dt=Math.min(0.05,ms/1000)||0; last=ts;
   const rdt=dt, live=playing()&&!paused; let frozen=false; // rdt: the wall clock's step, for the camera
@@ -45,11 +59,13 @@ function loop(ts){
   if(live&&killCam){ killCam.t-=dt; if(killCam.t<=0||phase==='over') killCam=null; else dt*=KILL_SLOW; } // kill cam: slow motion
   if(slowT>0&&!paused){ slowT-=dt; dt*=0.4; }
   if(playing()&&paused){ if(pauseRedraw){ pauseRedraw=false; render(); } } // frozen: only a resize redraws (match.js)
-  else if(playing()){ const t0=performance.now(); if(!frozen) update(dt); updateCamera(rdt); render(); if(phase!=='over') watchPerf(ms,performance.now()-t0); }
+  else if(playing()){ const t0=performance.now(); if(!frozen) update(dt); const t1=performance.now(); updateCamera(rdt); render(); const t2=performance.now();
+    if(phase!=='over') watchPerf(ms,t2-t0); recFrame(ts,ms,t1-t0,t2-t1); } // (the performance recorder: perf.js)
   else if(resultShown()) tickResult(dt); // the results picture's smoke (menu.js); nothing to draw behind the menu
   requestAnimationFrame(loop);
 }
 
 resize();
 drawPreviews();
+idleArtTops(); // the tags' art heights, measured while the menu is up (vehicles.js)
 requestAnimationFrame(loop);

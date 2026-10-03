@@ -504,6 +504,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #arms b{font-size:11px}
   #arms button{padding:2px 3px}
 }
+/* the performance recorder's readout (perf.js) */
+#perf{position:absolute;left:10px;bottom:10px;z-index:4;display:flex;flex-direction:column;gap:5px;width:min(380px,calc(100% - 20px));padding:8px 10px;border-radius:12px;background:rgba(8,10,24,.8);color:#fff;font:11px/1.45 ui-monospace,Consolas,monospace;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+#perf[hidden]{display:none}
+#perf canvas{width:100%;height:32px;border-radius:6px}
+#perf .txt b{color:#ff6b5a}
+#perf .btns{display:flex;gap:6px}
+#perf button{padding:4px 10px;font-size:12px;font-weight:600;border-radius:8px;background:rgba(255,255,255,.16);color:#fff}
+#perf button[data-a=off]{margin-left:auto;padding:4px 9px}
 </style>
 <style>/* css/results.css */
 /* Game-over screen: title and match time over both teams on their chunks of ground, outlined two-tone title, stat row, rematch buttons */
@@ -574,7 +582,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.26.1</span></h1>
+  <h1>Crater Derby<span class="ver">v0.27.0</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
@@ -4825,6 +4833,7 @@ function newMatch(){
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
             isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
+  prepArtTops(players.map(q=>q.type)); // how high each one's art reaches at every aim, for its tag (vehicles.js)
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
@@ -5961,7 +5970,11 @@ function drawEmbers(glows,ink,t){
 // surface's own colour times a light map drawn on black, so the sky gets nothing and dark outlines next to nothing.
 // While no light is live nothing is drawn and no scratch canvas is touched.
 let lightCv=null, albedoCv=null, rimCv=null;
-function scratchCv(cv,w,h){ cv=cv||document.createElement('canvas'); if(cv.width<w||cv.height<h){ cv.width=Math.max(w,cv.width); cv.height=Math.max(h,cv.height); } return cv; }
+// grows only, and then a SCRATCH_STEP px at a time: a size change is new GPU memory, and growing a pixel at a time (a vehicle's
+// box as it turns) made one every few seconds. Callers draw within their own w x h of it
+const SCRATCH_STEP=128;
+function scratchCv(cv,w,h){ cv=cv||document.createElement('canvas'); const up=n=>Math.ceil(n/SCRATCH_STEP)*SCRATCH_STEP;
+  if(cv.width<w||cv.height<h){ cv.width=Math.max(up(w),cv.width); cv.height=Math.max(up(h),cv.height); } return cv; }
 const lightK=()=>(0.45+SCENE.time.inkNight*4.3)*(reduceMotion?0.6:1); // weak at noon, strong at night
 function warmOnBlack(c,w,h){ // tints what's drawn on c toward the light's colour, so blue surfaces still read warm-lit, then backs it with black
   c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-atop'; c.fillStyle='rgba(255,130,40,.4)'; c.fillRect(0,0,w,h);
@@ -6643,7 +6656,7 @@ function vehicleParts(q,phi,t){
       const r=still?(i%2?0:1.3):1.6*Math.max(0,Math.sin(t*3.1+i*1.9+q.id)*1.4-0.4); if(r>0.3) glint(x,y,r); });
     // sparks: a forked gold spark snaps off a wingtip, the breast, the back, the tail, the belly or the crest, in three staggered slots,
     // each lit about a fifth of a second every period (shorter in a strong wind); held still, one steady spark off the wingtip.
-    // (q.bare: none, for measuring how high the bird itself reaches: artTopAt)
+    // (q.bare: none, for measuring how high the bird itself reaches: artTopsAt)
     if(!q.dead&&!q.bare){
       const tip=W([[28.6,0.4]])[0], ftip=turn(1.4,-13.4,wa+0.3,[[25,0]])[0];
       const anchors=[[tip[0],tip[1],Math.cos(wa),Math.sin(wa)],[ftip[0],ftip[1],Math.cos(wa+0.3),Math.sin(wa+0.3)],[9,-5,1,0.3],[-5,-14,-0.4,-1],[-23.4,-2,-1,0.1],[-1,1.4,0.1,1],[hx-8,hy-3,-0.9,-0.6]];
@@ -6882,17 +6895,17 @@ function dcGrad(d,y0,y1){ const key=y0.toFixed(2)+','+y1.toFixed(2); let g=d.g.g
 // a four-point glint
 function dcStar(x,y,r,a){ ctx.globalAlpha=a; ctx.fillStyle='#ffffff'; ctx.beginPath();
   for(let i=0;i<8;i++){ const ang=i*Math.PI/4, R=i%2?r*0.25:r; ctx.lineTo(x+Math.sin(ang)*R,y-Math.cos(ang)*R); } ctx.closePath(); ctx.fill(); ctx.globalAlpha=1; }
-let dcCv=null;
+let dcCv=null, dcCpu=null; // dcCpu: the layer while measuring the art (artTopsAt), kept off the GPU like the canvas it goes onto
 // paints parts P on the layer, then lays the layer onto ctx. o: bob, lod (device px per local unit), dead, hurt (darkening), sunSide (+1: the sun is toward local +x), roll
 function dieCast(P,o){
   const M=ctx.getTransform(), [bx,by,bw,bh]=DC_BOX; let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
   for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=M.a*u+M.c*v+M.e, y=M.b*u+M.d*v+M.f; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
   x0=Math.max(0,Math.floor(x0)); y0=Math.max(0,Math.floor(y0)); x1=Math.min(ctx.canvas.width,Math.ceil(x1)); y1=Math.min(ctx.canvas.height,Math.ceil(y1));
   const w=x1-x0, h=y1-y0; if(w<1||h<1) return; // off the canvas
-  dcCv=scratchCv(dcCv,w,h); const L=dcCv.getContext('2d');
+  const cpu=ctx.canvas===artCv, cv=cpu?dcCpu=scratchCv(dcCpu,w,h):dcCv=scratchCv(dcCv,w,h), L=cv.getContext('2d',{willReadFrequently:cpu});
   L.setTransform(1,0,0,1,0,0); L.clearRect(0,0,w,h); L.setTransform(M.a,M.b,M.c,M.d,M.e-x0,M.f-y0);
   const keep=ctx; ctx=L; try{ dcParts(P,o); } finally{ ctx=keep; }
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(dcCv,0,0,w,h,x0,y0,w,h); ctx.restore();
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(cv,0,0,w,h,x0,y0,w,h); ctx.restore();
 }
 function dcParts(P,o){
   const {bob,lod,dead,hurt}=o;
@@ -7124,20 +7137,40 @@ const TAG_LDROP=5/TAG_S, TAG_LGAP=3/TAG_S; // the label's extra drop under the b
 const TAG_SH=8.8, TAG_BR=9.6, TAG_BOT=Math.max(TAG_BR,TAG_SH/2+2+TAG_LF*0.55+TAG_LDROP+TAG_LF*0.6);
 // The tag floats over the roof (VEH_BOX.top) or over whatever the art lifts above it at q's aim (a raised launcher, a wing, an
 // antenna), whichever is higher. How high the art reaches is found by drawing the vehicle once, still, on a scratch canvas, per
-// ART_STEP degrees of aim (only when first needed), and eased between steps; world units above q.y. Sparks that flicker don't count; a still picture's steady one does
+// ART_STEP degrees of aim, and eased between steps; world units above q.y. Sparks that flicker don't count; a still picture's steady one does
 const ART_STEP=5, artTops={}; let artCv=null;
-function artTopAt(type,a,bare){
-  if(!artCv){ artCv=document.createElement('canvas'); artCv.width=artCv.height=400; }
-  const c=artCv.getContext('2d',{willReadFrequently:true}), K=2, up=150, main=ctx; // (room for 150 units up, 50 down and 100 either side)
-  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,400,400); c.setTransform(K,0,0,K,200,up*K);
-  ctx=c; try{ drawVehicle({preview:true,bare,id:0,team:0,slot:0,type,facing:1,hp:VEH[type].hp,angle:a,x:0,y:0},0); } finally{ ctx=main; }
-  let d; try{ d=c.getImageData(0,0,400,400).data; } catch(e){ return 0; } // (a canvas it can't read: the roof alone)
-  for(let i=3;i<d.length;i+=4) if(d[i]>40) return up-Math.floor(i/4/400)/K;
-  return 0;
+const artKey=(type,bare)=>type+(bare?'':'/still'), artSet=(type,bare)=>artTops[artKey(type,bare)]||(artTops[artKey(type,bare)]={});
+// how high type's art reaches at each aim step in ks: each drawn in its own 400 px square of one canvas (room for 150 units up,
+// 50 down and 100 either side), then all read back at once
+function artTopsAt(type,ks,bare){
+  if(!artCv) artCv=document.createElement('canvas');
+  artCv.width=400; artCv.height=400*ks.length; // (clears it)
+  const c=artCv.getContext('2d',{willReadFrequently:true}), K=2, up=150, S=400*400*4, main=ctx;
+  ctx=c; try{ ks.forEach((k,j)=>{ c.save(); c.beginPath(); c.rect(0,j*400,400,400); c.clip(); c.setTransform(K,0,0,K,200,j*400+up*K);
+    drawVehicle({preview:true,bare,id:0,team:0,slot:0,type,facing:1,hp:VEH[type].hp,angle:k*ART_STEP,x:0,y:0},0); c.restore(); }); } finally{ ctx=main; }
+  let d; try{ d=c.getImageData(0,0,400,400*ks.length).data; } catch(e){ return ks.map(()=>0); } // (a canvas it can't read: the roof alone)
+  return ks.map((k,j)=>{ for(let i=j*S+3;i<(j+1)*S;i+=4) if(d[i]>40) return up-Math.floor((i-j*S)/1600)/K; return 0; });
+}
+// the steps of aim type can take that aren't measured yet, and measuring them
+function artTodo(type,bare){ const T=artSet(type,bare), [mn,mx]=aimRange(type), ks=[];
+  for(let k=Math.floor(mn/ART_STEP);k<=Math.floor(mx/ART_STEP)+1;k++) if(T[k]===undefined) ks.push(k);
+  return ks; }
+function artFill(type,ks,bare){ const T=artSet(type,bare); if(ks.length) artTopsAt(type,ks,bare).forEach((v,j)=>T[ks[j]]=v); }
+// Every step of aim each of types can take, measured as the match starts (newMatch). Measured when first needed instead, mid-match,
+// each new step stalled its frame on the read back (5 to 80 ms), a turn's sweep of the dial met several, and a match of eight
+// kinds of vehicle kept meeting new ones
+function prepArtTops(types){ const bare=!reduceMotion; for(const type of new Set(types)) artFill(type,artTodo(type,bare),bare); }
+// From boot, every kind is measured while the menu is up, ART_CHUNK steps (about 10 ms) every ART_GAP ms, so a match seldom starts
+// with any left to do (all of them take a few seconds). Never during a match: its frames are what this keeps smooth
+const ART_CHUNK=4, ART_GAP=30;
+function idleArtTops(){
+  if(playing()){ setTimeout(idleArtTops,500); return; }
+  const bare=!reduceMotion, type=Object.keys(VEH).find(t=>artTodo(t,bare).length); if(!type) return;
+  artFill(type,artTodo(type,bare).slice(0,ART_CHUNK),bare); setTimeout(idleArtTops,ART_GAP);
 }
 function tagFloor(q){
-  const bare=!(q.preview||reduceMotion), key=q.type+(bare?'':'/still'), T=artTops[key]||(artTops[key]={});
-  const f=(q.angle??45)/ART_STEP, i=Math.floor(f), m=k=>T[k]??(T[k]=artTopAt(q.type,k*ART_STEP,bare));
+  const bare=!(q.preview||reduceMotion), T=artSet(q.type,bare);
+  const f=(q.angle??45)/ART_STEP, i=Math.floor(f), m=k=>T[k]??(T[k]=artTopsAt(q.type,[k],bare)[0]);
   return Math.max(VEH_BOX[q.type].top,m(i)+(m(i+1)-m(i))*(f-i));
 }
 // Floating text over q stacks above its tag, clear of it, a line per slot: damage and heal numbers start in slot 0, words (a
@@ -8042,6 +8075,168 @@ $('#zoomIn').addEventListener('click',()=>setZoom(cam.zu*ZOOM_STEP));
 $('#zoomOut').addEventListener('click',()=>setZoom(cam.zu/ZOOM_STEP));
 updateZoomBtns();
 </script>
+<script>/* js/perf.js */
+// Performance recorder: a corner readout of the frame rate and its hitches, and a report to save. ` (backquote) turns it on and
+// off, or open the game with ?perf in its address. While it's on, every frame drawn in a match is logged: the time since the last
+// one, the game's own time in update and render, and what happened in it (the hooks below). A hitch is a frame that came at least
+// one frame late (HITCH_K times the loop's frame goal, main.js), put down to its likely cause:
+//   game code: the frame before it spent most of a frame in the game's own update and render (the slowest hook in it named)
+//   main thread: the browser's own report of a long frame or task, with the script it blames, mostly not the game's frame
+//   GPU or browser: neither; the time went to painting (the GPU), the compositor or the system. The hooks in the frames either
+//     side say what was being drawn (a terrain repaint, a sky built, a canvas resized...)
+// Save report writes it all to a JSON file: the screen, the browser's GPU, the match, a summary, every hitch and the frame log.
+'use strict';
+
+// BIG_MS: a hitch this long is a visible stutter (under 30 fps for a moment), whatever the screen's rate
+// REC_RECENT: a hitch lists the events of this many ms before it (a time-of-day step's repaints land a few frames after it)
+const HITCH_K=1.7, BIG_MS=33, REC_MAX=150000, REC_SHOW_MS=250, WORK_MIN=0.5, REC_RECENT=500; // frames kept (20 minutes at 120 fps); readout refresh; see REC_WORK
+// hooks: game functions timed while recording, by the name a report gives them. Work is noted in a frame when it took WORK_MIN ms
+// or more there; an event, every time it happens
+const REC_WORK={paintTile:'terrain repaint', paintSoil:'soil repaint', buildGeo:'terrain outline', backSet:'sky', backPrep:'sky build (spread)',
+  thinkAI:'AI thinking', artTopsAt:'tag art measure', drawSprite:'vehicle pictures'};
+const REC_EVENT={newMatch:'match start', nextTurn:'turn change', fire:'shot fired', impact:'impact', explode:'blast', carve:'crater',
+  hitStop:'hit-stop', startKillCam:'kill cam', gameOver:'match over', setTime:'time-of-day step', resize:'resize'};
+const recNow=performance.now.bind(performance); // the wall clock (the menu's films swap performance.now for their own: demo.js)
+// frames: [t, ms since the last (null after a gap), update ms, render ms, phase, matchT, hooks [[name, ms, calls]] or 0], t from t0
+const rec={on:false, hooked:false, t0:0, lastTs:-1, gap:true, frames:[], hitches:[], events:[], heap:[], loaf:[], cur:{}, q:'',
+  box:null, shownAt:0, heapAt:0, battery:null};
+
+// what happened in this frame: a hook's time and calls (ms 0 for something only counted)
+function recNote(name,ms,ev){ if(!rec.on||!playing()) return; const c=rec.cur[name]||(rec.cur[name]=[0,0,ev]); c[0]+=ms; c[1]++; }
+function recHook(){
+  if(rec.hooked) return; rec.hooked=true;
+  const wrap=(n,name,ev)=>{ const f=window[n]; if(typeof f!=='function') return;
+    window[n]=function(){ if(!rec.on) return f.apply(this,arguments); const a=recNow(); try{ return f.apply(this,arguments); } finally{ recNote(name,recNow()-a,ev); } }; };
+  for(const n in REC_WORK) wrap(n,REC_WORK[n],false);
+  for(const n in REC_EVENT) wrap(n,REC_EVENT[n],true);
+  // a canvas given a new size gets new pixels (new GPU memory), often a stall of its own; a new one's first size counts too
+  for(const k of ['width','height']){ const D=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,k);
+    Object.defineProperty(HTMLCanvasElement.prototype,k,{configurable:true, enumerable:D.enumerable, get:D.get,
+      set(v){ if(rec.on&&(v>>>0)!==D.get.call(this)) recNote('canvas made or resized',0,true); D.set.call(this,v); }}); }
+  window.addEventListener('resize',()=>recNote('window resized',0,true));
+  document.addEventListener('visibilitychange',()=>{ rec.gap=true; if(rec.on) rec.events.push({t:+(recNow()-rec.t0).toFixed(1), what:document.hidden?'tab hidden':'tab shown'}); });
+  // the browser's own long frames (with the scripts it blames), or long tasks where it has none
+  const keep=e=>{ if(!rec.on||rec.loaf.length>=20000) return; const s=(e.scripts||[]).slice().sort((a,b)=>b.duration-a.duration).slice(0,3);
+    rec.loaf.push({t:+(e.startTime-rec.t0).toFixed(1), ms:Math.round(e.duration), block:Math.round(e.blockingDuration||0),
+      render:e.renderStart?Math.round(e.startTime+e.duration-e.renderStart):0,
+      scripts:s.map(x=>({ms:Math.round(x.duration), by:x.invoker||'', fn:x.sourceFunctionName||'', at:(x.sourceURL||'').split('/').pop()+(x.sourceCharPosition>=0?':'+x.sourceCharPosition:'')}))}); };
+  try{ new PerformanceObserver(l=>l.getEntries().forEach(keep)).observe({type:'long-animation-frame'}); }
+  catch(e){ try{ new PerformanceObserver(l=>l.getEntries().forEach(keep)).observe({type:'longtask'}); } catch(e2){} }
+  try{ navigator.getBattery().then(b=>{ rec.battery=b; }).catch(()=>{}); } catch(e){}
+}
+
+// one drawn frame of a match (main.js): ts its time, ms since the last drawn frame, upd and render its time in the game's code
+function recFrame(ts,ms,upd,ren){
+  if(!rec.on) return;
+  const goal=frameGoal(), cont=!rec.gap&&Math.abs(ts-ms-rec.lastTs)<0.01; rec.lastTs=ts; rec.gap=false; // (a pause or the menu came between)
+  const hooks=Object.entries(rec.cur).filter(([,[ms,,ev]])=>ev||ms>=WORK_MIN).map(([n,[ms,k]])=>[n,+ms.toFixed(2),k]); rec.cur={};
+  const t=+(ts-rec.t0).toFixed(1), f=[t,cont?+ms.toFixed(2):null,+upd.toFixed(2),+ren.toFixed(2),phase,+matchT.toFixed(2),hooks.length?hooks:0];
+  for(const [n,,k,] of hooks) if(REC_EVENT_NAMES.has(n)) rec.events.push({t,matchT:f[5],what:n,n:k});
+  const q=`${canvas.width}x${canvas.height}, post ${FX.post?'tier '+FX.tier:'off'}`; // the quality steps (main.js) show here
+  if(q!==rec.q){ if(rec.q) rec.events.push({t,matchT:f[5],what:'quality',was:rec.q,now:q}); rec.q=q; }
+  const prev=rec.frames[rec.frames.length-1];
+  rec.frames.push(f); if(rec.frames.length>REC_MAX) rec.frames.splice(0,10000);
+  if(cont&&ms>goal*HITCH_K&&rec.hitches.length<20000){ const js=prev?prev[2]+prev[3]:0;
+    const recent=new Set(); for(let i=rec.events.length-1;i>=0&&rec.events[i].t>t-REC_RECENT;i--) recent.add(rec.events[i].what);
+    const h={t, matchT:f[5], phase, ms:+ms.toFixed(1), dropped:Math.max(1,Math.round(ms/goal)-1), js:+js.toFixed(1), before:prev?prev[6]||[]:[], at:hooks, recent:[...recent]};
+    if(js>=goal*0.75){ const top=h.before.filter(x=>!REC_EVENT_NAMES.has(x[0])).sort((a,b)=>b[1]-a[1])[0]; h.cause='game code'; h.what=top?top[0]:prev[2]>prev[3]?'update':'render'; }
+    rec.hitches.push(h); }
+  if(ts-rec.heapAt>1000){ rec.heapAt=ts; const m=performance.memory; if(m) rec.heap.push([t,Math.round(m.usedJSHeapSize/1048576)]); }
+  if(ts-rec.shownAt>REC_SHOW_MS){ rec.shownAt=ts; recShow(); }
+}
+const REC_EVENT_NAMES=new Set([...Object.values(REC_EVENT),'canvas made or resized','window resized']);
+
+// a hitch's cause, once the browser's reports of long frames are in (they come a little after the frame)
+function recCause(h){
+  if(h.cause==='game code') return h;
+  const a=h.t-h.ms, L=rec.loaf.filter(e=>e.t<h.t&&e.t+e.ms>a); h.loaf=L.slice(0,3);
+  // the browser's long frame, less the game's own frame callback: other scripts, or its own work (style, layout, garbage collection)
+  const other=L.reduce((s,e)=>s+Math.max(e.block,e.ms-e.scripts.filter(x=>x.by==='FrameRequestCallback').reduce((u,x)=>u+x.ms,0)-e.render),0);
+  h.cause=other>=frameGoal()?'main thread':'GPU or browser';
+  if(h.cause==='main thread'){ const s=L.flatMap(e=>e.scripts).filter(x=>x.by!=='FrameRequestCallback').sort((x,y)=>y.ms-x.ms)[0]; h.what=s?(s.fn||s.by)+(s.at?' ('+s.at+')':''):'browser work (style, layout or garbage collection)'; }
+  else { const near=[...h.before,...h.at].map(x=>x[0]).concat(h.recent||[]); h.what=near.length?'after: '+[...new Set(near)].join(', '):'nothing of the game\'s ran'; }
+  return h;
+}
+
+/* ---------- readout ---------- */
+function recShow(){
+  const b=rec.box; if(!b||!rec.on) return;
+  const goal=frameGoal(), now=rec.frames.length?rec.frames[rec.frames.length-1][0]:0, F=[]; // the last second's frames
+  for(let i=rec.frames.length-1;i>=0&&rec.frames[i][0]>now-1000;i--) F.push(rec.frames[i]);
+  const iv=F.map(f=>f[1]).filter(x=>x!==null), js=F.map(f=>f[2]+f[3]), avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+  const last=rec.hitches.length?recCause(rec.hitches[rec.hitches.length-1]):null, secs=Math.floor(now/1000);
+  b.querySelector('.txt').innerHTML=
+    `<b>● REC</b> ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')} · ${iv.length?Math.round(1000/avg(iv)):'–'} fps · goal ${goal.toFixed(1)} ms (${Math.round(1000/vsyncMs)} Hz screen)<br>`+
+    `frame ${avg(iv).toFixed(1)} ms avg, ${iv.length?Math.max(...iv).toFixed(1):'–'} worst · game code ${avg(js).toFixed(1)} ms<br>`+
+    `hitches ${rec.hitches.length} (${rec.hitches.filter(h=>h.ms>=BIG_MS).length} of ${BIG_MS}+ ms)${last?` · last ${last.ms} ms at ${fmtClock(last.matchT)}: ${last.cause}, ${esc(last.what)}`:''}`;
+  // the last REC_GRAPH frames' times, with lines at the goal and at a hitch
+  const c=b.querySelector('canvas'), x=c.getContext('2d'), W=c.width, H=c.height, top=goal*4, y=v=>H-Math.min(1,v/top)*H;
+  x.clearRect(0,0,W,H); x.fillStyle='rgba(255,255,255,.08)'; x.fillRect(0,0,W,H);
+  x.fillStyle='rgba(120,220,140,.5)'; x.fillRect(0,y(goal),W,1); x.fillStyle='rgba(255,120,90,.6)'; x.fillRect(0,y(goal*HITCH_K),W,1);
+  const n=Math.min(REC_GRAPH,rec.frames.length), bw=W/REC_GRAPH;
+  for(let i=0;i<n;i++){ const f=rec.frames[rec.frames.length-n+i], v=f[1]; if(v===null) continue;
+    x.fillStyle=v>goal*HITCH_K?'#ff7a5a':'#9fd8ff'; x.fillRect(i*bw,y(v),Math.max(1,bw-0.5),H-y(v)); }
+}
+const REC_GRAPH=240;
+const fmtClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+function recBox(){
+  const b=document.createElement('div'); b.id='perf';
+  b.innerHTML='<canvas width="480" height="64"></canvas><div class="txt"></div><div class="btns"><button data-a="save">Save report</button><button data-a="clear">Clear</button><button data-a="off" aria-label="Turn the recorder off (`)" title="Turn the recorder off (`)">×</button></div>';
+  b.addEventListener('pointerdown',e=>e.stopPropagation()); // not a pan of the battlefield, nor a skipped kill cam
+  b.addEventListener('click',e=>{ const a=e.target.closest('button'); if(!a) return; a.blur();
+    if(a.dataset.a==='save') recSave(); else if(a.dataset.a==='clear') recClear(); else recToggle(false); });
+  $('#stage').appendChild(b); return b;
+}
+function recClear(){ Object.assign(rec,{t0:recNow(), frames:[], hitches:[], events:[], heap:[], loaf:[], cur:{}, gap:true, q:''}); recShow(); }
+function recToggle(on=!rec.on){
+  if(on===rec.on) return; rec.on=on;
+  if(on){ recHook(); if(!rec.frames.length) rec.t0=recNow(); rec.gap=true; rec.box=rec.box||recBox(); rec.box.hidden=false; recShow(); }
+  else if(rec.box) rec.box.hidden=true;
+}
+window.addEventListener('keydown',e=>{ if(e.code==='Backquote'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))){ e.preventDefault(); recToggle(); } });
+
+/* ---------- report ---------- */
+const pct=(a,p)=>{ if(!a.length) return null; const s=a.slice().sort((x,y)=>x-y); return +s[Math.min(s.length-1,Math.floor(s.length*p))].toFixed(2); };
+function gpuName(){ // the browser's GPU, as WebGL names it (some browsers blur it)
+  try{ const gl=document.createElement('canvas').getContext('webgl'); if(!gl) return 'no WebGL';
+    const d=gl.getExtension('WEBGL_debug_renderer_info'), r=d?gl.getParameter(d.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+    const lose=gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext(); return r; } catch(e){ return 'unknown'; }
+}
+function recReport(){
+  const F=rec.frames, iv=F.map(f=>f[1]).filter(x=>x!==null), js=F.map(f=>f[2]+f[3]), H=rec.hitches.map(recCause), goal=frameGoal();
+  const secs=iv.reduce((s,x)=>s+x,0)/1000, count=(a,k)=>a.reduce((m,x)=>(m[k(x)]=(m[k(x)]||0)+1,m),{});
+  // how much likelier a hitch is with each hook in the frames either side of it than in any frame (lift > 1: goes with hitches)
+  const seen={}; F.forEach(f=>{ if(f[6]) for(const [n] of f[6]) seen[n]=(seen[n]||0)+1; });
+  const withH={}; H.forEach(h=>{ for(const n of new Set([...h.before,...h.at].map(x=>x[0]))) withH[n]=(withH[n]||0)+1; });
+  const hooks=Object.keys(withH).map(n=>({hook:n, hitches:withH[n], frames:seen[n]||0, lift:+((withH[n]/Math.max(1,H.length))/Math.max(1e-9,(seen[n]||0)/Math.max(1,F.length))/2).toFixed(1)})).sort((a,b)=>b.hitches-a.hitches);
+  const causes=count(H,h=>h.cause), big=H.filter(h=>h.ms>=BIG_MS), lines=[
+    `${F.length} frames over ${secs.toFixed(0)} s: ${(iv.length/Math.max(secs,1e-9)).toFixed(0)} fps against a goal of ${(1000/goal).toFixed(0)} (${Math.round(1000/vsyncMs)} Hz screen)`,
+    `frame time ${pct(iv,0.5)} ms median, ${pct(iv,0.99)} ms 99th percentile, ${pct(iv,1)} ms worst; the game's own code ${pct(js,0.5)} ms median, ${pct(js,0.99)} ms 99th`,
+    `${H.length} hitches (${(H.length/Math.max(secs/60,1e-9)).toFixed(1)} a minute): `+Object.entries(causes).map(([k,v])=>v+' '+k).join(', '),
+    `${big.length} of them ${BIG_MS} ms or more (a visible stutter): `+Object.entries(count(big,h=>h.cause)).map(([k,v])=>v+' '+k).join(', '),
+    ...hooks.slice(0,6).map(x=>`  ${x.hook}: in ${x.hitches} hitches, ${x.frames} frames (lift ${x.lift})`)];
+  const b=rec.battery, env={browser:navigator.userAgent, gpu:gpuName(), cores:navigator.hardwareConcurrency, memoryGB:navigator.deviceMemory,
+    battery:b?{charging:b.charging,level:b.level}:null, screen:{w:screen.width,h:screen.height,dpr:devicePixelRatio,hz:Math.round(1000/vsyncMs)},
+    frame:{vsyncMs:+vsyncMs.toFixed(2), goalMs:+goal.toFixed(2), fpsMax:FPS_MAX, hitchMs:+(goal*HITCH_K).toFixed(1)},
+    canvas:{w:canvas.width,h:canvas.height,maxPx:maxCanvasPx}, post:FX.post?FX.tier:0, reducedMotion:reduceMotion};
+  const game={version:($('.ver')||{}).textContent||'', teams:setup.teams, teamSize:setup.teamSize, map:{...setup.map},
+    world:ground?{w:WORLD_W, h:Math.round(worldH), layout:terra.layout, float:terra.float, biome:SCENE.biome.label}:null, vehicles:players.map(q=>q.type)};
+  return {report:'Crater Derby performance recording', saved:new Date().toISOString(), summary:lines, env, game,
+    stats:{frames:F.length, seconds:+secs.toFixed(1), frameMs:{p50:pct(iv,0.5),p90:pct(iv,0.9),p99:pct(iv,0.99),max:pct(iv,1)}, gameMs:{p50:pct(js,0.5),p99:pct(js,0.99),max:pct(js,1)},
+      hitches:H.length, causes, dropped:count(H,h=>h.dropped>=4?'4+':String(h.dropped)), hooks},
+    hitches:H, events:rec.events, heapMB:rec.heap, longFrames:rec.loaf,
+    frames:{cols:['t','ms','updateMs','renderMs','phase','matchT','hooks'], rows:F}};
+}
+function recSave(){
+  const R=recReport(), d=new Date(), p=n=>String(n).padStart(2,'0');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(R)],{type:'application/json'}));
+  a.download=`crater-derby-perf-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+// ?perf in the address: on from the start (once every script has run: the loop's frame goal is main.js's)
+if(/[?&]perf\b/.test(location.search)) document.addEventListener('DOMContentLoaded',()=>recToggle(true));
+</script>
 <script>/* js/main.js */
 // Main loop, adaptive quality and boot. Loaded last.
 'use strict';
@@ -8081,8 +8276,22 @@ function watchPerf(ms,work){
 $('#fxToggle').addEventListener('change',e=>{ postAutoOff=false; if(e.target.checked){ FX.tier=3; tierSlowPx.fill(Infinity,1); } });
 
 /* ---------- loop ---------- */
-let last=0;
+// At most FPS_MAX frames a second. On a faster screen (144 or 240 Hz) every frame would repaint the whole picture, bloom and all,
+// up to four times as often as at 60 Hz for little to see, and every per-frame budget (the computer's thinking, the next sky's
+// build) would fill most of a frame. So the loop skips the vsyncs that come too soon: at 240 Hz every other one, at 144 none
+// (skipping there would judder). vsyncMs: the screen's own frame time: the low quartile of each VSYNC_N steps between vsyncs, and
+// the smallest of the last VSYNC_KEEP of those (several seconds). Late frames only ever run long, so a slow stretch doesn't pass
+// for a slower screen. Moved to a faster screen it follows at once, to a slower one after those seconds (meanwhile it only
+// skips no vsyncs, as it should there anyway)
+const FPS_MAX=120, VSYNC_N=31, VSYNC_KEEP=16;
+let last=0, rafLast=0, vsyncMs=1000/60; const rafSteps=[], rafLows=[];
+// the time between drawn frames the loop aims for: the fewest vsyncs that come to 1/FPS_MAX s (less half a vsync of slack)
+const frameGoal=()=>vsyncMs*Math.max(1,Math.ceil((1000/FPS_MAX-vsyncMs/2)/vsyncMs));
 function loop(ts){
+  const step=ts-rafLast; rafLast=ts;
+  if(step>0&&step<50){ rafSteps.push(step); if(rafSteps.length>=VSYNC_N){ rafLows.push(rafSteps.sort((a,b)=>a-b)[VSYNC_N>>2]); rafSteps.length=0;
+    if(rafLows.length>VSYNC_KEEP) rafLows.shift(); vsyncMs=Math.min(...rafLows); } }
+  if(ts-last<1000/FPS_MAX-vsyncMs/2){ requestAnimationFrame(loop); return; } // too soon at this screen's rate
   const ms=ts-last;
   let dt=Math.min(0.05,ms/1000)||0; last=ts;
   const rdt=dt, live=playing()&&!paused; let frozen=false; // rdt: the wall clock's step, for the camera
@@ -8090,13 +8299,15 @@ function loop(ts){
   if(live&&killCam){ killCam.t-=dt; if(killCam.t<=0||phase==='over') killCam=null; else dt*=KILL_SLOW; } // kill cam: slow motion
   if(slowT>0&&!paused){ slowT-=dt; dt*=0.4; }
   if(playing()&&paused){ if(pauseRedraw){ pauseRedraw=false; render(); } } // frozen: only a resize redraws (match.js)
-  else if(playing()){ const t0=performance.now(); if(!frozen) update(dt); updateCamera(rdt); render(); if(phase!=='over') watchPerf(ms,performance.now()-t0); }
+  else if(playing()){ const t0=performance.now(); if(!frozen) update(dt); const t1=performance.now(); updateCamera(rdt); render(); const t2=performance.now();
+    if(phase!=='over') watchPerf(ms,t2-t0); recFrame(ts,ms,t1-t0,t2-t1); } // (the performance recorder: perf.js)
   else if(resultShown()) tickResult(dt); // the results picture's smoke (menu.js); nothing to draw behind the menu
   requestAnimationFrame(loop);
 }
 
 resize();
 drawPreviews();
+idleArtTops(); // the tags' art heights, measured while the menu is up (vehicles.js)
 requestAnimationFrame(loop);
 </script>
 </body>
