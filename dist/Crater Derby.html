@@ -17,19 +17,19 @@
   padding-bottom:env(safe-area-inset-bottom,0px);
   --bg:#e7ecf3; --panel:#ffffff; --panel2:#dfe6f0; --text:#1b2540; --muted:#5f6b85;
   --btn:#cdd7e6; --btntext:#1b2540; --fire:#ff7a45; --firetext:#fff;
-  --p1:#d9362e; --p2:#2a78d8; --hp:#6cc26c; --hpbg:#c9d1de; --danger:#e04848; --focus:#2a6df4;
+  --p1:#d9362e; --p2:#2a78d8; --p3:#2e9e43; --p4:#d9a400; --hp:#6cc26c; --hpbg:#c9d1de; --danger:#e04848; --focus:#2a6df4;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#151c30; --panel:#1f2a48; --panel2:#2a3760; --text:#f2efe6; --muted:#aab3c9;
     --btn:#344771; --btntext:#f2efe6; --fire:#ff7a45; --firetext:#fff;
-    --p1:#ff6a5e; --p2:#5aa6ff; --hp:#8ee08e; --hpbg:#3a4a72; --danger:#ff6767; --focus:#8fb4ff;
+    --p1:#ff6a5e; --p2:#5aa6ff; --p3:#5fd36e; --p4:#ffd23f; --hp:#8ee08e; --hpbg:#3a4a72; --danger:#ff6767; --focus:#8fb4ff;
   }
 }
 :root[data-theme="dark"]{
   --bg:#151c30; --panel:#1f2a48; --panel2:#2a3760; --text:#f2efe6; --muted:#aab3c9;
   --btn:#344771; --btntext:#f2efe6; --fire:#ff7a45; --firetext:#fff;
-  --p1:#ff6a5e; --p2:#5aa6ff; --hp:#8ee08e; --hpbg:#3a4a72; --danger:#ff6767; --focus:#8fb4ff;
+  --p1:#ff6a5e; --p2:#5aa6ff; --p3:#5fd36e; --p4:#ffd23f; --hp:#8ee08e; --hpbg:#3a4a72; --danger:#ff6767; --focus:#8fb4ff;
 }
 *{box-sizing:inherit;-webkit-tap-highlight-color:transparent}
 html{height:100%;height:100dvh;scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -54,21 +54,25 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
 .top{align-items:center}
-/* setup row: the mode, and how many vehicles a team */
+/* setup row: the presets, then how many teams and how many vehicles a team (side by side, wrapping on phones) */
 .setupRow{display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px}
+.countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
+.countRow .sizeRow{flex:1 1 260px} .countRow .teamsRow{flex:1 1 170px}
+.seg button:disabled{opacity:.35;cursor:default}
 .sizeRow{display:flex;align-items:center;gap:10px}
 .sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
 .sizeRow .seg{flex:1}
 .sizeRow .seg button{padding:10px 0;font-weight:600}
-/* the teams either side of the gallery (on narrower screens, side by side over it) */
+/* the teams either side of the gallery, 0 and 2 stacked on the left and 1 and 3 on the right (on narrower screens, side by side over it) */
 .vehicles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"t0 t1" "gal gal";gap:12px;align-items:start}
-#team0{grid-area:t0} #team1{grid-area:t1}
+#teamsL{grid-area:t0} #teamsR{grid-area:t1}
+.teamCol{display:flex;flex-direction:column;gap:12px;min-width:0}
 .gallery{grid-area:gal;justify-self:center;width:100%;max-width:680px;display:flex;flex-direction:column;gap:8px}
 /* a team: its name, then a frame per vehicle: its number, the model (or, empty, a dashed outline to drop one in) and who drives it */
 .team{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:var(--panel2)}
 .team h3{display:flex;align-items:center;gap:8px;margin:0 2px 2px;font-size:16px;font-weight:500}
 .team h3 b{width:12px;height:12px;border-radius:50%;flex:none}
-.team[data-team="0"]{--tc:var(--p1)} .team[data-team="1"]{--tc:var(--p2)}
+.team[data-team="0"]{--tc:var(--p1)} .team[data-team="1"]{--tc:var(--p2)} .team[data-team="2"]{--tc:var(--p3)} .team[data-team="3"]{--tc:var(--p4);--tct:#2e2408} /* --tct: text on the team colour */
 .team h3 b{background:var(--tc)}
 /* the team's name: tap to rename (a pencil says so); renaming, an input in its place */
 .team h3 .tname{min-width:0;font-size:16px;font-weight:500;border-radius:8px}
@@ -76,11 +80,14 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .team h3 button.tname::after{content:'✎';margin-left:6px;font-size:14px;color:var(--muted)}
 .team h3 button.tname:hover{background:var(--panel)}
 .team h3 input.tname{flex:1;max-width:16ch;padding:3px 8px;margin:-5px 0;font-family:inherit;border:2px solid var(--tc);background:var(--panel);color:var(--text);outline:none;user-select:text;-webkit-user-select:text}
-.team .rndAll{margin-left:auto;padding:6px 12px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)}
+.team .rndAll{padding:6px 12px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)}
+/* who drives the team: players or the computer (tap to switch) */
+.team .drv{margin-left:auto;flex:none;padding:6px 10px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel);color:var(--muted)}
+.team .drv.cpu{color:var(--text);font-weight:600}
 .frame{position:relative;display:flex;align-items:center;gap:10px;min-height:78px;padding:6px 8px 6px 6px;border-radius:14px;background:var(--panel);
   border:3px solid transparent;touch-action:none;cursor:grab}
 .frame canvas.veh{display:block;width:108px;height:66px;flex:none;border-radius:10px;background:var(--panel2)}
-.frame i{position:absolute;top:2px;left:2px;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--tc);color:#fff;font-style:normal;font-weight:600;font-size:13px}
+.frame i{position:absolute;top:2px;left:2px;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--tc);color:var(--tct,#fff);font-style:normal;font-weight:600;font-size:13px}
 .team.solo .frame i{display:none}
 .frame .what{flex:1;min-width:0;font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frame .who{flex:none;min-width:52px;padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel2);color:var(--muted)}
@@ -188,8 +195,11 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .elPent .elName,.elPent .elSmall{fill:var(--muted)}
 .elPent .elBig{fill:var(--text)}
 
-/* phones: a frame is its model over its name and switch */
+/* phones: a team's name on a line of its own, its two buttons sharing the one under it; a frame is its model over its name and switch */
 @media (max-width:600px){
+  .team h3{flex-wrap:wrap;row-gap:8px}
+  .team h3 .tname{flex:1 1 calc(100% - 28px);text-align:left}
+  .team .drv,.team .rndAll{flex:1 1 0;margin-left:0;padding:6px 8px;font-size:13px;white-space:nowrap}
   .frame{flex-wrap:wrap;gap:4px 6px;padding:6px}
   .frame canvas.veh{width:100%;height:58px}
   .frame .what{font-size:14px}
@@ -227,7 +237,11 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #play{--hud1:#3b2f5e;--hud2:#27214a;touch-action:none}
 #hud{overflow:visible;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:10px 12px 8px;background:linear-gradient(180deg,var(--hud1),var(--hud2));color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);position:relative;z-index:1}
 .pl .nm{font-weight:600;font-size:14px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
-#hud1 .nm{text-align:right}
+/* each side's team panels: 0 and 2 on the left, 1 and 3 on the right (outermost first), wrapping one over the other when narrow */
+.hs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 22px;min-width:0}
+.hs.r{flex-direction:row-reverse}
+.hs .pl{flex:0 1 auto;min-width:64px;max-width:100%}
+.hs.r .nm{text-align:right}
 .pl{min-width:0;position:relative;padding:4px 8px 7px;margin:-4px -8px -7px;border-radius:10px}
 .pl.dead{opacity:.4;filter:grayscale(1)}
 /* active player: team-coloured name and dot (--tc set by updateHud) */
@@ -236,9 +250,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 /* with teams, a chip per vehicle under the name (updateHud): its number on a team-coloured disc, its health as a bar, a ring
    round the one to move, faded once it's gone */
 .roster{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-#hud1 .roster{justify-content:flex-end}
+.hs.r .roster{justify-content:flex-end}
 .roster .c{--hp:1;display:flex;align-items:center;gap:4px;padding:2px 6px 2px 2px;border-radius:9px;background:rgba(8,10,26,.35);font-style:normal}
-.roster .c b{width:15px;height:15px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;box-shadow:0 0 0 1.5px rgba(10,8,24,.55)}
+.roster .c b{width:15px;height:15px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:10px;font-weight:700;color:var(--tct,#fff);box-shadow:0 0 0 1.5px rgba(10,8,24,.55)}
 .roster .c s{position:relative;display:block;width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
 .roster .c s::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--hp)*100%);background:color-mix(in srgb,var(--tc) 70%,#fff);border-radius:3px}
 .roster .c.hot{box-shadow:0 0 0 2px #fff}
@@ -413,7 +427,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #hud{padding:4px 12px 3px;gap:10px}
   .pl{padding:2px 8px 4px;margin:-2px -8px -4px}
   .pl .nm{font-size:12px}
-  .pl{display:flex;align-items:center;gap:8px} #hud1{flex-direction:row-reverse}
+  .pl{display:flex;align-items:center;gap:8px} .hs.r .pl{flex-direction:row-reverse} .hs{flex-wrap:nowrap;align-items:center;gap:14px}
   .roster{margin-top:0;flex-wrap:nowrap}
   .roster .c s{width:18px}
   .mid{display:flex;align-items:center;gap:8px}
@@ -487,18 +501,19 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .stats span{display:flex;flex-direction:column;align-items:center;min-width:96px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.24);font-size:13px;color:rgba(255,255,255,.7)}
 .stats b{font-size:24px;font-weight:600;line-height:1.15;color:#fff}
 .stats small{font-size:15px;font-weight:400;color:rgba(255,255,255,.6)}
-/* the table: a column per team (--tc its colour), team 0's on the left as in the picture, a line per vehicle, the wrecks faded */
+/* the table: a column per team (--tc its colour, --tct the text on it), two to a row, in the order they placed with more than two
+   teams (with two, team 0's on the left as in the picture), a line per vehicle, the wrecks faded */
 .roll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
 .roll .side{border-radius:14px;background:rgba(0,0,0,.24);padding:10px 14px 8px;overflow-x:auto}
 .roll h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding:0 6px;font-size:18px;font-weight:600}
 .roll h3 b{width:12px;height:12px;border-radius:50%;background:var(--tc);flex:none}
-.roll h3 em{margin-left:auto;padding:2px 10px;border-radius:99px;background:var(--tc);font-size:13px;font-style:normal;font-weight:600}
+.roll h3 em{margin-left:auto;padding:2px 10px;border-radius:99px;background:var(--tc);color:var(--tct,#fff);font-size:13px;font-style:normal;font-weight:600}
 .roll table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}
 .roll th{font-size:13px;font-weight:600;letter-spacing:.03em;color:rgba(255,255,255,.6);padding:5px 6px;text-align:right}
 .roll th:first-child,.roll td:first-child{text-align:left}
 .roll td{padding:7px 6px;text-align:right;border-top:1px solid rgba(255,255,255,.08)}
 .roll td:first-child{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.roll td b{width:24px;height:24px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:13px;flex:none}
+.roll td b{width:24px;height:24px;border-radius:50%;background:var(--tc);color:var(--tct,#fff);display:grid;place-items:center;font-size:13px;flex:none}
 .roll td small{font-size:12px;color:rgba(255,255,255,.55)}
 .roll tr.gone td{opacity:.45}
 @media (max-width:640px){ .roll{grid-template-columns:minmax(0,1fr)} } /* phones: one team over the other */
@@ -524,12 +539,16 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     <button data-mode="hotseat" class="on">2 players, one phone</button>
     <button data-mode="ai">Versus computer</button>
   </div>
+  <div class="countRow">
+  <div class="sizeRow teamsRow"><span class="lab" id="teamsLab">Teams</span>
+  <div class="seg" id="teamsSeg" role="group" aria-labelledby="teamsLab"><button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
   <div class="sizeRow"><span class="lab" id="sizeLab">Vehicles per team</span>
   <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLab"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
   </div>
   </div>
+  </div>
   <div class="vehicles">
-    <div class="team" id="team0" data-team="0"></div>
+    <div class="teamCol" id="teamsL"><div class="team" id="team0" data-team="0"></div><div class="team hidden" id="team2" data-team="2"></div></div>
     <div class="gallery">
       <button id="rndBoth">Random all for both teams</button>
       <div class="cards">
@@ -549,7 +568,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       </div>
       <div class="elRing" id="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>
     </div>
-    <div class="team" id="team1" data-team="1"></div>
+    <div class="teamCol" id="teamsR"><div class="team" id="team1" data-team="1"></div><div class="team hidden" id="team3" data-team="3"></div></div>
   </div>
   <div id="vehInfo" class="hidden" role="tooltip"></div>
   <details id="mapOpts" class="drop">
@@ -583,15 +602,15 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
   </div>
 </section>
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
+    <div class="hs"><div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud2"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
     <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Sudden Death</div></div>
-    <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
+    <div class="hs r"><div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud3"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
@@ -650,17 +669,17 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The battlefield is WORLD_W world units wide, cached in MAP_K tiles of TILE_W (the last one may run past the end); its size
-// is picked per map (setMapSize), a size up for big teams. The view shows VIEW_W units across at
+// is picked per map (setMapSize), a size up for a crowded field. The view shows VIEW_W units across at
 // zoom 1, VIEW_ZOOM_OUT times a tile, and the camera scrolls along the rest
 const TILE_W=960, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
 const MAP_SIZES={tiny:0.4, small:0.75, medium:1, large:1.25}, MAP_SIZE_NAMES={tiny:'Tiny', small:'Small', medium:'Medium', large:'Large'}; // widths against medium's 4 tiles
 let WORLD_W=TILE_W*4, MAP_K=4;
-// Teams of 3 or 4 get the next size up, so up to eight vehicles have room (large grows to MAP_BIG): mapWidthK is the width
-// against medium for size k with n vehicles a team
-const MAP_UP={tiny:'small', small:'medium', medium:'large'}, MAP_BIG=1.5;
-const mapWidthK=(k,n=1)=>n<3?MAP_SIZES[k]:MAP_UP[k]?MAP_SIZES[MAP_UP[k]]:MAP_BIG;
-const mapGrownName=k=>MAP_UP[k]?MAP_SIZE_NAMES[MAP_UP[k]]:'Extra large'; // what size k becomes for teams of 3 or 4
-function setMapSize(k,n=1){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=Math.ceil(WORLD_W/TILE_W); }
+// MAP_CROWD or more vehicles in all get the next size up, so up to nine have room (large grows to MAP_BIG): mapWidthK is the width
+// against medium for size k with n vehicles on the field
+const MAP_UP={tiny:'small', small:'medium', medium:'large'}, MAP_BIG=1.5, MAP_CROWD=6;
+const mapWidthK=(k,n=2)=>n<MAP_CROWD?MAP_SIZES[k]:MAP_UP[k]?MAP_SIZES[MAP_UP[k]]:MAP_BIG;
+const mapGrownName=k=>MAP_UP[k]?MAP_SIZE_NAMES[MAP_UP[k]]:'Extra large'; // what size k becomes for MAP_CROWD vehicles or more
+function setMapSize(k,n=2){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=Math.ceil(WORLD_W/TILE_W); }
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
@@ -784,11 +803,14 @@ const VEH_BOX=Object.fromEntries(Object.entries({tank:{top:62,rx:41,ry:32,cy:21}
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 function vehHitR(q,x,y,r){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/(b.rx+r),(y-(q.y-b.cy))/(b.ry+r))<1; } // a ball r round touching it
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
-const COLORS=['#ff5a4f','#4a9bff']; // per team (q.team), like TEAM below
+const COLORS=['#ff5a4f','#4a9bff','#4cc75a','#f5c518']; // per team (q.team), like TEAM below
 // Foreground art: dark outlines and flat cel tones (hi = lit, mid = base, lo = shadow). The backdrop stays soft.
 const OW=1.6; // outline weight, world units
-// team colours: red and blue, worn by the health tag over each vehicle (the vehicles themselves wear their own paint)
-const TEAM=[{hi:'#ffb0a3',mid:'#ec4a40',lo:'#a8242b',ink:'#2a1418'},{hi:'#a9d6ff',mid:'#3f8ff0',lo:'#1f56b8',ink:'#121c3a'}];
+// team colours: red, blue, green and yellow, worn by the health tag over each vehicle (the vehicles themselves wear their own paint).
+// TEAM_TXT: the text on a disc of the team's colour (the menus' and HUD's numbers): white, but dark on yellow
+const TEAM=[{hi:'#ffb0a3',mid:'#ec4a40',lo:'#a8242b',ink:'#2a1418'},{hi:'#a9d6ff',mid:'#3f8ff0',lo:'#1f56b8',ink:'#121c3a'},
+  {hi:'#bdf2b0',mid:'#3fb950',lo:'#1f7a34',ink:'#0f2414'},{hi:'#fff1a0',mid:'#f2c21b',lo:'#b4860c',ink:'#2e2408'}];
+const TEAM_TXT=['#fff','#fff','#fff','#2e2408'];
 const VEH_INK='#211b27'; // vehicle outlines, the same for both sides
 const TONES={
   dead:{hi:'#9a9aa6',mid:'#6d6d7a',lo:'#474755'}, steel:{hi:'#d4dcea',mid:'#8e9bb5',lo:'#56607f'}, rubber:{hi:'#5e6378',mid:'#3b3f52',lo:'#262a39'},
@@ -830,24 +852,33 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
 let scale=1, worldH=520, dpr=1;
 let ground=null;
-// teamSize: vehicles per team, 1..TEAM_MAX. slots[team][slot]: {veh: a VEH key, 'random' (picked when the match starts) or null while
-// its frame on the setup screen is empty (a random vehicle if the match starts so), cpu: the computer drives it for a player}
-const TEAM_MAX=4;
+// teams: how many sides, 2..TEAMS_MAX, every one against all the others. teamSize: vehicles per team, 1..teamCap(teams) (TEAM_CAP:
+// four a team with two teams, three with three, two with four). cpu[t]: the computer drives team t's every vehicle. slots[team][slot]:
+// {veh: a VEH key, 'random' (picked when the match starts) or null while its frame on the setup screen is empty (a random vehicle if the
+// match starts so), cpu: the computer drives it for a player team}
+const TEAM_MAX=4, TEAMS_MAX=4, TEAM_CAP={2:4,3:3,4:2};
+const teamCap=n=>TEAM_CAP[n]||TEAM_MAX;
 const slotDef=()=>({veh:null,cpu:false});
-const setup={mode:'hotseat', teamSize:1, slots:[0,1].map(()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{hotseat:['',''], ai:['','']}}; // names: per mode, each team's own name ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+const setup={teams:2, teamSize:1, cpu:Array(TEAMS_MAX).fill(false), slots:Array.from({length:TEAMS_MAX},()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{player:Array(TEAMS_MAX).fill(''), cpu:Array(TEAMS_MAX).fill('')}}; // names: each team's own name, one for when players drive it and one for when the computer does ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
-// Teams: players holds team 0's vehicles then team 1's, each in slot order, and id is the index (it also seeds animations).
-// The teams take turns, each moving through its own living vehicles in slot order (nextTurn in match.js).
-let turnTeam=0; const teamAt=[0,0]; // the team whose turn it is, and the slot each team moves next
+// Teams: players holds team 0's vehicles, then team 1's and so on, each in slot order, and id is the index (it also seeds animations).
+// The teams take turns in order, each moving through its own living vehicles in slot order (nextTurn in match.js).
+let turnTeam=0; const teamAt=Array(TEAMS_MAX).fill(0); // the team whose turn it is, and the slot each team moves next
+const teamIds=()=>Array.from({length:setup.teams},(_,t)=>t); // this setup's (or match's) teams
 const teamAlive=t=>players.some(q=>q.team===t&&q.hp>0);
+const aliveTeams=()=>teamIds().filter(teamAlive);
 const foes=q=>players.filter(o=>o.team!==q.team&&o.hp>0); // q's living enemies
 function nearestFoe(q){ let b=null, bd=Infinity; for(const o of foes(q)){ const d=Math.hypot(o.x-q.x,o.y-q.y); if(d<bd){ bd=d; b=o; } } return b; }
 // the enemy q is shooting at: the one the computer picked for it this turn (planAI in ai.js), else the nearest
 const targetOf=q=>q.tgt&&q.tgt.hp>0?q.tgt:nearestFoe(q);
-// what a team is called: the name its player gave it on the setup screen (setup.names, one pair per mode), else in a match against
-// the computer You and Computer, and with two players Player 1 and Player 2
-const defaultTeamName=t=>setup.mode==='ai'?(t?'Computer':'You'):'Player '+(t+1);
-const teamName=t=>setup.names[setup.mode][t]||defaultTeamName(t);
+// who drives the teams: the player teams and the computer's, and soloTeam, the one player team when every other is the computer's
+// (-1 when there are more, or none)
+const playerTeams=()=>teamIds().filter(t=>!setup.cpu[t]), cpuTeams=()=>teamIds().filter(t=>setup.cpu[t]);
+const soloTeam=()=>{ const h=playerTeams(); return h.length===1&&h.length<setup.teams?h[0]:-1; };
+// what a team is called: the name given it on the setup screen (setup.names, one for each kind of driver), else You for the one
+// player team against the computer, Player 1 to 4 when more play, and Computer (numbered when there are more)
+const defaultTeamName=t=>{ const C=cpuTeams(); return setup.cpu[t]?(C.length>1?'Computer '+(C.indexOf(t)+1):'Computer'):t===soloTeam()?'You':'Player '+(t+1); };
+const teamName=t=>setup.names[setup.cpu[t]?'cpu':'player'][t]||defaultTeamName(t);
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // (a typed name going into markup)
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
@@ -1384,7 +1415,7 @@ function spawnSpots(L,W,loose){
 }
 // For two vehicles, [left, right] or null: one in each half, 900-2600 apart on a medium map (in proportion on others). Fair,
 // unless loose: about as high as each other, with about as much room to move and about as far from a drop.
-// For more (teams), n start points anywhere, both teams mixed, in random order, each at least SPAWN_GAP from the others
+// For more (teams), n start points anywhere, every team mixed, in random order, each at least SPAWN_GAP from the others
 // (120 when loose), with no fairness checks
 function pickSpawns(L,H,W,rnd,loose,n=2){
   const f=W/(TILE_W*4), all=spawnSpots(L,W,loose);
@@ -1422,10 +1453,10 @@ function layoutWithSpawns(lv,n){
   if(!xs){ how='any'; xs=anySpawns(L,WORLD_W,n); }
   return {L,xs,how};
 }
-function genTerrain(n=2){ // n: how many vehicles need a start point (two teams of n/2)
+function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
-  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],Math.ceil(n/2)); buildLattices();
+  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],n); buildLattices();
   const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
   terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
   const {L,xs,how}=layoutWithSpawns(lv,n);
@@ -3059,7 +3090,8 @@ function sinkVehicle(q){
 // Each kind forms on its own: at the start of a turn (after the first WX_T0 turns), one not already up forms with WX_P,
 // at least WX_CLEAR from every living vehicle (past its own half-width). It stays WX_LIFE turns (each player's turn counts),
 // sliding WX_DRIFT world units downwind per unit of wind at every turn change, and fades once spent or off the map.
-// With teams, a "turn" here is one per vehicle in a team (stormTick), so events come and go at the same pace per round of play.
+// A "turn" here is a weather tick (stormTick): two a round of play (every vehicle moving once), so events come and go at the same
+// pace per round however many teams and vehicles there are; in 1v1 that is every turn.
 const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 // lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
 // lands; HP a vehicle standing in the column loses, once a turn
@@ -3080,8 +3112,10 @@ let storms=[], stormN=0; // live columns: {id,kind:'bolt'|'cyclone',x,w,left,dx,
 let stormFlash=0; // the scene's flash from a big strike in view: 1 as it strikes, fading fast (drawStormFlash)
 
 function resetStorms(){ storms=[]; stormFlash=0; updateStormHud(); }
-const stormTurn=()=>players.reduce((s,q)=>s+q.turns,0); // turns played so far, both sides
-const stormTick=()=>stormTurn()%Math.max(1,setup.teamSize)===0; // this turn change ages, drifts and forms weather (every turn in 1v1)
+const stormTurn=()=>players.reduce((s,q)=>s+q.turns,0); // turns played so far, every side's
+const stormHalf=()=>Math.max(1,setup.teams*setup.teamSize/2); // vehicle turns to a weather tick: half a round of play (a fraction, with an odd field)
+const stormRound=()=>Math.floor(stormTurn()/stormHalf()); // weather ticks so far
+const stormTick=()=>{ const T=stormTurn(), h=stormHalf(); return Math.floor(T/h)>Math.floor((T-1)/h); }; // this turn change ages, drifts and forms weather (every turn in 1v1)
 const liveStorms=()=>storms.filter(c=>!c.dying);
 function newStorm(kind,x,w){
   const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(Math.random()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:Math.random()<0.5?-1:1,ph:Math.random()*100,bigT:0.3,sn:0,strike:null};
@@ -3101,7 +3135,7 @@ function stormsTurn(p){
     for(const c of storms){ if(c.dying||c.wide) continue; // (over the whole map: it stays, and has nowhere to drift)
       if(--c.left<=0){ c.dying=true; continue; }
       c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
-    if(stormTurn()/Math.max(1,setup.teamSize)>WX_T0) for(const kind of ['bolt','cyclone']){
+    if(stormRound()>WX_T0) for(const kind of ['bolt','cyclone']){
       if(kind==='bolt'&&matchT>=WX_WIDE||storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue; // (from WX_WIDE on, lightning comes over the whole map, below)
       const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
       if(x!==null){ newStorm(kind,x,w); news.push(kind==='cyclone'?'A cyclone forms':'Lightning storm rolls in'); } }
@@ -3328,7 +3362,7 @@ function drawCyclone(c,t,top,bot){
 // of its next turns. Every vehicle suffers, teammates too, as blasts hurt them, but Skunks less (VEH stinkK), and never from their own.
 'use strict';
 
-// A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, once per vehicle a team with teams),
+// A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, twice a round of play with more),
 // sliding STINK_DRIFT world units downwind per unit of wind each time, and settles on whatever ground it drifts over.
 // It hangs about a third of its width high (STINK_H0 to STINK_H1) and hugs the ground under it: at each x it rests on the surface
 // there (stinkFloorAt), sinking into dips (down to STINK_SINK of its height below its floor) and climbing rises; ground rising more
@@ -3452,7 +3486,7 @@ function drawReek(q,t,ink){
 // claimed by the first vehicle to touch one; plus the shield a crate gives and the computer's trips to them
 'use strict';
 
-// From the CRATE_T0-th turn on, one drops every CRATE_EVERY turns (counted like the weather: one per round of play with teams),
+// From the CRATE_T0-th turn on, one drops every CRATE_EVERY turns (counted like the weather: two a round of play, stormRound),
 // unless CRATE_MAX already lie on the field. It drifts down on the wind (CRATE_DRIFT world units per unit of wind over the drop) under
 // a parachute at CRATE_FALL world units a second, onto safe ground. Shells pass through crates and they never expire, but one whose
 // ground is blown away falls, and is lost to the hazard. CRATE_S: half its size.
@@ -3472,7 +3506,7 @@ function resetCrates(){ crates=[]; }
 // at each turn change (nextTurn, after the weather): one drops when due. Returns the banner's news ('' for none)
 function cratesTurn(){
   if(!stormTick()) return '';
-  const n=stormTurn()/Math.max(1,setup.teamSize);
+  const n=stormRound();
   if(n<CRATE_T0||(n-CRATE_T0)%CRATE_EVERY||crates.length>=CRATE_MAX) return '';
   return dropCrate()?'Supply drop incoming':'';
 }
@@ -4523,8 +4557,8 @@ $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.datase
 // how Fire sets the strength, per team (#modes, kept on this device): hold, charging while it's held, or drag, the strength following the
 // pointer along the gauge (input.js). Space charges by holding either way
 const MODE_KEY='craterDerby.shootMode', FIRE_HINT={hold:'Hold to charge, release to shoot',drag:'Drag to the strength, release to shoot'};
-let shootMode=['hold','hold'];
-try{ const s=JSON.parse(localStorage.getItem(MODE_KEY)); if(Array.isArray(s)) shootMode=[0,1].map(t=>s[t]==='drag'?'drag':'hold'); } catch(e){}
+let shootMode=Array(TEAMS_MAX).fill('hold');
+try{ const s=JSON.parse(localStorage.getItem(MODE_KEY)); if(Array.isArray(s)) shootMode=shootMode.map((_,t)=>s[t]==='drag'?'drag':'hold'); } catch(e){}
 const dragMode=()=>shootMode[players[cur].team]==='drag';
 function updateModes(){
   const m=shootMode[players[cur].team];
@@ -4537,17 +4571,18 @@ function selectMode(m){
 }
 $$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
-// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
+// the team panels (teams 0 and 2 on the left, 1 and 3 on the right, the ones not playing hidden): names, and with teams a chip per
+// vehicle (its number, its health as a bar, a ring round the one to move, greyed once it's gone); with one vehicle a team its health,
+// kind and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
 // Called on every hit (several in one frame, or a grind's every few frames), so the markup is rebuilt as text and only what
 // changed goes into the page (each element keeps what it was last given)
 const setText=(el,v)=>{ if(el._t!==v){ el._t=v; el.textContent=v; } }, setHtml=(el,v)=>{ if(el._h!==v){ el._h=v; el.innerHTML=v; } };
 const setVar=(el,k,v)=>{ const c=el._v||(el._v={}); if(c[k]!==v){ c[k]=v; el.style.setProperty(k,v); } };
 function updateHud(){
   if(!players.length) return;
-  for(const t of [0,1]){
-    const h=$('#hud'+t), T=players.filter(q=>q.team===t);
-    setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]);
+  for(let t=0;t<TEAMS_MAX;t++){
+    const h=$('#hud'+t), T=players.filter(q=>q.team===t); h.classList.toggle('hidden',!T.length); if(!T.length) continue;
+    setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]); setVar(h,'--tct',TEAM_TXT[t]);
     h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
     const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
     if(T.length>1) setHtml(R,T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
@@ -4604,12 +4639,12 @@ function tickHud(p){
 'use strict';
 
 /* ---------- match ---------- */
-// the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}, from the menu's slots
-// (setup.slots; a random vehicle for 'random' or an empty frame). Against the computer, its whole team is computer-driven
-const slotCPU=(t,s)=>setup.mode==='ai'&&t===1||setup.slots[t][s].cpu; // who drives it
+// the vehicles a match starts with, team 0's, then team 1's and so on, each in slot order: {team, slot, type, human}, from the menu's
+// slots (setup.slots; a random vehicle for 'random' or an empty frame). A computer team (setup.cpu) is computer-driven throughout
+const slotCPU=(t,s)=>setup.cpu[t]||setup.slots[t][s].cpu; // who drives it
 function roster(){
-  const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
-  for(let t=0;t<2;t++) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
+  const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,teamCap(setup.teams)), R=[];
+  for(const t of teamIds()) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
     R.push({team:t, slot:s, type:VEH[S.veh]?S.veh:any(), human:!slotCPU(t,s)}); }
   return R;
 }
@@ -4629,7 +4664,7 @@ function newMatch(){
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
-  turnTeam=Math.random()<0.5?0:1; teamAt[0]=teamAt[1]=0; nextTurn(); // nextTurn hands the turn to the other team, so either may open
+  turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; nextTurn(); // nextTurn hands the turn to the next team, so any may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
   updateHud();
@@ -4640,8 +4675,9 @@ function vehLabel(p){
   return VEH[p.type].name+' '+(p.slot+1)+(p.isAI&&players.some(q=>q.team===p.team&&!q.isAI)?' (CPU)':'');
 }
 function nextTurn(){
-  // the other team moves (the match is over before either runs out), with its next living vehicle in slot order
-  turnTeam=1-turnTeam; const T=players.filter(q=>q.team===turnTeam);
+  // the next team still in it moves (the match is over before fewer than two are left), with its next living vehicle in slot order
+  for(let k=1;k<=setup.teams;k++){ const t=(turnTeam+k)%setup.teams; if(teamAlive(t)){ turnTeam=t; break; } }
+  const T=players.filter(q=>q.team===turnTeam);
   let p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
   teamAt[turnTeam]=(p.slot+1)%T.length; cur=p.id;
   wind=Math.round((Math.random()*2-1)*10);
@@ -4660,7 +4696,7 @@ function nextTurn(){
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
   const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
   const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':(who?'':VEH[p.type].name+' · ')+'aim and fire');
-  const mine=setup.mode==='ai'&&p.team===0; // against the computer: your vehicle, or one of your team's the computer drives
+  const mine=p.team===soloTeam(); // one player against the computer: your vehicle, or one of your team's the computer drives
   banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
@@ -4780,7 +4816,7 @@ function update(dt){
     endT-=dt;
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
-      if(!teamAlive(0)||!teamAlive(1)) gameOver(); // a team wiped out (or both: a draw)
+      noteFalls(); if(aliveTeams().length<2) gameOver(); // all but one team wiped out (or every one: a draw)
       else if(!doubleOn && players.every(q=>q.hp<=0||q.turns>=DOUBLE_TURNS)){ // every vehicle still in it has had its DOUBLE_TURNS turns: Sudden Death
         doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Sudden Death','Every hit counts twice · every turn earns an ultimate charge',2200); endT=2.2; } // (then the next turn, once it's read)
       else nextTurn();
@@ -4789,21 +4825,31 @@ function update(dt){
   tickEffects(dt); tickStorms(dt); tickStinks(dt); tickCrates(dt);
   tickHud(p);
 }
+// the order the teams fell in: teamFell[t] counts up as teams are found wiped out at the end of a turn (null while still in it), so
+// teams gone in the same turn share a place. overPlace[t]: the team's place, 1 for the winners (or those sharing a draw), counting the
+// teams that did better
+const teamFell=Array(TEAMS_MAX).fill(null); let fallN=0, overPlace=[];
+function noteFalls(){ let any=false; for(const t of teamIds()) if(teamFell[t]===null&&!teamAlive(t)){ teamFell[t]=fallN; any=true; } if(any) fallN++; }
+const fellRank=t=>teamFell[t]===null?Infinity:teamFell[t]; // higher lasted longer
 function gameOver(){
-  phase='over'; overT=0;
-  const alive=[0,1].filter(teamAlive), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
+  phase='over'; overT=0; noteFalls();
+  const alive=aliveTeams(), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
+  overPlace=teamIds().map(t=>1+teamIds().filter(u=>fellRank(u)>fellRank(t)).length);
   const w=overWin=wt===null?null:players.filter(q=>q.team===wt&&q.hp>0), mine=wt===null?[]:players.filter(q=>q.team===wt);
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'&&!setup.names.ai[wt]?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins'; // (a renamed side wins by its name)
+  const title=wt===null?(setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):teamName(wt)==='You'?'You win':teamName(wt)+' wins';
   $('#winner').textContent=$('#winner').dataset.t=title;
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
   $('#overStats').innerHTML=`<span><b>${m}:${s<10?'0':''}${s}</b>Match time</span>`; // (the table has the rest)
-  // a column per team, team 0's on the left as in the picture: its name (and the winners' badge), then a line per vehicle: its number
-  // (as on its tag) and kind, HP left, shots, damage it dealt to the enemy, KOs
-  $('#overRoll').innerHTML=[0,1].map(t=>{ const T=players.filter(q=>q.team===t);
-    return `<div class="side" style="--tc:${COLORS[t]}"><h3><b></b>${escHtml(teamName(t))}${t===wt?'<em>'+(T.length>1?'Winners':'Winner')+'</em>':''}</h3>`+
-      '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
+  // a column per team: with two, team 0's on the left as in the picture; with more, in the order they placed, each with its place. Its
+  // name (and the winners' badge), then a line per vehicle: its number (as on its tag) and kind, HP left, shots, damage it dealt to
+  // the enemy, KOs
+  const order=setup.teams>2?teamIds().sort((a,b)=>overPlace[a]-overPlace[b]):teamIds(), PLACE=['1st','2nd','3rd','4th'];
+  $('#overRoll').innerHTML=order.map(t=>{ const T=players.filter(q=>q.team===t);
+    const badge=t===wt?(T.length>1?'Winners':'Winner'):setup.teams<3?'':wt===null&&overPlace[t]===1?'Draw':PLACE[overPlace[t]-1];
+    return `<div class="side" style="--tc:${COLORS[t]};--tct:${TEAM_TXT[t]}"><h3><b></b>${escHtml(teamName(t))}${badge?'<em>'+badge+'</em>':''}</h3>`+
+      '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!setup.cpu[t];
       return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>CPU</small>':''}</td>`+
         `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
@@ -7243,7 +7289,7 @@ function playShots(){
 }
 </script>
 <script>/* js/menu.js */
-// Setup menu: the teams' frames and the vehicle gallery they are filled from by dragging, the map options and their preview, plus the results screen's picture of both teams
+// Setup menu: the teams' frames and the vehicle gallery they are filled from by dragging, the map options and their preview, plus the results screen's picture of the teams
 'use strict';
 
 /* ---------- menu previews ---------- */
@@ -7294,34 +7340,41 @@ function drawPreviews(){
   paintFrames();
 }
 window.addEventListener('resize',drawPreviews);
-// results screen: each team on its own floating chunk of the battlefield's ground, cel-shaded and outlined like the terrain, team 0's on
-// the left as they started and the winners' a step up. Survivors stand under their tags; wrecks stand grey, untagged and smoking as in the match.
+// results screen: each team on its own floating chunk of the battlefield's ground, cel-shaded and outlined like the terrain. With two,
+// team 0's on the left as they started and the winners' a step up; with more, a podium: the winners in the middle-left, highest, the
+// runners-up to their left, then the rest to the right in the order they placed, each place a step lower (shared places level).
+// Survivors stand under their tags; wrecks stand grey, untagged and smoking as in the match.
 // The picture runs on the main loop (tickResult) for the smoke and the tags' bob; with reduced motion it is drawn once, the smoke held still.
-const RES_STEP=112, RES_GAP=72, RES_EDGE=10, RES_LIFT=26, RES_K=1.6, RES_MAX=960, RES_SMOKE=3.5; // spacing (clear of the tags), gap between chunks, room at each end, the winners' step up, px per unit wanted, widest px, puffs a second per wreck
+const RES_STEP=112, RES_GAP=72, RES_EDGE=10, RES_LIFT=26, RES_PODIUM=20, RES_K=1.6, RES_MAX=960, RES_SMOKE=3.5; // spacing (clear of the tags), gap between chunks, room at each end, the winners' step up (a podium's steps with more teams), px per unit wanted, widest px, puffs a second per wreck
 let resView=null; // the picture: its vehicles, smoke (puffs placed from their wreck, so a resize keeps them) and, once laid out, its canvas and scale
 function openResult(){
-  const wt=overWin?overWin[0].team:null;
-  const qs=players.map(p=>{ const q={preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,facing:p.team?-1:1,smokeAcc:Math.random()};
+  const wt=overWin?overWin[0].team:null, N=setup.teams, pl=overPlace.slice();
+  // left to right: with two teams, as they started; with more, runners-up, winners, then the rest by place
+  const byPlace=teamIds().sort((a,b)=>pl[a]-pl[b]), order=N<3?teamIds():[byPlace[1],byPlace[0],...byPlace.slice(2)];
+  const at=[]; order.forEach((t,i)=>{ at[t]=i; });
+  const qs=players.map(p=>{ const q={preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,facing:at[p.team]<(N-1)/2?1:-1,smokeAcc:Math.random()};
     return p.hp>0?Object.assign(q,{hp:p.hp,angle:startAim(p.type)}):Object.assign(q,{hp:0,dead:true,deathT:9,deathSpin:0,angle:45}); });
-  resView={wt,qs,puffs:[],t:0};
+  resView={wt,qs,puffs:[],t:0,N,at,pl};
   for(let i=0;i<90;i++) resSmoke(1/30); // open on columns of smoke already up
   drawResult();
 }
 function drawResult(){
   const R=resView; if(!R) return;
-  const hero=$('#over .hero'), cv=$('#overVeh'), n=Math.max(...[0,1].map(t=>R.qs.filter(q=>q.team===t).length));
-  const pw=62+(n-1)*RES_STEP/2, W0=4*pw+RES_GAP+2*RES_EDGE, lift=R.wt===null?0:RES_LIFT; // pw: a chunk's half width
+  const hero=$('#over .hero'), cv=$('#overVeh'), N=R.N, n=Math.max(...R.qs.map(q=>R.qs.filter(o=>o.team===q.team).length));
+  // pw: a chunk's half width; lift(t): how far team t's chunk stands up (the winners' step, or its podium step)
+  const pw=62+(n-1)*RES_STEP/2, W0=N*2*pw+(N-1)*RES_GAP+2*RES_EDGE, liftOf=t=>N<3?(t===R.wt?RES_LIFT:0):(N-R.pl[t])*RES_PODIUM, lift=Math.max(...R.at.map((_,t)=>liftOf(t)));
   const H0=Math.max(110,...R.qs.map(q=>q.dead?VEH_BOX[q.type].top+20:tagFloor(q)+102))+lift+30; // world units tall: the tags, wrecks and smoke over the lower chunk, the step, the chunks' depth
   const ar=Math.max(2,W0/H0); hero.style.aspectRatio=ar; hero.style.width=Math.min(W0*RES_K,RES_MAX,innerWidth-36,Math.max(180,innerHeight*0.34)*ar)+'px'; // (a third of the screen tall at most, so the table and buttons fit)
   const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // results hidden (its layout size: the opening pop scales it)
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   const s=Math.min(r.height/H0,r.width/W0), W=r.width/s, H=r.height/s, gy=(H+H0)/2-28, x0=(W-W0)/2+RES_EDGE+pw;
-  R.chunks=[0,1].map(t=>({cx:x0+t*(2*pw+RES_GAP),gy:gy-(t===R.wt?lift:0),pw}));
-  for(const k of [0,1]){ const T=R.qs.filter(q=>q.team===k), C=R.chunks[k]; T.forEach((q,i)=>{ q.x=C.cx+(i-(T.length-1)/2)*RES_STEP; q.y=C.gy-8; }); }
+  R.chunks=R.at.map((i,t)=>({cx:x0+i*(2*pw+RES_GAP),gy:gy-liftOf(t),pw})); // (indexed by team)
+  R.chunks.forEach((C,k)=>{ const T=R.qs.filter(q=>q.team===k); T.forEach((q,i)=>{ q.x=C.cx+(i-(T.length-1)/2)*RES_STEP; q.y=C.gy-8; }); });
   Object.assign(R,{cv,c:cv.getContext('2d'),d,s});
   // the sunburst sits behind the winners' chunk
-  if(R.wt!==null){ const C=R.chunks[R.wt], O=$('#over'), X=$('#over .rays').style; // (hero.offsetParent is #over)
-    X.setProperty('--wx',hero.offsetLeft+C.cx*s+'px'); X.setProperty('--wy',Math.min(hero.offsetTop+(C.gy-40)*s,O.clientHeight-hero.offsetHeight*0.3)+'px'); X.setProperty('--wr',(2*pw+20)*s*2.6+'px'); }
+  if(R.wt!==null){ const C=R.chunks[R.wt], O=$('#over'), X=$('#over .rays').style;
+    let hx=0, hy=0; for(let e=hero;e&&e!==O;e=e.offsetParent){ hx+=e.offsetLeft; hy+=e.offsetTop; } // the hero's place in #over (through .res; offsets, so the opening pop's scale doesn't count)
+    X.setProperty('--wx',hx+C.cx*s+'px'); X.setProperty('--wy',Math.min(hy+(C.gy-40)*s,O.clientHeight-hero.offsetHeight*0.3)+'px'); X.setProperty('--wr',(2*pw+20)*s*2.6+'px'); }
   paintResult();
 }
 // a floating chunk of the scene's ground, pw half wide, its top at gy
@@ -7357,50 +7410,70 @@ window.addEventListener('resize',()=>{ if(resultShown()) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
 /* ---------- teams and vehicle picks ---------- */
-// Each team has a panel beside the gallery with setup.teamSize frames, one per vehicle. Drag a card (or Random) from the gallery into
-// a frame to pick it, a frame's vehicle onto another frame to swap the two, or off the frames to empty its frame. Each frame also has a
-// player / CPU switch (against the computer, its whole team is CPU). Random all fills every frame of its team with a real vehicle, all
-// different (pressing it again picks again), and Random all for both teams (#rndBoth, over the gallery) does that for both. The match can
-// start any time: a frame still empty then gets a random vehicle (roster in match.js).
+// Each team (setup.teams of them) has a panel beside the gallery, teams 0 and 2 on the left and 1 and 3 on the right, with
+// setup.teamSize frames, one per vehicle. Drag a card (or Random) from the gallery into a frame to pick it, a frame's vehicle onto
+// another frame to swap the two, or off the frames to empty its frame. A team's Player / CPU switch says who drives it, and in a
+// player team each frame has its own player / CPU switch too. Random all fills every frame of its team with a real vehicle, all
+// different (pressing it again picks again), and Random all for every team (#rndBoth, over the gallery) does that for each. The
+// match can start any time: a frame still empty then gets a random vehicle (roster in match.js).
 // Dragging runs on pointer events, so touch works too. Hovering over a card or focusing it shows its details (#vehInfo); tapping it
 // (or Enter) opens its shots under its row (demo.js).
-const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
+const slotTag=t=>t===soloTeam()?'You':'P'+(t+1); // a player team's frame's driver
 const vehName=v=>v==='random'?'Random':VEH[v].name;
 function buildTeams(){
-  for(const t of [0,1]) $('#team'+t).innerHTML='<h3><b></b><button class="tname" title="Tap to rename"></button><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
+  for(let t=0;t<TEAMS_MAX;t++) $('#team'+t).innerHTML='<h3><b></b><button class="tname" title="Tap to rename"></button><button class="drv"></button><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
     `<div class="frame" data-s="${s}"><i>${s+1}</i><canvas class="veh" aria-hidden="true"></canvas><span class="what"></span><button class="who"></button></div>`).join('');
   $$('.team .frame').forEach(f=>{ const t=+f.closest('.team').dataset.team, s=+f.dataset.s, S=setup.slots[t][s];
-    f.querySelector('.who').addEventListener('click',()=>{ if(!(setup.mode==='ai'&&t===1)){ S.cpu=!S.cpu; showPicks(); } });
+    f.querySelector('.who').addEventListener('click',()=>{ if(!setup.cpu[t]){ S.cpu=!S.cpu; showPicks(); } });
     f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
-  for(const t of [0,1]) $(`#team${t} .tname`).addEventListener('click',()=>renameTeam(t));
-  for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{ randomTeam(t); showPicks(); });
+  for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t);
+    T.querySelector('.tname').addEventListener('click',()=>renameTeam(t));
+    T.querySelector('.drv').addEventListener('click',()=>{ setup.cpu[t]=!setup.cpu[t]; showPicks(); });
+    T.querySelector('.rndAll').addEventListener('click',()=>{ randomTeam(t); showPicks(); }); }
 }
 function randomTeam(t){
   const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
   setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; });
 }
-$('#rndBoth').addEventListener('click',()=>{ randomTeam(0); randomTeam(1); showPicks(); });
+$('#rndBoth').addEventListener('click',()=>{ for(const t of teamIds()) randomTeam(t); showPicks(); });
 function showPicks(){
-  const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags();
-  for(const t of [0,1]){ const T=$('#team'+t), nb=T.querySelector('button.tname'); T.classList.toggle('solo',n===1);
+  const n=setup.teamSize; showSetupRow();
+  for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t), nb=T.querySelector('button.tname'), cpuTeam=setup.cpu[t]; T.classList.toggle('solo',n===1);
+    T.classList.toggle('hidden',t>=setup.teams);
     if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+': rename'); } // (being renamed, it's an input for now)
+    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'CPU':'Player'; d.classList.toggle('cpu',cpuTeam);
+    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the computer drives it':': players drive it')); d.title='Who drives this team: tap to switch';
     T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
       f.querySelector('.what').textContent=what||'Drag a vehicle here';
       f.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+(what||'empty'));
-      const w=f.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
-      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
+      const w=f.querySelector('.who'); w.textContent=cpu?'CPU':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam;
+      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=cpuTeam?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
+  $('#rndBoth').textContent=setup.teams>2?'Random all for every team':'Random all for both teams';
   paintFrames();
 }
 function paintFrames(){
-  $$('.team .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
-    if(S.veh) paintVeh(cv,S.veh,t?-1:1); else cv.width=cv.width; }); // (team 1's face left, into the arena; an empty frame is cleared)
+  $$('.team:not(.hidden) .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
+    if(S.veh) paintVeh(cv,S.veh,t%2?-1:1); else cv.width=cv.width; }); // (the right-hand teams' face left, into the arena; an empty frame is cleared)
+}
+// the setup row: the presets (all players on one device, or you against the rest; lit while the teams' switches match one), the
+// number of teams, and vehicles per team (sizes over this many teams' cap greyed)
+function showSetupRow(){
+  const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]);
+  $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $('#modeSeg [data-mode="hotseat"]').textContent=N+' players, one phone';
+  $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
+    b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
 }
 // A team's name: tap it to type a new one. Enter or tapping away keeps it, Esc drops it, and left empty (or as the default) it goes
-// back to the default. Kept for the mode it was given in (setup.names) and remembered in this browser.
+// back to the default. Kept for the kind of driver it was given under, players or the computer (setup.names), and remembered in this
+// browser (names saved by older versions, one pair per mode, come in as players' names, and the computer's from the one against it)
 const TEAM_NAME_MAX=16, NAMES_KEY='craterDerby.teamNames';
-try{ const s=JSON.parse(localStorage.getItem(NAMES_KEY)); for(const m of ['hotseat','ai']) if(Array.isArray(s?.[m])) setup.names[m]=[0,1].map(t=>String(s[m][t]||'').slice(0,TEAM_NAME_MAX)); } catch(e){}
+try{ const s=JSON.parse(localStorage.getItem(NAMES_KEY)), get=(a,t)=>Array.isArray(a)?String(a[t]||'').slice(0,TEAM_NAME_MAX):'';
+  if(s?.player||s?.cpu) for(const k of ['player','cpu']) setup.names[k]=setup.names[k].map((_,t)=>get(s[k],t));
+  else if(s){ setup.names.player=setup.names.player.map((_,t)=>get(s.hotseat,t)||(t?'':get(s.ai,0))); setup.names.cpu[1]=get(s.ai,1); } } catch(e){}
 function renameTeam(t){
   const H=$(`#team${t} h3`), btn=H.querySelector('button.tname'); if(!btn) return;
   const inp=document.createElement('input'); inp.className='tname'; inp.maxLength=TEAM_NAME_MAX; inp.value=teamName(t);
@@ -7408,7 +7481,7 @@ function renameTeam(t){
   btn.replaceWith(inp); inp.focus(); inp.select();
   let done=false;
   const end=(keep,refocus)=>{ if(done) return; done=true;
-    if(keep){ const v=inp.value.trim().replace(/\s+/g,' '); setup.names[setup.mode][t]=v===defaultTeamName(t)?'':v;
+    if(keep){ const v=inp.value.trim().replace(/\s+/g,' '); setup.names[setup.cpu[t]?'cpu':'player'][t]=v===defaultTeamName(t)?'':v;
       try{ localStorage.setItem(NAMES_KEY,JSON.stringify(setup.names)); } catch(e){} }
     inp.replaceWith(btn); showPicks(); if(refocus) btn.focus(); };
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); end(true,true); } else if(e.key==='Escape'){ e.preventDefault(); end(false,true); } });
@@ -7506,13 +7579,16 @@ $$('.card').forEach(c=>{
 window.addEventListener('pointerdown',e=>{ if(!e.target.closest('.card')) hideInfo(); });
 $('#menu').addEventListener('scroll',hideInfo);
 
+// the presets set every team's Player / CPU switch: all players, or the first team's players against the computer's other teams
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
-  setup.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  showPicks();
+  setup.cpu=setup.cpu.map((_,t)=>b.dataset.mode==='ai'&&t>0); showPicks();
+}));
+// more teams cap the team size (TEAM_CAP), so a bigger one drops to it; either can grow the map (MAP_CROWD vehicles in all)
+$$('#teamsSeg button').forEach(b=>b.addEventListener('click',()=>{
+  setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
 }));
 $$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
-  setup.teamSize=+b.dataset.n; $$('#sizeSeg button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',x===b); });
-  showPicks(); showMapView(); // big teams get a bigger map
+  if(b.disabled) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView();
 }));
 buildTeams(); showPicks();
 
@@ -7539,6 +7615,7 @@ const MAP_OPTS={biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HI
 const BASE_NAMES={ground:'Grounded', float:'Floating'};
 const mapShown={time:'dawn', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
+const fieldSize=()=>setup.teams*setup.teamSize; // vehicles on the field: MAP_CROWD or more grow the map
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
   for(const k in MAP_OPTS){
@@ -7546,7 +7623,7 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const names=[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
+  const nv=fieldSize(), names=[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(nv>=MAP_CROWD?' ('+mapGrownName(mapShown.size)+' for '+nv+' vehicles)':''),HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
   $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
@@ -7554,7 +7631,7 @@ function showMapView(shuffle){
 }
 // the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
 function mapSummary(){
-  const m=setup.map, big=setup.teamSize>=3, set=v=>v!=='random';
+  const m=setup.map, big=fieldSize()>=MAP_CROWD, set=v=>v!=='random';
   const parts=[set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
     set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
   return !parts.length?'Everything random':parts.join(' · ')+(parts.length<5?' · the rest random':'');
@@ -7564,7 +7641,7 @@ function drawMapView(){
   const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   // MAPV_H world units tall and as wide as the canvas makes that; past the whole map's width, the top is cropped instead
-  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,setup.teamSize)), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
+  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,fieldSize())), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
   c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
   const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
   const keep=SCENE; SCENE={time:T,biome:B,stars:[]}; // the colour helpers (fgColor, inkColor, skPal) read the scene
@@ -7623,7 +7700,7 @@ function drawMapView(){
     const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
     // the size: a minimap like the game's, as wide against the preview as this map is against a large one (wider when big teams grow it), with the part shown above boxed
     c.setTransform(d,0,0,d,0,0);
-    const mw=r.width*0.4*mapWidthK(mapShown.size,setup.teamSize)/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
+    const mw=r.width*0.4*mapWidthK(mapShown.size,fieldSize())/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
     c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
     const m=Math.ceil(mw), gi=i=>Math.min(WW-1,Math.round(i/m*(WW-1)));
     c.beginPath(); for(const p of Ps) for(let i=Math.ceil(p.xa/(WW-1)*m);i<=Math.floor(p.xb/(WW-1)*m);i++){ const k=gi(i)-p.xa; if(k<0||k>p.xb-p.xa) continue; c.rect(mx+i/m*mw,my+p.top[k]/H*mh,mw/m+0.4,(Math.min(p.bot[k],H)-p.top[k])/H*mh); }

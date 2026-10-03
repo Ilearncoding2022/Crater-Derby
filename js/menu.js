@@ -1,4 +1,4 @@
-// Setup menu: the teams' frames and the vehicle gallery they are filled from by dragging, the map options and their preview, plus the results screen's picture of both teams
+// Setup menu: the teams' frames and the vehicle gallery they are filled from by dragging, the map options and their preview, plus the results screen's picture of the teams
 'use strict';
 
 /* ---------- menu previews ---------- */
@@ -49,34 +49,41 @@ function drawPreviews(){
   paintFrames();
 }
 window.addEventListener('resize',drawPreviews);
-// results screen: each team on its own floating chunk of the battlefield's ground, cel-shaded and outlined like the terrain, team 0's on
-// the left as they started and the winners' a step up. Survivors stand under their tags; wrecks stand grey, untagged and smoking as in the match.
+// results screen: each team on its own floating chunk of the battlefield's ground, cel-shaded and outlined like the terrain. With two,
+// team 0's on the left as they started and the winners' a step up; with more, a podium: the winners in the middle-left, highest, the
+// runners-up to their left, then the rest to the right in the order they placed, each place a step lower (shared places level).
+// Survivors stand under their tags; wrecks stand grey, untagged and smoking as in the match.
 // The picture runs on the main loop (tickResult) for the smoke and the tags' bob; with reduced motion it is drawn once, the smoke held still.
-const RES_STEP=112, RES_GAP=72, RES_EDGE=10, RES_LIFT=26, RES_K=1.6, RES_MAX=960, RES_SMOKE=3.5; // spacing (clear of the tags), gap between chunks, room at each end, the winners' step up, px per unit wanted, widest px, puffs a second per wreck
+const RES_STEP=112, RES_GAP=72, RES_EDGE=10, RES_LIFT=26, RES_PODIUM=20, RES_K=1.6, RES_MAX=960, RES_SMOKE=3.5; // spacing (clear of the tags), gap between chunks, room at each end, the winners' step up (a podium's steps with more teams), px per unit wanted, widest px, puffs a second per wreck
 let resView=null; // the picture: its vehicles, smoke (puffs placed from their wreck, so a resize keeps them) and, once laid out, its canvas and scale
 function openResult(){
-  const wt=overWin?overWin[0].team:null;
-  const qs=players.map(p=>{ const q={preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,facing:p.team?-1:1,smokeAcc:Math.random()};
+  const wt=overWin?overWin[0].team:null, N=setup.teams, pl=overPlace.slice();
+  // left to right: with two teams, as they started; with more, runners-up, winners, then the rest by place
+  const byPlace=teamIds().sort((a,b)=>pl[a]-pl[b]), order=N<3?teamIds():[byPlace[1],byPlace[0],...byPlace.slice(2)];
+  const at=[]; order.forEach((t,i)=>{ at[t]=i; });
+  const qs=players.map(p=>{ const q={preview:true,id:p.id,team:p.team,slot:p.slot,type:p.type,facing:at[p.team]<(N-1)/2?1:-1,smokeAcc:Math.random()};
     return p.hp>0?Object.assign(q,{hp:p.hp,angle:startAim(p.type)}):Object.assign(q,{hp:0,dead:true,deathT:9,deathSpin:0,angle:45}); });
-  resView={wt,qs,puffs:[],t:0};
+  resView={wt,qs,puffs:[],t:0,N,at,pl};
   for(let i=0;i<90;i++) resSmoke(1/30); // open on columns of smoke already up
   drawResult();
 }
 function drawResult(){
   const R=resView; if(!R) return;
-  const hero=$('#over .hero'), cv=$('#overVeh'), n=Math.max(...[0,1].map(t=>R.qs.filter(q=>q.team===t).length));
-  const pw=62+(n-1)*RES_STEP/2, W0=4*pw+RES_GAP+2*RES_EDGE, lift=R.wt===null?0:RES_LIFT; // pw: a chunk's half width
+  const hero=$('#over .hero'), cv=$('#overVeh'), N=R.N, n=Math.max(...R.qs.map(q=>R.qs.filter(o=>o.team===q.team).length));
+  // pw: a chunk's half width; lift(t): how far team t's chunk stands up (the winners' step, or its podium step)
+  const pw=62+(n-1)*RES_STEP/2, W0=N*2*pw+(N-1)*RES_GAP+2*RES_EDGE, liftOf=t=>N<3?(t===R.wt?RES_LIFT:0):(N-R.pl[t])*RES_PODIUM, lift=Math.max(...R.at.map((_,t)=>liftOf(t)));
   const H0=Math.max(110,...R.qs.map(q=>q.dead?VEH_BOX[q.type].top+20:tagFloor(q)+102))+lift+30; // world units tall: the tags, wrecks and smoke over the lower chunk, the step, the chunks' depth
   const ar=Math.max(2,W0/H0); hero.style.aspectRatio=ar; hero.style.width=Math.min(W0*RES_K,RES_MAX,innerWidth-36,Math.max(180,innerHeight*0.34)*ar)+'px'; // (a third of the screen tall at most, so the table and buttons fit)
   const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // results hidden (its layout size: the opening pop scales it)
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   const s=Math.min(r.height/H0,r.width/W0), W=r.width/s, H=r.height/s, gy=(H+H0)/2-28, x0=(W-W0)/2+RES_EDGE+pw;
-  R.chunks=[0,1].map(t=>({cx:x0+t*(2*pw+RES_GAP),gy:gy-(t===R.wt?lift:0),pw}));
-  for(const k of [0,1]){ const T=R.qs.filter(q=>q.team===k), C=R.chunks[k]; T.forEach((q,i)=>{ q.x=C.cx+(i-(T.length-1)/2)*RES_STEP; q.y=C.gy-8; }); }
+  R.chunks=R.at.map((i,t)=>({cx:x0+i*(2*pw+RES_GAP),gy:gy-liftOf(t),pw})); // (indexed by team)
+  R.chunks.forEach((C,k)=>{ const T=R.qs.filter(q=>q.team===k); T.forEach((q,i)=>{ q.x=C.cx+(i-(T.length-1)/2)*RES_STEP; q.y=C.gy-8; }); });
   Object.assign(R,{cv,c:cv.getContext('2d'),d,s});
   // the sunburst sits behind the winners' chunk
-  if(R.wt!==null){ const C=R.chunks[R.wt], O=$('#over'), X=$('#over .rays').style; // (hero.offsetParent is #over)
-    X.setProperty('--wx',hero.offsetLeft+C.cx*s+'px'); X.setProperty('--wy',Math.min(hero.offsetTop+(C.gy-40)*s,O.clientHeight-hero.offsetHeight*0.3)+'px'); X.setProperty('--wr',(2*pw+20)*s*2.6+'px'); }
+  if(R.wt!==null){ const C=R.chunks[R.wt], O=$('#over'), X=$('#over .rays').style;
+    let hx=0, hy=0; for(let e=hero;e&&e!==O;e=e.offsetParent){ hx+=e.offsetLeft; hy+=e.offsetTop; } // the hero's place in #over (through .res; offsets, so the opening pop's scale doesn't count)
+    X.setProperty('--wx',hx+C.cx*s+'px'); X.setProperty('--wy',Math.min(hy+(C.gy-40)*s,O.clientHeight-hero.offsetHeight*0.3)+'px'); X.setProperty('--wr',(2*pw+20)*s*2.6+'px'); }
   paintResult();
 }
 // a floating chunk of the scene's ground, pw half wide, its top at gy
@@ -112,50 +119,70 @@ window.addEventListener('resize',()=>{ if(resultShown()) drawResult(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreviews);
 
 /* ---------- teams and vehicle picks ---------- */
-// Each team has a panel beside the gallery with setup.teamSize frames, one per vehicle. Drag a card (or Random) from the gallery into
-// a frame to pick it, a frame's vehicle onto another frame to swap the two, or off the frames to empty its frame. Each frame also has a
-// player / CPU switch (against the computer, its whole team is CPU). Random all fills every frame of its team with a real vehicle, all
-// different (pressing it again picks again), and Random all for both teams (#rndBoth, over the gallery) does that for both. The match can
-// start any time: a frame still empty then gets a random vehicle (roster in match.js).
+// Each team (setup.teams of them) has a panel beside the gallery, teams 0 and 2 on the left and 1 and 3 on the right, with
+// setup.teamSize frames, one per vehicle. Drag a card (or Random) from the gallery into a frame to pick it, a frame's vehicle onto
+// another frame to swap the two, or off the frames to empty its frame. A team's Player / CPU switch says who drives it, and in a
+// player team each frame has its own player / CPU switch too. Random all fills every frame of its team with a real vehicle, all
+// different (pressing it again picks again), and Random all for every team (#rndBoth, over the gallery) does that for each. The
+// match can start any time: a frame still empty then gets a random vehicle (roster in match.js).
 // Dragging runs on pointer events, so touch works too. Hovering over a card or focusing it shows its details (#vehInfo); tapping it
 // (or Enter) opens its shots under its row (demo.js).
-const sideTags=()=>setup.mode==='ai'?['You','CPU']:['P1','P2'];
+const slotTag=t=>t===soloTeam()?'You':'P'+(t+1); // a player team's frame's driver
 const vehName=v=>v==='random'?'Random':VEH[v].name;
 function buildTeams(){
-  for(const t of [0,1]) $('#team'+t).innerHTML='<h3><b></b><button class="tname" title="Tap to rename"></button><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
+  for(let t=0;t<TEAMS_MAX;t++) $('#team'+t).innerHTML='<h3><b></b><button class="tname" title="Tap to rename"></button><button class="drv"></button><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
     `<div class="frame" data-s="${s}"><i>${s+1}</i><canvas class="veh" aria-hidden="true"></canvas><span class="what"></span><button class="who"></button></div>`).join('');
   $$('.team .frame').forEach(f=>{ const t=+f.closest('.team').dataset.team, s=+f.dataset.s, S=setup.slots[t][s];
-    f.querySelector('.who').addEventListener('click',()=>{ if(!(setup.mode==='ai'&&t===1)){ S.cpu=!S.cpu; showPicks(); } });
+    f.querySelector('.who').addEventListener('click',()=>{ if(!setup.cpu[t]){ S.cpu=!S.cpu; showPicks(); } });
     f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
-  for(const t of [0,1]) $(`#team${t} .tname`).addEventListener('click',()=>renameTeam(t));
-  for(const t of [0,1]) $(`#team${t} .rndAll`).addEventListener('click',()=>{ randomTeam(t); showPicks(); });
+  for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t);
+    T.querySelector('.tname').addEventListener('click',()=>renameTeam(t));
+    T.querySelector('.drv').addEventListener('click',()=>{ setup.cpu[t]=!setup.cpu[t]; showPicks(); });
+    T.querySelector('.rndAll').addEventListener('click',()=>{ randomTeam(t); showPicks(); }); }
 }
 function randomTeam(t){
   const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
   setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; });
 }
-$('#rndBoth').addEventListener('click',()=>{ randomTeam(0); randomTeam(1); showPicks(); });
+$('#rndBoth').addEventListener('click',()=>{ for(const t of teamIds()) randomTeam(t); showPicks(); });
 function showPicks(){
-  const n=setup.teamSize, ai=setup.mode==='ai', tags=sideTags();
-  for(const t of [0,1]){ const T=$('#team'+t), nb=T.querySelector('button.tname'); T.classList.toggle('solo',n===1);
+  const n=setup.teamSize; showSetupRow();
+  for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t), nb=T.querySelector('button.tname'), cpuTeam=setup.cpu[t]; T.classList.toggle('solo',n===1);
+    T.classList.toggle('hidden',t>=setup.teams);
     if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+': rename'); } // (being renamed, it's an input for now)
+    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'CPU':'Player'; d.classList.toggle('cpu',cpuTeam);
+    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the computer drives it':': players drive it')); d.title='Who drives this team: tap to switch';
     T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
       f.querySelector('.what').textContent=what||'Drag a vehicle here';
       f.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+(what||'empty'));
-      const w=f.querySelector('.who'); w.textContent=cpu?'CPU':tags[t]; w.classList.toggle('cpu',cpu); w.disabled=ai&&t===1;
-      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=ai&&t===1?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
+      const w=f.querySelector('.who'); w.textContent=cpu?'CPU':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam;
+      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=cpuTeam?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
+  $('#rndBoth').textContent=setup.teams>2?'Random all for every team':'Random all for both teams';
   paintFrames();
 }
 function paintFrames(){
-  $$('.team .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
-    if(S.veh) paintVeh(cv,S.veh,t?-1:1); else cv.width=cv.width; }); // (team 1's face left, into the arena; an empty frame is cleared)
+  $$('.team:not(.hidden) .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
+    if(S.veh) paintVeh(cv,S.veh,t%2?-1:1); else cv.width=cv.width; }); // (the right-hand teams' face left, into the arena; an empty frame is cleared)
+}
+// the setup row: the presets (all players on one device, or you against the rest; lit while the teams' switches match one), the
+// number of teams, and vehicles per team (sizes over this many teams' cap greyed)
+function showSetupRow(){
+  const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]);
+  $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $('#modeSeg [data-mode="hotseat"]').textContent=N+' players, one phone';
+  $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
+    b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
 }
 // A team's name: tap it to type a new one. Enter or tapping away keeps it, Esc drops it, and left empty (or as the default) it goes
-// back to the default. Kept for the mode it was given in (setup.names) and remembered in this browser.
+// back to the default. Kept for the kind of driver it was given under, players or the computer (setup.names), and remembered in this
+// browser (names saved by older versions, one pair per mode, come in as players' names, and the computer's from the one against it)
 const TEAM_NAME_MAX=16, NAMES_KEY='craterDerby.teamNames';
-try{ const s=JSON.parse(localStorage.getItem(NAMES_KEY)); for(const m of ['hotseat','ai']) if(Array.isArray(s?.[m])) setup.names[m]=[0,1].map(t=>String(s[m][t]||'').slice(0,TEAM_NAME_MAX)); } catch(e){}
+try{ const s=JSON.parse(localStorage.getItem(NAMES_KEY)), get=(a,t)=>Array.isArray(a)?String(a[t]||'').slice(0,TEAM_NAME_MAX):'';
+  if(s?.player||s?.cpu) for(const k of ['player','cpu']) setup.names[k]=setup.names[k].map((_,t)=>get(s[k],t));
+  else if(s){ setup.names.player=setup.names.player.map((_,t)=>get(s.hotseat,t)||(t?'':get(s.ai,0))); setup.names.cpu[1]=get(s.ai,1); } } catch(e){}
 function renameTeam(t){
   const H=$(`#team${t} h3`), btn=H.querySelector('button.tname'); if(!btn) return;
   const inp=document.createElement('input'); inp.className='tname'; inp.maxLength=TEAM_NAME_MAX; inp.value=teamName(t);
@@ -163,7 +190,7 @@ function renameTeam(t){
   btn.replaceWith(inp); inp.focus(); inp.select();
   let done=false;
   const end=(keep,refocus)=>{ if(done) return; done=true;
-    if(keep){ const v=inp.value.trim().replace(/\s+/g,' '); setup.names[setup.mode][t]=v===defaultTeamName(t)?'':v;
+    if(keep){ const v=inp.value.trim().replace(/\s+/g,' '); setup.names[setup.cpu[t]?'cpu':'player'][t]=v===defaultTeamName(t)?'':v;
       try{ localStorage.setItem(NAMES_KEY,JSON.stringify(setup.names)); } catch(e){} }
     inp.replaceWith(btn); showPicks(); if(refocus) btn.focus(); };
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); end(true,true); } else if(e.key==='Escape'){ e.preventDefault(); end(false,true); } });
@@ -261,13 +288,16 @@ $$('.card').forEach(c=>{
 window.addEventListener('pointerdown',e=>{ if(!e.target.closest('.card')) hideInfo(); });
 $('#menu').addEventListener('scroll',hideInfo);
 
+// the presets set every team's Player / CPU switch: all players, or the first team's players against the computer's other teams
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
-  setup.mode=b.dataset.mode; $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  showPicks();
+  setup.cpu=setup.cpu.map((_,t)=>b.dataset.mode==='ai'&&t>0); showPicks();
+}));
+// more teams cap the team size (TEAM_CAP), so a bigger one drops to it; either can grow the map (MAP_CROWD vehicles in all)
+$$('#teamsSeg button').forEach(b=>b.addEventListener('click',()=>{
+  setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
 }));
 $$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
-  setup.teamSize=+b.dataset.n; $$('#sizeSeg button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',x===b); });
-  showPicks(); showMapView(); // big teams get a bigger map
+  if(b.disabled) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView();
 }));
 buildTeams(); showPicks();
 
@@ -294,6 +324,7 @@ const MAP_OPTS={biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HI
 const BASE_NAMES={ground:'Grounded', float:'Floating'};
 const mapShown={time:'dawn', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
+const fieldSize=()=>setup.teams*setup.teamSize; // vehicles on the field: MAP_CROWD or more grow the map
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
   for(const k in MAP_OPTS){
@@ -301,7 +332,7 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const names=[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(setup.teamSize>=3?' ('+mapGrownName(mapShown.size)+' for teams of '+setup.teamSize+')':''),HILL_NAMES[mapShown.hills]].join(' · ');
+  const nv=fieldSize(), names=[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(nv>=MAP_CROWD?' ('+mapGrownName(mapShown.size)+' for '+nv+' vehicles)':''),HILL_NAMES[mapShown.hills]].join(' · ');
   $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
   $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
@@ -309,7 +340,7 @@ function showMapView(shuffle){
 }
 // the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
 function mapSummary(){
-  const m=setup.map, big=setup.teamSize>=3, set=v=>v!=='random';
+  const m=setup.map, big=fieldSize()>=MAP_CROWD, set=v=>v!=='random';
   const parts=[set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
     set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
   return !parts.length?'Everything random':parts.join(' · ')+(parts.length<5?' · the rest random':'');
@@ -319,7 +350,7 @@ function drawMapView(){
   const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   // MAPV_H world units tall and as wide as the canvas makes that; past the whole map's width, the top is cropped instead
-  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,setup.teamSize)), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
+  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,fieldSize())), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
   c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
   const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
   const keep=SCENE; SCENE={time:T,biome:B,stars:[]}; // the colour helpers (fgColor, inkColor, skPal) read the scene
@@ -378,7 +409,7 @@ function drawMapView(){
     const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
     // the size: a minimap like the game's, as wide against the preview as this map is against a large one (wider when big teams grow it), with the part shown above boxed
     c.setTransform(d,0,0,d,0,0);
-    const mw=r.width*0.4*mapWidthK(mapShown.size,setup.teamSize)/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
+    const mw=r.width*0.4*mapWidthK(mapShown.size,fieldSize())/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
     c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
     const m=Math.ceil(mw), gi=i=>Math.min(WW-1,Math.round(i/m*(WW-1)));
     c.beginPath(); for(const p of Ps) for(let i=Math.ceil(p.xa/(WW-1)*m);i<=Math.floor(p.xb/(WW-1)*m);i++){ const k=gi(i)-p.xa; if(k<0||k>p.xb-p.xa) continue; c.rect(mx+i/m*mw,my+p.top[k]/H*mh,mw/m+0.4,(Math.min(p.bot[k],H)-p.top[k])/H*mh); }

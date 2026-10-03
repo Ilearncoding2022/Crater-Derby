@@ -2,7 +2,7 @@
 // claimed by the first vehicle to touch one; plus the shield a crate gives and the computer's trips to them
 'use strict';
 
-// From the CRATE_T0-th turn on, one drops every CRATE_EVERY turns (counted like the weather: one per round of play with teams),
+// From the CRATE_T0-th turn on, one drops every CRATE_EVERY turns (counted like the weather: two a round of play, stormRound),
 // unless CRATE_MAX already lie on the field. It drifts down on the wind (CRATE_DRIFT world units per unit of wind over the drop) under
 // a parachute at CRATE_FALL world units a second, onto safe ground. Shells pass through crates and they never expire, but one whose
 // ground is blown away falls, and is lost to the hazard. CRATE_S: half its size.
@@ -22,7 +22,7 @@ function resetCrates(){ crates=[]; }
 // at each turn change (nextTurn, after the weather): one drops when due. Returns the banner's news ('' for none)
 function cratesTurn(){
   if(!stormTick()) return '';
-  const n=stormTurn()/Math.max(1,setup.teamSize);
+  const n=stormRound();
   if(n<CRATE_T0||(n-CRATE_T0)%CRATE_EVERY||crates.length>=CRATE_MAX) return '';
   return dropCrate()?'Supply drop incoming':'';
 }

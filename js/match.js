@@ -2,12 +2,12 @@
 'use strict';
 
 /* ---------- match ---------- */
-// the vehicles a match starts with, team 0's then team 1's in slot order: {team, slot, type, human}, from the menu's slots
-// (setup.slots; a random vehicle for 'random' or an empty frame). Against the computer, its whole team is computer-driven
-const slotCPU=(t,s)=>setup.mode==='ai'&&t===1||setup.slots[t][s].cpu; // who drives it
+// the vehicles a match starts with, team 0's, then team 1's and so on, each in slot order: {team, slot, type, human}, from the menu's
+// slots (setup.slots; a random vehicle for 'random' or an empty frame). A computer team (setup.cpu) is computer-driven throughout
+const slotCPU=(t,s)=>setup.cpu[t]||setup.slots[t][s].cpu; // who drives it
 function roster(){
-  const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,TEAM_MAX), R=[];
-  for(let t=0;t<2;t++) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
+  const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,teamCap(setup.teams)), R=[];
+  for(const t of teamIds()) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
     R.push({team:t, slot:s, type:VEH[S.veh]?S.veh:any(), human:!slotCPU(t,s)}); }
   return R;
 }
@@ -27,7 +27,7 @@ function newMatch(){
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
-  turnTeam=Math.random()<0.5?0:1; teamAt[0]=teamAt[1]=0; nextTurn(); // nextTurn hands the turn to the other team, so either may open
+  turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; nextTurn(); // nextTurn hands the turn to the next team, so any may open
   snapCamera(); // open on whoever moves first
   $('#dbl').classList.add('hidden');
   updateHud();
@@ -38,8 +38,9 @@ function vehLabel(p){
   return VEH[p.type].name+' '+(p.slot+1)+(p.isAI&&players.some(q=>q.team===p.team&&!q.isAI)?' (CPU)':'');
 }
 function nextTurn(){
-  // the other team moves (the match is over before either runs out), with its next living vehicle in slot order
-  turnTeam=1-turnTeam; const T=players.filter(q=>q.team===turnTeam);
+  // the next team still in it moves (the match is over before fewer than two are left), with its next living vehicle in slot order
+  for(let k=1;k<=setup.teams;k++){ const t=(turnTeam+k)%setup.teams; if(teamAlive(t)){ turnTeam=t; break; } }
+  const T=players.filter(q=>q.team===turnTeam);
   let p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
   teamAt[turnTeam]=(p.slot+1)%T.length; cur=p.id;
   wind=Math.round((Math.random()*2-1)*10);
@@ -58,7 +59,7 @@ function nextTurn(){
   const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
   const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
   const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':(who?'':VEH[p.type].name+' · ')+'aim and fire');
-  const mine=setup.mode==='ai'&&p.team===0; // against the computer: your vehicle, or one of your team's the computer drives
+  const mine=p.team===soloTeam(); // one player against the computer: your vehicle, or one of your team's the computer drives
   banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
@@ -178,7 +179,7 @@ function update(dt){
     endT-=dt;
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
-      if(!teamAlive(0)||!teamAlive(1)) gameOver(); // a team wiped out (or both: a draw)
+      noteFalls(); if(aliveTeams().length<2) gameOver(); // all but one team wiped out (or every one: a draw)
       else if(!doubleOn && players.every(q=>q.hp<=0||q.turns>=DOUBLE_TURNS)){ // every vehicle still in it has had its DOUBLE_TURNS turns: Sudden Death
         doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Sudden Death','Every hit counts twice · every turn earns an ultimate charge',2200); endT=2.2; } // (then the next turn, once it's read)
       else nextTurn();
@@ -187,21 +188,31 @@ function update(dt){
   tickEffects(dt); tickStorms(dt); tickStinks(dt); tickCrates(dt);
   tickHud(p);
 }
+// the order the teams fell in: teamFell[t] counts up as teams are found wiped out at the end of a turn (null while still in it), so
+// teams gone in the same turn share a place. overPlace[t]: the team's place, 1 for the winners (or those sharing a draw), counting the
+// teams that did better
+const teamFell=Array(TEAMS_MAX).fill(null); let fallN=0, overPlace=[];
+function noteFalls(){ let any=false; for(const t of teamIds()) if(teamFell[t]===null&&!teamAlive(t)){ teamFell[t]=fallN; any=true; } if(any) fallN++; }
+const fellRank=t=>teamFell[t]===null?Infinity:teamFell[t]; // higher lasted longer
 function gameOver(){
-  phase='over'; overT=0;
-  const alive=[0,1].filter(teamAlive), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
+  phase='over'; overT=0; noteFalls();
+  const alive=aliveTeams(), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
+  overPlace=teamIds().map(t=>1+teamIds().filter(u=>fellRank(u)>fellRank(t)).length);
   const w=overWin=wt===null?null:players.filter(q=>q.team===wt&&q.hp>0), mine=wt===null?[]:players.filter(q=>q.team===wt);
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title=wt===null?(setup.teamSize>1?'Draw':'Both destroyed'):setup.mode==='ai'&&!setup.names.ai[wt]?(wt===0?'You win':'Computer wins'):teamName(wt)+' wins'; // (a renamed side wins by its name)
+  const title=wt===null?(setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):teamName(wt)==='You'?'You win':teamName(wt)+' wins';
   $('#winner').textContent=$('#winner').dataset.t=title;
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
   $('#overStats').innerHTML=`<span><b>${m}:${s<10?'0':''}${s}</b>Match time</span>`; // (the table has the rest)
-  // a column per team, team 0's on the left as in the picture: its name (and the winners' badge), then a line per vehicle: its number
-  // (as on its tag) and kind, HP left, shots, damage it dealt to the enemy, KOs
-  $('#overRoll').innerHTML=[0,1].map(t=>{ const T=players.filter(q=>q.team===t);
-    return `<div class="side" style="--tc:${COLORS[t]}"><h3><b></b>${escHtml(teamName(t))}${t===wt?'<em>'+(T.length>1?'Winners':'Winner')+'</em>':''}</h3>`+
-      '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!(setup.mode==='ai'&&t===1);
+  // a column per team: with two, team 0's on the left as in the picture; with more, in the order they placed, each with its place. Its
+  // name (and the winners' badge), then a line per vehicle: its number (as on its tag) and kind, HP left, shots, damage it dealt to
+  // the enemy, KOs
+  const order=setup.teams>2?teamIds().sort((a,b)=>overPlace[a]-overPlace[b]):teamIds(), PLACE=['1st','2nd','3rd','4th'];
+  $('#overRoll').innerHTML=order.map(t=>{ const T=players.filter(q=>q.team===t);
+    const badge=t===wt?(T.length>1?'Winners':'Winner'):setup.teams<3?'':wt===null&&overPlace[t]===1?'Draw':PLACE[overPlace[t]-1];
+    return `<div class="side" style="--tc:${COLORS[t]};--tct:${TEAM_TXT[t]}"><h3><b></b>${escHtml(teamName(t))}${badge?'<em>'+badge+'</em>':''}</h3>`+
+      '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!setup.cpu[t];
       return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>CPU</small>':''}</td>`+
         `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
