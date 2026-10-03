@@ -9,7 +9,7 @@ function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6
 // so while the next stage blends in both sets are drawn, the new one fading in over the old. Rebuilt when the scene, canvas size or
 // world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
 const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, the kill cam or the victory close-up (viewport.js)
-let backScene=null, backSize='', backKey='', backSets={}, cloudTmp=null; // backKey: the build every set must match (scene, size and a count)
+let backScene=null, backCSize='', backCKey='', backKey='', backSets={}, cloudTmp=null; // backCKey: what every set must show (the scene, the world's height, the layer count and a count of rebuilds); backKey: that at this resolution
 // L: {cv,x,y,w,h}, reused. Sizes it to world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom, cleared
 // (cw: a fixed pixel width), then backPaint paints it
 function backLayer(L,x,y,w,h,d,cw){
@@ -31,11 +31,27 @@ function backPaint(L,paint,p0=0,p1=L.cv.width){
 // A set is built a step at a time (buildBackdrop): the next stage's while this one still shows, a few milliseconds a frame (at
 // 2x a hill layer alone took up to 200 ms, a stall the moment it was built). One that's needed before it's done finishes at once.
 const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4; // the pixels a hill layer paints in one step; the time a frame gives the next set
-// the layer set for time of day k (a TIMES key), built on first use (reusing the canvases of an outdated one), whole
-function backSet(k){ const S=backJob(k); while(S.job) if(S.job.next().done) S.job=null; return S; }
-// builds more of set k, for about ms (at least one step)
-function backPrep(k,ms){ const S=backJob(k), end=performance.now()+ms; do{ if(S.job&&S.job.next().done) S.job=null; } while(S.job&&performance.now()<end); }
-function backJob(k){ const S=backSets[k]=backSets[k]||{hills:[],clouds:[]}; if(S.key!==backKey){ S.key=backKey; S.job=buildBackdrop(S,TIMES[k]); } return S; }
+// The layer set for time of day k (a TIMES key) as it can be drawn now: built whole on first use, or when what it shows changed
+// (reusing an outdated set's canvases). One that only needs a new resolution (a resize keeping the world's height, or the quality
+// steps in main.js) goes on being drawn, scaled, while its replacement (S.next) is built on new canvases a little a frame, and is
+// swapped in once done: rebuilding it at once took up to half a second at 2x, just when the device was struggling
+function backSet(k){
+  const S=backSets[k];
+  if(S&&S.ckey===backCKey&&!S.job){ if(S.key!==backKey) backPrep(k,BACK_PREP_MS); return backSets[k]; }
+  const J=backJob(k); while(J.job) backStep(J); return backSets[k];
+}
+// builds more of set k, for about ms (at least one step), swapping in a finished replacement
+function backPrep(k,ms){ const J=backJob(k), end=performance.now()+ms; do backStep(J); while(J.job&&performance.now()<end);
+  const S=backSets[k]; if(S.next&&!S.next.job&&S.next.key===backKey) backSets[k]=S.next; }
+const backStep=S=>{ if(S.job&&S.job.next().done) S.job=null; };
+// the set being built for k at the current key: k's own, or beside a finished one at an older resolution, its replacement
+function backJob(k){
+  const S=backSets[k]=backSets[k]||{hills:[],clouds:[]};
+  if(S.key===backKey) return S;
+  if(S.ckey===backCKey&&!S.job) return S.next&&S.next.key===backKey?S.next:(S.next=backStart({hills:[],clouds:[]},k));
+  S.next=null; return backStart(S,k);
+}
+function backStart(S,k){ S.key=backKey; S.ckey=backCKey; S.job=buildBackdrop(S,TIMES[k]); return S; }
 // paints set S for time of day T, yielding between steps. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are
 // swapped to T's for each step (never across a yield: the frame goes on drawing in between)
 function* buildBackdrop(S,T){
@@ -102,8 +118,9 @@ function extendEdges(c,P){
 const SUN_DIP=0.45; // how far below its own height (in world heights) a setting sun or moon sinks by the end of a blend
 function drawBackdrop(t,glows){
   const W=canvas.width, H=canvas.height, d=dayAt(matchT);
-  const key=[canvas.width,canvas.height,dpr*scale,worldH,SKYLINE_COUNT].join();
-  if(SCENE!==backScene||key!==backSize){ backScene=SCENE; backSize=key; backKey=key+':'+(++backGen); }
+  const ckey=worldH+','+SKYLINE_COUNT;
+  if(SCENE!==backScene||ckey!==backCSize){ backScene=SCENE; backCSize=ckey; backCKey=ckey+':'+(++backGen); }
+  backKey=backCKey+'|'+canvas.width+'x'+canvas.height+'@'+dpr*scale;
   const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
   // the next set is built ahead of its blend, a little a frame over the last stretch of the stage (finished at once if the blend starts first)
   if(!B&&dayLeft()<DAY_BLEND+25) backPrep(d.b,BACK_PREP_MS);

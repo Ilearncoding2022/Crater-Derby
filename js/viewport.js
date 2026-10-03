@@ -15,7 +15,7 @@ function resize(){
   scale=r.width/VIEW_W; // css px per world unit: the stage shows VIEW_W units across, and the camera scrolls the rest
   const h=r.height/scale;
   if(!ground) worldH=h; else if(Math.abs(h-worldH)>0.5) remapHeight(h);
-  markTerrain();
+  terrainDirty=geoDirty=true; terrainVer++; // paintTerrain sees what changed: the world's height (all of it, now) or only the density (a tile a frame)
 }
 // the stage changed shape mid-match (rotation, address bar): stretch the world vertically so it still fills the view
 function remapHeight(h){
