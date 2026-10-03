@@ -1,8 +1,10 @@
 // Explosion, smoke, debris, splash drops, confetti and thunderhead-lightning drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
 'use strict';
 
-const FX={post:true}; // menu toggle for the post-processing pass
-let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null, vignetteCv=null;
+// post: the menu toggle for the post-processing pass. tier: how much of it runs (main.js lowers it when frames run slow, before
+// turning the pass off): 3 all of it, 2 without the grain, 1 without the bloom too (grading and vignette only)
+const FX={post:true, tier:3};
+let bloomCv=null, bloomBlurCv=null, grainCv=null, grainPat=null, vignetteCv=null;
 
 // Soft round glows (sparks, blast flashes, shell halos, the bloom's lights) are painted once per look, rad pixels in radius,
 // and then stamped with drawImage and globalAlpha, instead of building a fresh radial gradient for each of them every frame
@@ -23,30 +25,22 @@ function drawEffects(glows,ink){
   const W=canvas.width, H=canvas.height;
   // smoke behind, then chunks, then flash and ring on top. Smoke is cartoon puffs: outline, base, lit top-left.
   // outline every puff first, then fill them, so a cluster of puffs reads as one cloud
-  const puffs=[];
-  for(const e of effects){ if(e.kind!=='smoke'||e.delay>0) continue; const f=1-clamp(e.life/e.max,0,1);
+  const puffs=[], M=ctx.getTransform(), off=(x,y,r)=>{ const sx=M.a*x+M.e, sy=M.d*y+M.f, sr=M.a*r; return sx+sr<0||sx-sr>W||sy+sr<0||sy-sr>H; }; // out of view
+  for(const e of effects){ if(e.kind!=='smoke'||e.delay>0||off(e.x,e.y,e.r*1.7)) continue; const f=1-clamp(e.life/e.max,0,1);
     const fire=e.fire&&f<0.38;
     const col=e.col&&!fire?e.col:fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:e.gas?['#e6f2a8','#a9c25a']:e.steam?['#ffffff','#dfe9f4']:['#dde0ea','#a3a8be'];
     if(fire) glows.push({x:e.x,y:e.y,r:e.r*1.6,c:'255,170,80',a:0.5*(1-f/0.38)});
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
   for(const e of effects) if(e.kind==='gwave'&&!(e.delay>0)) wavePuffs(e,puffs);
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
-  // so each puff's outline doesn't show through its fill. The layer covers only the puffs (it runs most frames once vehicles are hurt)
-  const faint=puffs.filter(u=>u.faint);
-  if(faint.length){
-    const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-    for(const u of faint){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
-    const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
-    if(dw>0&&dh>0){
-      faintCv=scratchCv(faintCv,dw,dh);
-      const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
-      drawPuffs(fc,faint,ink);
-      ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
-    }
-  }
+  // so each puff's outline doesn't show through its fill. Each cluster of puffs (FAINT_GAP apart) gets a layer of its own, covering
+  // only its puffs, rather than one stretched over every damaged vehicle on screen (it runs most frames once vehicles are hurt)
+  const faint=puffs.filter(u=>u.faint).sort((a,b)=>a.x-b.x);
+  for(let i=0,n=0;i<faint.length;n++){ let j=i+1; while(j<faint.length&&faint[j].x-faint[j-1].x<FAINT_GAP) j++;
+    faintLayer(faint.slice(i,j),n,M,W,H,ink); i=j; }
   drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
   ctx.globalAlpha=1;
-  for(const q of particles){
+  for(const q of particles){ if(off(q.x,q.y,(q.s||4)*2.5+18)) continue; // (reach: a ribbon or feather is about 2 sizes long, a streak up to 14 units)
     ctx.globalAlpha=clamp(q.life,0,1);
     if(q.kind==='dirt'){ // a lumpy clod: six corners at their own reach (from its size, so each keeps its shape), then a lit top
       ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); const k=q.s;
@@ -115,27 +109,45 @@ function wavePuffs(e,puffs){
     if(!(py<Infinity)||Math.abs(py-e.y)>e.R) continue;
     const r=e.R*(0.2-i*0.045)*(0.5+0.9*ez); puffs.push({x:px,y:py-r*0.55,r,col,a,faint:false}); }
 }
+// one cluster of faint puffs drawn solid on layer n (each cluster its own, so none waits on another's), laid on at 25%
+const FAINT_GAP=120, faintCvs=[];
+function faintLayer(list,n,M,W,H,ink){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const u of list){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
+  const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+  if(dw<=0||dh<=0) return;
+  const cv=faintCvs[n]=scratchCv(faintCvs[n],dw,dh);
+  const fc=cv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+  drawPuffs(fc,list,ink);
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
+}
 function postFX(glows,W,H){
-  // bloom: quarter-res additive pass
+  // bloom: quarter-res additive pass, skipped when no glow reaches the view (or at tier 1)
   if(!bloomCv) bloomCv=document.createElement('canvas');
   const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
   if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
-  const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
-  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
-    b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); }
-  b.globalAlpha=1;
-  // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
-  let src=bloomCv;
-  if('filter' in b){
-    if(!bloomBlurCv) bloomBlurCv=document.createElement('canvas');
-    if(bloomBlurCv.width!==bw||bloomBlurCv.height!==bh){ bloomBlurCv.width=bw; bloomBlurCv.height=bh; }
-    const bb=bloomBlurCv.getContext('2d'); bb.clearRect(0,0,bw,bh); bb.filter='blur(1.5px)'; bb.drawImage(bloomCv,0,0); bb.filter='none';
-    src=bloomBlurCv;
+  let lit=0;
+  if(FX.tier>=2){
+    const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
+    for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)||g.a<0.01) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
+      const M=b.getTransform(), x=M.a*g.x+M.e, y=M.d*g.y+M.f, r=M.a*g.r; if(x+r<0||x-r>bw||y+r<0||y-r>bh) continue; // out of view
+      b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); lit++; }
+    b.globalAlpha=1;
   }
   ctx.save(); ctx.setTransform(1,0,0,1,0,0);
-  ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55;
-  ctx.drawImage(src,0,0,W,H);
-  ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  if(lit){
+    // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
+    let src=bloomCv; const b=bloomCv.getContext('2d');
+    if('filter' in b){
+      if(!bloomBlurCv) bloomBlurCv=document.createElement('canvas');
+      if(bloomBlurCv.width!==bw||bloomBlurCv.height!==bh){ bloomBlurCv.width=bw; bloomBlurCv.height=bh; }
+      const bb=bloomBlurCv.getContext('2d'); bb.clearRect(0,0,bw,bh); bb.filter='blur(1.5px)'; bb.drawImage(bloomCv,0,0); bb.filter='none';
+      src=bloomBlurCv;
+    }
+    ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55;
+    ctx.drawImage(src,0,0,W,H);
+    ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  }
   // grading: cool top, warm bottom
   const gr=ctx.createLinearGradient(0,0,0,H); const G3=SCENE.time.grade; gr.addColorStop(0,G3[0]); gr.addColorStop(0.6,G3[1]); gr.addColorStop(1,G3[2]);
   ctx.globalCompositeOperation='soft-light'; ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
@@ -147,11 +159,13 @@ function postFX(glows,W,H){
     vg.addColorStop(0,'rgba(15,8,25,0)'); vg.addColorStop(1,'rgba(15,8,25,.5)');
     v.fillStyle=vg; v.fillRect(0,0,W,H); }
   ctx.drawImage(vignetteCv,0,0,W,H);
-  // grain
-  if(!grainCv){ grainCv=document.createElement('canvas'); grainCv.width=grainCv.height=160; const g=grainCv.getContext('2d'); const im=g.createImageData(160,160);
-    for(let i=0;i<im.data.length;i+=4){ const v=128+Math.round((Math.random()*2-1)*60); im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } g.putImageData(im,0,0); }
-  const pat=ctx.createPattern(grainCv,'repeat'); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=0.07;
-  ctx.translate(Math.floor(Math.random()*160),Math.floor(Math.random()*160)); ctx.fillStyle=pat; ctx.fillRect(-160,-160,W+160,H+160);
+  // grain (tier 3 only: an overlay blend over the whole canvas, the dearest of these on a GPU)
+  if(FX.tier>=3){
+    if(!grainCv){ grainCv=document.createElement('canvas'); grainCv.width=grainCv.height=160; const g=grainCv.getContext('2d'); const im=g.createImageData(160,160);
+      for(let i=0;i<im.data.length;i+=4){ const v=128+Math.round((Math.random()*2-1)*60); im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } g.putImageData(im,0,0); }
+    grainPat=grainPat||ctx.createPattern(grainCv,'repeat'); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=0.07;
+    ctx.translate(Math.floor(Math.random()*160),Math.floor(Math.random()*160)); ctx.fillStyle=grainPat; ctx.fillRect(-160,-160,W+160,H+160);
+  }
   ctx.restore();
 }
 function drawPuffs(c,puffs,ink){ // outline pass, base pass, lit top-left pass
@@ -167,7 +181,7 @@ const EMBER=[[255,228,130],[255,196,84],[244,112,40],[168,40,26],[96,22,22]]; //
 function emberRGB(f){ const i=Math.min(3,Math.floor(f*4)), u=f*4-i, A=EMBER[i], B=EMBER[i+1]; return A.map((v,j)=>Math.round(v+(B[j]-v)*u)).join(','); }
 const emberHash=(x,i)=>{ const s=Math.sin(x*12.9898+i*78.233)*43758.5453; return s-Math.floor(s); }; // cosmetic, keeps Math.random's sequence untouched
 function blastLight(x,y,R){
-  effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5});
+  if(!mergeLook('light',x,y,R*3.6)) effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5}); // (effects.js)
   // columns this crater dug: carve() left them exactly on its circle
   const dug=px=>{ const dx=px-x; return px>=0&&px<WORLD_W&&Math.abs(dx)<R&&Math.abs(surfAt(px,y)-Math.min(worldH-12,y+Math.sqrt(R*R-dx*dx)))<0.6; };
   // older embers on ground this crater dug away are gone; its own embers take over
@@ -210,6 +224,14 @@ function addOn(cv,dx,dy,dw,dh,k){ // additive, k may exceed 1
   for(;k>0.01;k--){ ctx.globalAlpha=Math.min(1,k); ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); }
   ctx.restore();
 }
+const LIGHT_MAX=4; // the most lights painted at once
+// the ground's fill path over x0..x1, widened to whole LIGHT_SNAP steps so a growing light keeps the same one until the ground changes
+const LIGHT_SNAP=64; let lightBodyK='', lightBodyP=null;
+function lightBody(x0,x1){
+  const a=clamp(Math.floor(x0/LIGHT_SNAP)*LIGHT_SNAP,0,WORLD_W-1), b=clamp(Math.ceil(x1/LIGHT_SNAP)*LIGHT_SNAP,a,WORLD_W-1), k=a+','+b+','+terrainVer+','+worldH;
+  if(k!==lightBodyK){ lightBodyK=k; lightBodyP=fillPath(a,b); }
+  return lightBodyP;
+}
 // lights the ground (call right after the terrain is drawn); returns the live lights for vehicleLight, or null
 function groundLight(){
   let L=null;
@@ -220,6 +242,8 @@ function groundLight(){
     else continue;
     if(a>0.005) (L||(L=[])).push({x:e.x,y:e.y,r,a,veh}); }
   if(!L) return null;
+  if(L.length>LIGHT_MAX) L=L.sort((p,q)=>q.a*q.r-p.a*p.r).slice(0,LIGHT_MAX); // a salvo's worth of blasts: the strongest light the rest
+
   const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const l of L){ x0=Math.min(x0,l.x-l.r); y0=Math.min(y0,l.y-l.r); x1=Math.max(x1,l.x+l.r); y1=Math.max(y1,l.y+l.r); }
   const dx=clamp(Math.floor(M.a*x0+M.e),0,canvas.width), dy=clamp(Math.floor(M.d*y0+M.f),0,canvas.height);
@@ -231,10 +255,11 @@ function groundLight(){
   // for each of them, every frame, was most of what the light cost the GPU, for a glow too faint to show on it
   const g=lightCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,dw,dh);
   g.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); g.globalCompositeOperation='lighter'; g.lineWidth=6; g.lineJoin='round';
-  const a0=clamp(Math.floor(x0),0,WORLD_W-1), a1=clamp(Math.ceil(x1),a0,WORLD_W-1), lip=topsPath(a0,a1,3), body=fillPath(a0,a1); // the ground's shape and its surfaces (terrain.js)
+  const body=lightBody(x0,x1); // the ground's shape (terrain.js), kept while the ground and the span stay the same
   for(const l of L){ const rg=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
     rg.addColorStop(0,`rgba(255,170,70,${l.a*0.5})`); rg.addColorStop(0.35,`rgba(255,130,50,${l.a*0.25})`); rg.addColorStop(1,'rgba(255,110,40,0)');
-    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); if(l.veh){ g.strokeStyle=rg; g.stroke(lip); } }
+    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2);
+    if(l.veh){ g.strokeStyle=rg; g.stroke(topsPath(clamp(Math.floor(l.x-l.r),0,WORLD_W-1),clamp(Math.ceil(l.x+l.r),0,WORLD_W-1),3)); } } // the lip, only where this light reaches
   // times the ground's own colour (the cached terrain)
   const c=albedoCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
   c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); drawTerrain(c,x0,x1);
@@ -266,8 +291,9 @@ function rimLight(q,lx,ly,s,t){
   const dx=Math.floor(M.a*wx+M.e), dy=Math.floor(M.d*wy+M.f), dw=Math.ceil(M.a*ww)+2, dh=Math.ceil(M.d*wh)+2;
   rimCv=scratchCv(rimCv,dw,dh);
   const c=rimCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
-  c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
-  const keep=ctx; ctx=c; try{ drawVehicle(q,t); } finally{ ctx=keep; }
+  const S=q.spr; // the vehicle's own sprite, if it went onto the canvas from one this frame (vehicles.js): copied, not drawn again
+  if(S&&S.t===t){ c.drawImage(S.cv,0,0,S.w,S.h,S.dx-dx,S.dy-dy,S.w,S.h); }
+  else { c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); const keep=ctx; ctx=c; try{ drawVehicle(q,t); } finally{ ctx=keep; } }
   warmOnBlack(c,dw,dh); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
   const cx=q.x, cy=q.y-Bx.cy, d=Math.hypot(lx-cx,ly-cy)||1, ux=(lx-cx)/d, uy=(ly-cy)/d, R=V.w*VEH_S*0.7;
   const g=c.createLinearGradient(cx+ux*R,cy+uy*R,cx-ux*R*0.4,cy-uy*R*0.4);

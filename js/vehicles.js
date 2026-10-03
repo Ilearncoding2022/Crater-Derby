@@ -729,24 +729,46 @@ function dcPart(p,tn,d,o){
 // A settled wreck (WRECK_STILL seconds after it went, and nothing moving it) looks the same every frame, yet drew as much as a live
 // vehicle (1.5-5 ms each without the GPU, and a team battle piles them up). So on the battlefield it is drawn once into a sprite
 // of its own, at the same density and the same sub-pixel offset as the canvas (the ground's transform sits on whole device pixels:
-// camTransform), and copied in after that; anything it shows changing (WRECK_KEY) draws it again. A hit flash, a shove, a fall or a
-// sink draws it directly, as do the other canvases (rim light, menu, results)
-const WRECK_STILL=1.6, WRECK_R=96; // seconds; the sprite's reach round the wreck, local units (the die-cast window turned any way, and the shadows)
+// camTransform), and copied in after that; anything it shows changing (the key) draws it again. A hit flash, a shove, a fall or a
+// sink draws it directly, as do the other canvases (rim light, menu, results).
+// A live vehicle standing by (not the one aiming, and nothing moving it) is cached the same way, but its idle life (lamps, sway,
+// bob, wing beats, a propeller) is drawn again LIVE_HZ times a second, each vehicle at its own moment, so a crowd of eight costs
+// about two vehicles a frame. While the zoom is changing every vehicle draws directly: a sprite redrawn every frame only adds a copy
+const WRECK_STILL=1.6, LIVE_HZ=15, LIVE_HZ_K={thunderbird:24,drifter:24}; // seconds; redraws a second (the busiest idlers more)
+const OAK_ANIM=0.3+OAK_HOLD+OAK_WIND+OAK_GROW; // seconds after a throw the trebuchet arm keeps moving (oakArm)
+const VEH_PAD=6, VEH_CULL=40; // local units round the sprite (bob, outlines, lamp glow); round the off-screen test (recoil, kick, muzzle flash)
+// the world rect [x0,y0,x1,y1] a still vehicle paints: the die-cast window turned with the hull (and a wreck's roll) and its shadows
+function vehRect(q,pad=VEH_PAD){
+  const V=VEH[q.type], dead=!!q.dead, dk=dead?Math.min(1,q.deathT/0.6):0, ease=dk<1?1-Math.pow(1-dk,3):1;
+  const rot=hullSlope(q)+(dead?ease*q.deathSpin*1.25:0), c=Math.cos(rot), s=Math.sin(rot), oy=q.y+(dead?ease*(V.hover?7:3):0), lift=dead?ease*4:0, [bx,by,bw,bh]=DC_BOX;
+  let x0=q.x-V.w*1.4, x1=q.x+V.w*1.4, y0=q.y+7-V.w*0.35, y1=q.y+7+V.w*0.35; // the contact and cast shadows
+  for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=q.x+u*c-(v-lift)*s, y=oy+u*s+(v-lift)*c; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  const ay=q.y+VEH_A, k=VEH_S; // drawVehicleNow scales the whole vehicle by VEH_S about (q.x, ay)
+  return [q.x+(x0-pad-q.x)*k, ay+(y0-pad-ay)*k, q.x+(x1+pad-q.x)*k, ay+(y1+pad-ay)*k];
+}
 function drawVehicle(q,t){
-  if(q.dead&&!q.preview&&ctx.canvas===canvas&&q.deathT>=WRECK_STILL&&!(q.kickT>0)&&!q.air&&!q.fall&&!q.sunk&&!(t-q.hitAt<0.12)&&drawWreck(q,t)) return;
+  if(q.preview||ctx.canvas!==canvas){ drawVehicleNow(q,t); return; } // menu, results, rim light, demos
+  const M=ctx.getTransform();
+  if(!M.b&&!M.c){ const r=vehRect(q,VEH_CULL); if(M.a*r[2]+M.e<0||M.a*r[0]+M.e>canvas.width||M.d*r[3]+M.f<0||M.d*r[1]+M.f>canvas.height) return; } // out of view
+  const still=!(q.kickT>0)&&!q.air&&!q.fall&&!q.sunk&&!q.shove&&!q.towed&&!(t-q.hitAt<0.12)&&!(q.recoil>0.05)&&!(q.muzT>0);
+  const idle=q.dead?q.deathT>=WRECK_STILL:!q.drv&&!(q.windT>0)&&!(q.throwS!==undefined&&q.throwS<OAK_ANIM)&&!(q===players[cur]&&(phase==='aim'||phase==='banner'));
+  if(still&&idle&&drawSprite(q,t,M)) return;
   drawVehicleNow(q,t);
 }
-function drawWreck(q,t){
-  const M=ctx.getTransform(); if(M.b||M.c) return false;
-  const R=WRECK_R*VEH_S, ex=M.a*(q.x-R)+M.e, ey=M.d*(q.y-R)+M.f, dx=Math.floor(ex), dy=Math.floor(ey), w=Math.ceil(M.a*2*R)+2, h=Math.ceil(M.d*2*R)+2;
-  if(dx>=canvas.width||dy>=canvas.height||dx+w<=0||dy+h<=0) return true; // out of view
-  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.deathSpin,q.odo,q.recoil,Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),Math.sign(SUN.x-q.x),
-    Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
-  const W=q.wreck=q.wreck||{cv:document.createElement('canvas'),key:''};
-  if(W.key!==key){ W.key=key; if(W.cv.width!==w||W.cv.height!==h){ W.cv.width=w; W.cv.height=h; }
-    const c=W.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
+function drawSprite(q,t,M){
+  const S=q.spr=q.spr||{cv:document.createElement('canvas'),key:'',a:0}, a=S.a; S.a=M.a;
+  if(M.b||M.c||M.a!==a) return false; // zooming: draw directly until it holds still
+  const r=vehRect(q), ex=M.a*r[0]+M.e, ey=M.d*r[1]+M.f, dx=Math.floor(ex), dy=Math.floor(ey), w=Math.ceil(M.a*r[2]+M.e)-dx+1, h=Math.ceil(M.d*r[3]+M.f)-dy+1;
+  const tick=q.dead?0:Math.floor(t*(LIVE_HZ_K[q.type]||LIVE_HZ)+q.id*0.37); // a live one's idle life moves on a step at a time, each vehicle at its own moment
+  const f=q.hp/VEH[q.type].hp;
+  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.dead?1:0,q.deathSpin,q.odo,Math.round((q.recoil||0)*20),Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),
+    Math.sign(SUN.x-q.x),f<0.3?2:f<0.6?1:0,tick,Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
+  if(S.key!==key){ S.key=key; const cv=S.cv;
+    if(cv.width<w||cv.height<h){ cv.width=Math.max(w,cv.width); cv.height=Math.max(h,cv.height); } // grows only: a resize reallocates it
+    const c=cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
     const keep=ctx; ctx=c; try{ drawVehicleNow(q,t); } finally{ ctx=keep; } }
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(W.cv,dx,dy); ctx.restore();
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(S.cv,0,0,w,h,dx,dy,w,h); ctx.restore();
+  S.t=t; S.dx=dx; S.dy=dy; S.w=w; S.h=h; // where it went this frame, for the rim light (fx.js)
   return true;
 }
 function drawVehicleNow(q,t){

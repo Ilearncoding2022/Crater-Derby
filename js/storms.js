@@ -204,14 +204,20 @@ function drawStorms(t,glows,ink){
 // Over the whole map (c.wide) all of that spreads across the view: an even haze, rain fixed to the ground in RAIN_TILE-wide tiles
 // (so it doesn't slide as the view pans), the flickering bolt anywhere in view, and the storm's dark glow a band along its top
 const RAIN_TILE=140;
+// over the whole map: the storm glow's band (rgba stops down from the view's top) and the haze under it
+const STORM_BAND=[[14,18,36,0.88],[20,25,48,0.7],[26,32,60,0]], STORM_HAZE=[165,192,255,0.12];
+function overHaze([r,g,b,a]){ const [hr,hg,hb,ha]=STORM_HAZE, k=ha*(1-a), o=a+k; // source-over: the band on the haze
+  return `rgba(${Math.round((r*a+hr*k)/o)},${Math.round((g*a+hg*k)/o)},${Math.round((b*a+hb*k)/o)},${o.toFixed(3)})`; }
+function bandAt(band,u){ for(let i=1;i<band.length;i++){ const [u0,c0]=band[i-1], [u1,c1]=band[i]; if(u<=u1){ const f=(u-u0)/Math.max(1e-6,u1-u0); return c0.map((v,j)=>v+(c1[j]-v)*f); } } return band[band.length-1][1]; }
 function drawBoltColumn(c,t,glows,ink,top,bot){
   const W=c.wide, [v0,v1]=viewSpan(), x=W?(v0+v1)/2:c.dx;
-  if(W){ ctx.fillStyle='rgba(165,192,255,.12)'; ctx.fillRect(v0-20,top,v1-v0+40,bot-top); } else softBand(x,60,top,bot,'165,192,255',0.26);
+  if(!W) softBand(x,60,top,bot,'165,192,255',0.26); // (over the whole map the haze goes on with the storm glow, below: one fill for both)
   const line=(P,w,s)=>{ ctx.strokeStyle=s; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py)); ctx.stroke(); };
   // rain: streaks falling down the column, slanting with the wind, gone where they reach the ground
   const H=bot-top, sl=wind*0.05; ctx.strokeStyle='rgba(210,222,255,.6)'; ctx.lineWidth=1.6; ctx.lineCap='round'; ctx.beginPath();
   const drop=(k,px)=>{ const y=top+(t*(reduceMotion?200:560+sHash(k,5)*160)+sHash(k,6)*H)%H; if(y<gSky(px)){ ctx.moveTo(px-sl*16,y-16); ctx.lineTo(px,y); } };
-  if(W) for(let b=Math.floor((v0-20)/RAIN_TILE);b<=Math.floor((v1+20)/RAIN_TILE);b++) for(let i=0;i<24;i++){ const k=1000+b*24+i; drop(k,(b+sHash(k,7))*RAIN_TILE); }
+  if(W){ const n=Math.round(24*Math.sqrt(Math.min(1,cam.z*(1+cam.bump)))); // zoomed out, fewer to a tile (the same ones): 12 at the widest, not 4x as many on screen
+    for(let b=Math.floor((v0-20)/RAIN_TILE);b<=Math.floor((v1+20)/RAIN_TILE);b++) for(let i=0;i<n;i++){ const k=1000+b*24+i; drop(k,(b+sHash(k,7))*RAIN_TILE); } }
   else for(let i=0;i<48;i++) drop(i,x+(sHash(i,7)*2-1)*70);
   ctx.stroke();
   // the big strike, its forks drawn first, each bolt lit a moment after the last
@@ -233,8 +239,11 @@ function drawBoltColumn(c,t,glows,ink,top,bot){
   // the storm glow at the view's top edge (centred 60 css px down it, under the top bar, and about 380 deep), dark, lit by whatever is striking
   const px=1/(scale*cam.z), R=380*px, ty=top+40+60*px, lit=Math.max(big,on*0.5);
   if(W){ // (over the whole map: a band right across the view's top)
-    const g=ctx.createLinearGradient(0,top,0,ty+R); g.addColorStop(0,'rgba(14,18,36,.88)'); g.addColorStop((ty-top)/(ty+R-top),'rgba(20,25,48,.7)'); g.addColorStop(1,'rgba(26,32,60,0)');
-    ctx.fillStyle=g; ctx.fillRect(v0-20,top,v1-v0+40,ty+R-top);
+    // the dark band over the blue haze, as one fill down the whole view: each stop is the band's colour laid over the haze's
+    const band=[[0,STORM_BAND[0]],[(ty-top)/H,STORM_BAND[1]],[(ty+R-top)/H,STORM_BAND[2]]], g=ctx.createLinearGradient(0,top,0,bot);
+    for(const [u,col] of band) if(u<1) g.addColorStop(u,overHaze(col));
+    if(band[2][0]>=1) g.addColorStop(1,overHaze(bandAt(band,1))); else g.addColorStop(1,overHaze(STORM_BAND[2]));
+    ctx.fillStyle=g; ctx.fillRect(v0-20,top,v1-v0+40,H);
     if(lit>0.02){ const lg=ctx.createLinearGradient(0,top,0,ty+R*0.9); lg.addColorStop(0,`rgba(215,226,255,${0.5*Math.min(1,lit)})`); lg.addColorStop(1,'rgba(215,226,255,0)');
       ctx.fillStyle=lg; ctx.fillRect(v0-20,top,v1-v0+40,ty+R*0.9-top); glows.push({x,y:ty,r:R*0.9,c:'170,190,255',a:0.6*Math.min(1,lit)*c.a}); }
     return; }
