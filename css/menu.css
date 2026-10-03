@@ -86,7 +86,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   background:var(--panel);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.3);font-size:13px;line-height:1.4;pointer-events:none}
 #vehInfo strong{font-size:16px;color:var(--text)}
 /* its ratings: two to a row, five pips each, as many lit as the level in its colour, red (1) to blue (5) */
-#vehInfo .aff{display:flex;align-items:center;gap:5px} #vehInfo .aff b{font-weight:600}
+#vehInfo .aff{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px} #vehInfo .aff b{font-weight:600} #vehInfo .affEl{display:inline-flex;align-items:center;gap:5px} #vehInfo .aff i{font-style:normal;opacity:.6}
 #vehInfo .rates{display:grid;grid-template-columns:auto auto auto auto;align-items:center;column-gap:8px;row-gap:3px;margin-top:2px}
 #vehInfo .rates span:nth-of-type(even){margin-left:8px}
 #vehInfo .rates i{display:flex;gap:3px}
@@ -135,13 +135,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
-/* the ring of elements under the gallery: each beats the next (affinity.js; the pause menu has one too, play.css) */
-.elRing{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:12px}
-.elChain{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 6px}
-.elCell{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:40px}
-.elCell small{font-size:12px;color:var(--muted)}
-.elArrow{font-style:normal;font-size:20px;line-height:1;color:var(--muted);margin-bottom:14px}
-.elNote{margin:0;font-size:13px;color:var(--muted);text-align:center}
+/* the pentagon of elements under the gallery: each beats the next (affinity.js; the pause menu has one too, play.css) */
+.elRing{display:flex;justify-content:center;margin-top:12px}
+.elPent{display:block;width:100%;max-width:360px;height:auto}
+.elPent text{font-family:inherit}
+.elPent .elDisc{fill:var(--panel);stroke:var(--panel2);stroke-width:1.5}
+.elPent .elName,.elPent .elSmall{fill:var(--muted)}
+.elPent .elBig{fill:var(--text)}
 
 /* phones: a frame is its model over its name and switch */
 @media (max-width:600px){

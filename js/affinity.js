@@ -29,11 +29,46 @@ function affTag(q,by){
 }
 // an element's icon as inline SVG (menus), size in CSS pixels
 const elemSvg=(e,size=18)=>`<svg class="elIcon" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${ELEMS[e].icon}" fill="${ELEMS[e].c}"${ELEMS[e].evenodd?' fill-rule="evenodd"':''} stroke="#1b2540" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
-// the ring as a row: each element, an arrow to the one it beats, and the first again at the end to close it
+// the ring as a pentagon (SVG): each element in a disc at a corner, Water at the top and clockwise from there, an arrow from each to
+// the one it beats with the word that hit shows beside it (inked like the icons), and the bonus in the middle. Each word is set off
+// its arrow, the discs and the names by EP.gap, measured from the nearest edge of its box, and grows away from its arrow, so no line
+// touches any text and no two texts touch; the viewBox fits everything drawn (text widths estimated at EP.em of their size)
+const EP={R:108, r:24, bow:10, head:9, gap:6, word:14, name:13, em:.62};
 function elemRingHtml(){
-  const cell=e=>`<span class="elCell" title="${ELEMS[e].name} beats ${ELEMS[elemBeats(e)].name}">${elemSvg(e,22)}<small>${ELEMS[e].name}</small></span>`;
-  return '<div class="elChain">'+ELEM_RING.map(cell).join('<i class="elArrow" aria-hidden="true">›</i>')+'<i class="elArrow" aria-hidden="true">›</i>'+cell(ELEM_RING[0])+'</div>'+
-    `<p class="elNote">Each beats the next: +${Math.round(AFF_UP*100)}% damage to the one it beats, −${Math.round(AFF_DOWN*100)}% to the one that beats it.</p>`;
+  const {R,r,bow,head,gap,word,name,em}=EP, f=v=>+v.toFixed(1), out=[], bb=[0,0,0,0], names=[];
+  const grow=(x0,y0,x1,y1)=>{ bb[0]=Math.min(bb[0],x0); bb[1]=Math.min(bb[1],y0); bb[2]=Math.max(bb[2],x1); bb[3]=Math.max(bb[3],y1); };
+  // a text's box from its anchor point and baseline, and the text itself (returns the box)
+  const tbox=(x,y,s,size,anchor)=>{ const w=s.length*size*em, x0=anchor==='start'?x:anchor==='end'?x-w:x-w/2; return {x0,y0:y-size*.8,x1:x0+w,y1:y+size*.25}; };
+  const text=(x,y,s,size,cls,anchor='middle',weight=500,attrs='')=>{ const b=tbox(x,y,s,size,anchor); grow(b.x0,b.y0,b.x1,b.y1);
+    out.push(`<text class="${cls}" x="${f(x)}" y="${f(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}"${attrs}>${s}</text>`); return b; };
+  const apart=(a,b)=>Math.hypot(Math.max(a.x0-b.x1,b.x0-a.x1,0),Math.max(a.y0-b.y1,b.y0-a.y1,0));
+  const P=ELEM_RING.map((e,i)=>{ const a=(72*i-90)*Math.PI/180; return {e,i,x:R*Math.cos(a),y:R*Math.sin(a)}; });
+  for(const p of P){ // the disc, its icon, and its name on the outside: over the top one, beside the rest
+    const k=r*1.12/24, side=Math.sign(Math.round(p.x));
+    out.push(`<circle class="elDisc" cx="${f(p.x)}" cy="${f(p.y)}" r="${r}"/>`,
+      `<path d="${ELEMS[p.e].icon}" transform="translate(${f(p.x-12*k)} ${f(p.y-12*k)}) scale(${f(k*100)/100})" fill="${ELEMS[p.e].c}"${ELEMS[p.e].evenodd?' fill-rule="evenodd"':''} stroke="#1b2540" stroke-width="1.6" stroke-linejoin="round"/>`);
+    grow(p.x-r,p.y-r,p.x+r,p.y+r);
+    names.push(text(side?p.x+side*(r+6):p.x,side?p.y+name*.35:p.y-r-8,ELEMS[p.e].name,name,'elName',side>0?'start':side<0?'end':'middle'));
+  }
+  for(const p of P){ // the arrow to the one it beats, trimmed clear of both discs and bowed outward, and its word
+    const q=P[(p.i+1)%5], L=Math.hypot(q.x-p.x,q.y-p.y), ux=(q.x-p.x)/L, uy=(q.y-p.y)/L, t=r+7, E=ELEMS[p.e];
+    const A={x:p.x+ux*t,y:p.y+uy*t}, B={x:q.x-ux*(t+head),y:q.y-uy*(t+head)}, mx=(A.x+B.x)/2, my=(A.y+B.y)/2, ml=Math.hypot(mx,my), nx=mx/ml, ny=my/ml;
+    const C={x:mx+nx*bow,y:my+ny*bow}, tl=Math.hypot(B.x-C.x,B.y-C.y), tx=(B.x-C.x)/tl, ty=(B.y-C.y)/tl, T={x:B.x+tx*head,y:B.y+ty*head}, w=head*.62;
+    out.push(`<path d="M${f(A.x)} ${f(A.y)}Q${f(C.x)} ${f(C.y)} ${f(B.x)} ${f(B.y)}" fill="none" stroke="${E.c}" stroke-width="3" stroke-linecap="round"/>`,
+      `<path d="M${f(T.x)} ${f(T.y)}L${f(B.x-ty*w)} ${f(B.y+tx*w)}L${f(B.x+ty*w)} ${f(B.y-tx*w)}Z" fill="${E.c}"/>`);
+    // the word beside the arrow's middle: anchored on the side away from the arrow, so only its height (and, centred, its width)
+    // reaches back toward it; then moved further out until its box is clear of every disc and name by gap too
+    const s=E.word, anchor=nx>.3?'start':nx<-.3?'end':'middle', hh=word*.53, m={x:.25*A.x+.5*C.x+.25*B.x,y:.25*A.y+.5*C.y+.25*B.y};
+    let D=gap+Math.abs(ny)*hh+(anchor==='middle'?Math.abs(nx)*s.length*word*em/2:0);
+    const at=()=>tbox(m.x+nx*D,m.y+ny*D+word*.275,s,word,anchor);
+    while(!(b=>P.every(d=>apart(b,{x0:d.x,y0:d.y,x1:d.x,y1:d.y})>=r+gap)&&names.every(n=>apart(b,n)>=gap))(at())) D++;
+    text(m.x+nx*D,m.y+ny*D+word*.275,s,word,'elWord',anchor,700,` fill="${E.c}" stroke="#1b2540" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"`);
+  }
+  text(0,4,`+${Math.round(AFF_UP*100)}%`,30,'elBig','middle',700);
+  text(0,24,'to the one it beats',12,'elSmall');
+  text(0,40,`−${Math.round(AFF_DOWN*100)}% back from it`,12,'elSmall');
+  const pad=4;
+  return `<svg class="elPent" viewBox="${f(bb[0]-pad)} ${f(bb[1]-pad)} ${f(bb[2]-bb[0]+2*pad)} ${f(bb[3]-bb[1]+2*pad)}" aria-hidden="true">${out.join('')}</svg>`;
 }
 // an element's icon on canvas, centred on (x,y), r its half-width, with an ink outline lw wide
 const elemPaths={};
