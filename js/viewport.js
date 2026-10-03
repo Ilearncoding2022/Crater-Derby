@@ -47,10 +47,10 @@ const ZOOM_MIN=0.25, ZOOM_STEP=Math.SQRT2; // zoomed all the way out the view is
 const zoomMin=()=>Math.max(ZOOM_MIN,VIEW_W/WORLD_W); // but never wider than the world (a tiny map)
 // the y range the camera's centre can take at zoom z: the world's top to its bottom, where it's taller than the view. The world's
 // bottom never lifts off the screen's bottom, so zoomed out past the world's height the ground sits on the bottom edge and the
-// extra is sky. Taller, it can also look AUTO_UP over the world's top (as much as the world overflows the view, so it sets in
-// smoothly), so a vehicle on the highest ground isn't pinned to the view's top edge. look: a drag can go LOOK_UP higher
-const AUTO_UP=80;
-function camYRange(z,look){ const hh=viewH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:clamp(hi-hh,0,AUTO_UP)),hi]; }
+// extra is sky. Taller, it can also look up to a whole view over the world's top (twice as much as the world overflows the view,
+// so it sets in smoothly), so a vehicle on the highest ground gets the same framing as any other, not pinned near the view's top
+// edge. look: a drag can go LOOK_UP higher
+function camYRange(z,look){ const hh=viewH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:clamp(2*(hi-hh),0,2*hh)),hi]; }
 // the player zooms: now = at once (pinch, wheel), else the camera eases there
 function setZoom(z,now){
   cam.zu=clamp(z,zoomMin(),1); updateZoomBtns();
@@ -104,7 +104,9 @@ function toWorld(px,py){
   const r=canvas.getBoundingClientRect(), z=cam.z*(1+cam.bump), a=scale*z;
   return {x:(px-r.left-scale*(VIEW_W/2-cam.x*z)-cam.sx*scale)/a, y:(py-r.top-scale*(viewH/2-cam.y*z)-cam.sy*scale)/a};
 }
-// where the camera wants to be this frame: {x,y,z,r}, r = how fast it eases there (per second)
+// where the camera wants to be this frame: {x,y,z,r}, r = how fast it eases there (per second). CAM_LOW: in the banner and aim the
+// view's centre sits this share of its height over the active vehicle (so the vehicle is that far below the middle)
+const CAM_LOW=0.22;
 function camTarget(){
   let tx=cam.x, ty=cam.y, tz=cam.zu, r=4; // (y only moves where the world is taller than the view: camYRange)
   const vw=VIEW_W/cam.zu; // the view's width at the player's zoom
@@ -124,8 +126,8 @@ function camTarget(){
     const sy=launchedY(), hh=viewH/(2*cam.z); ty=sy===null?cam.fy:clamp(cam.fy,sy-hh*0.6,sy+hh*0.6);
     tx=sx+clamp(vx*14,-vw*0.3,vw*0.3); r=6;
   } else if(phase==='settle'){ if(cam.hitX!==null) tx=cam.hitX; } // (and y stays where the shell's flight left it)
-  else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), a little low in the view
-    const vh=viewH/cam.zu; tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((o.y-p.y)/2,-vh*0.2,vh*0.2)-vh*0.12; r=3.5; }
+  else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), low in the view (sky over it)
+    const vh=viewH/cam.zu; tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((o.y-p.y)/2,-vh*0.2,vh*0.2)-vh*CAM_LOW; r=3.5; }
   return {x:tx,y:ty,z:tz,r};
 }
 // the mean height of the shells in flight that have left the gun (a salvo's later ones wait at it), or null while none has

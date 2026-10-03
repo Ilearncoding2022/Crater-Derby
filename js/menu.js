@@ -434,9 +434,11 @@ showMapView();
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
 // Start match: up in the top-right corner over the second team on a wide screen (where the teams sit beside the gallery: menu.css),
-// at the foot under everything else on a narrower one, where it comes after the picks
+// at the foot under everything else on a narrower one, where it comes after the picks. The elements' ring likewise: up in the
+// top-left corner over the first team when wide, under the gallery's cards when not
 const wideMenu=matchMedia('(min-width:1280px)');
-function placeStart(){ const b=$('#start'); if(wideMenu.matches) $('#menu .top').append(b); else $('#menu .foot').prepend(b); }
+function placeStart(){ const b=$('#start'), r=$('#elRing');
+  if(wideMenu.matches){ $('#menu .top').append(b); $('#menu .top').prepend(r); } else { $('#menu .foot').prepend(b); $('#menu .cards').after(r); } }
 wideMenu.addEventListener('change',placeStart); placeStart();
 $('#rematch').addEventListener('click',newMatch);
 $('#menuBtn').addEventListener('click',newGame);
