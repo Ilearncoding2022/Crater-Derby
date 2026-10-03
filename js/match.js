@@ -12,8 +12,12 @@ function roster(){
   return R;
 }
 function newMatch(){
-  unpause(); showScreen('play'); resize();
-  const R=roster(); genTerrain(R.length);
+  unpause(); showScreen('play');
+  // the HUD filled in (as it will be in a moment) before the stage is measured: empty on the first match, it was shorter, and that
+  // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized
+  const R=roster(); players=R.map((r,i)=>({id:i, team:r.team, slot:r.slot, type:r.type, hp:VEH[r.type].hp, wpn:0, turns:0, ults:0})); cur=0;
+  updateArms(); updateHud(); resize();
+  genTerrain(R.length);
   const xs=terra.spawns; // one start point per vehicle (pickSpawns in terrain.js); with one each, team 0 starts on the left
   players=R.map((r,i)=>{
     const V=VEH[r.type], x=xs[i];

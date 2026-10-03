@@ -336,14 +336,16 @@ function terrainTile(list,i,cw,ch,px){
 // and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
 // Every tile runs the whole world's random sequence and draws only what lands on it, so the tiles agree at the seams.
 let soilKey='';
-function paintSoil(cw,ch,px){
-  const B=SCENE.biome, P=B.soil, ink=inkColor();
-  // the top and bottom as generated, open air counting as bare ground at the world's bottom (nothing there shows anyway)
-  const g0=x=>{ const v=ground0[clamp(x|0,0,WORLD_W-1)]; return v<Infinity?v:worldH; }, b0=x=>Math.min(worldH,base0[clamp(x|0,0,WORLD_W-1)]||worldH);
-  let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(b0(x)-g0(x))*8;
-  for(let t=0;t<MAP_K;t++){
-    const T=terrainTile(soilTiles,t,cw,ch,px), c=T.cv.getContext('2d'), lo=T.x0, hi=T.x0+T.w, on=(x,m)=>x>lo-m&&x<hi+m;
-    c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch); c.setTransform(px,0,0,px,-lo*px,0); // kept: carve() scorches straight onto it
+// the top and bottom as generated, open air counting as bare ground at the world's bottom (nothing there shows anyway)
+const soilG0=x=>{ const v=ground0[clamp(x|0,0,WORLD_W-1)]; return v<Infinity?v:worldH; }, soilB0=x=>Math.min(worldH,base0[clamp(x|0,0,WORLD_W-1)]||worldH);
+function soilArea(){ let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(soilB0(x)-soilG0(x))*8; return area; }
+function paintSoil(cw,ch,px){ const area=soilArea(); for(let t=0;t<MAP_K;t++) paintSoilTile(terrainTile(soilTiles,t,cw,ch,px),area); }
+// one soil tile (area: soilArea's)
+function paintSoilTile(T,area){
+  const B=SCENE.biome, P=B.soil, ink=inkColor(), g0=soilG0, b0=soilB0, px=T.px;
+  {
+    const c=T.cv.getContext('2d'), lo=T.x0, hi=T.x0+T.w, on=(x,m)=>x>lo-m&&x<hi+m;
+    c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,T.cv.width,T.cv.height); c.setTransform(px,0,0,px,-lo*px,0); // kept: carve() scorches straight onto it
     let r=terrainSeed;
     const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
     c.fillStyle=P.base; c.fillRect(lo,0,T.w,worldH);
@@ -391,25 +393,37 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
-// Repaints the tiles the dirty range touches (all of them after a resize or a new map), then clears the range. Stale tiles
-// (recolorTerrain) are repainted whole: those in view (STALE_PAD round the view, for shake) now, else the nearest one, in a frame
-// that repaints none in view; terrainDirty stays set until none is left
+// Repaints the tiles the dirty range touches, then clears the range. A new map or world height repaints everything at once.
+// Two kinds of tile are out of date but still drawn, and repainted whole one a frame, the one in view (STALE_PAD round it, for
+// shake) nearest the middle first, then the nearest out of view:
+// - stale (recolorTerrain): the time of day stepped on. For a frame a seam in view may show two steps of the blend side by side, a
+//   few levels apart; one in view the dirty range touches is repainted at once, so a hit never waits
+// - at an older resolution (only the canvas's density changed: a resize that keeps the world's height, or the quality steps in
+//   main.js): it is drawn scaled until it is redone, with its soil, on new canvases (repainting all of them at once took up to
+//   0.6 s at 2x, just when the device was struggling). A hit still lands on it at its old resolution meanwhile
+// terrainDirty stays set until none is left
 const STALE_PAD=64;
+let soilCKey=''; // the map and world height the soil was painted for (soilKey: and the resolution)
 function paintTerrain(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
-  const key=terrainSeed+':'+cw+'x'+ch+':'+worldH.toFixed(1);
-  let a=dirtyA, b=dirtyB; if(key!==soilKey){ a=-Infinity; b=Infinity; }
+  const ckey=terrainSeed+':'+worldH.toFixed(1), key=ckey+':'+cw+'x'+ch;
+  let a=dirtyA, b=dirtyB;
   terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
-  if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
+  if(ckey!==soilCKey){ paintSoil(cw,ch,px); soilCKey=ckey; a=-Infinity; b=Infinity; }
+  soilKey=key;
   if(geoDirty){ buildGeo(); geoDirty=false; }
-  const [v0,v1]=viewSpan(); let shown=false, next=-1;
-  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px), c0=i*TILE_W;
-    if(T.key!==key){ T.key=key; T.stale=false; paintTile(T,soilTiles[i]); } // never painted for this map and size: all of it
-    else if(T.stale){ if(c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD){ T.stale=false; paintTile(T,soilTiles[i]); shown=true; }
-      else if(next<0||Math.abs(c0+TILE_W/2-cam.x)<Math.abs(next*TILE_W+TILE_W/2-cam.x)) next=i; }
-    else if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],a,b); }
-  if(next>=0&&!shown){ terrainTiles[next].stale=false; paintTile(terrainTiles[next],soilTiles[next]); }
-  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=terrainTiles.some(T=>T.stale);
+  const [v0,v1]=viewSpan(); let painted=false, next=-1, nextD=Infinity;
+  for(let i=0;i<MAP_K;i++){ let T=terrainTiles[i]; const c0=i*TILE_W;
+    if(!T||T.ckey!==ckey){ T=terrainTile(terrainTiles,i,cw,ch,px); T.key=key; T.ckey=ckey; T.stale=false; paintTile(T,soilTiles[i]); continue; } // never painted for this map: all of it
+    const seen=c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD, hit=T.x0<=b&&T.x0+T.w>=a, old=T.key!==key;
+    if(T.stale&&!old&&seen&&hit){ T.stale=false; paintTile(T,soilTiles[i]); painted=true; continue; }
+    if(hit) paintTile(T,soilTiles[i],a,b);
+    if(T.stale||old){ const d=Math.abs(c0+TILE_W/2-cam.x)+(seen?0:WORLD_W); if(d<nextD){ nextD=d; next=i; } } }
+  if(next>=0&&!painted){ const T=terrainTiles[next];
+    if(T.key!==key){ const S=terrainTile([],next,cw,ch,px), N=terrainTile([],next,cw,ch,px); paintSoilTile(S,soilArea());
+      N.key=key; N.ckey=ckey; N.stale=false; paintTile(N,S); soilTiles[next]=S; terrainTiles[next]=N; }
+    else { T.stale=false; paintTile(T,soilTiles[next]); } }
+  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=terrainTiles.some(T=>T.stale||T.key!==key);
 }
 
 /* ---------- outline ---------- */

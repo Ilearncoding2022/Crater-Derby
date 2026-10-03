@@ -1550,14 +1550,16 @@ function terrainTile(list,i,cw,ch,px){
 // and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
 // Every tile runs the whole world's random sequence and draws only what lands on it, so the tiles agree at the seams.
 let soilKey='';
-function paintSoil(cw,ch,px){
-  const B=SCENE.biome, P=B.soil, ink=inkColor();
-  // the top and bottom as generated, open air counting as bare ground at the world's bottom (nothing there shows anyway)
-  const g0=x=>{ const v=ground0[clamp(x|0,0,WORLD_W-1)]; return v<Infinity?v:worldH; }, b0=x=>Math.min(worldH,base0[clamp(x|0,0,WORLD_W-1)]||worldH);
-  let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(b0(x)-g0(x))*8;
-  for(let t=0;t<MAP_K;t++){
-    const T=terrainTile(soilTiles,t,cw,ch,px), c=T.cv.getContext('2d'), lo=T.x0, hi=T.x0+T.w, on=(x,m)=>x>lo-m&&x<hi+m;
-    c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch); c.setTransform(px,0,0,px,-lo*px,0); // kept: carve() scorches straight onto it
+// the top and bottom as generated, open air counting as bare ground at the world's bottom (nothing there shows anyway)
+const soilG0=x=>{ const v=ground0[clamp(x|0,0,WORLD_W-1)]; return v<Infinity?v:worldH; }, soilB0=x=>Math.min(worldH,base0[clamp(x|0,0,WORLD_W-1)]||worldH);
+function soilArea(){ let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(soilB0(x)-soilG0(x))*8; return area; }
+function paintSoil(cw,ch,px){ const area=soilArea(); for(let t=0;t<MAP_K;t++) paintSoilTile(terrainTile(soilTiles,t,cw,ch,px),area); }
+// one soil tile (area: soilArea's)
+function paintSoilTile(T,area){
+  const B=SCENE.biome, P=B.soil, ink=inkColor(), g0=soilG0, b0=soilB0, px=T.px;
+  {
+    const c=T.cv.getContext('2d'), lo=T.x0, hi=T.x0+T.w, on=(x,m)=>x>lo-m&&x<hi+m;
+    c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,T.cv.width,T.cv.height); c.setTransform(px,0,0,px,-lo*px,0); // kept: carve() scorches straight onto it
     let r=terrainSeed;
     const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
     c.fillStyle=P.base; c.fillRect(lo,0,T.w,worldH);
@@ -1605,25 +1607,37 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
-// Repaints the tiles the dirty range touches (all of them after a resize or a new map), then clears the range. Stale tiles
-// (recolorTerrain) are repainted whole: those in view (STALE_PAD round the view, for shake) now, else the nearest one, in a frame
-// that repaints none in view; terrainDirty stays set until none is left
+// Repaints the tiles the dirty range touches, then clears the range. A new map or world height repaints everything at once.
+// Two kinds of tile are out of date but still drawn, and repainted whole one a frame, the one in view (STALE_PAD round it, for
+// shake) nearest the middle first, then the nearest out of view:
+// - stale (recolorTerrain): the time of day stepped on. For a frame a seam in view may show two steps of the blend side by side, a
+//   few levels apart; one in view the dirty range touches is repainted at once, so a hit never waits
+// - at an older resolution (only the canvas's density changed: a resize that keeps the world's height, or the quality steps in
+//   main.js): it is drawn scaled until it is redone, with its soil, on new canvases (repainting all of them at once took up to
+//   0.6 s at 2x, just when the device was struggling). A hit still lands on it at its old resolution meanwhile
+// terrainDirty stays set until none is left
 const STALE_PAD=64;
+let soilCKey=''; // the map and world height the soil was painted for (soilKey: and the resolution)
 function paintTerrain(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
-  const key=terrainSeed+':'+cw+'x'+ch+':'+worldH.toFixed(1);
-  let a=dirtyA, b=dirtyB; if(key!==soilKey){ a=-Infinity; b=Infinity; }
+  const ckey=terrainSeed+':'+worldH.toFixed(1), key=ckey+':'+cw+'x'+ch;
+  let a=dirtyA, b=dirtyB;
   terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
-  if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
+  if(ckey!==soilCKey){ paintSoil(cw,ch,px); soilCKey=ckey; a=-Infinity; b=Infinity; }
+  soilKey=key;
   if(geoDirty){ buildGeo(); geoDirty=false; }
-  const [v0,v1]=viewSpan(); let shown=false, next=-1;
-  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px), c0=i*TILE_W;
-    if(T.key!==key){ T.key=key; T.stale=false; paintTile(T,soilTiles[i]); } // never painted for this map and size: all of it
-    else if(T.stale){ if(c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD){ T.stale=false; paintTile(T,soilTiles[i]); shown=true; }
-      else if(next<0||Math.abs(c0+TILE_W/2-cam.x)<Math.abs(next*TILE_W+TILE_W/2-cam.x)) next=i; }
-    else if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],a,b); }
-  if(next>=0&&!shown){ terrainTiles[next].stale=false; paintTile(terrainTiles[next],soilTiles[next]); }
-  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=terrainTiles.some(T=>T.stale);
+  const [v0,v1]=viewSpan(); let painted=false, next=-1, nextD=Infinity;
+  for(let i=0;i<MAP_K;i++){ let T=terrainTiles[i]; const c0=i*TILE_W;
+    if(!T||T.ckey!==ckey){ T=terrainTile(terrainTiles,i,cw,ch,px); T.key=key; T.ckey=ckey; T.stale=false; paintTile(T,soilTiles[i]); continue; } // never painted for this map: all of it
+    const seen=c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD, hit=T.x0<=b&&T.x0+T.w>=a, old=T.key!==key;
+    if(T.stale&&!old&&seen&&hit){ T.stale=false; paintTile(T,soilTiles[i]); painted=true; continue; }
+    if(hit) paintTile(T,soilTiles[i],a,b);
+    if(T.stale||old){ const d=Math.abs(c0+TILE_W/2-cam.x)+(seen?0:WORLD_W); if(d<nextD){ nextD=d; next=i; } } }
+  if(next>=0&&!painted){ const T=terrainTiles[next];
+    if(T.key!==key){ const S=terrainTile([],next,cw,ch,px), N=terrainTile([],next,cw,ch,px); paintSoilTile(S,soilArea());
+      N.key=key; N.ckey=ckey; N.stale=false; paintTile(N,S); soilTiles[next]=S; terrainTiles[next]=N; }
+    else { T.stale=false; paintTile(T,soilTiles[next]); } }
+  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=terrainTiles.some(T=>T.stale||T.key!==key);
 }
 
 /* ---------- outline ---------- */
@@ -2176,7 +2190,7 @@ function resize(){
   scale=r.width/VIEW_W; // css px per world unit: the stage shows VIEW_W units across, and the camera scrolls the rest
   const h=r.height/scale;
   if(!ground) worldH=h; else if(Math.abs(h-worldH)>0.5) remapHeight(h);
-  markTerrain();
+  terrainDirty=geoDirty=true; terrainVer++; // paintTerrain sees what changed: the world's height (all of it, now) or only the density (a tile a frame)
 }
 // the stage changed shape mid-match (rotation, address bar): stretch the world vertically so it still fills the view
 function remapHeight(h){
@@ -4565,8 +4579,12 @@ function roster(){
   return R;
 }
 function newMatch(){
-  unpause(); showScreen('play'); resize();
-  const R=roster(); genTerrain(R.length);
+  unpause(); showScreen('play');
+  // the HUD filled in (as it will be in a moment) before the stage is measured: empty on the first match, it was shorter, and that
+  // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized
+  const R=roster(); players=R.map((r,i)=>({id:i, team:r.team, slot:r.slot, type:r.type, hp:VEH[r.type].hp, wpn:0, turns:0, ults:0})); cur=0;
+  updateArms(); updateHud(); resize();
+  genTerrain(R.length);
   const xs=terra.spawns; // one start point per vehicle (pickSpawns in terrain.js); with one each, team 0 starts on the left
   players=R.map((r,i)=>{
     const V=VEH[r.type], x=xs[i];
@@ -4792,7 +4810,7 @@ function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6
 // so while the next stage blends in both sets are drawn, the new one fading in over the old. Rebuilt when the scene, canvas size or
 // world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
 const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, the kill cam or the victory close-up (viewport.js)
-let backScene=null, backSize='', backKey='', backSets={}, cloudTmp=null; // backKey: the build every set must match (scene, size and a count)
+let backScene=null, backCSize='', backCKey='', backKey='', backSets={}, cloudTmp=null; // backCKey: what every set must show (the scene, the world's height, the layer count and a count of rebuilds); backKey: that at this resolution
 // L: {cv,x,y,w,h}, reused. Sizes it to world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom, cleared
 // (cw: a fixed pixel width), then backPaint paints it
 function backLayer(L,x,y,w,h,d,cw){
@@ -4814,11 +4832,27 @@ function backPaint(L,paint,p0=0,p1=L.cv.width){
 // A set is built a step at a time (buildBackdrop): the next stage's while this one still shows, a few milliseconds a frame (at
 // 2x a hill layer alone took up to 200 ms, a stall the moment it was built). One that's needed before it's done finishes at once.
 const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4; // the pixels a hill layer paints in one step; the time a frame gives the next set
-// the layer set for time of day k (a TIMES key), built on first use (reusing the canvases of an outdated one), whole
-function backSet(k){ const S=backJob(k); while(S.job) if(S.job.next().done) S.job=null; return S; }
-// builds more of set k, for about ms (at least one step)
-function backPrep(k,ms){ const S=backJob(k), end=performance.now()+ms; do{ if(S.job&&S.job.next().done) S.job=null; } while(S.job&&performance.now()<end); }
-function backJob(k){ const S=backSets[k]=backSets[k]||{hills:[],clouds:[]}; if(S.key!==backKey){ S.key=backKey; S.job=buildBackdrop(S,TIMES[k]); } return S; }
+// The layer set for time of day k (a TIMES key) as it can be drawn now: built whole on first use, or when what it shows changed
+// (reusing an outdated set's canvases). One that only needs a new resolution (a resize keeping the world's height, or the quality
+// steps in main.js) goes on being drawn, scaled, while its replacement (S.next) is built on new canvases a little a frame, and is
+// swapped in once done: rebuilding it at once took up to half a second at 2x, just when the device was struggling
+function backSet(k){
+  const S=backSets[k];
+  if(S&&S.ckey===backCKey&&!S.job){ if(S.key!==backKey) backPrep(k,BACK_PREP_MS); return backSets[k]; }
+  const J=backJob(k); while(J.job) backStep(J); return backSets[k];
+}
+// builds more of set k, for about ms (at least one step), swapping in a finished replacement
+function backPrep(k,ms){ const J=backJob(k), end=performance.now()+ms; do backStep(J); while(J.job&&performance.now()<end);
+  const S=backSets[k]; if(S.next&&!S.next.job&&S.next.key===backKey) backSets[k]=S.next; }
+const backStep=S=>{ if(S.job&&S.job.next().done) S.job=null; };
+// the set being built for k at the current key: k's own, or beside a finished one at an older resolution, its replacement
+function backJob(k){
+  const S=backSets[k]=backSets[k]||{hills:[],clouds:[]};
+  if(S.key===backKey) return S;
+  if(S.ckey===backCKey&&!S.job) return S.next&&S.next.key===backKey?S.next:(S.next=backStart({hills:[],clouds:[]},k));
+  S.next=null; return backStart(S,k);
+}
+function backStart(S,k){ S.key=backKey; S.ckey=backCKey; S.job=buildBackdrop(S,TIMES[k]); return S; }
 // paints set S for time of day T, yielding between steps. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are
 // swapped to T's for each step (never across a yield: the frame goes on drawing in between)
 function* buildBackdrop(S,T){
@@ -4885,8 +4919,9 @@ function extendEdges(c,P){
 const SUN_DIP=0.45; // how far below its own height (in world heights) a setting sun or moon sinks by the end of a blend
 function drawBackdrop(t,glows){
   const W=canvas.width, H=canvas.height, d=dayAt(matchT);
-  const key=[canvas.width,canvas.height,dpr*scale,worldH,SKYLINE_COUNT].join();
-  if(SCENE!==backScene||key!==backSize){ backScene=SCENE; backSize=key; backKey=key+':'+(++backGen); }
+  const ckey=worldH+','+SKYLINE_COUNT;
+  if(SCENE!==backScene||ckey!==backCSize){ backScene=SCENE; backCSize=ckey; backCKey=ckey+':'+(++backGen); }
+  backKey=backCKey+'|'+canvas.width+'x'+canvas.height+'@'+dpr*scale;
   const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
   // the next set is built ahead of its blend, a little a frame over the last stretch of the stage (finished at once if the blend starts first)
   if(!B&&dayLeft()<DAY_BLEND+25) backPrep(d.b,BACK_PREP_MS);
@@ -6680,7 +6715,30 @@ function dcPart(p,tn,d,o){
   if(p.clip) ctx.restore();
 }
 
+// A settled wreck (WRECK_STILL seconds after it went, and nothing moving it) looks the same every frame, yet drew as much as a live
+// vehicle (1.5-5 ms each without the GPU, and a team battle piles them up). So on the battlefield it is drawn once into a sprite
+// of its own, at the same density and the same sub-pixel offset as the canvas (the ground's transform sits on whole device pixels:
+// camTransform), and copied in after that; anything it shows changing (WRECK_KEY) draws it again. A hit flash, a shove, a fall or a
+// sink draws it directly, as do the other canvases (rim light, menu, results)
+const WRECK_STILL=1.6, WRECK_R=96; // seconds; the sprite's reach round the wreck, local units (the die-cast window turned any way, and the shadows)
 function drawVehicle(q,t){
+  if(q.dead&&!q.preview&&ctx.canvas===canvas&&q.deathT>=WRECK_STILL&&!(q.kickT>0)&&!q.air&&!q.fall&&!q.sunk&&!(t-q.hitAt<0.12)&&drawWreck(q,t)) return;
+  drawVehicleNow(q,t);
+}
+function drawWreck(q,t){
+  const M=ctx.getTransform(); if(M.b||M.c) return false;
+  const R=WRECK_R*VEH_S, ex=M.a*(q.x-R)+M.e, ey=M.d*(q.y-R)+M.f, dx=Math.floor(ex), dy=Math.floor(ey), w=Math.ceil(M.a*2*R)+2, h=Math.ceil(M.d*2*R)+2;
+  if(dx>=canvas.width||dy>=canvas.height||dx+w<=0||dy+h<=0) return true; // out of view
+  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.deathSpin,q.odo,q.recoil,Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),Math.sign(SUN.x-q.x),
+    Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
+  const W=q.wreck=q.wreck||{cv:document.createElement('canvas'),key:''};
+  if(W.key!==key){ W.key=key; if(W.cv.width!==w||W.cv.height!==h){ W.cv.width=w; W.cv.height=h; }
+    const c=W.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
+    const keep=ctx; ctx=c; try{ drawVehicleNow(q,t); } finally{ ctx=keep; } }
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(W.cv,dx,dy); ctx.restore();
+  return true;
+}
+function drawVehicleNow(q,t){
   const V=VEH[q.type];
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
   const slope=hullSlope(q);
