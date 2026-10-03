@@ -24,7 +24,7 @@ function newMatch(){
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
             isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
   turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; nextTurn(); // nextTurn hands the turn to the next team, so any may open
@@ -32,10 +32,10 @@ function newMatch(){
   $('#dbl').classList.add('hidden');
   updateHud();
 }
-// a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (CPU) when the computer drives it for a player
+// a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (AI) when the computer drives it for a player
 function vehLabel(p){
   if(setup.teamSize<=1) return VEH[p.type].name;
-  return VEH[p.type].name+' '+(p.slot+1)+(p.isAI&&players.some(q=>q.team===p.team&&!q.isAI)?' (CPU)':'');
+  return VEH[p.type].name+' '+(p.slot+1)+(p.isAI&&players.some(q=>q.team===p.team&&!q.isAI)?' (AI)':'');
 }
 function nextTurn(){
   // the next team still in it moves (the match is over before fewer than two are left), with its next living vehicle in slot order
@@ -213,7 +213,7 @@ function gameOver(){
     const badge=t===wt?(T.length>1?'Winners':'Winner'):setup.teams<3?'':wt===null&&overPlace[t]===1?'Draw':PLACE[overPlace[t]-1];
     return `<div class="side" style="--tc:${COLORS[t]};--tct:${TEAM_TXT[t]}"><h3><b></b>${escHtml(teamName(t))}${badge?'<em>'+badge+'</em>':''}</h3>`+
       '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!setup.cpu[t];
-      return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>CPU</small>':''}</td>`+
+      return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>AI</small>':''}</td>`+
         `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
   [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));

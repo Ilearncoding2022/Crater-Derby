@@ -13,14 +13,19 @@
 </head>
 <body>
 <div id="app">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><!-- the play modes' pictures (#modeSeg) -->
+  <symbol id="icHuman" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.2"/><path d="M3.5 21.5c0-4.7 3.8-8.2 8.5-8.2s8.5 3.5 8.5 8.2z"/></symbol>
+  <symbol id="icAI" viewBox="0 0 24 24"><circle cx="12" cy="3" r="1.9"/><path d="M11.1 4h1.8v3.2h-1.8zM1 11.5h1.6v5H1zM21.4 11.5H23v5h-1.6z"/>
+    <path fill-rule="evenodd" d="M7 7h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4zM7.2 12.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0zM13.2 12.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0zM8.8 16.6h6.4v1.6H8.8z"/></symbol>
+</defs></svg>
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.25.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.26.0</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
-    <button data-mode="hotseat" class="on">2 players, one phone</button>
-    <button data-mode="ai">Versus computer</button>
+    <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
+    <button data-mode="hotseat"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icHuman"/></svg></span>Human versus Human</button>
   </div>
   <div class="countRow">
   <div class="sizeRow teamsRow"><span class="lab" id="teamsLab">Teams</span>
