@@ -69,9 +69,9 @@ function tickDay(){
   setTime(k?lerpTime(TIMES[a],TIMES[b],k):TIMES[a]);
 }
 function setTime(T){
-  SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
+  const sy=SUN.y; SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
   for(const tf of tufts) tf.c=fgColor(tf.c0);
-  recolorProps(); recolorWeather(); applyHudTheme(); markTerrain();
+  recolorProps(); recolorWeather(); applyHudTheme(); recolorTerrain(SUN.y!==sy);
 }
 const k2time=T=>TIMES[DAY.find(k=>TIMES[k].label===T.label)]||TIMES.dawn; // the stage a (possibly blended) time is nearest
 

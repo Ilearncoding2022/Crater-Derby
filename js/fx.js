@@ -31,14 +31,18 @@ function drawEffects(glows,ink){
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
   for(const e of effects) if(e.kind==='gwave'&&!(e.delay>0)) wavePuffs(e,puffs);
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
-  // so each puff's outline doesn't show through its fill
+  // so each puff's outline doesn't show through its fill. The layer covers only the puffs (it runs most frames once vehicles are hurt)
   const faint=puffs.filter(u=>u.faint);
   if(faint.length){
-    if(!faintCv) faintCv=document.createElement('canvas');
-    if(faintCv.width!==W||faintCv.height!==H){ faintCv.width=W; faintCv.height=H; }
-    const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,W,H); fc.setTransform(ctx.getTransform());
-    drawPuffs(fc,faint,ink);
-    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0); ctx.restore();
+    const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(const u of faint){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
+    const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+    if(dw>0&&dh>0){
+      faintCv=scratchCv(faintCv,dw,dh);
+      const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+      drawPuffs(fc,faint,ink);
+      ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
+    }
   }
   drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
   ctx.globalAlpha=1;

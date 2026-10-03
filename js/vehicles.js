@@ -635,6 +635,7 @@ function dcTone(name,t){ const key=name+t.hi+t.mid; let d=dcT.get(key); if(d) re
   else if(name==='brass') d={sky:'#fffbe6',hi:mixHex(t.hi,'#ffffff',0.3),mid:t.mid,dark:mixHex(t.lo,'#1a0c00',0.5),lo:t.lo,bounce:mixHex(t.mid,'#ffd890',0.3),edge:'#1a0c04'};
   else if(name==='rubber') d={sky:mixHex(t.hi,'#c8d2e8',0.25),hi:t.hi,mid:t.mid,dark:t.lo,lo:t.lo,bounce:t.mid,edge:'#08060c'};
   else { const mid=satHex(t.mid,1.15); d={sky:mixHex(t.hi,'#eef3ff',0.4),hi:satHex(t.hi,1.1),mid,dark:mixHex(t.lo,'#0c0614',0.4),lo:satHex(t.lo,1.1),bounce:mixHex(mid,'#ffc890',0.28),edge:mixHex(t.lo,'#0a0610',0.6)}; }
+  d.coat=mixHex(d.mid,'#ffffff',0.85); // the clear coat's light: white at 85% over the paint, as one colour
   d.g=new Map(); dcT.set(key,d); return d; }
 // the horizon reflection down a part from y0 to y1 (cached per part height; dcCv's context makes them all)
 function dcGrad(d,y0,y1){ const key=y0.toFixed(2)+','+y1.toFixed(2); let g=d.g.get(key); if(g) return g;
@@ -689,7 +690,7 @@ function dcLine(p,tn,d){
 }
 function dcPart(p,tn,d,o){
   const {lod,dead,sunSide}=o, lit=p.lamp&&!dead;
-  ctx.save(); if(p.clip) ctx.clip(p.clip);
+  if(p.clip){ ctx.save(); ctx.clip(p.clip); } // (only a clip needs undoing: every part sets the styles it uses)
   // its shadow, only on what is already drawn of the vehicle (detail parts sit flatter, so theirs is shorter)
   const k=p.det?0.5:1, sx=-DC_SX*sunSide*k, sy=DC_SY*k;
   ctx.globalCompositeOperation='source-atop'; ctx.fillStyle=DC_SHADE; ctx.translate(sx,sy); ctx.fill(p.p); ctx.translate(-sx,-sy); ctx.globalCompositeOperation='source-over';
@@ -705,7 +706,7 @@ function dcPart(p,tn,d,o){
   else { const h=p.y1-p.y0, e1=Math.min(0.42,h*0.12), e2=Math.min(0.38,h*0.1);
     // the clear coat: the part's edge colour shows only along its bottom edges, white only along its top ones, the reflection between
     ctx.fillStyle=d.edge; ctx.fill(p.p);
-    ctx.translate(0,-e2); ctx.clip(p.p); ctx.fillStyle=d.mid; ctx.fill(p.p); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fill(p.p);
+    ctx.translate(0,-e2); ctx.clip(p.p); ctx.fillStyle=d.coat; ctx.fill(p.p);
     ctx.translate(0,e2+e1); ctx.fillStyle=dcGrad(d,p.y0,p.y1); ctx.fill(p.p); ctx.translate(0,-e1);
     if(p.side&&h>3.5){ // window light slanting across the big panels, on the sun's side
       if(sunSide>0) ctx.scale(-1,1);
@@ -722,7 +723,7 @@ function dcPart(p,tn,d,o){
   ctx.restore();
   if(!dead&&lod>=2.5){ if(p.gl) dcStar(p.gl[0]+1,p.gl[1]+0.6,1.5,0.95); else if(lit) dcStar(p.lamp.x-p.lamp.r*0.3,p.lamp.y-p.lamp.r*0.35,p.lamp.r*0.9,0.9*p.lamp.L); }
   ctx.lineWidth=0.3; ctx.strokeStyle=d.edge; ctx.globalAlpha=0.8; ctx.stroke(p.p); ctx.globalAlpha=1; // a fine edge round every part
-  ctx.restore();
+  if(p.clip) ctx.restore();
 }
 
 function drawVehicle(q,t){

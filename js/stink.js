@@ -85,19 +85,24 @@ function stinkLobes(c,t){
 function drawStinks(t,ink){
   if(!stinks.length) return;
   const [v0,v1]=viewSpan(), vis=stinks.filter(c=>c.a>0.01&&c.dx+c.w/2>v0-40&&c.dx-c.w/2<v1+40); if(!vis.length) return;
-  const W=canvas.width, H=canvas.height;
-  if(!stinkCv) stinkCv=document.createElement('canvas');
-  if(stinkCv.width!==W||stinkCv.height!==H){ stinkCv.width=W; stinkCv.height=H; }
-  const g=stinkCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(ctx.getTransform());
-  const main=ctx; ctx=g;
-  const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95), shade=stinkGlow('shade','142,165,64',0.5), lit=stinkGlow('lit','238,247,184',0.6);
-  try{ for(const c of vis){ const L=stinkLobes(c,t), pass=(cv,a,k,dx,dy)=>{ ctx.globalAlpha=c.a*a; for(const [x,y,r] of L) stampGlow(ctx,cv,x+dx*r,y+dy*r,r*k); };
-      pass(haze,0.5,2.1,0,0.1); // the faint haze it trails off into
-      pass(body,1,1.45,0,0);
-      pass(shade,0.4,0.95,0,0.4); // its shaded underside
-      pass(lit,0.75,0.8,-0.15,-0.35); } // lit crowns
-  } finally{ ctx=main; }
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=STINK_A; ctx.drawImage(stinkCv,0,0); ctx.restore();
+  // the layer covers only the clouds: every stamp below lies within 2.5 r of its lobe (the haze: 2.1 r across, 0.1 r down)
+  const W=canvas.width, H=canvas.height, M=ctx.getTransform(), lobes=vis.map(c=>stinkLobes(c,t));
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const L of lobes) for(const [x,y,r] of L){ const e=r*2.5; x0=Math.min(x0,x-e); y0=Math.min(y0,y-e); x1=Math.max(x1,x+e); y1=Math.max(y1,y+e); }
+  const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+  if(dw>0&&dh>0){
+    stinkCv=scratchCv(stinkCv,dw,dh);
+    const g=stinkCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,dw,dh); g.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+    const main=ctx; ctx=g;
+    const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95), shade=stinkGlow('shade','142,165,64',0.5), lit=stinkGlow('lit','238,247,184',0.6);
+    try{ vis.forEach((c,i)=>{ const L=lobes[i], pass=(cv,a,k,dx,dy)=>{ ctx.globalAlpha=c.a*a; for(const [x,y,r] of L) stampGlow(ctx,cv,x+dx*r,y+dy*r,r*k); };
+        pass(haze,0.5,2.1,0,0.1); // the faint haze it trails off into
+        pass(body,1,1.45,0,0);
+        pass(shade,0.4,0.95,0,0.4); // its shaded underside
+        pass(lit,0.75,0.8,-0.15,-0.35); }); // lit crowns
+    } finally{ ctx=main; }
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=STINK_A; ctx.drawImage(stinkCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
+  }
   for(const c of vis){ const n=Math.max(2,Math.round(c.w/70)); // stink lines wafting up out of it
     for(let i=0;i<n;i++){ const u=(i+0.5)/n, x=c.dx-c.w/2+u*c.w, ph=reduceMotion?0.5:((t*0.3+sHash(c.id,i+30))%1);
       const f=stinkFloorAt(x,c.dy,c.h); if(f!==null) stinkLine(x,f-c.h*(0.5+ph*0.45),18,c.a*Math.sin(ph*Math.PI),t*0.7+i*2.3,ink); } }

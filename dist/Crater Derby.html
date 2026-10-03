@@ -319,7 +319,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #arms button.locked{opacity:.5;pointer-events:none}
 #arms button.locked small{color:rgba(255,255,255,.7)}
 #timer{height:6px;border-radius:4px;background:rgba(0,0,0,.35);overflow:hidden}
-#timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
+#timer i{display:block;height:100%;width:100%;transform-origin:left;background:linear-gradient(90deg,#8ee08e,#c9f0a0)}
 #timer i.low{background:var(--danger)}
 .row{display:flex;align-items:stretch;min-height:30px}
 /* moves left: a fuel gauge the width of the row (fuelGauge in hud.js), E to F in five segments, each its own colour (red at E through
@@ -974,9 +974,9 @@ function tickDay(){
   setTime(k?lerpTime(TIMES[a],TIMES[b],k):TIMES[a]);
 }
 function setTime(T){
-  SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
+  const sy=SUN.y; SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
   for(const tf of tufts) tf.c=fgColor(tf.c0);
-  recolorProps(); recolorWeather(); applyHudTheme(); markTerrain();
+  recolorProps(); recolorWeather(); applyHudTheme(); recolorTerrain(SUN.y!==sy);
 }
 const k2time=T=>TIMES[DAY.find(k=>TIMES[k].label===T.label)]||TIMES.dawn; // the stage a (possibly blended) time is nearest
 
@@ -1217,8 +1217,12 @@ function remapSkyline(k){} // shapes are stored as fractions of worldH, so they 
 
 let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (smaller y) than this
 // Changed ground only repaints the cache tiles it touches: markTerrain(a,b) adds world x a..b to the dirty range, no arguments = all
-let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0; // terrainVer counts changes (the minimap resamples on it)
-function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; terrainVer++; }
+let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0, geoDirty=true; // terrainVer counts changes (the minimap resamples on it); geoDirty: the outline needs rebuilding
+function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; geoDirty=true; terrainVer++; }
+// The time of day stepped on: the ground's colours changed, not its shape (its sunlit slopes too, if the sun moved). Every tile is
+// out of date, but paintTerrain repaints only those in view at once, and the rest one a frame after (or as they come into view):
+// all of them at once was a stall at every step of a blend
+function recolorTerrain(sunMoved){ for(const T of terrainTiles) T.stale=true; if(sunMoved) geoDirty=true; terrainDirty=true; }
 let ground0=null, base0=null, craters=[]; // the top of the ground as generated and the bottom of its lowest run (the top layer survives where ground still matches it), and hits so far
 let pile=null, lastDug=0; // loose debris heaped on each column's top surface, and the area the latest crater dug out (its chunks share part of it)
 // The ground is two-dimensional: cols[x] lists column x's solid runs from the top down, RS numbers each: top, bottom, the loose
@@ -1601,18 +1605,25 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
-// Repaints the tiles the dirty range touches (all of them after a resize or a new map), then clears the range
+// Repaints the tiles the dirty range touches (all of them after a resize or a new map), then clears the range. Stale tiles
+// (recolorTerrain) are repainted whole: those in view (STALE_PAD round the view, for shake) now, else the nearest one, in a frame
+// that repaints none in view; terrainDirty stays set until none is left
+const STALE_PAD=64;
 function paintTerrain(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
   const key=terrainSeed+':'+cw+'x'+ch+':'+worldH.toFixed(1);
-  let a=dirtyA, b=dirtyB; if(!(a<=b)||key!==soilKey){ a=-Infinity; b=Infinity; } // a bare terrainDirty=true means everything
+  let a=dirtyA, b=dirtyB; if(key!==soilKey){ a=-Infinity; b=Infinity; }
   terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
   if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
-  buildGeo();
-  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px);
-    if(T.key!==key){ T.key=key; paintTile(T,soilTiles[i]); } // never painted for this map and size: all of it
+  if(geoDirty){ buildGeo(); geoDirty=false; }
+  const [v0,v1]=viewSpan(); let shown=false, next=-1;
+  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px), c0=i*TILE_W;
+    if(T.key!==key){ T.key=key; T.stale=false; paintTile(T,soilTiles[i]); } // never painted for this map and size: all of it
+    else if(T.stale){ if(c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD){ T.stale=false; paintTile(T,soilTiles[i]); shown=true; }
+      else if(next<0||Math.abs(c0+TILE_W/2-cam.x)<Math.abs(next*TILE_W+TILE_W/2-cam.x)) next=i; }
     else if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],a,b); }
-  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
+  if(next>=0&&!shown){ terrainTiles[next].stale=false; paintTile(terrainTiles[next],soilTiles[next]); }
+  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=terrainTiles.some(T=>T.stale);
 }
 
 /* ---------- outline ---------- */
@@ -3350,19 +3361,24 @@ function stinkLobes(c,t){
 function drawStinks(t,ink){
   if(!stinks.length) return;
   const [v0,v1]=viewSpan(), vis=stinks.filter(c=>c.a>0.01&&c.dx+c.w/2>v0-40&&c.dx-c.w/2<v1+40); if(!vis.length) return;
-  const W=canvas.width, H=canvas.height;
-  if(!stinkCv) stinkCv=document.createElement('canvas');
-  if(stinkCv.width!==W||stinkCv.height!==H){ stinkCv.width=W; stinkCv.height=H; }
-  const g=stinkCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(ctx.getTransform());
-  const main=ctx; ctx=g;
-  const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95), shade=stinkGlow('shade','142,165,64',0.5), lit=stinkGlow('lit','238,247,184',0.6);
-  try{ for(const c of vis){ const L=stinkLobes(c,t), pass=(cv,a,k,dx,dy)=>{ ctx.globalAlpha=c.a*a; for(const [x,y,r] of L) stampGlow(ctx,cv,x+dx*r,y+dy*r,r*k); };
-      pass(haze,0.5,2.1,0,0.1); // the faint haze it trails off into
-      pass(body,1,1.45,0,0);
-      pass(shade,0.4,0.95,0,0.4); // its shaded underside
-      pass(lit,0.75,0.8,-0.15,-0.35); } // lit crowns
-  } finally{ ctx=main; }
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=STINK_A; ctx.drawImage(stinkCv,0,0); ctx.restore();
+  // the layer covers only the clouds: every stamp below lies within 2.5 r of its lobe (the haze: 2.1 r across, 0.1 r down)
+  const W=canvas.width, H=canvas.height, M=ctx.getTransform(), lobes=vis.map(c=>stinkLobes(c,t));
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const L of lobes) for(const [x,y,r] of L){ const e=r*2.5; x0=Math.min(x0,x-e); y0=Math.min(y0,y-e); x1=Math.max(x1,x+e); y1=Math.max(y1,y+e); }
+  const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+  if(dw>0&&dh>0){
+    stinkCv=scratchCv(stinkCv,dw,dh);
+    const g=stinkCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,dw,dh); g.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+    const main=ctx; ctx=g;
+    const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95), shade=stinkGlow('shade','142,165,64',0.5), lit=stinkGlow('lit','238,247,184',0.6);
+    try{ vis.forEach((c,i)=>{ const L=lobes[i], pass=(cv,a,k,dx,dy)=>{ ctx.globalAlpha=c.a*a; for(const [x,y,r] of L) stampGlow(ctx,cv,x+dx*r,y+dy*r,r*k); };
+        pass(haze,0.5,2.1,0,0.1); // the faint haze it trails off into
+        pass(body,1,1.45,0,0);
+        pass(shade,0.4,0.95,0,0.4); // its shaded underside
+        pass(lit,0.75,0.8,-0.15,-0.35); }); // lit crowns
+    } finally{ ctx=main; }
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=STINK_A; ctx.drawImage(stinkCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
+  }
   for(const c of vis){ const n=Math.max(2,Math.round(c.w/70)); // stink lines wafting up out of it
     for(let i=0;i<n;i++){ const u=(i+0.5)/n, x=c.dx-c.w/2+u*c.w, ph=reduceMotion?0.5:((t*0.3+sHash(c.id,i+30))%1);
       const f=stinkFloorAt(x,c.dy,c.h); if(f!==null) stinkLine(x,f-c.h*(0.5+ph*0.45),18,c.a*Math.sin(ph*Math.PI),t*0.7+i*2.3,ink); } }
@@ -4334,6 +4350,12 @@ function* planAI(p){
   const wr=4*Math.min(1,1.5/VEH[p.type].wind); let perceived=wind+rnd(-wr,wr); if(Math.random()<0.1) perceived=-wind;
   const leap=()=>!!ARMS[p.type][p.wpn].leap, okLand=l=>!leap()||safeLand(l); // a leap only where it can land safely
   const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
+  // A shot's flight depends only on the weapon, the way it faces, its aim, power and wind (simulate is free of effects and
+  // randomness), and one plan asks for the same ones again and again: for each enemy it weighs, the close look, the fine solve over
+  // the coarse one, the fallbacks. Each is flown once a plan (flown: this one was, so the plan may yield its slice of time after it)
+  const memo=new Map(); let flown=false;
+  const sim=(a,w,wd,all)=>{ const k=(all?'v':'s')+p.wpn+','+p.facing+','+a+','+w+','+wd; flown=!memo.has(k);
+    if(flown) memo.set(k,all?simulateAll(p,a,w,wd):simulate(p,a,w,wd)); return memo.get(k); };
   // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
   // every st degrees and st power. With all, its AI_KEEP best, best first.
   // A straight snap goes where its angle points whatever the power, which only sets how far it can get: so every degree, each flown
@@ -4342,12 +4364,12 @@ function* planAI(p){
     const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
       if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
-    if(S) for(let a=Math.max(mn,-35);a<=a1;a++){ const l=simulate(p,a,100,perceived); yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
-    else for(let a=Math.max(mn,-35);a<=a1;a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield; keep(a,w,l); }
+    if(S) for(let a=Math.max(mn,-35);a<=a1;a++){ const l=sim(a,100,perceived); if(flown) yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
+    else for(let a=Math.max(mn,-35);a<=a1;a+=st) for(let w=15;w<=100;w+=st){ const l=sim(a,w,perceived); if(flown) yield; keep(a,w,l); }
     return all?top:top[0]||null; }
   // is the shot safe for its own side, every piece of it, whichever way the wind it misread really blows: anywhere within its
   // misreading (every 2), or the other way entirely
-  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=simulateAll(p,a,w,wd); yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
+  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=sim(a,w,wd,true); if(flown) yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
   let selfOk=false; // (set below when every shot that could hurt the enemy would catch itself too)
   const last=p.lastShot, land=p.lastLand, lt=last&&players[last.tid];
   // starting its turn in a stink cloud, it first drives out, the nearer way it can (then thinks again from there)
@@ -4409,7 +4431,7 @@ function* planAI(p){
   fit({a:Math.round(ang),w:pw});
   // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
   // none, the tongue. And never fires where it would hurt its own side (as it reads the wind): the nearest safe shot instead
-  if(leap()){ const l=simulate(p,ang,pw,perceived); yield;
+  if(leap()){ const l=sim(ang,pw,perceived); if(flown) yield;
     if(!l||!safeLand(l)){ let b=yield* solve(tgt,safeLand);
       if(!b){ p.wpn=ARMS[p.type].findIndex((A,i)=>!A.leap&&armOK(p,i)); if(p.wpn<0) p.wpn=0; updateArms(); b=yield* solve(tgt,()=>true); }
       if(b) fit(b); } }
@@ -4467,16 +4489,20 @@ function selectMode(m){
 $$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
 // the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
-// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge
+// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
+// Called on every hit (several in one frame, or a grind's every few frames), so the markup is rebuilt as text and only what
+// changed goes into the page (each element keeps what it was last given)
+const setText=(el,v)=>{ if(el._t!==v){ el._t=v; el.textContent=v; } }, setHtml=(el,v)=>{ if(el._h!==v){ el._h=v; el.innerHTML=v; } };
+const setVar=(el,k,v)=>{ const c=el._v||(el._v={}); if(c[k]!==v){ c[k]=v; el.style.setProperty(k,v); } };
 function updateHud(){
   if(!players.length) return;
   for(const t of [0,1]){
     const h=$('#hud'+t), T=players.filter(q=>q.team===t);
-    h.querySelector('.who').textContent=teamName(t); h.style.setProperty('--tc',COLORS[t]);
+    setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]);
     h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
     const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
-    if(T.length>1) R.innerHTML=T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
-      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join('');
+    if(T.length>1) setHtml(R,T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
+      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join(''));
   }
   // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
   // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
@@ -4485,8 +4511,8 @@ function updateHud(){
   const arrow=a===0?`<circle cx="40" cy="16" r="5" fill="#fff" stroke="${ink}" stroke-width="2.4"/>`
     :`<line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${ink}" stroke-width="9" stroke-linecap="round"/><polygon points="${x1+dir*2},16 ${hx},7 ${hx},25" fill="${col}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${col}" stroke-width="4.6" stroke-linecap="round"/>`;
   let pips=''; for(let i=0;i<10;i++){ const x=dir>0?13+i*6:67-i*6; pips+=`<rect x="${x-2}" y="30" width="4" height="5" rx="1.2" fill="${i<a?col:'rgba(255,255,255,.18)'}"/>`; }
-  w.style.setProperty('--wc',col);
-  w.innerHTML=`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`;
+  setVar(w,'--wc',col);
+  setHtml(w,`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`);
   const prev=w._wind, same=w._m===players[0]; // (a new match starts quietly)
   if(same&&prev!==undefined&&prev!==wind&&(Math.sign(prev)*Math.sign(wind)<0||Math.abs(wind-prev)>=WIND_ALERT)){
     w.classList.remove('alert'); void w.offsetWidth; w.classList.add('alert'); } // reflow restarts the animation
@@ -4514,12 +4540,14 @@ function fuelGauge(p){
   G.style.setProperty('--fuel',k); G.classList.toggle('boost',f>1); G.querySelector('b').textContent=n;
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
+// every frame: each readout is written only when it changes, and the turn timer shrinks by transform, which needs no layout
+const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock')};
 function tickHud(p){
   fuelGauge(p);
-  const ti=$('#timer i'); const frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
-  ti.style.width=(frac*100)+'%'; ti.classList.toggle('low',frac<0.34);
-  $('#fire').style.setProperty('--pw',charging?power:0);
-  const m=Math.floor(matchT/60), s=Math.floor(matchT%60); $('#clock').textContent=m+':'+(s<10?'0':'')+s;
+  const ti=HUD_EL.timer, frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
+  if(ti._f!==frac){ ti._f=frac; ti.style.transform=frac<1?`scaleX(${frac})`:''; ti.classList.toggle('low',frac<0.34); }
+  setVar(HUD_EL.fire,'--pw',String(charging?power:0));
+  const m=Math.floor(matchT/60), s=Math.floor(matchT%60); setText(HUD_EL.clock,m+':'+(s<10?'0':'')+s);
 }
 </script>
 <script>/* js/match.js */
@@ -4765,39 +4793,56 @@ function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6
 // world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
 const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, the kill cam or the victory close-up (viewport.js)
 let backScene=null, backSize='', backKey='', backSets={}, cloudTmp=null; // backKey: the build every set must match (scene, size and a count)
-// L: {cv,x,y,w,h}, reused. Paints world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom. cw: fixed pixel width.
-function backLayer(L,x,y,w,h,d,paint,cw){
+// L: {cv,x,y,w,h}, reused. Sizes it to world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom, cleared
+// (cw: a fixed pixel width), then backPaint paints it
+function backLayer(L,x,y,w,h,d,cw){
   // pixels per world unit, capped at 8 Mpx a layer and 8192 px across (wider than a GPU texture, it would be drawn without the GPU)
   let px=dpr*scale*(1+(CAM_ZMAX-1)*d); px=Math.min(px,Math.sqrt(8e6/(w*h)),8192/w);
   L=L||{cv:document.createElement('canvas')}; Object.assign(L,{x,y,w,h});
   cw=cw||Math.max(1,Math.ceil(w*px)); const ch=Math.max(1,Math.ceil(h*px));
   if(L.cv.width!==cw||L.cv.height!==ch){ L.cv.width=cw; L.cv.height=ch; }
   const c=L.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch);
-  c.save(); c.setTransform(cw/w,0,0,ch/h,-x*cw/w,-y*ch/h); paint(c); c.restore();
   return L;
 }
-// the layer set for time of day k (a TIMES key), built on first use (reusing the canvases of an outdated one)
-function backSet(k){ const S=backSets[k]=backSets[k]||{hills:[],clouds:[]}; if(S.key!==backKey){ buildBackdrop(S,TIMES[k]); S.key=backKey; } return S; }
-// paints set S for time of day T. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are swapped to T's for the while
-function buildBackdrop(S,T){
-  const keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=sunY(T); S.T=T; S.sy=SUN.y;
-  try{
-  const P=BACK_PAD, sx=SUN.x, sy=SUN.y, [k0,k1]=layerSpan(SKY_D);
+// paints layer L's pixel columns p0..p1 (all of it by default): the whole picture, clipped to them, so strips painted one at a
+// time come out exactly as one paint would
+function backPaint(L,paint,p0=0,p1=L.cv.width){
+  const c=L.cv.getContext('2d'), cw=L.cv.width, ch=L.cv.height;
+  c.save(); c.setTransform(1,0,0,1,0,0); if(p0>0||p1<cw){ c.beginPath(); c.rect(p0,0,p1-p0,ch); c.clip(); }
+  c.setTransform(cw/L.w,0,0,ch/L.h,-L.x*cw/L.w,-L.y*ch/L.h); paint(c); c.restore();
+}
+// A set is built a step at a time (buildBackdrop): the next stage's while this one still shows, a few milliseconds a frame (at
+// 2x a hill layer alone took up to 200 ms, a stall the moment it was built). One that's needed before it's done finishes at once.
+const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4; // the pixels a hill layer paints in one step; the time a frame gives the next set
+// the layer set for time of day k (a TIMES key), built on first use (reusing the canvases of an outdated one), whole
+function backSet(k){ const S=backJob(k); while(S.job) if(S.job.next().done) S.job=null; return S; }
+// builds more of set k, for about ms (at least one step)
+function backPrep(k,ms){ const S=backJob(k), end=performance.now()+ms; do{ if(S.job&&S.job.next().done) S.job=null; } while(S.job&&performance.now()<end); }
+function backJob(k){ const S=backSets[k]=backSets[k]||{hills:[],clouds:[]}; if(S.key!==backKey){ S.key=backKey; S.job=buildBackdrop(S,TIMES[k]); } return S; }
+// paints set S for time of day T, yielding between steps. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are
+// swapped to T's for each step (never across a yield: the frame goes on drawing in between)
+function* buildBackdrop(S,T){
+  S.T=T; S.sy=sunY(T);
+  const as=f=>{ const keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=S.sy; try{ return f(); } finally{ SCENE.time=keepT; SUN.y=keepY; } };
+  const P=BACK_PAD, sx=SUN.x, sy=S.sy, [k0,k1]=layerSpan(SKY_D);
   // sky gradient: it only varies with height, so a thin strip stretched across. It reaches up as far as a drag can look
   // (LOOK_UP, slid by this depth), holding the top colour above the world
   const up=P+SKY_D*LOOK_UP;
-  S.sky=backLayer(S.sky,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,c=>{
+  S.sky=backLayer(S.sky,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,4);
+  backPaint(S.sky,c=>{
     const sky=c.createLinearGradient(0,0,0,worldH);
     sky.addColorStop(0,T.sky[0]); sky.addColorStop(0.35,T.sky[1]); sky.addColorStop(0.62,T.sky[2]); sky.addColorStop(0.85,T.sky[3]); sky.addColorStop(1,T.sky[4]);
-    c.fillStyle=sky; c.fillRect(k0-P,-up,k1-k0+2*P,worldH+P+up); },4);
+    c.fillStyle=sky; c.fillRect(k0-P,-up,k1-k0+2*P,worldH+P+up); });
   // sun or moon, then its halo slid in behind (destination-over); the moon is a real crescent, its dark side cut away
-  S.sun=backLayer(S.sun,sx-172,sy-172,344,344,SKY_D,c=>{
+  S.sun=backLayer(S.sun,sx-172,sy-172,344,344,SKY_D);
+  backPaint(S.sun,c=>{
     c.fillStyle=T.sun; c.beginPath(); c.arc(sx,sy,T.moon?20:24,0,7); c.fill();
     if(T.moon){ c.globalCompositeOperation='destination-out'; c.beginPath(); c.arc(sx+8,sy-5,16,0,7); c.fill(); }
     const halo=c.createRadialGradient(sx,sy,10,sx,sy,170);
     halo.addColorStop(0,`rgba(${T.sunGlow},${T.moon?0.45:0.75})`); halo.addColorStop(0.3,`rgba(${T.sunGlow},${T.moon?0.15:0.28})`); halo.addColorStop(1,`rgba(${T.sunGlow},0)`);
     c.globalCompositeOperation='destination-over'; c.fillStyle=halo; c.fillRect(sx-172,sy-172,344,344); c.globalCompositeOperation='source-over'; });
-  // hill layers, cropped to where they have paint
+  yield;
+  // hill layers, cropped to where they have paint, each painted in strips
   S.hills.length=Math.min(S.hills.length,SKYLINE_COUNT);
   for(let i=0;i<SKYLINE_COUNT;i++){
     const near=i===SKYLINE_COUNT-1, [x0,x1]=layerSpan(skylineDepth(i));
@@ -4805,12 +4850,13 @@ function buildBackdrop(S,T){
       if(near){ const haze=c.createLinearGradient(0,worldH*0.45,0,worldH*0.75); // haze at horizon, held to the bottom so deep valleys show no edge
         haze.addColorStop(0,`rgba(${T.haze},0)`); haze.addColorStop(1,`rgba(${T.haze},.28)`);
         c.fillStyle=haze; c.fillRect(x0-P,worldH*0.45,x1-x0+2*P,worldH*0.55+P); } };
-    const top=paintedTop(paint,x0-P,x1+P);
-    S.hills[i]=backLayer(S.hills[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
+    const top=as(()=>paintedTop(paint,x0-P,x1+P)); yield;
+    const L=S.hills[i]=backLayer(S.hills[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i)), cw=L.cv.width, sw=Math.max(64,Math.floor(BACK_STRIP_PX/L.cv.height));
+    for(let p0=0;p0<cw;p0+=sw){ as(()=>backPaint(L,paint,p0,Math.min(cw,p0+sw))); yield; }
+    as(()=>{ const c=L.cv.getContext('2d'); c.save(); c.setTransform(cw/L.w,0,0,L.cv.height/L.h,-L.x*cw/L.w,-L.y*L.cv.height/L.h); extendEdges(c,P); c.restore(); });
   }
   S.clouds.length=Math.min(S.clouds.length,clouds.length);
-  clouds.forEach((cl,i)=>{ S.clouds[i]=buildCloudSprite(S.clouds[i],i,cl); });
-  } finally { SCENE.time=keepT; SUN.y=keepY; }
+  for(let i=0;i<clouds.length;i++){ as(()=>{ S.clouds[i]=buildCloudSprite(S.clouds[i],i,clouds[i]); }); yield; }
 }
 // topmost world y a layer paints at within world x x0..x1, found on a coarse probe (8 world units a pixel)
 let probeCv=null;
@@ -4842,8 +4888,8 @@ function drawBackdrop(t,glows){
   const key=[canvas.width,canvas.height,dpr*scale,worldH,SKYLINE_COUNT].join();
   if(SCENE!==backScene||key!==backSize){ backScene=SCENE; backSize=key; backKey=key+':'+(++backGen); }
   const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
-  // the next set is built ahead of its blend, at a turn change (a quiet moment) in the last stretch of the stage, else when the blend starts
-  if(!B&&dayLeft()<DAY_BLEND+25&&(phase==='banner'||phase==='settle')) backSet(d.b);
+  // the next set is built ahead of its blend, a little a frame over the last stretch of the stage (finished at once if the blend starts first)
+  if(!B&&dayLeft()<DAY_BLEND+25) backPrep(d.b,BACK_PREP_MS);
   for(const s in backSets) if(s!==d.a&&s!==d.b) delete backSets[s]; // only two at once
   const sets=B?[[A,1-k],[B,k]]:[[A,1]];
   // where each disc stands: one gliding, or one setting and one rising
@@ -5477,14 +5523,18 @@ function drawEffects(glows,ink){
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
   for(const e of effects) if(e.kind==='gwave'&&!(e.delay>0)) wavePuffs(e,puffs);
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
-  // so each puff's outline doesn't show through its fill
+  // so each puff's outline doesn't show through its fill. The layer covers only the puffs (it runs most frames once vehicles are hurt)
   const faint=puffs.filter(u=>u.faint);
   if(faint.length){
-    if(!faintCv) faintCv=document.createElement('canvas');
-    if(faintCv.width!==W||faintCv.height!==H){ faintCv.width=W; faintCv.height=H; }
-    const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,W,H); fc.setTransform(ctx.getTransform());
-    drawPuffs(fc,faint,ink);
-    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0); ctx.restore();
+    const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(const u of faint){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
+    const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+    if(dw>0&&dh>0){
+      faintCv=scratchCv(faintCv,dw,dh);
+      const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+      drawPuffs(fc,faint,ink);
+      ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
+    }
   }
   drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
   ctx.globalAlpha=1;
@@ -5876,7 +5926,7 @@ function drawMinimap(){
   ctx.beginPath(); ctx.roundRect(a,R.iy-1,Math.max(4,b-a),R.ih+2,3);
   ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
   // weather events: a bar down the map where each stands
-  for(const c of storms){ ctx.globalAlpha=c.a*(c.wide?0.25:0.75); // (lightning over the whole map: a light wash, so the map still shows) ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]);
+  for(const c of storms){ ctx.globalAlpha=c.a*(c.wide?0.25:0.75); ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]); // (lightning over the whole map: a light wash, so the map still shows)
     const w=Math.max(2,c.w/WORLD_W*R.iw); ctx.fillRect(mx(c.dx)-w/2,R.iy,w,R.ih); }
   // stink clouds: a green blob on the ground where each hangs
   for(const c of stinks){ ctx.globalAlpha=c.a*0.85; ctx.fillStyle=STINK_C.mid; const w=Math.max(3,c.w/WORLD_W*R.iw), h=Math.max(3,c.h/worldH*R.ih);
@@ -6539,6 +6589,7 @@ function dcTone(name,t){ const key=name+t.hi+t.mid; let d=dcT.get(key); if(d) re
   else if(name==='brass') d={sky:'#fffbe6',hi:mixHex(t.hi,'#ffffff',0.3),mid:t.mid,dark:mixHex(t.lo,'#1a0c00',0.5),lo:t.lo,bounce:mixHex(t.mid,'#ffd890',0.3),edge:'#1a0c04'};
   else if(name==='rubber') d={sky:mixHex(t.hi,'#c8d2e8',0.25),hi:t.hi,mid:t.mid,dark:t.lo,lo:t.lo,bounce:t.mid,edge:'#08060c'};
   else { const mid=satHex(t.mid,1.15); d={sky:mixHex(t.hi,'#eef3ff',0.4),hi:satHex(t.hi,1.1),mid,dark:mixHex(t.lo,'#0c0614',0.4),lo:satHex(t.lo,1.1),bounce:mixHex(mid,'#ffc890',0.28),edge:mixHex(t.lo,'#0a0610',0.6)}; }
+  d.coat=mixHex(d.mid,'#ffffff',0.85); // the clear coat's light: white at 85% over the paint, as one colour
   d.g=new Map(); dcT.set(key,d); return d; }
 // the horizon reflection down a part from y0 to y1 (cached per part height; dcCv's context makes them all)
 function dcGrad(d,y0,y1){ const key=y0.toFixed(2)+','+y1.toFixed(2); let g=d.g.get(key); if(g) return g;
@@ -6593,7 +6644,7 @@ function dcLine(p,tn,d){
 }
 function dcPart(p,tn,d,o){
   const {lod,dead,sunSide}=o, lit=p.lamp&&!dead;
-  ctx.save(); if(p.clip) ctx.clip(p.clip);
+  if(p.clip){ ctx.save(); ctx.clip(p.clip); } // (only a clip needs undoing: every part sets the styles it uses)
   // its shadow, only on what is already drawn of the vehicle (detail parts sit flatter, so theirs is shorter)
   const k=p.det?0.5:1, sx=-DC_SX*sunSide*k, sy=DC_SY*k;
   ctx.globalCompositeOperation='source-atop'; ctx.fillStyle=DC_SHADE; ctx.translate(sx,sy); ctx.fill(p.p); ctx.translate(-sx,-sy); ctx.globalCompositeOperation='source-over';
@@ -6609,7 +6660,7 @@ function dcPart(p,tn,d,o){
   else { const h=p.y1-p.y0, e1=Math.min(0.42,h*0.12), e2=Math.min(0.38,h*0.1);
     // the clear coat: the part's edge colour shows only along its bottom edges, white only along its top ones, the reflection between
     ctx.fillStyle=d.edge; ctx.fill(p.p);
-    ctx.translate(0,-e2); ctx.clip(p.p); ctx.fillStyle=d.mid; ctx.fill(p.p); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fill(p.p);
+    ctx.translate(0,-e2); ctx.clip(p.p); ctx.fillStyle=d.coat; ctx.fill(p.p);
     ctx.translate(0,e2+e1); ctx.fillStyle=dcGrad(d,p.y0,p.y1); ctx.fill(p.p); ctx.translate(0,-e1);
     if(p.side&&h>3.5){ // window light slanting across the big panels, on the sun's side
       if(sunSide>0) ctx.scale(-1,1);
@@ -6626,7 +6677,7 @@ function dcPart(p,tn,d,o){
   ctx.restore();
   if(!dead&&lod>=2.5){ if(p.gl) dcStar(p.gl[0]+1,p.gl[1]+0.6,1.5,0.95); else if(lit) dcStar(p.lamp.x-p.lamp.r*0.3,p.lamp.y-p.lamp.r*0.35,p.lamp.r*0.9,0.9*p.lamp.L); }
   ctx.lineWidth=0.3; ctx.strokeStyle=d.edge; ctx.globalAlpha=0.8; ctx.stroke(p.p); ctx.globalAlpha=1; // a fine edge round every part
-  ctx.restore();
+  if(p.clip) ctx.restore();
 }
 
 function drawVehicle(q,t){
