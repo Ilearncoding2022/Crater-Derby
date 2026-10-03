@@ -266,8 +266,9 @@ function rimLight(q,lx,ly,s,t){
   const dx=Math.floor(M.a*wx+M.e), dy=Math.floor(M.d*wy+M.f), dw=Math.ceil(M.a*ww)+2, dh=Math.ceil(M.d*wh)+2;
   rimCv=scratchCv(rimCv,dw,dh);
   const c=rimCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
-  c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
-  const keep=ctx; ctx=c; try{ drawVehicle(q,t); } finally{ ctx=keep; }
+  const S=q.spr; // the vehicle's own sprite, if it went onto the canvas from one this frame (vehicles.js): copied, not drawn again
+  if(S&&S.t===t){ c.drawImage(S.cv,0,0,S.w,S.h,S.dx-dx,S.dy-dy,S.w,S.h); }
+  else { c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); const keep=ctx; ctx=c; try{ drawVehicle(q,t); } finally{ ctx=keep; } }
   warmOnBlack(c,dw,dh); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
   const cx=q.x, cy=q.y-Bx.cy, d=Math.hypot(lx-cx,ly-cy)||1, ux=(lx-cx)/d, uy=(ly-cy)/d, R=V.w*VEH_S*0.7;
   const g=c.createLinearGradient(cx+ux*R,cy+uy*R,cx-ux*R*0.4,cy-uy*R*0.4);
