@@ -59,7 +59,7 @@
 #teamsL .team .drv{margin-left:0;margin-right:auto}
 #teamsL .team h3 button.tname::after{content:none} #teamsL .team h3 button.tname::before{content:'✎';margin-right:6px;font-size:14px;color:var(--muted)}
 #teamsL .frame{padding:6px var(--pl) 6px 8px} #teamsL .frame i{left:auto;right:6px}
-.frame .what{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:20px;font-weight:500;white-space:nowrap;overflow:hidden}
+.frame .what{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden}
 .frame .who{flex:none;min-width:52px;padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel2);color:var(--muted)}
 .frame .who.cpu{color:var(--text);font-weight:600}
 .frame .who:disabled{cursor:default;opacity:.7}
@@ -70,7 +70,7 @@
 .frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
 .frame.lifted canvas.veh{opacity:.3}
 #rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */
-/* the gallery: a card per vehicle, A to Z, then Random, four across (three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
+/* the gallery: a card per vehicle, A to Z, then Random, four across (five on wide screens, three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
   touch-action:none;cursor:grab}
@@ -158,7 +158,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
-/* the pentagon of elements under the gallery: each beats the next (affinity.js; the pause menu has one too, play.css) */
+/* the pentagon of elements under the gallery (in the top-left corner on a wide screen): each beats the next (affinity.js; the pause menu has one too, play.css) */
 .elRing{display:flex;justify-content:center;margin-top:12px}
 .elPent{display:block;width:100%;max-width:360px;height:auto}
 .elPent text{font-family:inherit}
@@ -175,7 +175,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .frame i{left:4px} #teamsL .frame i{right:4px} .frame .what{gap:3px}
   #teamsL .team h3 .tname{text-align:right}
   .frame canvas.veh{width:100%;height:58px}
-  .frame .what{font-size:17.5px} .frame.empty .what{font-size:13px} .frame.empty .what small{font-size:11px}
+  .frame .what{font-size:13px} .frame.empty .what{font-size:13px} .frame.empty .what small{font-size:11px}
   .frame .who{min-width:0;padding:6px 8px;font-size:13px}
   /* a chosen vehicle's name gets the row under its picture to itself; its switch sits on the picture's outer top corner */
   .frame:not(.empty) .what{flex-basis:100%}
@@ -199,11 +199,25 @@ body.dragging,body.dragging *{cursor:grabbing !important}
    Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
 @media (min-width:1280px){
   .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,646px) minmax(250px,1fr);column-gap:20px}
-  .vehicles{grid-template-areas:". hint ." "t0 cards t1" "t0 ring t1";grid-template-rows:auto auto 1fr;row-gap:8px}
+  .vehicles{grid-template-areas:". hint ." "t0 cards t1" "t0 . t1";grid-template-rows:auto auto 1fr;row-gap:8px} /* (the last row takes up the teams' extra height) */
   .gallery{display:contents}
-  #rndBoth{grid-area:hint} .cards{grid-area:cards} #elRing{grid-area:ring;align-self:start;margin-top:4px}
-  .top{display:grid;grid-template-areas:". title ." ". setup start";row-gap:16px;align-items:start}
+  #rndBoth{grid-area:hint} .cards{grid-area:cards}
+  .top{display:grid;grid-template-areas:"ring title ." "ring setup start";row-gap:16px;align-items:start}
+  /* the elements' ring in the top-left corner over the first team (moved there by menu.js): out of the rows' sizing, as tall as the
+     title and setup row and on down through the empty corner over the first team's panel */
+  .top{position:relative}
+  .top #elRing{position:absolute;grid-area:ring;inset:0 0 -56px;display:flex;justify-content:center;margin:0}
+  .top .elPent{width:100%;height:100%;max-width:none}
   .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
   .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}
+}
+/* wider still: five cards across, each as wide as it was four across (154px), the teams narrower to make room. To keep the longer
+   names whole, a chosen vehicle's switch moves up into the frame's outer top corner, the picture the same size */
+@media (min-width:1600px){
+  .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,810px) minmax(250px,1fr)}
+  .cards{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .card[data-veh="random"]{grid-column:-2;width:auto} /* (in the last row's far corner, apart from the two left over) */
+  .frame:not(.empty) .who{position:absolute;top:6px;right:8px;z-index:1;min-width:0;padding:3px 8px;font-size:12px;border-radius:9px}
+  #teamsL .frame:not(.empty) .who{right:auto;left:8px}
 }
 @media (min-width:1500px){ .card canvas.veh{height:92px} }

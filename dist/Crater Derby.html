@@ -104,7 +104,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 #teamsL .team .drv{margin-left:0;margin-right:auto}
 #teamsL .team h3 button.tname::after{content:none} #teamsL .team h3 button.tname::before{content:'✎';margin-right:6px;font-size:14px;color:var(--muted)}
 #teamsL .frame{padding:6px var(--pl) 6px 8px} #teamsL .frame i{left:auto;right:6px}
-.frame .what{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:20px;font-weight:500;white-space:nowrap;overflow:hidden}
+.frame .what{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden}
 .frame .who{flex:none;min-width:52px;padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel2);color:var(--muted)}
 .frame .who.cpu{color:var(--text);font-weight:600}
 .frame .who:disabled{cursor:default;opacity:.7}
@@ -115,7 +115,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
 .frame.lifted canvas.veh{opacity:.3}
 #rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */
-/* the gallery: a card per vehicle, A to Z, then Random, four across (three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
+/* the gallery: a card per vehicle, A to Z, then Random, four across (five on wide screens, three on phones). Dragged into a frame; its details show beside it (#vehInfo) */
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
   touch-action:none;cursor:grab}
@@ -203,7 +203,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .slider input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:12px}
 .slider.rand input{opacity:.35}
 
-/* the pentagon of elements under the gallery: each beats the next (affinity.js; the pause menu has one too, play.css) */
+/* the pentagon of elements under the gallery (in the top-left corner on a wide screen): each beats the next (affinity.js; the pause menu has one too, play.css) */
 .elRing{display:flex;justify-content:center;margin-top:12px}
 .elPent{display:block;width:100%;max-width:360px;height:auto}
 .elPent text{font-family:inherit}
@@ -220,7 +220,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .frame i{left:4px} #teamsL .frame i{right:4px} .frame .what{gap:3px}
   #teamsL .team h3 .tname{text-align:right}
   .frame canvas.veh{width:100%;height:58px}
-  .frame .what{font-size:17.5px} .frame.empty .what{font-size:13px} .frame.empty .what small{font-size:11px}
+  .frame .what{font-size:13px} .frame.empty .what{font-size:13px} .frame.empty .what small{font-size:11px}
   .frame .who{min-width:0;padding:6px 8px;font-size:13px}
   /* a chosen vehicle's name gets the row under its picture to itself; its switch sits on the picture's outer top corner */
   .frame:not(.empty) .what{flex-basis:100%}
@@ -244,12 +244,26 @@ body.dragging,body.dragging *{cursor:grabbing !important}
    Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
 @media (min-width:1280px){
   .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,646px) minmax(250px,1fr);column-gap:20px}
-  .vehicles{grid-template-areas:". hint ." "t0 cards t1" "t0 ring t1";grid-template-rows:auto auto 1fr;row-gap:8px}
+  .vehicles{grid-template-areas:". hint ." "t0 cards t1" "t0 . t1";grid-template-rows:auto auto 1fr;row-gap:8px} /* (the last row takes up the teams' extra height) */
   .gallery{display:contents}
-  #rndBoth{grid-area:hint} .cards{grid-area:cards} #elRing{grid-area:ring;align-self:start;margin-top:4px}
-  .top{display:grid;grid-template-areas:". title ." ". setup start";row-gap:16px;align-items:start}
+  #rndBoth{grid-area:hint} .cards{grid-area:cards}
+  .top{display:grid;grid-template-areas:"ring title ." "ring setup start";row-gap:16px;align-items:start}
+  /* the elements' ring in the top-left corner over the first team (moved there by menu.js): out of the rows' sizing, as tall as the
+     title and setup row and on down through the empty corner over the first team's panel */
+  .top{position:relative}
+  .top #elRing{position:absolute;grid-area:ring;inset:0 0 -56px;display:flex;justify-content:center;margin:0}
+  .top .elPent{width:100%;height:100%;max-width:none}
   .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
   .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}
+}
+/* wider still: five cards across, each as wide as it was four across (154px), the teams narrower to make room. To keep the longer
+   names whole, a chosen vehicle's switch moves up into the frame's outer top corner, the picture the same size */
+@media (min-width:1600px){
+  .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,810px) minmax(250px,1fr)}
+  .cards{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .card[data-veh="random"]{grid-column:-2;width:auto} /* (in the last row's far corner, apart from the two left over) */
+  .frame:not(.empty) .who{position:absolute;top:6px;right:8px;z-index:1;min-width:0;padding:3px 8px;font-size:12px;border-radius:9px}
+  #teamsL .frame:not(.empty) .who{right:auto;left:8px}
 }
 @media (min-width:1500px){ .card canvas.veh{height:92px} }
 </style>
@@ -560,7 +574,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.26.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.26.1</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
@@ -2399,10 +2413,10 @@ const ZOOM_MIN=0.25, ZOOM_STEP=Math.SQRT2; // zoomed all the way out the view is
 const zoomMin=()=>Math.max(ZOOM_MIN,VIEW_W/WORLD_W); // but never wider than the world (a tiny map)
 // the y range the camera's centre can take at zoom z: the world's top to its bottom, where it's taller than the view. The world's
 // bottom never lifts off the screen's bottom, so zoomed out past the world's height the ground sits on the bottom edge and the
-// extra is sky. Taller, it can also look AUTO_UP over the world's top (as much as the world overflows the view, so it sets in
-// smoothly), so a vehicle on the highest ground isn't pinned to the view's top edge. look: a drag can go LOOK_UP higher
-const AUTO_UP=80;
-function camYRange(z,look){ const hh=viewH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:clamp(hi-hh,0,AUTO_UP)),hi]; }
+// extra is sky. Taller, it can also look up to a whole view over the world's top (twice as much as the world overflows the view,
+// so it sets in smoothly), so a vehicle on the highest ground gets the same framing as any other, not pinned near the view's top
+// edge. look: a drag can go LOOK_UP higher
+function camYRange(z,look){ const hh=viewH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:clamp(2*(hi-hh),0,2*hh)),hi]; }
 // the player zooms: now = at once (pinch, wheel), else the camera eases there
 function setZoom(z,now){
   cam.zu=clamp(z,zoomMin(),1); updateZoomBtns();
@@ -2456,7 +2470,9 @@ function toWorld(px,py){
   const r=canvas.getBoundingClientRect(), z=cam.z*(1+cam.bump), a=scale*z;
   return {x:(px-r.left-scale*(VIEW_W/2-cam.x*z)-cam.sx*scale)/a, y:(py-r.top-scale*(viewH/2-cam.y*z)-cam.sy*scale)/a};
 }
-// where the camera wants to be this frame: {x,y,z,r}, r = how fast it eases there (per second)
+// where the camera wants to be this frame: {x,y,z,r}, r = how fast it eases there (per second). CAM_LOW: in the banner and aim the
+// view's centre sits this share of its height over the active vehicle (so the vehicle is that far below the middle)
+const CAM_LOW=0.22;
 function camTarget(){
   let tx=cam.x, ty=cam.y, tz=cam.zu, r=4; // (y only moves where the world is taller than the view: camYRange)
   const vw=VIEW_W/cam.zu; // the view's width at the player's zoom
@@ -2476,8 +2492,8 @@ function camTarget(){
     const sy=launchedY(), hh=viewH/(2*cam.z); ty=sy===null?cam.fy:clamp(cam.fy,sy-hh*0.6,sy+hh*0.6);
     tx=sx+clamp(vx*14,-vw*0.3,vw*0.3); r=6;
   } else if(phase==='settle'){ if(cam.hitX!==null) tx=cam.hitX; } // (and y stays where the shell's flight left it)
-  else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), a little low in the view
-    const vh=viewH/cam.zu; tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((o.y-p.y)/2,-vh*0.2,vh*0.2)-vh*0.12; r=3.5; }
+  else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), low in the view (sky over it)
+    const vh=viewH/cam.zu; tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((o.y-p.y)/2,-vh*0.2,vh*0.2)-vh*CAM_LOW; r=3.5; }
   return {x:tx,y:ty,z:tz,r};
 }
 // the mean height of the shells in flight that have left the gun (a salvo's later ones wait at it), or null while none has
@@ -7897,9 +7913,11 @@ showMapView();
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
 $('#start').addEventListener('click',newMatch);
 // Start match: up in the top-right corner over the second team on a wide screen (where the teams sit beside the gallery: menu.css),
-// at the foot under everything else on a narrower one, where it comes after the picks
+// at the foot under everything else on a narrower one, where it comes after the picks. The elements' ring likewise: up in the
+// top-left corner over the first team when wide, under the gallery's cards when not
 const wideMenu=matchMedia('(min-width:1280px)');
-function placeStart(){ const b=$('#start'); if(wideMenu.matches) $('#menu .top').append(b); else $('#menu .foot').prepend(b); }
+function placeStart(){ const b=$('#start'), r=$('#elRing');
+  if(wideMenu.matches){ $('#menu .top').append(b); $('#menu .top').prepend(r); } else { $('#menu .foot').prepend(b); $('#menu .cards').after(r); } }
 wideMenu.addEventListener('change',placeStart); placeStart();
 $('#rematch').addEventListener('click',newMatch);
 $('#menuBtn').addEventListener('click',newGame);
