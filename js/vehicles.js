@@ -726,7 +726,30 @@ function dcPart(p,tn,d,o){
   if(p.clip) ctx.restore();
 }
 
+// A settled wreck (WRECK_STILL seconds after it went, and nothing moving it) looks the same every frame, yet drew as much as a live
+// vehicle (1.5-5 ms each without the GPU, and a team battle piles them up). So on the battlefield it is drawn once into a sprite
+// of its own, at the same density and the same sub-pixel offset as the canvas (the ground's transform sits on whole device pixels:
+// camTransform), and copied in after that; anything it shows changing (WRECK_KEY) draws it again. A hit flash, a shove, a fall or a
+// sink draws it directly, as do the other canvases (rim light, menu, results)
+const WRECK_STILL=1.6, WRECK_R=96; // seconds; the sprite's reach round the wreck, local units (the die-cast window turned any way, and the shadows)
 function drawVehicle(q,t){
+  if(q.dead&&!q.preview&&ctx.canvas===canvas&&q.deathT>=WRECK_STILL&&!(q.kickT>0)&&!q.air&&!q.fall&&!q.sunk&&!(t-q.hitAt<0.12)&&drawWreck(q,t)) return;
+  drawVehicleNow(q,t);
+}
+function drawWreck(q,t){
+  const M=ctx.getTransform(); if(M.b||M.c) return false;
+  const R=WRECK_R*VEH_S, ex=M.a*(q.x-R)+M.e, ey=M.d*(q.y-R)+M.f, dx=Math.floor(ex), dy=Math.floor(ey), w=Math.ceil(M.a*2*R)+2, h=Math.ceil(M.d*2*R)+2;
+  if(dx>=canvas.width||dy>=canvas.height||dx+w<=0||dy+h<=0) return true; // out of view
+  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.deathSpin,q.odo,q.recoil,Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),Math.sign(SUN.x-q.x),
+    Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
+  const W=q.wreck=q.wreck||{cv:document.createElement('canvas'),key:''};
+  if(W.key!==key){ W.key=key; if(W.cv.width!==w||W.cv.height!==h){ W.cv.width=w; W.cv.height=h; }
+    const c=W.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
+    const keep=ctx; ctx=c; try{ drawVehicleNow(q,t); } finally{ ctx=keep; } }
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(W.cv,dx,dy); ctx.restore();
+  return true;
+}
+function drawVehicleNow(q,t){
   const V=VEH[q.type];
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
   const slope=hullSlope(q);
