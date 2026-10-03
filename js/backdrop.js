@@ -1,8 +1,8 @@
-// Backdrop: sky, stars, sun or moon, clouds, parallax hills, horizon haze and wind streaks (the soft, painterly layer)
+// Backdrop: sky, stars, sun or moon, clouds, parallax hills and horizon haze (the soft, painterly layer)
 'use strict';
 
 // Depths for the parallax (see camTransform): 1 moves with the ground, smaller moves and zooms less.
-const SKY_D=0.08, CLOUD_D=0.18, STREAK_D=0.8;
+const SKY_D=0.08, CLOUD_D=0.18;
 function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6; } // farthest 0.3 .. nearest 0.6
 // What holds still for a whole stage of the day is painted once into offscreen layers: the sky gradient, the sun or moon with its
 // halo, each hill layer (the horizon haze baked into the nearest) and the cloud sprites. A set of them per time of day (backSets),
@@ -111,7 +111,7 @@ function extendEdges(c,P){
   if(bot>0&&bot<cv.height-1) c.drawImage(cv,0,bot,cv.width,1,0,bot+1,cv.width,cv.height-bot-1);
   c.restore();
 }
-// The sky stack at depth: sky, stars, sun or moon, distant lightning, clouds, hills, wind streaks. While the next stage of the day
+// The sky stack at depth: sky, stars, sun or moon, distant lightning, clouds, hills. While the next stage of the day
 // blends in (dayAt: k of the way), its set is drawn over the current one, k opaque: the sky and hills (opaque, and the same shapes)
 // crossfade exactly; the sun and clouds fade one out as the other comes in. A sun turning into the moon (or back) sinks below
 // the hills as the other rises; otherwise one disc glides between the two heights.
@@ -151,13 +151,10 @@ function drawBackdrop(t,glows){
   // parallax hills, horizon haze baked into the nearest: the next stage's over the current one's, layer by layer
   A.hills.forEach((L,i)=>{ camTransform(ctx,1,skylineDepth(i)); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h);
     const M=B&&B.hills[i]; if(M){ ctx.globalAlpha=k; ctx.drawImage(M.cv,M.x,M.y,M.w,M.h); ctx.globalAlpha=1; } });
-  // wind streaks
-  camTransform(ctx,1,STREAK_D);
-  drawStreaks(t);
 }
 let backGen=0; // bumped on each rebuild, so every set knows it is out of date
 const dayLeft=()=>DAY_STAGE-matchT%DAY_STAGE; // seconds to the end of this stage of the day
-// stable 0..1 from an integer (cloud shapes and streaks must not draw on Math.random, which lays out the match)
+// stable 0..1 from an integer (cloud shapes must not draw on Math.random, which lays out the match)
 function hash01(n){ n=Math.imul(n^n>>>16,0x45d9f3b); n=Math.imul(n^n>>>16,0x45d9f3b); return ((n^n>>>16)>>>0)/4294967296; }
 // Clouds: a flat-bottomed cumulus of overlapping lobes, in cloud units (x centred, base at y 0; the cloud's s scales it)
 function cloudShape(i,s){
@@ -191,25 +188,4 @@ function buildCloudSprite(S,i,cl){
   if('filter' in c){ cloudTmp=cloudTmp||document.createElement('canvas'); cloudTmp.width=cw; cloudTmp.height=ch; cloudTmp.getContext('2d').drawImage(S.cv,0,0);
     c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch); c.filter=`blur(${(0.7*px).toFixed(2)}px)`; c.drawImage(cloudTmp,0,0); c.filter='none'; }
   return S;
-}
-// Wind streaks: short curved ribbons that fade in, ride the wind and fade out, more and longer the stronger it blows.
-// Each slot's life is a pure function of t: cycle n of slot i picks its spot and curve from a hash. The slots repeat in
-// tiles STREAK_TW wide along the layer (each tile hashing its own), so every view gets the same number and each stays put in the world.
-const STREAK_TW=VIEW_W+160;
-function drawStreaks(t){
-  const aw=Math.abs(wind); if(!aw) return;
-  const T=SCENE.time, dir=Math.sign(wind), rm=reduceMotion?0.5:1, n=Math.max(2,Math.round((3+aw*1.1)*rm));
-  const col=T.moon?'205,220,255':'255,255,255', peak=T.moon?0.42:0.55, sp=(22+aw*8)*rm, len=Math.max(24+aw*6,(14+aw*4)/scale), wd=Math.max(3.2+aw*0.15,1.8/scale); // floors keep them readable on small screens
-  const [v0,v1]=viewSpan(STREAK_D), reach=len*1.3+sp*3.4+80; // how far a streak can sit from its slot's spot
-  for(let j=Math.floor((v0-reach)/STREAK_TW);j<=Math.floor((v1+reach)/STREAK_TW);j++) for(let i=0;i<n;i++){
-    const s=i+j*1013, per=(3+hash01(s*31+5)*1.8)/(rm*0.5+0.5), ph=t/per+hash01(s*31+7), cyc=Math.floor(ph), u=ph-cyc, h=k=>hash01(s*977+cyc*131+k*7);
-    const low=i%4===3, y0=worldH*(low?0.44+h(1)*0.1:0.05+h(1)*0.36), x0=j*STREAK_TW+h(2)*STREAK_TW-80+dir*sp*per*(u-0.5);
-    if(x0+len*1.3<v0||x0-len*1.3>v1) continue;
-    const a=peak*Math.min(1,Math.sin(Math.PI*u)*2.2), L=len*(0.7+h(3)*0.6)*(0.45+0.55*Math.min(1,u*2.5)), A=(1+h(4)*2.5)*(h(5)<0.5?1:-1), S=h(6)<0.45;
-    const pts=[]; for(let k=0;k<=12;k++){ const s=k/12; pts.push([x0-dir*L*s, y0+A*(S?Math.sin(2*Math.PI*s)*0.6:Math.sin(Math.PI*s))]); }
-    const side=[]; for(let k=0;k<=12;k++){ const s=k/12, [x,y]=pts[k], [xa,ya]=pts[Math.max(0,k-1)], [xb,yb]=pts[Math.min(12,k+1)], dx=xb-xa, dy=yb-ya, l=Math.hypot(dx,dy)||1;
-      const w=wd*0.5*Math.pow(1-s,0.8)*Math.min(1,0.4+s*5); side.push([x-dy/l*w,y+dx/l*w,x+dy/l*w,y-dx/l*w]); }
-    const g=ctx.createLinearGradient(x0,0,x0-dir*L,0); g.addColorStop(0,`rgba(${col},${a})`); g.addColorStop(0.35,`rgba(${col},${a*0.7})`); g.addColorStop(1,`rgba(${col},0)`);
-    ctx.fillStyle=g; ctx.beginPath(); side.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y)); for(let k=12;k>=0;k--) ctx.lineTo(side[k][2],side[k][3]); ctx.closePath(); ctx.fill();
-  }
 }
