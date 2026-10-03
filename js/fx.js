@@ -1,8 +1,10 @@
 // Explosion, smoke, debris, splash drops, confetti and thunderhead-lightning drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
 'use strict';
 
-const FX={post:true}; // menu toggle for the post-processing pass
-let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null, vignetteCv=null;
+// post: the menu toggle for the post-processing pass. tier: how much of it runs (main.js lowers it when frames run slow, before
+// turning the pass off): 3 all of it, 2 without the grain, 1 without the bloom too (grading and vignette only)
+const FX={post:true, tier:3};
+let bloomCv=null, bloomBlurCv=null, grainCv=null, grainPat=null, faintCv=null, vignetteCv=null;
 
 // Soft round glows (sparks, blast flashes, shell halos, the bloom's lights) are painted once per look, rad pixels in radius,
 // and then stamped with drawImage and globalAlpha, instead of building a fresh radial gradient for each of them every frame
@@ -116,26 +118,32 @@ function wavePuffs(e,puffs){
     const r=e.R*(0.2-i*0.045)*(0.5+0.9*ez); puffs.push({x:px,y:py-r*0.55,r,col,a,faint:false}); }
 }
 function postFX(glows,W,H){
-  // bloom: quarter-res additive pass
+  // bloom: quarter-res additive pass, skipped when no glow reaches the view (or at tier 1)
   if(!bloomCv) bloomCv=document.createElement('canvas');
   const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
   if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
-  const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
-  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
-    b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); }
-  b.globalAlpha=1;
-  // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
-  let src=bloomCv;
-  if('filter' in b){
-    if(!bloomBlurCv) bloomBlurCv=document.createElement('canvas');
-    if(bloomBlurCv.width!==bw||bloomBlurCv.height!==bh){ bloomBlurCv.width=bw; bloomBlurCv.height=bh; }
-    const bb=bloomBlurCv.getContext('2d'); bb.clearRect(0,0,bw,bh); bb.filter='blur(1.5px)'; bb.drawImage(bloomCv,0,0); bb.filter='none';
-    src=bloomBlurCv;
+  let lit=0;
+  if(FX.tier>=2){
+    const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
+    for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)||g.a<0.01) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
+      const M=b.getTransform(), x=M.a*g.x+M.e, y=M.d*g.y+M.f, r=M.a*g.r; if(x+r<0||x-r>bw||y+r<0||y-r>bh) continue; // out of view
+      b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); lit++; }
+    b.globalAlpha=1;
   }
   ctx.save(); ctx.setTransform(1,0,0,1,0,0);
-  ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55;
-  ctx.drawImage(src,0,0,W,H);
-  ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  if(lit){
+    // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
+    let src=bloomCv; const b=bloomCv.getContext('2d');
+    if('filter' in b){
+      if(!bloomBlurCv) bloomBlurCv=document.createElement('canvas');
+      if(bloomBlurCv.width!==bw||bloomBlurCv.height!==bh){ bloomBlurCv.width=bw; bloomBlurCv.height=bh; }
+      const bb=bloomBlurCv.getContext('2d'); bb.clearRect(0,0,bw,bh); bb.filter='blur(1.5px)'; bb.drawImage(bloomCv,0,0); bb.filter='none';
+      src=bloomBlurCv;
+    }
+    ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55;
+    ctx.drawImage(src,0,0,W,H);
+    ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  }
   // grading: cool top, warm bottom
   const gr=ctx.createLinearGradient(0,0,0,H); const G3=SCENE.time.grade; gr.addColorStop(0,G3[0]); gr.addColorStop(0.6,G3[1]); gr.addColorStop(1,G3[2]);
   ctx.globalCompositeOperation='soft-light'; ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
@@ -147,11 +155,13 @@ function postFX(glows,W,H){
     vg.addColorStop(0,'rgba(15,8,25,0)'); vg.addColorStop(1,'rgba(15,8,25,.5)');
     v.fillStyle=vg; v.fillRect(0,0,W,H); }
   ctx.drawImage(vignetteCv,0,0,W,H);
-  // grain
-  if(!grainCv){ grainCv=document.createElement('canvas'); grainCv.width=grainCv.height=160; const g=grainCv.getContext('2d'); const im=g.createImageData(160,160);
-    for(let i=0;i<im.data.length;i+=4){ const v=128+Math.round((Math.random()*2-1)*60); im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } g.putImageData(im,0,0); }
-  const pat=ctx.createPattern(grainCv,'repeat'); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=0.07;
-  ctx.translate(Math.floor(Math.random()*160),Math.floor(Math.random()*160)); ctx.fillStyle=pat; ctx.fillRect(-160,-160,W+160,H+160);
+  // grain (tier 3 only: an overlay blend over the whole canvas, the dearest of these on a GPU)
+  if(FX.tier>=3){
+    if(!grainCv){ grainCv=document.createElement('canvas'); grainCv.width=grainCv.height=160; const g=grainCv.getContext('2d'); const im=g.createImageData(160,160);
+      for(let i=0;i<im.data.length;i+=4){ const v=128+Math.round((Math.random()*2-1)*60); im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } g.putImageData(im,0,0); }
+    grainPat=grainPat||ctx.createPattern(grainCv,'repeat'); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=0.07;
+    ctx.translate(Math.floor(Math.random()*160),Math.floor(Math.random()*160)); ctx.fillStyle=grainPat; ctx.fillRect(-160,-160,W+160,H+160);
+  }
   ctx.restore();
 }
 function drawPuffs(c,puffs,ink){ // outline pass, base pass, lit top-left pass
