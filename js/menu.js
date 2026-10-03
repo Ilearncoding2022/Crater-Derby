@@ -108,8 +108,8 @@ function paintResult(){
 // the wrecks' smoke over dt seconds, as vehicleSmoke and tickEffects make and move it in the match
 function resSmoke(dt){
   const R=resView, k=dt*60;
-  R.qs.forEach((q,i)=>{ if(!q.dead) return; q.smokeAcc+=dt*RES_SMOKE;
-    while(q.smokeAcc>=1){ q.smokeAcc-=1; R.puffs.push({q:i,dx:(Math.random()*2-1)*6,dy:-14,r:7+Math.random()*7,vx:(Math.random()*2-1)*0.25,vy:-0.9-Math.random()*0.5,life:2.4+Math.random(),max:3.2}); } });
+  R.qs.forEach((q,i)=>{ if(!q.dead) return; q.smokeAcc+=dt*RES_SMOKE*WRECK_PUFFS;
+    while(q.smokeAcc>=1){ q.smokeAcc-=1; R.puffs.push({q:i,dx:(Math.random()*2-1)*6,dy:-WRECK_SMOKE_Y,r:7+Math.random()*7,vx:(Math.random()*2-1)*0.25,vy:-0.9-Math.random()*0.5,life:2.4+Math.random(),max:3.2}); } });
   for(const u of R.puffs){ u.life-=dt; u.dx+=(u.vx+wind*0.03)*k; u.dy+=u.vy*k; u.vy*=Math.pow(0.985,k); u.r+=6*dt; }
   R.puffs=R.puffs.filter(u=>u.life>0);
 }
@@ -376,6 +376,7 @@ function drawMapView(){
       c.lineTo(W+8,H); c.closePath(); c.fill(); }
     // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
     const L=makeLayout(mapShown.hills,H,WW,rnd,mapShown.base==='float',mapShown.layout), P=B.soil, cap=B.cap, Ps=L.pieces;
+    for(const v of L.caves){ const p=Ps[v.p]; for(let x=v.xa;x<=v.xb;x++) if(v.roof[x-v.xa]===-Infinity) p.top[x-p.xa]=v.floor[x-v.xa]; } // the caves' mouths cut down
     // islands and tiers: the view slides along the map to the first channel, or to the highest island, so it shows what the layout is
     let ox=0;
     if(mapShown.layout!=='one'&&WW>W){ let cx=W/2;
@@ -400,7 +401,12 @@ function drawMapView(){
     c.lineJoin='round'; c.lineCap='round';
     for(const [col,w] of [[cap.lo,34],[cap.mid,24],[cap.hi,7]]){ c.strokeStyle=fgColor(col); c.lineWidth=w; c.stroke(edge); } // clipped: only the half below the surface shows
     c.restore();
-    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(body);
+    // the caves: their dark hollows, outlined with the ground
+    const cave=new Path2D();
+    for(const v of L.caves){ if(v.xb<ox-8||v.xa>xv) continue; let a=v.xa, b=v.xb; while(v.roof[a-v.xa]===-Infinity) a++; while(v.roof[b-v.xa]===-Infinity) b--;
+      cave.moveTo(a,v.roof[a-v.xa]); for(let x=a;x<=b;x++) cave.lineTo(x,v.roof[x-v.xa]); for(let x=b;x>=a;x--) cave.lineTo(x,v.floor[x-v.xa]); cave.closePath(); }
+    c.fillStyle=fgColor(mixHex(P.deep,'#10121e',0.5)); c.fill(cave);
+    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(body); c.stroke(cave);
     if(L.hazard){ const Z=HAZARDS[mapShown.biome], hy=H-HAZ_D, sea=new Path2D(); sea.moveTo(ox-4,hy); for(let x=ox;x<=ox+W+8;x+=8) sea.lineTo(x,hy+Math.sin(x*0.021)*2.4+Math.sin(x*0.047)*1.3); // the hazard below
       const hg=c.createLinearGradient(0,hy,0,H); hg.addColorStop(0,fgColor(Z.top)); hg.addColorStop(0.4,fgColor(Z.mid)); hg.addColorStop(1,fgColor(Z.deep));
       const hb=new Path2D(sea); hb.lineTo(ox+W+8,H+4); hb.lineTo(ox-4,H+4); hb.closePath(); c.fillStyle=hg; c.fill(hb); c.stroke(sea); }

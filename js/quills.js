@@ -5,7 +5,7 @@
 'use strict';
 
 // the most a vehicle carries, and each one's bonus; a Burr Bomb's ring quills: their damage and blast, and how fast they fly out (times SHOT_K)
-const QUILL_MAX=10, QUILL_DMG=3, RING_DMG=6, RING_SPLASH=14, RING_V=3.6;
+const QUILL_MAX=6, QUILL_DMG=2, RING_DMG=6, RING_SPLASH=14, RING_V=3.6;
 
 function stickQuill(q){ if(q.hp>0) q.quills=Math.min(QUILL_MAX,(q.quills||0)+1); }
 // a blast drives q's stuck quills home: returns their bonus (before double damage and the long-flight bonus), with broken quill bits

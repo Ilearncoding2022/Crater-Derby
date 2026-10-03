@@ -55,7 +55,7 @@ function demoTop(kind,x0,x1,gy,W){
 // a world of one piece of ground, grounded all the way down, whose top is top[x] (as genTerrain leaves it)
 function demoGround(top){
   const W=top.length; WORLD_W=W; MAP_K=Math.ceil(W/TILE_W); buildLattices();
-  Object.assign(terra,{float:false,layout:'one',hazard:false,spawnHow:'strict'});
+  Object.assign(terra,{float:false,layout:'one',hazard:false,spawnHow:'strict',caves:[]});
   cols=Array.from(top,t=>[t,Infinity,0,t]); diamonds=[];
   ground=new Float32Array(W); pile=new Float32Array(W); for(let x=0;x<W;x++) syncCol(x);
   base0=new Float32Array(W).fill(Infinity); ground0=ground.slice(); craters=[]; gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);

@@ -7,7 +7,7 @@
 'use strict';
 
 const DIAMOND_KICK=0.75, DIAMOND_MAX=1, DIAMOND_CLEAR=150; // the bounce's speed against the speed it came in; bounces off diamonds per shell; how far its edge keeps from a start point
-const DIAMOND_R=14.5, DIAMOND_K=[3,6]; // a diamond's half width: DIAMOND_R times anything in DIAMOND_K
+const DIAMOND_R=14.5, DIAMOND_K=[3,4.5], DIAMOND_PER=0.75; // a diamond's half width: DIAMOND_R times anything in DIAMOND_K; how many a map gets, against one per 700 wide (4-8)
 let diamonds=[];
 // the stone side on, r its half width: a flat table on top, the crown sloping out to the girdle, the pavilion down to a point
 const GEM=[[-0.55,-0.62],[0.55,-0.62],[1,-0.18],[0,1],[-1,-0.18]];
@@ -69,7 +69,7 @@ function gemBounce(pr,d,fx,fy){
 // ground there, and clear of each other. Buried: its top 14 or more under the surface, its bottom clear of the ground's underside;
 // poking out: about a third of it above the surface, and on ground too thin to hold it (a floating island) out of the underside too
 function placeDiamonds(xs){
-  diamonds=[]; const want=clamp(Math.round(WORLD_W/700),4,8), floor=terra.hazard?worldH-HAZ_D-4:worldH-14;
+  diamonds=[]; const want=clamp(Math.round(WORLD_W/700*DIAMOND_PER),3,6), floor=terra.hazard?worldH-HAZ_D-4:worldH-14;
   for(let tries=0;diamonds.length<want&&tries<300;tries++){
     const r=DIAMOND_R*(DIAMOND_K[0]+Math.random()*(DIAMOND_K[1]-DIAMOND_K[0])), x=Math.round(r+60+Math.random()*(WORLD_W-2*r-120));
     if(xs.some(s=>Math.abs(s-x)<DIAMOND_CLEAR+r)) continue;

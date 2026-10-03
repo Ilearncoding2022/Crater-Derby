@@ -9,11 +9,11 @@ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // is picked per map (setMapSize), a size up for a crowded field. The view shows VIEW_W units across at
 // zoom 1, VIEW_ZOOM_OUT times a tile, and the camera scrolls along the rest
 const TILE_W=960, VIEW_ZOOM_OUT=1.3, VIEW_W=Math.round(TILE_W*VIEW_ZOOM_OUT);
-const MAP_SIZES={tiny:0.4, small:0.75, medium:1, large:1.25}, MAP_SIZE_NAMES={tiny:'Tiny', small:'Small', medium:'Medium', large:'Large'}; // widths against medium's 4 tiles
+const MAP_SIZES={small:0.75, medium:1, large:1.25}, MAP_SIZE_NAMES={small:'Small', medium:'Medium', large:'Large'}; // widths against medium's 4 tiles
 let WORLD_W=TILE_W*4, MAP_K=4;
 // MAP_CROWD or more vehicles in all get the next size up, so up to nine have room (large grows to MAP_BIG): mapWidthK is the width
 // against medium for size k with n vehicles on the field
-const MAP_UP={tiny:'small', small:'medium', medium:'large'}, MAP_BIG=1.5, MAP_CROWD=6;
+const MAP_UP={small:'medium', medium:'large'}, MAP_BIG=1.5, MAP_CROWD=6;
 const mapWidthK=(k,n=2)=>n<MAP_CROWD?MAP_SIZES[k]:MAP_UP[k]?MAP_SIZES[MAP_UP[k]]:MAP_BIG;
 const mapGrownName=k=>MAP_UP[k]?MAP_SIZE_NAMES[MAP_UP[k]]:'Extra large'; // what size k becomes for MAP_CROWD vehicles or more
 function setMapSize(k,n=2){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=Math.ceil(WORLD_W/TILE_W); }
@@ -47,7 +47,7 @@ const VEH={
   skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkK:0.75},
   shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
   thunderbird:{name:'Thunderbird', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
-  porcupine:{name:'Porcupine', hp:210, dmg:16, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
+  porcupine:{name:'Porcupine', hp:210, dmg:13, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
   beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55}
 };
 function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; } // lowest and highest aim, from the hull
@@ -111,9 +111,9 @@ const ARMS={
     {id:'ball',name:'Ball Lightning',tip:'Floats on the wind and arcs to each vehicle it passes; arcs reach far downwind',look:'ball',dmg:22,splash:42,crater:10,wind:3,speed:0.78,float:0.5,arc:true},
     {id:'chain',name:'Chain Lightning',tip:'Strikes where it lands, then jumps to up to three more vehicles, only downwind',look:'thunder',ult:true,dmg:46,splash:55,crater:22,wind:1.6,chain:3}],
   porcupine:[
-    {id:'volley',name:'Quill Volley',tip:'Three quills, flat, fast and short; each that hits sticks in, and the next blast to hit it does 3 more a quill',look:'quill',quills:3,fan:2.5,thrust:0.9,reach:0.16},
+    {id:'volley',name:'Quill Volley',tip:'Three quills, flat, fast and short; each that hits sticks in, and the next blast to hit it does 2 more a quill',look:'quill',quills:3,fan:2.5,thrust:0.9,reach:0.16},
     {id:'burr',name:'Burr Bomb',tip:'A lobbed ball of quills: its burst cashes in stuck quills, then throws a ring of quills that stick',look:'burr',dmg:20,splash:42,crater:14,wind:1,burr:8},
-    {id:'qstorm',name:'Quill Storm',tip:'Twelve quills in a wide fan, flat and fast, each one sticking where it hits',look:'quill',ult:true,dmg:14,quills:12,fan:3,thrust:0.9,reach:0.22}],
+    {id:'qstorm',name:'Quill Storm',tip:'Twelve quills in a wide fan, flat and fast, each one sticking where it hits',look:'quill',ult:true,dmg:10,quills:12,fan:3,thrust:0.9,reach:0.22}],
   beetle:[
     {id:'dung',name:'Dung Ball',tip:'Lobbed high, it rolls downhill, carving a groove and growing as it goes: the farther it rolls, the bigger it bursts',look:'dung',roll:true,grow:true},
     {id:'kick',name:'Kick Ball',tip:'Kicked low and fast, it rolls on at that speed, uphill too, growing until it slows and bursts',look:'dung',dmg:22,splash:40,crater:18,speed:0.9,roll:true,grow:true,kick:true},
