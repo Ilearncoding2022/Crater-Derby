@@ -2385,15 +2385,18 @@ function panToY(y){ const [y0,y1]=camYRange(cam.z,true); cam.manY=clamp(y,y0,y1)
 // Particles, smoke, explosions, wheel dust and the per-frame tick for effects (landing debris also heaps real ground)
 'use strict';
 
+// A wreck that has burned WRECK_SMOKE_T seconds thins to a slower column of bigger puffs (about half as many in the air: a team battle
+// piles wrecks up and each one smokes until the end)
+const WRECK_SMOKE_T=8, WRECK_SMOKE_K=1.4;
 function vehicleSmoke(q,dt){
   if(q.sunk) return; // under the hazard
-  const frac=q.hp/VEH[q.type].hp;
+  const frac=q.hp/VEH[q.type].hp, old=q.dead&&q.deathT>=WRECK_SMOKE_T;
   let rate=0;
-  if(q.dead) rate=q.deathT<4?10:2.5; else if(frac<0.3) rate=3; else if(frac<0.6) rate=0.8;
+  if(q.dead) rate=q.deathT<4?10:old?2.5/(WRECK_SMOKE_K*1.4):2.5; else if(frac<0.3) rate=3; else if(frac<0.6) rate=0.8;
   if(rate<=0) return;
   q.smokeAcc=(q.smokeAcc||0)+dt*rate;
-  while(q.smokeAcc>=1){ q.smokeAcc-=1;
-    effects.push({kind:'smoke',dark:q.dead,faint:!q.dead,x:q.x+(Math.random()*2-1)*6,y:q.y-14,r:q.dead?7+Math.random()*7:4+Math.random()*4,vx:(Math.random()*2-1)*0.25,vy:-(q.dead?0.9:0.6)-Math.random()*0.5,life:q.dead?2.4+Math.random():1.2+Math.random()*0.8,max:q.dead?3.2:2}); }
+  while(q.smokeAcc>=1){ q.smokeAcc-=1; const k=old?WRECK_SMOKE_K:1;
+    effects.push({kind:'smoke',dark:q.dead,faint:!q.dead,x:q.x+(Math.random()*2-1)*6,y:q.y-14,r:(q.dead?7+Math.random()*7:4+Math.random()*4)*k,vx:(Math.random()*2-1)*0.25,vy:-(q.dead?0.9:0.6)-Math.random()*0.5,life:q.dead?2.4+Math.random():1.2+Math.random()*0.8,max:q.dead?3.2:2}); }
 }
 // driving (q.odo moved since last frame): suspension and antenna state (vehicles.js), and dust kicked up behind the rear wheel in the ground's own colours
 function wheelDust(q,dt){
@@ -2414,13 +2417,25 @@ function blade(x,y,vx,vy,c){
     fp:Math.random()*6,fsp:reduceMotion?0:0.12+Math.random()*0.16,ph:Math.random()*6});
 }
 // The pieces every blast is made of; explode (fire) and the animals' own hits (hits.js) each put together their own set.
+// Blasts landing together (a cluster's bomblets, a salvo, a lightning bolt on top of its shell) would stack a flash, a ring and a
+// light each on the same spot. One already made this frame (not delayed, close enough) takes the new one in: it grows to the larger.
+// Only looks merge: damage, craters and debris are each blast's own
+const MERGE_K=0.5, MERGE_LOOK=40; // how near (a share of the larger reach); how many of the newest effects to look through
+function mergeLook(kind,x,y,r,c,life){ // c, life: its colour and length, which must match (a tinted flash stays its own)
+  for(let i=effects.length-1,n=0;i>=0&&n<MERGE_LOOK;i--,n++){ const e=effects[i];
+    if(e.kind!==kind||e.delay>0||e.life!==e.max||(e.c??e.col)!==c||life!==undefined&&e.max!==life) continue;
+    if(Math.hypot(e.x-x,e.y-y)<Math.max(e.r,r)*MERGE_K){ e.r=Math.max(e.r,r); return true; } }
+  return false;
+}
+// Cosmetic bits (sparks, grass blades) are halved while the field is already full of them; soil chunks never are (they heap ground)
+const PARTICLE_BUSY=400, busyK=()=>particles.length>PARTICLE_BUSY?0.5:1;
 // A pop: the blast's first instant, an ink-edged star burst with rays, r across; o: {n points, pal [rays, body, core], sharp: the
 // inner points' reach (0.48), sy: squashed flat, delay: seconds before it goes}
 function blastPop(x,y,r,o={}){ effects.push({kind:'pop',x,y,r,rot:Math.random()*6,n:o.n||9,pal:o.pal,sharp:o.sharp,sy:o.sy,life:0.1,max:0.1,delay:o.delay}); }
 // a shock ring racing out flat over the blast, r at its widest; col: its colour ('r,g,b'), cream by default
-function blastRing(x,y,r,col,delay){ effects.push({kind:'ring',x,y,r,col,life:0.5,max:0.5,delay}); }
+function blastRing(x,y,r,col,delay){ if(!(delay>0)&&mergeLook('ring',x,y,r,col)) return; effects.push({kind:'ring',x,y,r,col,life:0.5,max:0.5,delay}); }
 // a flash of light over the blast, r across; c: its colour ('r,g,b'), the warm fire flash by default
-function blastFlash(x,y,r,c,life=0.35,delay){ effects.push({kind:'flash',x,y,r,c,life,max:life,lit:true,delay}); }
+function blastFlash(x,y,r,c,life=0.35,delay){ if(!(delay>0)&&mergeLook('flash',x,y,r,c,life)) return; effects.push({kind:'flash',x,y,r,c,life,max:life,lit:true,delay}); }
 // a dust wave racing out along the ground both ways, if the blast is on the ground; col: its puffs' [lit, base] colours (the ground's
 // dust by default). Carve has already dug the crater, so its floor is about R under the blast
 function blastWave(x,y,R,col){ const gy=surfAt(x,y-4); if(gy<Infinity&&gy-y<R*1.3) effects.push({kind:'gwave',x,y,R,col,life:0.6,max:0.6}); }
@@ -2442,7 +2457,7 @@ function blastDebris(x,y,R,o={}){
   }
   spreadDebris(particles.slice(n0),R); // chunks tagged dep land as loose soil
   const gy=surfAt(x,y-4), top=surfAt(x,y-R*1.5); // top: the surface over it, far above when the blast is deep in the ground
-  if(gy<Infinity&&gy-y<R*1.3&&Math.abs(top-y)<R*1.2) for(let i=0;i<Math.round((5*k+3)*B.tuftH*(o.blades??1));i++){
+  if(gy<Infinity&&gy-y<R*1.3&&Math.abs(top-y)<R*1.2) for(let i=0,n=Math.round((5*k+3)*B.tuftH*(o.blades??1)*busyK());i<n;i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*1.2, v=(4+Math.random()*6*Math.sqrt(k))*sp;
     blade(x+(Math.random()*2-1)*R*0.5,y,Math.cos(ang)*v,Math.sin(ang)*v,B.tuft[i%2]); }
   tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05); // grass tufts that lost their ground
@@ -2457,7 +2472,7 @@ function explode(x,y,R,gold,o={}){
   blastLight(x,y,R); // light on the ground and vehicles, embers in the fresh crater (fx.js)
   if(!gold){ blastRing(x,y,R*2.6); blastWave(x,y,R); }
   blastDebris(x,y,R);
-  for(let i=0;i<Math.round((6*k+3)*(o.sparks??1));i++){
+  for(let i=0,n=Math.round((6*k+3)*(o.sparks??1)*busyK());i<n;i++){
     const ang=-Math.PI/2+(Math.random()*2-1)*0.9, sp=2+Math.random()*4;
     particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0.3+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:gold?'#ffe066':'#ffd166'});
   }
@@ -3289,14 +3304,20 @@ function drawStorms(t,glows,ink){
 // Over the whole map (c.wide) all of that spreads across the view: an even haze, rain fixed to the ground in RAIN_TILE-wide tiles
 // (so it doesn't slide as the view pans), the flickering bolt anywhere in view, and the storm's dark glow a band along its top
 const RAIN_TILE=140;
+// over the whole map: the storm glow's band (rgba stops down from the view's top) and the haze under it
+const STORM_BAND=[[14,18,36,0.88],[20,25,48,0.7],[26,32,60,0]], STORM_HAZE=[165,192,255,0.12];
+function overHaze([r,g,b,a]){ const [hr,hg,hb,ha]=STORM_HAZE, k=ha*(1-a), o=a+k; // source-over: the band on the haze
+  return `rgba(${Math.round((r*a+hr*k)/o)},${Math.round((g*a+hg*k)/o)},${Math.round((b*a+hb*k)/o)},${o.toFixed(3)})`; }
+function bandAt(band,u){ for(let i=1;i<band.length;i++){ const [u0,c0]=band[i-1], [u1,c1]=band[i]; if(u<=u1){ const f=(u-u0)/Math.max(1e-6,u1-u0); return c0.map((v,j)=>v+(c1[j]-v)*f); } } return band[band.length-1][1]; }
 function drawBoltColumn(c,t,glows,ink,top,bot){
   const W=c.wide, [v0,v1]=viewSpan(), x=W?(v0+v1)/2:c.dx;
-  if(W){ ctx.fillStyle='rgba(165,192,255,.12)'; ctx.fillRect(v0-20,top,v1-v0+40,bot-top); } else softBand(x,60,top,bot,'165,192,255',0.26);
+  if(!W) softBand(x,60,top,bot,'165,192,255',0.26); // (over the whole map the haze goes on with the storm glow, below: one fill for both)
   const line=(P,w,s)=>{ ctx.strokeStyle=s; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([px,py],k)=>k?ctx.lineTo(px,py):ctx.moveTo(px,py)); ctx.stroke(); };
   // rain: streaks falling down the column, slanting with the wind, gone where they reach the ground
   const H=bot-top, sl=wind*0.05; ctx.strokeStyle='rgba(210,222,255,.6)'; ctx.lineWidth=1.6; ctx.lineCap='round'; ctx.beginPath();
   const drop=(k,px)=>{ const y=top+(t*(reduceMotion?200:560+sHash(k,5)*160)+sHash(k,6)*H)%H; if(y<gSky(px)){ ctx.moveTo(px-sl*16,y-16); ctx.lineTo(px,y); } };
-  if(W) for(let b=Math.floor((v0-20)/RAIN_TILE);b<=Math.floor((v1+20)/RAIN_TILE);b++) for(let i=0;i<24;i++){ const k=1000+b*24+i; drop(k,(b+sHash(k,7))*RAIN_TILE); }
+  if(W){ const n=Math.round(24*Math.sqrt(Math.min(1,cam.z*(1+cam.bump)))); // zoomed out, fewer to a tile (the same ones): 12 at the widest, not 4x as many on screen
+    for(let b=Math.floor((v0-20)/RAIN_TILE);b<=Math.floor((v1+20)/RAIN_TILE);b++) for(let i=0;i<n;i++){ const k=1000+b*24+i; drop(k,(b+sHash(k,7))*RAIN_TILE); } }
   else for(let i=0;i<48;i++) drop(i,x+(sHash(i,7)*2-1)*70);
   ctx.stroke();
   // the big strike, its forks drawn first, each bolt lit a moment after the last
@@ -3318,8 +3339,11 @@ function drawBoltColumn(c,t,glows,ink,top,bot){
   // the storm glow at the view's top edge (centred 60 css px down it, under the top bar, and about 380 deep), dark, lit by whatever is striking
   const px=1/(scale*cam.z), R=380*px, ty=top+40+60*px, lit=Math.max(big,on*0.5);
   if(W){ // (over the whole map: a band right across the view's top)
-    const g=ctx.createLinearGradient(0,top,0,ty+R); g.addColorStop(0,'rgba(14,18,36,.88)'); g.addColorStop((ty-top)/(ty+R-top),'rgba(20,25,48,.7)'); g.addColorStop(1,'rgba(26,32,60,0)');
-    ctx.fillStyle=g; ctx.fillRect(v0-20,top,v1-v0+40,ty+R-top);
+    // the dark band over the blue haze, as one fill down the whole view: each stop is the band's colour laid over the haze's
+    const band=[[0,STORM_BAND[0]],[(ty-top)/H,STORM_BAND[1]],[(ty+R-top)/H,STORM_BAND[2]]], g=ctx.createLinearGradient(0,top,0,bot);
+    for(const [u,col] of band) if(u<1) g.addColorStop(u,overHaze(col));
+    if(band[2][0]>=1) g.addColorStop(1,overHaze(bandAt(band,1))); else g.addColorStop(1,overHaze(STORM_BAND[2]));
+    ctx.fillStyle=g; ctx.fillRect(v0-20,top,v1-v0+40,H);
     if(lit>0.02){ const lg=ctx.createLinearGradient(0,top,0,ty+R*0.9); lg.addColorStop(0,`rgba(215,226,255,${0.5*Math.min(1,lit)})`); lg.addColorStop(1,'rgba(215,226,255,0)');
       ctx.fillStyle=lg; ctx.fillRect(v0-20,top,v1-v0+40,ty+R*0.9-top); glows.push({x,y:ty,r:R*0.9,c:'170,190,255',a:0.6*Math.min(1,lit)*c.a}); }
     return; }
@@ -5609,8 +5633,10 @@ function drawShells(glows,ink){
 // Explosion, smoke, debris, splash drops, confetti and thunderhead-lightning drawing, blast light and cooling crater embers, plus the bloom/grading/vignette/grain post pass
 'use strict';
 
-const FX={post:true}; // menu toggle for the post-processing pass
-let bloomCv=null, bloomBlurCv=null, grainCv=null, faintCv=null, vignetteCv=null;
+// post: the menu toggle for the post-processing pass. tier: how much of it runs (main.js lowers it when frames run slow, before
+// turning the pass off): 3 all of it, 2 without the grain, 1 without the bloom too (grading and vignette only)
+const FX={post:true, tier:3};
+let bloomCv=null, bloomBlurCv=null, grainCv=null, grainPat=null, vignetteCv=null;
 
 // Soft round glows (sparks, blast flashes, shell halos, the bloom's lights) are painted once per look, rad pixels in radius,
 // and then stamped with drawImage and globalAlpha, instead of building a fresh radial gradient for each of them every frame
@@ -5631,30 +5657,22 @@ function drawEffects(glows,ink){
   const W=canvas.width, H=canvas.height;
   // smoke behind, then chunks, then flash and ring on top. Smoke is cartoon puffs: outline, base, lit top-left.
   // outline every puff first, then fill them, so a cluster of puffs reads as one cloud
-  const puffs=[];
-  for(const e of effects){ if(e.kind!=='smoke'||e.delay>0) continue; const f=1-clamp(e.life/e.max,0,1);
+  const puffs=[], M=ctx.getTransform(), off=(x,y,r)=>{ const sx=M.a*x+M.e, sy=M.d*y+M.f, sr=M.a*r; return sx+sr<0||sx-sr>W||sy+sr<0||sy-sr>H; }; // out of view
+  for(const e of effects){ if(e.kind!=='smoke'||e.delay>0||off(e.x,e.y,e.r*1.7)) continue; const f=1-clamp(e.life/e.max,0,1);
     const fire=e.fire&&f<0.38;
     const col=e.col&&!fire?e.col:fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:e.gas?['#e6f2a8','#a9c25a']:e.steam?['#ffffff','#dfe9f4']:['#dde0ea','#a3a8be'];
     if(fire) glows.push({x:e.x,y:e.y,r:e.r*1.6,c:'255,170,80',a:0.5*(1-f/0.38)});
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
   for(const e of effects) if(e.kind==='gwave'&&!(e.delay>0)) wavePuffs(e,puffs);
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
-  // so each puff's outline doesn't show through its fill. The layer covers only the puffs (it runs most frames once vehicles are hurt)
-  const faint=puffs.filter(u=>u.faint);
-  if(faint.length){
-    const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-    for(const u of faint){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
-    const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
-    if(dw>0&&dh>0){
-      faintCv=scratchCv(faintCv,dw,dh);
-      const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
-      drawPuffs(fc,faint,ink);
-      ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
-    }
-  }
+  // so each puff's outline doesn't show through its fill. Each cluster of puffs (FAINT_GAP apart) gets a layer of its own, covering
+  // only its puffs, rather than one stretched over every damaged vehicle on screen (it runs most frames once vehicles are hurt)
+  const faint=puffs.filter(u=>u.faint).sort((a,b)=>a.x-b.x);
+  for(let i=0,n=0;i<faint.length;n++){ let j=i+1; while(j<faint.length&&faint[j].x-faint[j-1].x<FAINT_GAP) j++;
+    faintLayer(faint.slice(i,j),n,M,W,H,ink); i=j; }
   drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
   ctx.globalAlpha=1;
-  for(const q of particles){
+  for(const q of particles){ if(off(q.x,q.y,(q.s||4)*2.5+18)) continue; // (reach: a ribbon or feather is about 2 sizes long, a streak up to 14 units)
     ctx.globalAlpha=clamp(q.life,0,1);
     if(q.kind==='dirt'){ // a lumpy clod: six corners at their own reach (from its size, so each keeps its shape), then a lit top
       ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); const k=q.s;
@@ -5723,27 +5741,45 @@ function wavePuffs(e,puffs){
     if(!(py<Infinity)||Math.abs(py-e.y)>e.R) continue;
     const r=e.R*(0.2-i*0.045)*(0.5+0.9*ez); puffs.push({x:px,y:py-r*0.55,r,col,a,faint:false}); }
 }
+// one cluster of faint puffs drawn solid on layer n (each cluster its own, so none waits on another's), laid on at 25%
+const FAINT_GAP=120, faintCvs=[];
+function faintLayer(list,n,M,W,H,ink){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const u of list){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
+  const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+  if(dw<=0||dh<=0) return;
+  const cv=faintCvs[n]=scratchCv(faintCvs[n],dw,dh);
+  const fc=cv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+  drawPuffs(fc,list,ink);
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
+}
 function postFX(glows,W,H){
-  // bloom: quarter-res additive pass
+  // bloom: quarter-res additive pass, skipped when no glow reaches the view (or at tier 1)
   if(!bloomCv) bloomCv=document.createElement('canvas');
   const bw=Math.max(1,W>>2), bh=Math.max(1,H>>2);
   if(bloomCv.width!==bw||bloomCv.height!==bh){ bloomCv.width=bw; bloomCv.height=bh; }
-  const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
-  for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
-    b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); }
-  b.globalAlpha=1;
-  // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
-  let src=bloomCv;
-  if('filter' in b){
-    if(!bloomBlurCv) bloomBlurCv=document.createElement('canvas');
-    if(bloomBlurCv.width!==bw||bloomBlurCv.height!==bh){ bloomBlurCv.width=bw; bloomBlurCv.height=bh; }
-    const bb=bloomBlurCv.getContext('2d'); bb.clearRect(0,0,bw,bh); bb.filter='blur(1.5px)'; bb.drawImage(bloomCv,0,0); bb.filter='none';
-    src=bloomBlurCv;
+  let lit=0;
+  if(FX.tier>=2){
+    const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
+    for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)||g.a<0.01) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
+      const M=b.getTransform(), x=M.a*g.x+M.e, y=M.d*g.y+M.f, r=M.a*g.r; if(x+r<0||x-r>bw||y+r<0||y-r>bh) continue; // out of view
+      b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); lit++; }
+    b.globalAlpha=1;
   }
   ctx.save(); ctx.setTransform(1,0,0,1,0,0);
-  ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55;
-  ctx.drawImage(src,0,0,W,H);
-  ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  if(lit){
+    // blur at quarter size (16x fewer pixels than blurring the full-size draw); upscaling softens it further
+    let src=bloomCv; const b=bloomCv.getContext('2d');
+    if('filter' in b){
+      if(!bloomBlurCv) bloomBlurCv=document.createElement('canvas');
+      if(bloomBlurCv.width!==bw||bloomBlurCv.height!==bh){ bloomBlurCv.width=bw; bloomBlurCv.height=bh; }
+      const bb=bloomBlurCv.getContext('2d'); bb.clearRect(0,0,bw,bh); bb.filter='blur(1.5px)'; bb.drawImage(bloomCv,0,0); bb.filter='none';
+      src=bloomBlurCv;
+    }
+    ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55;
+    ctx.drawImage(src,0,0,W,H);
+    ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  }
   // grading: cool top, warm bottom
   const gr=ctx.createLinearGradient(0,0,0,H); const G3=SCENE.time.grade; gr.addColorStop(0,G3[0]); gr.addColorStop(0.6,G3[1]); gr.addColorStop(1,G3[2]);
   ctx.globalCompositeOperation='soft-light'; ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
@@ -5755,11 +5791,13 @@ function postFX(glows,W,H){
     vg.addColorStop(0,'rgba(15,8,25,0)'); vg.addColorStop(1,'rgba(15,8,25,.5)');
     v.fillStyle=vg; v.fillRect(0,0,W,H); }
   ctx.drawImage(vignetteCv,0,0,W,H);
-  // grain
-  if(!grainCv){ grainCv=document.createElement('canvas'); grainCv.width=grainCv.height=160; const g=grainCv.getContext('2d'); const im=g.createImageData(160,160);
-    for(let i=0;i<im.data.length;i+=4){ const v=128+Math.round((Math.random()*2-1)*60); im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } g.putImageData(im,0,0); }
-  const pat=ctx.createPattern(grainCv,'repeat'); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=0.07;
-  ctx.translate(Math.floor(Math.random()*160),Math.floor(Math.random()*160)); ctx.fillStyle=pat; ctx.fillRect(-160,-160,W+160,H+160);
+  // grain (tier 3 only: an overlay blend over the whole canvas, the dearest of these on a GPU)
+  if(FX.tier>=3){
+    if(!grainCv){ grainCv=document.createElement('canvas'); grainCv.width=grainCv.height=160; const g=grainCv.getContext('2d'); const im=g.createImageData(160,160);
+      for(let i=0;i<im.data.length;i+=4){ const v=128+Math.round((Math.random()*2-1)*60); im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } g.putImageData(im,0,0); }
+    grainPat=grainPat||ctx.createPattern(grainCv,'repeat'); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=0.07;
+    ctx.translate(Math.floor(Math.random()*160),Math.floor(Math.random()*160)); ctx.fillStyle=grainPat; ctx.fillRect(-160,-160,W+160,H+160);
+  }
   ctx.restore();
 }
 function drawPuffs(c,puffs,ink){ // outline pass, base pass, lit top-left pass
@@ -5775,7 +5813,7 @@ const EMBER=[[255,228,130],[255,196,84],[244,112,40],[168,40,26],[96,22,22]]; //
 function emberRGB(f){ const i=Math.min(3,Math.floor(f*4)), u=f*4-i, A=EMBER[i], B=EMBER[i+1]; return A.map((v,j)=>Math.round(v+(B[j]-v)*u)).join(','); }
 const emberHash=(x,i)=>{ const s=Math.sin(x*12.9898+i*78.233)*43758.5453; return s-Math.floor(s); }; // cosmetic, keeps Math.random's sequence untouched
 function blastLight(x,y,R){
-  effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5});
+  if(!mergeLook('light',x,y,R*3.6)) effects.push({kind:'light',x,y,r:R*3.6,life:0.5,max:0.5}); // (effects.js)
   // columns this crater dug: carve() left them exactly on its circle
   const dug=px=>{ const dx=px-x; return px>=0&&px<WORLD_W&&Math.abs(dx)<R&&Math.abs(surfAt(px,y)-Math.min(worldH-12,y+Math.sqrt(R*R-dx*dx)))<0.6; };
   // older embers on ground this crater dug away are gone; its own embers take over
@@ -5818,6 +5856,14 @@ function addOn(cv,dx,dy,dw,dh,k){ // additive, k may exceed 1
   for(;k>0.01;k--){ ctx.globalAlpha=Math.min(1,k); ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); }
   ctx.restore();
 }
+const LIGHT_MAX=4; // the most lights painted at once
+// the ground's fill path over x0..x1, widened to whole LIGHT_SNAP steps so a growing light keeps the same one until the ground changes
+const LIGHT_SNAP=64; let lightBodyK='', lightBodyP=null;
+function lightBody(x0,x1){
+  const a=clamp(Math.floor(x0/LIGHT_SNAP)*LIGHT_SNAP,0,WORLD_W-1), b=clamp(Math.ceil(x1/LIGHT_SNAP)*LIGHT_SNAP,a,WORLD_W-1), k=a+','+b+','+terrainVer+','+worldH;
+  if(k!==lightBodyK){ lightBodyK=k; lightBodyP=fillPath(a,b); }
+  return lightBodyP;
+}
 // lights the ground (call right after the terrain is drawn); returns the live lights for vehicleLight, or null
 function groundLight(){
   let L=null;
@@ -5828,6 +5874,8 @@ function groundLight(){
     else continue;
     if(a>0.005) (L||(L=[])).push({x:e.x,y:e.y,r,a,veh}); }
   if(!L) return null;
+  if(L.length>LIGHT_MAX) L=L.sort((p,q)=>q.a*q.r-p.a*p.r).slice(0,LIGHT_MAX); // a salvo's worth of blasts: the strongest light the rest
+
   const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const l of L){ x0=Math.min(x0,l.x-l.r); y0=Math.min(y0,l.y-l.r); x1=Math.max(x1,l.x+l.r); y1=Math.max(y1,l.y+l.r); }
   const dx=clamp(Math.floor(M.a*x0+M.e),0,canvas.width), dy=clamp(Math.floor(M.d*y0+M.f),0,canvas.height);
@@ -5839,10 +5887,11 @@ function groundLight(){
   // for each of them, every frame, was most of what the light cost the GPU, for a glow too faint to show on it
   const g=lightCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,dw,dh);
   g.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); g.globalCompositeOperation='lighter'; g.lineWidth=6; g.lineJoin='round';
-  const a0=clamp(Math.floor(x0),0,WORLD_W-1), a1=clamp(Math.ceil(x1),a0,WORLD_W-1), lip=topsPath(a0,a1,3), body=fillPath(a0,a1); // the ground's shape and its surfaces (terrain.js)
+  const body=lightBody(x0,x1); // the ground's shape (terrain.js), kept while the ground and the span stay the same
   for(const l of L){ const rg=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r);
     rg.addColorStop(0,`rgba(255,170,70,${l.a*0.5})`); rg.addColorStop(0.35,`rgba(255,130,50,${l.a*0.25})`); rg.addColorStop(1,'rgba(255,110,40,0)');
-    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2); if(l.veh){ g.strokeStyle=rg; g.stroke(lip); } }
+    g.fillStyle=rg; g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2);
+    if(l.veh){ g.strokeStyle=rg; g.stroke(topsPath(clamp(Math.floor(l.x-l.r),0,WORLD_W-1),clamp(Math.ceil(l.x+l.r),0,WORLD_W-1),3)); } } // the lip, only where this light reaches
   // times the ground's own colour (the cached terrain)
   const c=albedoCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
   c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); drawTerrain(c,x0,x1);
@@ -5874,8 +5923,9 @@ function rimLight(q,lx,ly,s,t){
   const dx=Math.floor(M.a*wx+M.e), dy=Math.floor(M.d*wy+M.f), dw=Math.ceil(M.a*ww)+2, dh=Math.ceil(M.d*wh)+2;
   rimCv=scratchCv(rimCv,dw,dh);
   const c=rimCv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,dw,dh);
-  c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
-  const keep=ctx; ctx=c; try{ drawVehicle(q,t); } finally{ ctx=keep; }
+  const S=q.spr; // the vehicle's own sprite, if it went onto the canvas from one this frame (vehicles.js): copied, not drawn again
+  if(S&&S.t===t){ c.drawImage(S.cv,0,0,S.w,S.h,S.dx-dx,S.dy-dy,S.w,S.h); }
+  else { c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy); const keep=ctx; ctx=c; try{ drawVehicle(q,t); } finally{ ctx=keep; } }
   warmOnBlack(c,dw,dh); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
   const cx=q.x, cy=q.y-Bx.cy, d=Math.hypot(lx-cx,ly-cy)||1, ux=(lx-cx)/d, uy=(ly-cy)/d, R=V.w*VEH_S*0.7;
   const g=c.createLinearGradient(cx+ux*R,cy+uy*R,cx-ux*R*0.4,cy-uy*R*0.4);
@@ -6799,24 +6849,46 @@ function dcPart(p,tn,d,o){
 // A settled wreck (WRECK_STILL seconds after it went, and nothing moving it) looks the same every frame, yet drew as much as a live
 // vehicle (1.5-5 ms each without the GPU, and a team battle piles them up). So on the battlefield it is drawn once into a sprite
 // of its own, at the same density and the same sub-pixel offset as the canvas (the ground's transform sits on whole device pixels:
-// camTransform), and copied in after that; anything it shows changing (WRECK_KEY) draws it again. A hit flash, a shove, a fall or a
-// sink draws it directly, as do the other canvases (rim light, menu, results)
-const WRECK_STILL=1.6, WRECK_R=96; // seconds; the sprite's reach round the wreck, local units (the die-cast window turned any way, and the shadows)
+// camTransform), and copied in after that; anything it shows changing (the key) draws it again. A hit flash, a shove, a fall or a
+// sink draws it directly, as do the other canvases (rim light, menu, results).
+// A live vehicle standing by (not the one aiming, and nothing moving it) is cached the same way, but its idle life (lamps, sway,
+// bob, wing beats, a propeller) is drawn again LIVE_HZ times a second, each vehicle at its own moment, so a crowd of eight costs
+// about two vehicles a frame. While the zoom is changing every vehicle draws directly: a sprite redrawn every frame only adds a copy
+const WRECK_STILL=1.6, LIVE_HZ=15, LIVE_HZ_K={thunderbird:24,drifter:24}; // seconds; redraws a second (the busiest idlers more)
+const OAK_ANIM=0.3+OAK_HOLD+OAK_WIND+OAK_GROW; // seconds after a throw the trebuchet arm keeps moving (oakArm)
+const VEH_PAD=6, VEH_CULL=40; // local units round the sprite (bob, outlines, lamp glow); round the off-screen test (recoil, kick, muzzle flash)
+// the world rect [x0,y0,x1,y1] a still vehicle paints: the die-cast window turned with the hull (and a wreck's roll) and its shadows
+function vehRect(q,pad=VEH_PAD){
+  const V=VEH[q.type], dead=!!q.dead, dk=dead?Math.min(1,q.deathT/0.6):0, ease=dk<1?1-Math.pow(1-dk,3):1;
+  const rot=hullSlope(q)+(dead?ease*q.deathSpin*1.25:0), c=Math.cos(rot), s=Math.sin(rot), oy=q.y+(dead?ease*(V.hover?7:3):0), lift=dead?ease*4:0, [bx,by,bw,bh]=DC_BOX;
+  let x0=q.x-V.w*1.4, x1=q.x+V.w*1.4, y0=q.y+7-V.w*0.35, y1=q.y+7+V.w*0.35; // the contact and cast shadows
+  for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=q.x+u*c-(v-lift)*s, y=oy+u*s+(v-lift)*c; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  const ay=q.y+VEH_A, k=VEH_S; // drawVehicleNow scales the whole vehicle by VEH_S about (q.x, ay)
+  return [q.x+(x0-pad-q.x)*k, ay+(y0-pad-ay)*k, q.x+(x1+pad-q.x)*k, ay+(y1+pad-ay)*k];
+}
 function drawVehicle(q,t){
-  if(q.dead&&!q.preview&&ctx.canvas===canvas&&q.deathT>=WRECK_STILL&&!(q.kickT>0)&&!q.air&&!q.fall&&!q.sunk&&!(t-q.hitAt<0.12)&&drawWreck(q,t)) return;
+  if(q.preview||ctx.canvas!==canvas){ drawVehicleNow(q,t); return; } // menu, results, rim light, demos
+  const M=ctx.getTransform();
+  if(!M.b&&!M.c){ const r=vehRect(q,VEH_CULL); if(M.a*r[2]+M.e<0||M.a*r[0]+M.e>canvas.width||M.d*r[3]+M.f<0||M.d*r[1]+M.f>canvas.height) return; } // out of view
+  const still=!(q.kickT>0)&&!q.air&&!q.fall&&!q.sunk&&!q.shove&&!q.towed&&!(t-q.hitAt<0.12)&&!(q.recoil>0.05)&&!(q.muzT>0);
+  const idle=q.dead?q.deathT>=WRECK_STILL:!q.drv&&!(q.windT>0)&&!(q.throwS!==undefined&&q.throwS<OAK_ANIM)&&!(q===players[cur]&&(phase==='aim'||phase==='banner'));
+  if(still&&idle&&drawSprite(q,t,M)) return;
   drawVehicleNow(q,t);
 }
-function drawWreck(q,t){
-  const M=ctx.getTransform(); if(M.b||M.c) return false;
-  const R=WRECK_R*VEH_S, ex=M.a*(q.x-R)+M.e, ey=M.d*(q.y-R)+M.f, dx=Math.floor(ex), dy=Math.floor(ey), w=Math.ceil(M.a*2*R)+2, h=Math.ceil(M.d*2*R)+2;
-  if(dx>=canvas.width||dy>=canvas.height||dx+w<=0||dy+h<=0) return true; // out of view
-  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.deathSpin,q.odo,q.recoil,Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),Math.sign(SUN.x-q.x),
-    Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
-  const W=q.wreck=q.wreck||{cv:document.createElement('canvas'),key:''};
-  if(W.key!==key){ W.key=key; if(W.cv.width!==w||W.cv.height!==h){ W.cv.width=w; W.cv.height=h; }
-    const c=W.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
+function drawSprite(q,t,M){
+  const S=q.spr=q.spr||{cv:document.createElement('canvas'),key:'',a:0}, a=S.a; S.a=M.a;
+  if(M.b||M.c||M.a!==a) return false; // zooming: draw directly until it holds still
+  const r=vehRect(q), ex=M.a*r[0]+M.e, ey=M.d*r[1]+M.f, dx=Math.floor(ex), dy=Math.floor(ey), w=Math.ceil(M.a*r[2]+M.e)-dx+1, h=Math.ceil(M.d*r[3]+M.f)-dy+1;
+  const tick=q.dead?0:Math.floor(t*(LIVE_HZ_K[q.type]||LIVE_HZ)+q.id*0.37); // a live one's idle life moves on a step at a time, each vehicle at its own moment
+  const f=q.hp/VEH[q.type].hp;
+  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.dead?1:0,q.deathSpin,q.odo,Math.round((q.recoil||0)*20),Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),
+    Math.sign(SUN.x-q.x),f<0.3?2:f<0.6?1:0,tick,Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
+  if(S.key!==key){ S.key=key; const cv=S.cv;
+    if(cv.width<w||cv.height<h){ cv.width=Math.max(w,cv.width); cv.height=Math.max(h,cv.height); } // grows only: a resize reallocates it
+    const c=cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
     const keep=ctx; ctx=c; try{ drawVehicleNow(q,t); } finally{ ctx=keep; } }
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(W.cv,dx,dy); ctx.restore();
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(S.cv,0,0,w,h,dx,dy,w,h); ctx.restore();
+  S.t=t; S.dx=dx; S.dy=dy; S.w=w; S.h=h; // where it went this frame, for the rim light (fx.js)
   return true;
 }
 function drawVehicleNow(q,t){
@@ -7848,12 +7920,13 @@ updateZoomBtns();
 'use strict';
 
 /* ---------- adaptive quality ---------- */
-// When the browser can't keep up (typically when it has fallen back to drawing without the GPU),
-// every frame blocks the page and the whole browser stutters. Step quality down until it keeps up:
-// first the bloom/grading/grain pass, then fewer canvas pixels. Judged on the median frame so one-off hitches don't count.
+// When the browser can't keep up (typically when it has fallen back to drawing without the GPU, or a crowded late game),
+// every frame blocks the page and the whole browser stutters. Step quality down until it keeps up: first the grain, then the bloom
+// (FX.tier, fx.js), then the rest of the post pass, then fewer canvas pixels. Judged on the median frame so one-off hitches don't count.
 // A long run of quick frames steps back up the same way in reverse, but never back to (0.85 of) a budget that was too slow.
 const SLOW_FRAME_MS=22, FAST_WORK_MS=11, PERF_WINDOW=90, MIN_CANVAS_PX=0.3e6;
 let perfWin=[], workWin=[], perfWarm=1, postAutoOff=false, postSlowPx=Infinity, slowPx=Infinity;
+const tierSlowPx=[0,Infinity,Infinity,Infinity]; // the canvas pixels each post tier was too slow at
 function resetPerfWatch(){ perfWin=[]; workWin=[]; perfWarm=1; } // ignore the first second after a start or change
 // ms: time since the last frame (vsync-bound, so it only shows slowness); work: time spent in update+render (shows headroom)
 function watchPerf(ms,work){
@@ -7865,17 +7938,20 @@ function watchPerf(ms,work){
   const cpx=canvas.width*canvas.height, px=Math.min(maxCanvasPx,cpx), capped=cpx>maxCanvasPx*0.95;
   if(med>=SLOW_FRAME_MS){
     slowPx=Math.min(slowPx,px);
-    if(FX.post){ FX.post=false; $('#fxToggle').checked=false; postAutoOff=true; postSlowPx=px; }
+    if(FX.post&&FX.tier>1){ tierSlowPx[FX.tier]=Math.min(tierSlowPx[FX.tier],px); FX.tier--; }
+    else if(FX.post){ FX.post=false; $('#fxToggle').checked=false; postAutoOff=true; postSlowPx=px; }
     else if(px>MIN_CANVAS_PX){ maxCanvasPx=Math.max(MIN_CANVAS_PX,px*0.6); resize(); }
     else return;
   } else if(wmed<FAST_WORK_MS){
     if(postAutoOff&&px<=postSlowPx*0.85){ FX.post=true; $('#fxToggle').checked=true; postAutoOff=false; }
+    else if(FX.post&&FX.tier<3&&px<=tierSlowPx[FX.tier+1]*0.85) FX.tier++;
     else if(capped&&maxCanvasPx<Math.min(MAX_CANVAS_PX,slowPx*0.85)){ maxCanvasPx=Math.min(MAX_CANVAS_PX,slowPx*0.85,maxCanvasPx*1.25); resize(); }
     else return;
   } else return;
   resetPerfWatch();
 }
-$('#fxToggle').addEventListener('change',()=>{ postAutoOff=false; }); // the player's own choice is never overridden
+// the player's own choice is never overridden, and ticking the box on asks for all of the pass again
+$('#fxToggle').addEventListener('change',e=>{ postAutoOff=false; if(e.target.checked){ FX.tier=3; tierSlowPx.fill(Infinity,1); } });
 
 /* ---------- loop ---------- */
 let last=0;
