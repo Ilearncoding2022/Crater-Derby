@@ -45,19 +45,20 @@ function hillProfile(lv,H,n,rnd){
 }
 // A piece of ground over columns xa..xb: its top follows the hill profile g, lifted to the height base (and o.lift higher) and
 // squashed by amp. Floating (o.float), it has a bottom: thick in the middle (o.mid) and thinner toward its tips (o.edge), where
-// it rounds off, with a rough, rocky underside kept above o.low (FLOAT_GAP over the hazard unless given). Grounded, it reaches
+// it rounds off, never thinner than o.min (FLOAT_MIN unless given) away from them, with a rough, rocky underside kept above o.low
+// (FLOAT_GAP over the hazard unless given). Grounded, it reaches
 // down forever, and toward a free end (one not against the world's edge, o.wallL / o.wallR) its surface slopes down into the
 // hazard as a shore, a wider one the higher the ground was lifted
-const FLOAT_TIP=70, CLEAR=56, FLOAT_MIN=36, FLOAT_GAP=126; // how far in from a tip floating ground rounds off; the headroom kept between one level and the next; the thinnest it gets away from its tips; the least room between floating ground's underside and the hazard
+const FLOAT_TIP=70, CLEAR=56, FLOAT_MIN=36, FLOAT_GAP=252; // how far in from a tip floating ground rounds off; the headroom kept between one level and the next; the thinnest it gets away from its tips; the least room between floating ground's underside and the hazard
 function shapePiece(g,H,xa,xb,rnd,o){
-  const n=xb-xa+1, top=new Float32Array(n), bot=new Float32Array(n), span=xb-xa, ph=[rnd()*6,rnd()*6,rnd()*6], lift=o.lift||0;
+  const n=xb-xa+1, top=new Float32Array(n), bot=new Float32Array(n), span=xb-xa, ph=[rnd()*6,rnd()*6,rnd()*6], lift=o.lift||0, fmin=o.min??FLOAT_MIN;
   const low=o.low??H-HAZ_D-FLOAT_GAP, shore=H-HAZ_D-10, shoreW=110+lift*0.6, tip=Math.min(FLOAT_TIP,span*0.25);
   for(let i=0;i<n;i++){ const x=xa+i;
     const u=Math.min(o.wallL?Infinity:i,o.wallR?Infinity:span-i), m=Math.min(1,u/(span*0.3)), e=Math.min(1,u/tip);
     let t=o.base-lift+(g[x]-hillBase(H))*o.amp;
     if(o.float){ t+=(1-e)*(1-e)*14; // the tips round down a little
       const th=(o.edge+(o.mid-o.edge)*m*m*(3-2*m)+Math.sin(x/37+ph[0])*7+Math.sin(x/13+ph[1])*4+Math.max(0,Math.sin(x/61+ph[2]))*10)*Math.sqrt(e);
-      const b=Math.min(t+Math.max(2,th),low-Math.sin(x/29+ph[1])*5-5-Math.max(0,Math.sin(x/53+ph[2]))*9); const need=e>=1?FLOAT_MIN:Math.min(FLOAT_MIN,Math.max(2,th)); if(b-t<need) t=b-need; // cut back from below: the top rises to keep it whole (a tip, as thin as it tapers to)
+      const b=Math.min(t+Math.max(2,th),low-Math.sin(x/29+ph[1])*5-5-Math.max(0,Math.sin(x/53+ph[2]))*9); const need=e>=1?fmin:Math.min(fmin,Math.max(2,th)); if(b-t<need) t=b-need; // cut back from below: the top rises to keep it whole (a tip, as thin as it tapers to)
       top[i]=t; bot[i]=b; }
     else { const s=Math.min(1,u/shoreW), c=Math.min(t,shore); top[i]=c+(shore-c)*(1-s)*(1-s); bot[i]=Infinity; }
   }
@@ -91,28 +92,37 @@ function addLevel(P,g,H,W,rnd,count,wmin,wmax,o){
 //   tiers: one to three lower pieces, floating islands above them, and a third level of small ones on top of those
 // Every layout also gets a few caves dug into its lower ground (makeCaves).
 // It's made twice from the same random numbers: first as it falls with no limit under its floating ground, then lifted
-// (layoutLift) as high as the sky allows to make room under it, floating ground cut back from below wherever that wasn't enough
+// (layoutLift) to make room under it. Where that takes its highest ground within TOP_ROOM of the world's top (as a share of H),
+// the world grows taller by the difference (L.H, H or more, up to worldMax(H)) and everything moves down by as much, so it sits
+// over the hazard again with the sky over it still open for the vehicles and shots; past that the lift stops short, floating ground
+// cut back from below where that wasn't enough. Shapes and hills stay as they were made for H
 const LAYOUT_NAMES={one:'One piece', islands:'Islands', tiers:'Tiers'};
+const WORLD_MAX=820, worldMax=H=>Math.max(WORLD_MAX,H*1.2);
+const TIER_LOW_MIN=130; // the thinnest floating tiers' lower ground gets away from its tips: room for a cave (makeCaves)
 function makeLayout(lv,H,W,rnd,float,layout){
   const got=[]; let i=0;
   const L0=buildLayout(lv,H,W,()=>{ const v=rnd(); got.push(v); return v; },float,layout,0,Infinity);
-  const L=buildLayout(lv,H,W,()=>i<got.length?got[i++]:rnd(),float,layout,layoutLift(L0,H,float));
+  const L=buildLayout(lv,H,W,()=>i<got.length?got[i++]:rnd(),float,layout,layoutLift(L0,H,float,worldMax(H)-H));
   L.caves=makeCaves(L.pieces,H,W,rnd,L.nLow);
+  let top=Infinity; for(const p of L.pieces) for(const t of p.top) top=Math.min(top,t);
+  const grow=Math.max(0,Math.ceil(H*TOP_ROOM-top)); L.H=H+grow;
+  if(grow){ for(const p of L.pieces) for(let j=0;j<p.top.length;j++){ p.top[j]+=grow; p.bot[j]+=grow; }
+    for(const v of L.caves) for(let j=0;j<v.roof.length;j++){ v.roof[j]+=grow; v.floor[j]+=grow; } }
   return L;
 }
 // How far to lift a layout made as it falls: floating, till its lowest underside is FLOAT_GAP over the hazard; grounded over the
-// hazard, till the lowest ground away from the shores sits three times as high over it as it did. Never so far that its highest
-// ground comes within TOP_ROOM of the world's top (as a share of the height): the sky over it stays open for the vehicles and shots
+// hazard, till the lowest ground away from the shores sits six times as high over it as it did. Never so far that its highest
+// ground comes within TOP_ROOM of the world's top (as a share of H) once the world has grown by room
 const TOP_ROOM=0.15;
-function layoutLift(L,H,float){
+function layoutLift(L,H,float,room){
   if(!L.hazard) return 0;
   let top=Infinity, low=-Infinity;
   for(const p of L.pieces){ const span=p.xb-p.xa;
     for(let j=0;j<p.top.length;j++){ top=Math.min(top,p.top[j]);
       if(float) low=Math.max(low,p.bot[j]);
       else if(p.bot[j]===Infinity&&Math.min(p.wallL?Infinity:j,p.wallR?Infinity:span-j)>110) low=Math.max(low,p.top[j]); } }
-  const want=float?low-(H-HAZ_D-FLOAT_GAP):2*(H-HAZ_D-low);
-  return Math.max(0,Math.min(want,top-H*TOP_ROOM));
+  const want=float?low-(H-HAZ_D-FLOAT_GAP):5*(H-HAZ_D-low);
+  return Math.max(0,Math.min(want,top-H*TOP_ROOM+room));
 }
 function buildLayout(lv,H,W,rnd,float,layout,lift,low){
   const g=hillProfile(lv,H,W,rnd), P=[], R=(a,b)=>a+rnd()*(b-a);
@@ -125,7 +135,7 @@ function buildLayout(lv,H,W,rnd,float,layout,lift,low){
   const m0=float?Math.round(W*R(0.03,0.05)):0, m1=float?Math.round(W*R(0.03,0.05)):0, gaps=[];
   for(let i=0;i<n-1;i++) gaps.push(Math.round(R(110,230)));
   const land=W-m0-m1-gaps.reduce((a,b)=>a+b,0), wt=Array.from({length:n},()=>R(0.7,1.3)), ws=wt.reduce((a,b)=>a+b,0);
-  const lo=tiers?(float?{base:H*0.7,amp:0.32,edge:162,mid:288}:{base:H*0.72,amp:0.32}):(float?{base:H*0.52,amp:0.55,edge:180,mid:416}:{base:H*0.6,amp:0.5});
+  const lo=tiers?(float?{base:H*0.7,amp:0.32,edge:162,mid:288,min:TIER_LOW_MIN}:{base:H*0.72,amp:0.32}):(float?{base:H*0.52,amp:0.55,edge:180,mid:416}:{base:H*0.6,amp:0.5});
   let x=m0;
   for(let i=0;i<n;i++){ const w=i<n-1?Math.round(land*wt[i]/ws):W-m1-x, xb=Math.min(W-1,x+w-1);
     P.push(shapePiece(g,H,x,xb,rnd,{float,...lo,lift,low,wallL:!float&&i===0,wallR:!float&&i===n-1})); x=xb+1+(gaps[i]||0); }
@@ -231,21 +241,21 @@ function anySpawns(L,W,n){
 // A layout and its start points: new layouts until one has safe spots for all n (a fair pair, for two), then looser limits on
 // a few more, then anySpawns on the last. how: 'strict', 'loose' or 'any' (for tests)
 function layoutWithSpawns(lv,n){
-  const make=()=>makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout);
+  const make=()=>makeLayout(lv,viewH,WORLD_W,Math.random,terra.float,terra.layout);
   let L=null, xs=null, how='strict';
-  for(let i=0;i<12&&!xs;i++){ L=make(); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false,n); }
-  if(!xs){ how='loose'; for(let i=0;i<6&&!xs;i++){ if(i) L=make(); xs=pickSpawns(L,worldH,WORLD_W,Math.random,true,n); } }
+  for(let i=0;i<12&&!xs;i++){ L=make(); xs=pickSpawns(L,viewH,WORLD_W,Math.random,false,n); }
+  if(!xs){ how='loose'; for(let i=0;i<6&&!xs;i++){ if(i) L=make(); xs=pickSpawns(L,viewH,WORLD_W,Math.random,true,n); } }
   if(!xs){ how='any'; xs=anySpawns(L,WORLD_W,n); }
   return {L,xs,how};
 }
 function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
-  const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
+  const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],n); buildLattices();
   const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
   terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
   const {L,xs,how}=layoutWithSpawns(lv,n);
-  terra.hazard=L.hazard; terra.spawns=xs; terra.spawnHow=how;
+  worldH=L.H; terra.hazard=L.hazard; terra.spawns=xs; terra.spawnHow=how; // the world as tall as the layout grew it
   // the pieces into columns of runs, top down
   cols=Array.from({length:WORLD_W},()=>[]);
   for(const p of L.pieces) for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; cols[x].push(t,p.bot[x-p.xa],0,t); }

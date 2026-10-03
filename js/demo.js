@@ -37,7 +37,7 @@ const demoCache={}; // per vehicle: {cap: each weapon's long-flight bonus at mos
 function demoCanvas(){
   const A=DEMO.W/DEMO.SPAN; dpr=1; scale=A;
   const w=Math.round(VIEW_W*A), h=Math.round(w*DEMO.H/DEMO.W); if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
-  worldH=h/A;
+  worldH=viewH=h/A;
 }
 // the ground's top at each x for a stage: base level gy, the vehicle at x0 and its target at x1
 function demoTop(kind,x0,x1,gy,W){

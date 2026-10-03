@@ -26,7 +26,7 @@ function render(){
   drawDiamonds(t,ink,v0,v1); // diamonds, buried ones too (diamonds.js)
   // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
-  const mTop=SCENE.biome.mote.fall?cam.y-worldH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
+  const mTop=SCENE.biome.mote.fall?cam.y-viewH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
   for(const m of motes) for(let x=m.x+Math.ceil((v0-5-m.x)/MOTE_W)*MOTE_W;x<=v1+5;x+=MOTE_W) for(let y=m.y;y>=mTop-5;y-=mH){ ctx.globalAlpha=m.a; ctx.beginPath(); ctx.arc(x,y,m.s,0,7); ctx.fill(); if(!SCENE.biome.mote.fall) break; }
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors

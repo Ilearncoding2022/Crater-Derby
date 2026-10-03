@@ -150,15 +150,17 @@ function showPicks(){
   for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t), nb=T.querySelector('button.tname'), cpuTeam=setup.cpu[t]; T.classList.toggle('solo',n===1);
     T.classList.toggle('hidden',t>=setup.teams);
     if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+': rename'); } // (being renamed, it's an input for now)
-    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'CPU':'Player'; d.classList.toggle('cpu',cpuTeam);
-    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the computer drives it':': players drive it')); d.title='Who drives this team: tap to switch';
+    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'AI':'Player'; d.classList.toggle('cpu',cpuTeam);
+    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the AI drives it':': players drive it')); d.title='Who drives this team: tap to switch';
     T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
-      f.querySelector('.what').textContent=what||'Drag a vehicle here';
+      const wh=f.querySelector('.what'), e=VEH[S.veh]?.el; // its name, its element just before it (on the picture's side)
+      if(what){ wh.innerHTML=(e?`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`:'')+'<span class="nm"></span>'; wh.querySelector('.nm').textContent=what; }
+      else wh.innerHTML='Drag a vehicle here<small>Left empty: a random one</small>';
       f.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+(what||'empty'));
-      const w=f.querySelector('.who'); w.textContent=cpu?'CPU':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam;
-      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=cpuTeam?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
+      const w=f.querySelector('.who'); w.textContent=cpu?'AI':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam;
+      w.setAttribute('aria-label',cpu?'The AI drives it':'A player drives it'); w.title=cpuTeam?'The AI drives its whole team':'Who drives it: tap to switch'; }); }
   $('#rndBoth').textContent=setup.teams>2?'Random all for every team':'Random all for both teams';
   paintFrames();
 }
@@ -171,7 +173,6 @@ function paintFrames(){
 function showSetupRow(){
   const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]);
   $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
-  $('#modeSeg [data-mode="hotseat"]').textContent=N+' players, one phone';
   $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
   $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
@@ -288,7 +289,7 @@ $$('.card').forEach(c=>{
 window.addEventListener('pointerdown',e=>{ if(!e.target.closest('.card')) hideInfo(); });
 $('#menu').addEventListener('scroll',hideInfo);
 
-// the presets set every team's Player / CPU switch: all players, or the first team's players against the computer's other teams
+// the presets set every team's Player / AI switch: all players (Human versus Human), or the first team's players against the AI's other teams (Human versus AI)
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.cpu=setup.cpu.map((_,t)=>b.dataset.mode==='ai'&&t>0); showPicks();
 }));
@@ -349,8 +350,10 @@ $('#mapOpts').addEventListener('toggle',()=>{ if($('#mapOpts').open) drawMapView
 function drawMapView(){
   const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-  // MAPV_H world units tall and as wide as the canvas makes that; past the whole map's width, the top is cropped instead
-  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,fieldSize())), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
+  // the layout made for a view MAPV_H tall, shown as tall as it grew (L.H) and as wide as the canvas makes that; past the whole
+  // map's width, the top is cropped instead
+  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,fieldSize())), L=makeLayout(mapShown.hills,MAPV_H,WW,seeded(mapSeed+1),mapShown.base==='float',mapShown.layout);
+  const H=L.H, s=Math.max(r.height/H,r.width/WW), W=r.width/s, y0=H-r.height/s, c=cv.getContext('2d');
   c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
   const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
   const keep=SCENE; SCENE={time:T,biome:B,stars:[]}; // the colour helpers (fgColor, inkColor, skPal) read the scene
@@ -375,7 +378,7 @@ function drawMapView(){
       for(let x=0;x<=W+8;x+=8) c.lineTo(x,H*(base-amp*(Math.sin(x/260+ph[0])*0.6+Math.sin(x/97+ph[1])*0.3+Math.sin(x/41+ph[2])*0.1)));
       c.lineTo(W+8,H); c.closePath(); c.fill(); }
     // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
-    const L=makeLayout(mapShown.hills,H,WW,rnd,mapShown.base==='float',mapShown.layout), P=B.soil, cap=B.cap, Ps=L.pieces;
+    const P=B.soil, cap=B.cap, Ps=L.pieces;
     for(const v of L.caves){ const p=Ps[v.p]; for(let x=v.xa;x<=v.xb;x++) if(v.roof[x-v.xa]===-Infinity) p.top[x-p.xa]=v.floor[x-v.xa]; } // the caves' mouths cut down
     // islands and tiers: the view slides along the map to the first channel, or to the highest island, so it shows what the layout is
     let ox=0;

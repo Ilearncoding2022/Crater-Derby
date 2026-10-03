@@ -151,7 +151,7 @@ function boltPath(x0,y0,x1,y1,j,r){
   for(let y=y0;;){ y=Math.min(y1,y+10+r()*14); const u=(y-y0)/Math.max(1,y1-y0); pts.push([x0+(x1-x0)*u+(y<y1?(r()*2-1)*j:0),y]); if(y>=y1) break; }
   return pts;
 }
-const viewTop=()=>cam.y-worldH/(2*cam.z)-60;
+const viewTop=()=>cam.y-viewH/(2*cam.z)-60;
 // the bolt: from above the view down to the ground where the shell went off (the crater floor it left), then a blast there
 function skyStrike(pr){
   const s=surfAt(pr.x,pr.y-2), gy=s-pr.y<60?s:pr.y; // (a shell that went off on a vehicle over open air: there)
@@ -193,7 +193,7 @@ function softBand(x,hw,top,bot,rgb,a){
 // both kinds, from above the view to below it, in front of the ground and behind the vehicles
 function drawStorms(t,glows,ink){
   if(!storms.length) return;
-  const hh=worldH/(2*cam.z*(1+cam.bump))+40, top=cam.y-hh, bot=cam.y+hh, [v0,v1]=viewSpan();
+  const hh=viewH/(2*cam.z*(1+cam.bump))+40, top=cam.y-hh, bot=cam.y+hh, [v0,v1]=viewSpan();
   for(const c of storms){ if(c.a<=0.01||c.dx+c.w<v0-60||c.dx-c.w>v1+60) continue;
     ctx.save(); ctx.globalAlpha=c.a;
     if(c.kind==='bolt') drawBoltColumn(c,t,glows,ink,top,bot); else drawCyclone(c,t,top,bot);
@@ -203,7 +203,7 @@ function drawStorms(t,glows,ink){
 // as bolts come down; under it a blue haze and rain down the column, a bolt flickering down it every so often and the big strikes.
 // Over the whole map (c.wide) all of that spreads across the view: an even haze, rain fixed to the ground in RAIN_TILE-wide tiles
 // (so it doesn't slide as the view pans), the flickering bolt anywhere in view, and the storm's dark glow a band along its top
-const RAIN_TILE=140;
+const RAIN_TILE=140, STORM_R=152; // STORM_R: the storm glow's radius (or the band's depth over the whole map), in css px
 // over the whole map: the storm glow's band (rgba stops down from the view's top) and the haze under it
 const STORM_BAND=[[14,18,36,0.88],[20,25,48,0.7],[26,32,60,0]], STORM_HAZE=[165,192,255,0.12];
 function overHaze([r,g,b,a]){ const [hr,hg,hb,ha]=STORM_HAZE, k=ha*(1-a), o=a+k; // source-over: the band on the haze
@@ -236,8 +236,8 @@ function drawBoltColumn(c,t,glows,ink,top,bot){
     ctx.save(); ctx.globalAlpha*=on; ctx.lineJoin='round'; ctx.lineCap='round';
     line(P,7,'rgba(140,170,255,.4)'); line(P,2.4+OW,ink); line(P,2.4,'#dfe8ff'); line(P,1,'#ffffff'); ctx.restore();
     const [ex,ey]=P[P.length-1]; glows.push({x:ex,y:ey-20,r:50,c:'190,205,255',a:0.7*on*c.a}); }
-  // the storm glow at the view's top edge (centred 60 css px down it, under the top bar, and about 380 deep), dark, lit by whatever is striking
-  const px=1/(scale*cam.z), R=380*px, ty=top+40+60*px, lit=Math.max(big,on*0.5);
+  // the storm glow at the view's top edge (centred 60 css px down it, under the top bar, and about STORM_R deep), dark, lit by whatever is striking
+  const px=1/(scale*cam.z), R=STORM_R*px, ty=top+40+60*px, lit=Math.max(big,on*0.5);
   if(W){ // (over the whole map: a band right across the view's top)
     // the dark band over the blue haze, as one fill down the whole view: each stop is the band's colour laid over the haze's
     const band=[[0,STORM_BAND[0]],[(ty-top)/H,STORM_BAND[1]],[(ty+R-top)/H,STORM_BAND[2]]], g=ctx.createLinearGradient(0,top,0,bot);
@@ -247,7 +247,7 @@ function drawBoltColumn(c,t,glows,ink,top,bot){
     if(lit>0.02){ const lg=ctx.createLinearGradient(0,top,0,ty+R*0.9); lg.addColorStop(0,`rgba(215,226,255,${0.5*Math.min(1,lit)})`); lg.addColorStop(1,'rgba(215,226,255,0)');
       ctx.fillStyle=lg; ctx.fillRect(v0-20,top,v1-v0+40,ty+R*0.9-top); glows.push({x,y:ty,r:R*0.9,c:'170,190,255',a:0.6*Math.min(1,lit)*c.a}); }
     return; }
-  ctx.save(); ctx.translate(x,ty); ctx.scale(Math.max(1.4,200/R),1);
+  ctx.save(); ctx.translate(x,ty); ctx.scale(Math.max(1.4,80/R),1); // (never under 80 wide either way)
   const sg=ctx.createRadialGradient(0,0,0,0,0,R); sg.addColorStop(0,'rgba(14,18,36,.88)'); sg.addColorStop(0.5,'rgba(26,32,60,.5)'); sg.addColorStop(1,'rgba(26,32,60,0)');
   ctx.fillStyle=sg; ctx.fillRect(-R,-R,R*2,R*2);
   if(lit>0.02){ const lg=ctx.createRadialGradient(0,0,0,0,0,R*0.9); lg.addColorStop(0,`rgba(215,226,255,${0.75*Math.min(1,lit)})`); lg.addColorStop(1,'rgba(215,226,255,0)');

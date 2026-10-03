@@ -61,7 +61,7 @@ function drawEnemyArrow(){
   if(phase!=='aim'||!players.length||demoOn) return;
   const o=targetOf(players[cur]), [v0,v1]=viewSpan(); if(!o||(o.x>v0+12&&o.x<v1-12)) return;
   const W=canvas.width/dpr, H=canvas.height/dpr, s=o.x<v0?-1:1, R=miniRect(), z=cam.z*(1+cam.bump);
-  const y=clamp(scale*(worldH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);
+  const y=clamp(scale*(viewH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);
   ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.translate(x,y); ctx.scale(s*k,k);
   ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-6,-10); ctx.quadraticCurveTo(-9,-11,-8,-7); ctx.lineTo(-3,0); ctx.lineTo(-8,7); ctx.quadraticCurveTo(-9,11,-6,10); ctx.closePath();
   ctx.lineJoin='round'; ctx.strokeStyle=inkColor(); ctx.lineWidth=3.5; ctx.stroke(); ctx.fillStyle=COLORS[o.team]; ctx.fill();

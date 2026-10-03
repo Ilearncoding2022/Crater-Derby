@@ -187,7 +187,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 };
 
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
-let scale=1, worldH=520, dpr=1;
+let scale=1, worldH=520, viewH=520, dpr=1; // viewH: the view's height at zoom 1 (the stage's), in world units; the world is as tall or taller (makeLayout)
 let ground=null;
 // teams: how many sides, 2..TEAMS_MAX, every one against all the others. teamSize: vehicles per team, 1..teamCap(teams) (TEAM_CAP:
 // four a team with two teams, three with three, two with four). cpu[t]: the computer drives team t's every vehicle. slots[team][slot]:
@@ -196,7 +196,8 @@ let ground=null;
 const TEAM_MAX=4, TEAMS_MAX=4, TEAM_CAP={2:4,3:3,4:2};
 const teamCap=n=>TEAM_CAP[n]||TEAM_MAX;
 const slotDef=()=>({veh:null,cpu:false});
-const setup={teams:2, teamSize:1, cpu:Array(TEAMS_MAX).fill(false), slots:Array.from({length:TEAMS_MAX},()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{player:Array(TEAMS_MAX).fill(''), cpu:Array(TEAMS_MAX).fill('')}}; // names: each team's own name, one for when players drive it and one for when the computer does ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+// (it opens on Human versus AI: the first team the player's, the rest the computer's)
+const setup={teams:2, teamSize:1, cpu:Array.from({length:TEAMS_MAX},(_,t)=>t>0), slots:Array.from({length:TEAMS_MAX},()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{player:Array(TEAMS_MAX).fill(''), cpu:Array(TEAMS_MAX).fill('')}}; // names: each team's own name, one for when players drive it and one for when the computer does ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 // Teams: players holds team 0's vehicles, then team 1's and so on, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns in order, each moving through its own living vehicles in slot order (nextTurn in match.js).
@@ -213,8 +214,8 @@ const targetOf=q=>q.tgt&&q.tgt.hp>0?q.tgt:nearestFoe(q);
 const playerTeams=()=>teamIds().filter(t=>!setup.cpu[t]), cpuTeams=()=>teamIds().filter(t=>setup.cpu[t]);
 const soloTeam=()=>{ const h=playerTeams(); return h.length===1&&h.length<setup.teams?h[0]:-1; };
 // what a team is called: the name given it on the setup screen (setup.names, one for each kind of driver), else You for the one
-// player team against the computer, Player 1 to 4 when more play, and Computer (numbered when there are more)
-const defaultTeamName=t=>{ const C=cpuTeams(); return setup.cpu[t]?(C.length>1?'Computer '+(C.indexOf(t)+1):'Computer'):t===soloTeam()?'You':'Player '+(t+1); };
+// player team against the computer, Player 1 to 4 when more play, and AI (numbered when there are more)
+const defaultTeamName=t=>{ const C=cpuTeams(); return setup.cpu[t]?(C.length>1?'AI '+(C.indexOf(t)+1):'AI'):t===soloTeam()?'You':'Player '+(t+1); };
 const teamName=t=>setup.names[setup.cpu[t]?'cpu':'player'][t]||defaultTeamName(t);
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // (a typed name going into markup)
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;

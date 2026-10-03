@@ -62,6 +62,12 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
 .countRow .sizeRow{flex:1 1 260px} .countRow .teamsRow{flex:1 1 170px}
 .seg button:disabled{opacity:.35;cursor:default}
+/* the play modes: who's on each side, in the first two teams' colours, over the name */
+#modeSeg button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;font-weight:600}
+#modeSeg .vs{display:flex;align-items:center;gap:6px;opacity:.55}
+#modeSeg button.on .vs{opacity:1}
+#modeSeg svg{width:26px;height:26px;fill:currentColor} #modeSeg svg.a{color:var(--p1)} #modeSeg svg.b{color:var(--p2)}
+#modeSeg .vs i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .sizeRow{display:flex;align-items:center;gap:10px}
 .sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
 .sizeRow .seg{flex:1}
@@ -87,18 +93,25 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 /* who drives the team: players or the computer (tap to switch) */
 .team .drv{margin-left:auto;flex:none;padding:6px 10px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel);color:var(--muted)}
 .team .drv.cpu{color:var(--text);font-weight:600}
-.frame{position:relative;display:flex;align-items:center;gap:10px;min-height:78px;padding:6px 8px 6px 6px;border-radius:14px;background:var(--panel);
+.frame{--pl:36px;position:relative;display:flex;align-items:center;gap:10px;min-height:78px;padding:6px 8px 6px var(--pl);border-radius:14px;background:var(--panel);
   border:3px solid transparent;touch-action:none;cursor:grab}
 .frame canvas.veh{display:block;width:108px;height:66px;flex:none;border-radius:10px;background:var(--panel2)}
-.frame i{position:absolute;top:2px;left:2px;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--tc);color:var(--tct,#fff);font-style:normal;font-weight:600;font-size:13px}
-.team.solo .frame i{display:none}
-.frame .what{flex:1;min-width:0;font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frame i{position:absolute;top:50%;left:6px;transform:translateY(-50%);z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--tc);color:var(--tct,#fff);font-style:normal;font-weight:600;font-size:13px}
+.team.solo .frame i{display:none} .team.solo .frame{--pl:6px} /* (the number in its own strip down the left, but not for one a team) */
+.frame .what .el{flex:none;display:grid;place-items:center} .frame .what .nm{min-width:0;overflow:hidden;text-overflow:ellipsis} /* its element (affinity.js) just before its name */
+/* the left-hand teams mirror the right-hand ones: header and frames run right to left, the number on the frame's right edge */
+#teamsL .team h3,#teamsL .frame,#teamsL .frame .what{flex-direction:row-reverse}
+#teamsL .team .drv{margin-left:0;margin-right:auto}
+#teamsL .team h3 button.tname::after{content:none} #teamsL .team h3 button.tname::before{content:'✎';margin-right:6px;font-size:14px;color:var(--muted)}
+#teamsL .frame{padding:6px var(--pl) 6px 8px} #teamsL .frame i{left:auto;right:6px}
+.frame .what{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:20px;font-weight:500;white-space:nowrap;overflow:hidden}
 .frame .who{flex:none;min-width:52px;padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel2);color:var(--muted)}
 .frame .who.cpu{color:var(--text);font-weight:600}
 .frame .who:disabled{cursor:default;opacity:.7}
 .frame.empty{background:transparent;border:3px dashed color-mix(in srgb,var(--muted) 55%,transparent);cursor:default}
 .frame.empty canvas.veh{display:none}
-.frame.empty .what{color:var(--muted);font-size:14px;font-weight:400;text-align:center}
+.frame.empty .what{display:block;color:var(--muted);font-size:14px;font-weight:400;text-align:center;white-space:normal;line-height:1.3}
+.frame.empty .what small{display:block;font-size:12px;opacity:.85}
 .frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
 .frame.lifted canvas.veh{opacity:.3}
 #rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */
@@ -106,7 +119,7 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 8px 10px;border-radius:14px;background:var(--panel);border:3px solid transparent;
   touch-action:none;cursor:grab}
-.card .el{position:absolute;top:12px;left:12px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.2);pointer-events:none} /* its element (affinity.js) */
+.card .el{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.2);pointer-events:none} /* its element (affinity.js) */
 .card:hover{border-color:color-mix(in srgb,var(--muted) 45%,transparent)}
 .card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .card canvas.veh{display:block;width:100%;height:78px;border-radius:10px;background:var(--panel2)}
@@ -203,10 +216,16 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .team h3{flex-wrap:wrap;row-gap:8px}
   .team h3 .tname{flex:1 1 calc(100% - 28px);text-align:left}
   .team .drv,.team .rndAll{flex:1 1 0;margin-left:0;padding:6px 8px;font-size:13px;white-space:nowrap}
-  .frame{flex-wrap:wrap;gap:4px 6px;padding:6px}
+  .frame{--pl:30px;flex-wrap:wrap;gap:4px 6px;padding:6px 6px 6px var(--pl)} #teamsL .frame{padding:6px var(--pl) 6px 6px}
+  .frame i{left:4px} #teamsL .frame i{right:4px} .frame .what{gap:3px}
+  #teamsL .team h3 .tname{text-align:right}
   .frame canvas.veh{width:100%;height:58px}
-  .frame .what{font-size:14px}
+  .frame .what{font-size:17.5px} .frame.empty .what{font-size:13px} .frame.empty .what small{font-size:11px}
   .frame .who{min-width:0;padding:6px 8px;font-size:13px}
+  /* a chosen vehicle's name gets the row under its picture to itself; its switch sits on the picture's outer top corner */
+  .frame:not(.empty) .what{flex-basis:100%}
+  .frame:not(.empty) .who{position:absolute;top:10px;right:10px;z-index:1;padding:3px 8px;font-size:12px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  #teamsL .frame:not(.empty) .who{right:auto;left:10px}
   .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .card canvas.veh{height:72px} /* (four across would cut the longer names short) */
   .card[data-veh="random"]{grid-column:2;width:auto}
   .film{max-width:none}
@@ -533,14 +552,19 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 </head>
 <body>
 <div id="app">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><!-- the play modes' pictures (#modeSeg) -->
+  <symbol id="icHuman" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.2"/><path d="M3.5 21.5c0-4.7 3.8-8.2 8.5-8.2s8.5 3.5 8.5 8.2z"/></symbol>
+  <symbol id="icAI" viewBox="0 0 24 24"><circle cx="12" cy="3" r="1.9"/><path d="M11.1 4h1.8v3.2h-1.8zM1 11.5h1.6v5H1zM21.4 11.5H23v5h-1.6z"/>
+    <path fill-rule="evenodd" d="M7 7h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4zM7.2 12.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0zM13.2 12.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0zM8.8 16.6h6.4v1.6H8.8z"/></symbol>
+</defs></svg>
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.25.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.26.0</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
-    <button data-mode="hotseat" class="on">2 players, one phone</button>
-    <button data-mode="ai">Versus computer</button>
+    <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
+    <button data-mode="hotseat"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icHuman"/></svg></span>Human versus Human</button>
   </div>
   <div class="countRow">
   <div class="sizeRow teamsRow"><span class="lab" id="teamsLab">Teams</span>
@@ -853,7 +877,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.proto
 };
 
 const canvas=$('#game'); let ctx=canvas.getContext('2d'); // swapped briefly to draw menu previews
-let scale=1, worldH=520, dpr=1;
+let scale=1, worldH=520, viewH=520, dpr=1; // viewH: the view's height at zoom 1 (the stage's), in world units; the world is as tall or taller (makeLayout)
 let ground=null;
 // teams: how many sides, 2..TEAMS_MAX, every one against all the others. teamSize: vehicles per team, 1..teamCap(teams) (TEAM_CAP:
 // four a team with two teams, three with three, two with four). cpu[t]: the computer drives team t's every vehicle. slots[team][slot]:
@@ -862,7 +886,8 @@ let ground=null;
 const TEAM_MAX=4, TEAMS_MAX=4, TEAM_CAP={2:4,3:3,4:2};
 const teamCap=n=>TEAM_CAP[n]||TEAM_MAX;
 const slotDef=()=>({veh:null,cpu:false});
-const setup={teams:2, teamSize:1, cpu:Array(TEAMS_MAX).fill(false), slots:Array.from({length:TEAMS_MAX},()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{player:Array(TEAMS_MAX).fill(''), cpu:Array(TEAMS_MAX).fill('')}}; // names: each team's own name, one for when players drive it and one for when the computer does ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+// (it opens on Human versus AI: the first team the player's, the rest the computer's)
+const setup={teams:2, teamSize:1, cpu:Array.from({length:TEAMS_MAX},(_,t)=>t>0), slots:Array.from({length:TEAMS_MAX},()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{player:Array(TEAMS_MAX).fill(''), cpu:Array(TEAMS_MAX).fill('')}}; // names: each team's own name, one for when players drive it and one for when the computer does ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
 // Teams: players holds team 0's vehicles, then team 1's and so on, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns in order, each moving through its own living vehicles in slot order (nextTurn in match.js).
@@ -879,8 +904,8 @@ const targetOf=q=>q.tgt&&q.tgt.hp>0?q.tgt:nearestFoe(q);
 const playerTeams=()=>teamIds().filter(t=>!setup.cpu[t]), cpuTeams=()=>teamIds().filter(t=>setup.cpu[t]);
 const soloTeam=()=>{ const h=playerTeams(); return h.length===1&&h.length<setup.teams?h[0]:-1; };
 // what a team is called: the name given it on the setup screen (setup.names, one for each kind of driver), else You for the one
-// player team against the computer, Player 1 to 4 when more play, and Computer (numbered when there are more)
-const defaultTeamName=t=>{ const C=cpuTeams(); return setup.cpu[t]?(C.length>1?'Computer '+(C.indexOf(t)+1):'Computer'):t===soloTeam()?'You':'Player '+(t+1); };
+// player team against the computer, Player 1 to 4 when more play, and AI (numbered when there are more)
+const defaultTeamName=t=>{ const C=cpuTeams(); return setup.cpu[t]?(C.length>1?'AI '+(C.indexOf(t)+1):'AI'):t===soloTeam()?'You':'Player '+(t+1); };
 const teamName=t=>setup.names[setup.cpu[t]?'cpu':'player'][t]||defaultTeamName(t);
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // (a typed name going into markup)
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
@@ -1328,19 +1353,20 @@ function hillProfile(lv,H,n,rnd){
 }
 // A piece of ground over columns xa..xb: its top follows the hill profile g, lifted to the height base (and o.lift higher) and
 // squashed by amp. Floating (o.float), it has a bottom: thick in the middle (o.mid) and thinner toward its tips (o.edge), where
-// it rounds off, with a rough, rocky underside kept above o.low (FLOAT_GAP over the hazard unless given). Grounded, it reaches
+// it rounds off, never thinner than o.min (FLOAT_MIN unless given) away from them, with a rough, rocky underside kept above o.low
+// (FLOAT_GAP over the hazard unless given). Grounded, it reaches
 // down forever, and toward a free end (one not against the world's edge, o.wallL / o.wallR) its surface slopes down into the
 // hazard as a shore, a wider one the higher the ground was lifted
-const FLOAT_TIP=70, CLEAR=56, FLOAT_MIN=36, FLOAT_GAP=126; // how far in from a tip floating ground rounds off; the headroom kept between one level and the next; the thinnest it gets away from its tips; the least room between floating ground's underside and the hazard
+const FLOAT_TIP=70, CLEAR=56, FLOAT_MIN=36, FLOAT_GAP=252; // how far in from a tip floating ground rounds off; the headroom kept between one level and the next; the thinnest it gets away from its tips; the least room between floating ground's underside and the hazard
 function shapePiece(g,H,xa,xb,rnd,o){
-  const n=xb-xa+1, top=new Float32Array(n), bot=new Float32Array(n), span=xb-xa, ph=[rnd()*6,rnd()*6,rnd()*6], lift=o.lift||0;
+  const n=xb-xa+1, top=new Float32Array(n), bot=new Float32Array(n), span=xb-xa, ph=[rnd()*6,rnd()*6,rnd()*6], lift=o.lift||0, fmin=o.min??FLOAT_MIN;
   const low=o.low??H-HAZ_D-FLOAT_GAP, shore=H-HAZ_D-10, shoreW=110+lift*0.6, tip=Math.min(FLOAT_TIP,span*0.25);
   for(let i=0;i<n;i++){ const x=xa+i;
     const u=Math.min(o.wallL?Infinity:i,o.wallR?Infinity:span-i), m=Math.min(1,u/(span*0.3)), e=Math.min(1,u/tip);
     let t=o.base-lift+(g[x]-hillBase(H))*o.amp;
     if(o.float){ t+=(1-e)*(1-e)*14; // the tips round down a little
       const th=(o.edge+(o.mid-o.edge)*m*m*(3-2*m)+Math.sin(x/37+ph[0])*7+Math.sin(x/13+ph[1])*4+Math.max(0,Math.sin(x/61+ph[2]))*10)*Math.sqrt(e);
-      const b=Math.min(t+Math.max(2,th),low-Math.sin(x/29+ph[1])*5-5-Math.max(0,Math.sin(x/53+ph[2]))*9); const need=e>=1?FLOAT_MIN:Math.min(FLOAT_MIN,Math.max(2,th)); if(b-t<need) t=b-need; // cut back from below: the top rises to keep it whole (a tip, as thin as it tapers to)
+      const b=Math.min(t+Math.max(2,th),low-Math.sin(x/29+ph[1])*5-5-Math.max(0,Math.sin(x/53+ph[2]))*9); const need=e>=1?fmin:Math.min(fmin,Math.max(2,th)); if(b-t<need) t=b-need; // cut back from below: the top rises to keep it whole (a tip, as thin as it tapers to)
       top[i]=t; bot[i]=b; }
     else { const s=Math.min(1,u/shoreW), c=Math.min(t,shore); top[i]=c+(shore-c)*(1-s)*(1-s); bot[i]=Infinity; }
   }
@@ -1374,28 +1400,37 @@ function addLevel(P,g,H,W,rnd,count,wmin,wmax,o){
 //   tiers: one to three lower pieces, floating islands above them, and a third level of small ones on top of those
 // Every layout also gets a few caves dug into its lower ground (makeCaves).
 // It's made twice from the same random numbers: first as it falls with no limit under its floating ground, then lifted
-// (layoutLift) as high as the sky allows to make room under it, floating ground cut back from below wherever that wasn't enough
+// (layoutLift) to make room under it. Where that takes its highest ground within TOP_ROOM of the world's top (as a share of H),
+// the world grows taller by the difference (L.H, H or more, up to worldMax(H)) and everything moves down by as much, so it sits
+// over the hazard again with the sky over it still open for the vehicles and shots; past that the lift stops short, floating ground
+// cut back from below where that wasn't enough. Shapes and hills stay as they were made for H
 const LAYOUT_NAMES={one:'One piece', islands:'Islands', tiers:'Tiers'};
+const WORLD_MAX=820, worldMax=H=>Math.max(WORLD_MAX,H*1.2);
+const TIER_LOW_MIN=130; // the thinnest floating tiers' lower ground gets away from its tips: room for a cave (makeCaves)
 function makeLayout(lv,H,W,rnd,float,layout){
   const got=[]; let i=0;
   const L0=buildLayout(lv,H,W,()=>{ const v=rnd(); got.push(v); return v; },float,layout,0,Infinity);
-  const L=buildLayout(lv,H,W,()=>i<got.length?got[i++]:rnd(),float,layout,layoutLift(L0,H,float));
+  const L=buildLayout(lv,H,W,()=>i<got.length?got[i++]:rnd(),float,layout,layoutLift(L0,H,float,worldMax(H)-H));
   L.caves=makeCaves(L.pieces,H,W,rnd,L.nLow);
+  let top=Infinity; for(const p of L.pieces) for(const t of p.top) top=Math.min(top,t);
+  const grow=Math.max(0,Math.ceil(H*TOP_ROOM-top)); L.H=H+grow;
+  if(grow){ for(const p of L.pieces) for(let j=0;j<p.top.length;j++){ p.top[j]+=grow; p.bot[j]+=grow; }
+    for(const v of L.caves) for(let j=0;j<v.roof.length;j++){ v.roof[j]+=grow; v.floor[j]+=grow; } }
   return L;
 }
 // How far to lift a layout made as it falls: floating, till its lowest underside is FLOAT_GAP over the hazard; grounded over the
-// hazard, till the lowest ground away from the shores sits three times as high over it as it did. Never so far that its highest
-// ground comes within TOP_ROOM of the world's top (as a share of the height): the sky over it stays open for the vehicles and shots
+// hazard, till the lowest ground away from the shores sits six times as high over it as it did. Never so far that its highest
+// ground comes within TOP_ROOM of the world's top (as a share of H) once the world has grown by room
 const TOP_ROOM=0.15;
-function layoutLift(L,H,float){
+function layoutLift(L,H,float,room){
   if(!L.hazard) return 0;
   let top=Infinity, low=-Infinity;
   for(const p of L.pieces){ const span=p.xb-p.xa;
     for(let j=0;j<p.top.length;j++){ top=Math.min(top,p.top[j]);
       if(float) low=Math.max(low,p.bot[j]);
       else if(p.bot[j]===Infinity&&Math.min(p.wallL?Infinity:j,p.wallR?Infinity:span-j)>110) low=Math.max(low,p.top[j]); } }
-  const want=float?low-(H-HAZ_D-FLOAT_GAP):2*(H-HAZ_D-low);
-  return Math.max(0,Math.min(want,top-H*TOP_ROOM));
+  const want=float?low-(H-HAZ_D-FLOAT_GAP):5*(H-HAZ_D-low);
+  return Math.max(0,Math.min(want,top-H*TOP_ROOM+room));
 }
 function buildLayout(lv,H,W,rnd,float,layout,lift,low){
   const g=hillProfile(lv,H,W,rnd), P=[], R=(a,b)=>a+rnd()*(b-a);
@@ -1408,7 +1443,7 @@ function buildLayout(lv,H,W,rnd,float,layout,lift,low){
   const m0=float?Math.round(W*R(0.03,0.05)):0, m1=float?Math.round(W*R(0.03,0.05)):0, gaps=[];
   for(let i=0;i<n-1;i++) gaps.push(Math.round(R(110,230)));
   const land=W-m0-m1-gaps.reduce((a,b)=>a+b,0), wt=Array.from({length:n},()=>R(0.7,1.3)), ws=wt.reduce((a,b)=>a+b,0);
-  const lo=tiers?(float?{base:H*0.7,amp:0.32,edge:162,mid:288}:{base:H*0.72,amp:0.32}):(float?{base:H*0.52,amp:0.55,edge:180,mid:416}:{base:H*0.6,amp:0.5});
+  const lo=tiers?(float?{base:H*0.7,amp:0.32,edge:162,mid:288,min:TIER_LOW_MIN}:{base:H*0.72,amp:0.32}):(float?{base:H*0.52,amp:0.55,edge:180,mid:416}:{base:H*0.6,amp:0.5});
   let x=m0;
   for(let i=0;i<n;i++){ const w=i<n-1?Math.round(land*wt[i]/ws):W-m1-x, xb=Math.min(W-1,x+w-1);
     P.push(shapePiece(g,H,x,xb,rnd,{float,...lo,lift,low,wallL:!float&&i===0,wallR:!float&&i===n-1})); x=xb+1+(gaps[i]||0); }
@@ -1514,21 +1549,21 @@ function anySpawns(L,W,n){
 // A layout and its start points: new layouts until one has safe spots for all n (a fair pair, for two), then looser limits on
 // a few more, then anySpawns on the last. how: 'strict', 'loose' or 'any' (for tests)
 function layoutWithSpawns(lv,n){
-  const make=()=>makeLayout(lv,worldH,WORLD_W,Math.random,terra.float,terra.layout);
+  const make=()=>makeLayout(lv,viewH,WORLD_W,Math.random,terra.float,terra.layout);
   let L=null, xs=null, how='strict';
-  for(let i=0;i<12&&!xs;i++){ L=make(); xs=pickSpawns(L,worldH,WORLD_W,Math.random,false,n); }
-  if(!xs){ how='loose'; for(let i=0;i<6&&!xs;i++){ if(i) L=make(); xs=pickSpawns(L,worldH,WORLD_W,Math.random,true,n); } }
+  for(let i=0;i<12&&!xs;i++){ L=make(); xs=pickSpawns(L,viewH,WORLD_W,Math.random,false,n); }
+  if(!xs){ how='loose'; for(let i=0;i<6&&!xs;i++){ if(i) L=make(); xs=pickSpawns(L,viewH,WORLD_W,Math.random,true,n); } }
   if(!xs){ how='any'; xs=anySpawns(L,WORLD_W,n); }
   return {L,xs,how};
 }
 function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
-  const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
+  const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],n); buildLattices();
   const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
   terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
   const {L,xs,how}=layoutWithSpawns(lv,n);
-  terra.hazard=L.hazard; terra.spawns=xs; terra.spawnHow=how;
+  worldH=L.H; terra.hazard=L.hazard; terra.spawns=xs; terra.spawnHow=how; // the world as tall as the layout grew it
   // the pieces into columns of runs, top down
   cols=Array.from({length:WORLD_W},()=>[]);
   for(const p of L.pieces) for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; cols[x].push(t,p.bot[x-p.xa],0,t); }
@@ -2278,7 +2313,7 @@ function strokePropLine(c,pts,w,col){ c.strokeStyle=col; c.lineWidth=w; c.beginP
 const PROP_BOUND=[-26,-44,52,50]; // local box every prop fits in, outlines included
 function drawProps(t,ink){
   if(!props.length) return;
-  const sz=1.2*clamp(worldH/680,1,1.3), B=PROP_BOUND, [v0,v1]=viewSpan(); // a touch bigger on tall (portrait) worlds, where everything draws small
+  const sz=1.2*clamp(viewH/680,1,1.3), B=PROP_BOUND, [v0,v1]=viewSpan(); // a touch bigger on tall (portrait) worlds, where everything draws small
   for(const p of props){ if(p.x<v0-40||p.x>v1+40) continue;
     const sl=(gAt(p.x+5)-gAt(p.x-5))/10, g=gAt(p.x); if(!(Math.abs(sl)<=1)||!(gAt(p.x-p.w*0.4)+gAt(p.x+p.w*0.4)-g*2<=4)) continue; // too steep, hanging over a crater lip or open air
     const k=sz*p.s, R=dpr*scale*k, ls=Math.sign(SUN.x-p.x)||1, sw=p.sway?((reduceMotion?0:Math.sin(t*2.2+p.ph)*(0.6+Math.abs(wind)*0.25))+wind*0.45)*p.sway:0;
@@ -2331,10 +2366,10 @@ function resize(){
   canvas.width=Math.round(r.width*dpr); canvas.height=Math.round(r.height*dpr);
   scale=r.width/VIEW_W; // css px per world unit: the stage shows VIEW_W units across, and the camera scrolls the rest
   const h=r.height/scale;
-  if(!ground) worldH=h; else if(Math.abs(h-worldH)>0.5) remapHeight(h);
+  if(!ground) worldH=viewH=h; else if(Math.abs(h-viewH)>0.5){ const k=h/viewH; viewH=h; remapHeight(worldH*k); } // a world grown taller than the view keeps its share
   terrainDirty=geoDirty=true; terrainVer++; // paintTerrain sees what changed: the world's height (all of it, now) or only the density (a tile a frame)
 }
-// the stage changed shape mid-match (rotation, address bar): stretch the world vertically so it still fills the view
+// the stage changed shape mid-match (rotation, address bar): stretch the world vertically to h, as much as the view changed
 function remapHeight(h){
   const k=h/worldH; worldH=h;
   for(let x=0;x<WORLD_W;x++){ const c=cols[x]; for(let j=0;j<c.length;j+=RS){ c[j]*=k; c[j+1]*=k; c[j+2]*=k; c[j+3]*=k; if(c[j+1]===Infinity) c[j]=Math.min(h-12,c[j]); }
@@ -2356,15 +2391,18 @@ window.addEventListener('resize',resize);
 /* ---------- camera ---------- */
 // x,y,z: where it looks and its zoom. man, manY: a spot the player dragged or scrolled to (each axis on its own), which overrides
 // the automatic framing until the phase changes (firing included). hitX: the latest impact, held on while the dust settles.
-// zu: the player's own zoom (the − + buttons, keys, pinch, wheel), 1 down to zoomMin(), kept until they change it.
-const cam={x:VIEW_W/2,y:260,z:1,zu:1,bump:0,sx:0,sy:0,man:null,manY:null,ph:'',hitX:null};
+// fy: where it stood up and down as the shot left (the flight holds there while it can). zu: the player's own zoom (the − + buttons, keys, pinch, wheel), 1 down to zoomMin(), kept until they change it.
+const cam={x:VIEW_W/2,y:260,fy:260,z:1,zu:1,bump:0,sx:0,sy:0,man:null,manY:null,ph:'',hitX:null};
 // how far above the ground's own framing a drag can look, in world units: past the top of the highest arc any shell can fly
 const LOOK_UP=2400;
 const ZOOM_MIN=0.25, ZOOM_STEP=Math.SQRT2; // zoomed all the way out the view is four times as wide and tall; the buttons get there in 4 steps
 const zoomMin=()=>Math.max(ZOOM_MIN,VIEW_W/WORLD_W); // but never wider than the world (a tiny map)
-// the y range the camera's centre can take at zoom z. The world's bottom never lifts off the screen's bottom, so zoomed out past
-// the world's height the ground sits on the bottom edge and the extra is sky. look: a drag can go LOOK_UP higher
-function camYRange(z,look){ const hh=worldH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:0),hi]; }
+// the y range the camera's centre can take at zoom z: the world's top to its bottom, where it's taller than the view. The world's
+// bottom never lifts off the screen's bottom, so zoomed out past the world's height the ground sits on the bottom edge and the
+// extra is sky. Taller, it can also look AUTO_UP over the world's top (as much as the world overflows the view, so it sets in
+// smoothly), so a vehicle on the highest ground isn't pinned to the view's top edge. look: a drag can go LOOK_UP higher
+const AUTO_UP=80;
+function camYRange(z,look){ const hh=viewH/(2*z), hi=worldH-hh; return [Math.min(hh,hi)-(look?LOOK_UP:clamp(hi-hh,0,AUTO_UP)),hi]; }
 // the player zooms: now = at once (pinch, wheel), else the camera eases there
 function setZoom(z,now){
   cam.zu=clamp(z,zoomMin(),1); updateZoomBtns();
@@ -2406,7 +2444,7 @@ function viewSpan(d=1){
 function camTransform(c,k,d=1){
   const z0=cam.z*(1+cam.bump), z=d===1?z0:1+(z0-1)*d, cx=d===1?cam.x:WORLD_W/2+(cam.x-WORLD_W/2)*d, cy=d===1?cam.y:worldH/2+(cam.y-worldH/2)*d;
   const a=dpr*scale*z*k; // same operation order as before, so the ground (d=1) gets bit-identical transforms
-  let ex=dpr*scale*k*(VIEW_W/2-cx*z)+cam.sx*d*dpr*scale*k, ey=dpr*scale*k*(worldH/2-cy*z)+cam.sy*d*dpr*scale*k;
+  let ex=dpr*scale*k*(VIEW_W/2-cx*z)+cam.sx*d*dpr*scale*k, ey=dpr*scale*k*(viewH/2-cy*z)+cam.sy*d*dpr*scale*k;
   if(d===1){ ex=Math.round(ex); ey=Math.round(ey); } // whole device pixels: at zoom 1 the terrain tiles copy across unfiltered, and stay crisp
   // backdrop layers: never let the padded layer rect uncover a view edge. Looking up slides them down by d times the lift
   // (the sky strip reaches that far above the world's top; the hill layers are clear above their ridges anyway)
@@ -2416,11 +2454,11 @@ function camTransform(c,k,d=1){
 // a point on the page (clientX/Y) in world units: camTransform at the ground's depth, undone (in css pixels)
 function toWorld(px,py){
   const r=canvas.getBoundingClientRect(), z=cam.z*(1+cam.bump), a=scale*z;
-  return {x:(px-r.left-scale*(VIEW_W/2-cam.x*z)-cam.sx*scale)/a, y:(py-r.top-scale*(worldH/2-cam.y*z)-cam.sy*scale)/a};
+  return {x:(px-r.left-scale*(VIEW_W/2-cam.x*z)-cam.sx*scale)/a, y:(py-r.top-scale*(viewH/2-cam.y*z)-cam.sy*scale)/a};
 }
 // where the camera wants to be this frame: {x,y,z,r}, r = how fast it eases there (per second)
 function camTarget(){
-  let tx=cam.x, ty=worldH/2, tz=cam.zu, r=4;
+  let tx=cam.x, ty=cam.y, tz=cam.zu, r=4; // (y only moves where the world is taller than the view: camYRange)
   const vw=VIEW_W/cam.zu; // the view's width at the player's zoom
   const p=players[cur], o=p&&targetOf(p);
   if(phase==='over'){ // the ending (match.js): close in a little above the winners, or settle between the wrecks for a draw
@@ -2433,26 +2471,34 @@ function camTarget(){
   else if(phase==='flight'&&projectiles.length){
     // the shells' mean position, led along their flight so the view runs ahead of them (firmly held on screen by updateCamera)
     let sx=0,vx=0; for(const pr of projectiles){ sx+=pr.x; vx+=pr.vx; } sx/=projectiles.length; vx/=projectiles.length;
+    // up and down it holds where the shot left from (cam.fy) while the shells already launched are inside the view's middle 60%,
+    // and rises and falls only to keep them there: up past the world's top too (updateCamera), at any zoom
+    const sy=launchedY(), hh=viewH/(2*cam.z); ty=sy===null?cam.fy:clamp(cam.fy,sy-hh*0.6,sy+hh*0.6);
     tx=sx+clamp(vx*14,-vw*0.3,vw*0.3); r=6;
-  } else if(phase==='settle'){ if(cam.hitX!==null) tx=cam.hitX; }
-  else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close)
-    tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); r=3.5; }
+  } else if(phase==='settle'){ if(cam.hitX!==null) tx=cam.hitX; } // (and y stays where the shell's flight left it)
+  else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), a little low in the view
+    const vh=viewH/cam.zu; tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((o.y-p.y)/2,-vh*0.2,vh*0.2)-vh*0.12; r=3.5; }
   return {x:tx,y:ty,z:tz,r};
 }
+// the mean height of the shells in flight that have left the gun (a salvo's later ones wait at it), or null while none has
+function launchedY(){ let s=0, n=0; for(const pr of projectiles) if(!(pr.wait>0)){ s+=pr.y; n++; } return n?s/n:null; }
 function updateCamera(dt){
-  if(phase!==cam.ph){ cam.ph=phase; cam.man=cam.manY=null; if(phase==='flight'||phase==='aim') cam.hitX=null; } // a new phase (or a shot) ends any manual pan
+  if(phase!==cam.ph){ cam.ph=phase; cam.man=cam.manY=null; if(phase==='flight'||phase==='aim') cam.hitX=null; if(phase==='flight') cam.fy=cam.y; } // a new phase (or a shot) ends any manual pan
   const T=camTarget(), k=1-Math.exp(-dt*T.r);
   cam.z+=(T.z-cam.z)*k;
-  const hw=VIEW_W/(2*cam.z), [ya,yb]=camYRange(cam.z,cam.manY!==null), [yl]=camYRange(cam.z,true);
+  // following a shell, the camera can rise as high as a drag can look, so a lob stays in view even with the whole world on screen
+  const follow=phase==='flight'&&cam.man===null&&projectiles.length>0;
+  const hw=VIEW_W/(2*cam.z), hh=viewH/(2*cam.z), [ya,yb]=camYRange(cam.z,cam.manY!==null||follow), [yl]=camYRange(cam.z,true);
   if(cam.manY!==null) T.y=cam.manY; // a vertical drag holds on its own, even while the shell follow runs x
   cam.x+=(clamp(T.x,hw,WORLD_W-hw)-cam.x)*k; cam.y+=(clamp(T.y,ya,yb)-cam.y)*k;
-  // a fast shell outruns any easing: keep the live ones within the middle 76% of the view
-  if(phase==='flight'&&cam.man===null&&projectiles.length){ let sx=0; for(const pr of projectiles) sx+=pr.x; sx/=projectiles.length; cam.x=clamp(cam.x,sx-hw*0.76,sx+hw*0.76); }
+  // a fast shell outruns any easing: keep the live ones within the middle 76% of the view (and the launched ones' height within 80%)
+  if(follow){ let sx=0; for(const pr of projectiles) sx+=pr.x; sx/=projectiles.length; cam.x=clamp(cam.x,sx-hw*0.76,sx+hw*0.76);
+    const sy=launchedY(); if(sy!==null&&cam.manY===null) cam.y=clamp(cam.y,sy-hh*0.8,Math.max(sy-hh*0.8,Math.min(sy+hh*0.8,yb))); }
   cam.x=clamp(cam.x,hw,WORLD_W-hw); cam.y=clamp(cam.y,yl,yb); // once a drag lets go, the ease above brings it back down
   cam.bump*=Math.exp(-dt*6);
 }
 // jump straight to the automatic framing (match start)
-function snapCamera(){ cam.man=cam.manY=null; cam.ph=phase; const T=camTarget(); cam.z=T.z; const hw=VIEW_W/(2*cam.z); cam.x=clamp(T.x,hw,WORLD_W-hw); const [y0,y1]=camYRange(cam.z); cam.y=clamp(worldH/2,y0,y1); }
+function snapCamera(){ cam.man=cam.manY=null; cam.ph=phase; const T=camTarget(); cam.z=T.z; const hw=VIEW_W/(2*cam.z); cam.x=clamp(T.x,hw,WORLD_W-hw); const [y0,y1]=camYRange(cam.z); cam.y=clamp(T.y,y0,y1); }
 // manual pan to world x (drag, wheel, minimap), clamped to the world
 function panTo(x){ const hw=VIEW_W/(2*cam.z); cam.man=clamp(x,hw,WORLD_W-hw); }
 // manual look to world y (drag): up to LOOK_UP above the automatic framing, down to the bottom of the world
@@ -2975,7 +3021,7 @@ function stepProjectiles(){
       continue;
     }
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
-      const top=cam.y-worldH/(2*cam.z), A=pr.arm;
+      const top=cam.y-viewH/(2*cam.z), A=pr.arm;
       blastPuffs(pr.x,pr.y-14,16,3,{col:FLARE_SMOKE,r:5,up:0.7,vx:0.5,life:2.2,stagger:0.3}); // its red marker smoke drifts on up over the spot
       for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
         next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
@@ -3329,7 +3375,7 @@ function boltPath(x0,y0,x1,y1,j,r){
   for(let y=y0;;){ y=Math.min(y1,y+10+r()*14); const u=(y-y0)/Math.max(1,y1-y0); pts.push([x0+(x1-x0)*u+(y<y1?(r()*2-1)*j:0),y]); if(y>=y1) break; }
   return pts;
 }
-const viewTop=()=>cam.y-worldH/(2*cam.z)-60;
+const viewTop=()=>cam.y-viewH/(2*cam.z)-60;
 // the bolt: from above the view down to the ground where the shell went off (the crater floor it left), then a blast there
 function skyStrike(pr){
   const s=surfAt(pr.x,pr.y-2), gy=s-pr.y<60?s:pr.y; // (a shell that went off on a vehicle over open air: there)
@@ -3371,7 +3417,7 @@ function softBand(x,hw,top,bot,rgb,a){
 // both kinds, from above the view to below it, in front of the ground and behind the vehicles
 function drawStorms(t,glows,ink){
   if(!storms.length) return;
-  const hh=worldH/(2*cam.z*(1+cam.bump))+40, top=cam.y-hh, bot=cam.y+hh, [v0,v1]=viewSpan();
+  const hh=viewH/(2*cam.z*(1+cam.bump))+40, top=cam.y-hh, bot=cam.y+hh, [v0,v1]=viewSpan();
   for(const c of storms){ if(c.a<=0.01||c.dx+c.w<v0-60||c.dx-c.w>v1+60) continue;
     ctx.save(); ctx.globalAlpha=c.a;
     if(c.kind==='bolt') drawBoltColumn(c,t,glows,ink,top,bot); else drawCyclone(c,t,top,bot);
@@ -3381,7 +3427,7 @@ function drawStorms(t,glows,ink){
 // as bolts come down; under it a blue haze and rain down the column, a bolt flickering down it every so often and the big strikes.
 // Over the whole map (c.wide) all of that spreads across the view: an even haze, rain fixed to the ground in RAIN_TILE-wide tiles
 // (so it doesn't slide as the view pans), the flickering bolt anywhere in view, and the storm's dark glow a band along its top
-const RAIN_TILE=140;
+const RAIN_TILE=140, STORM_R=152; // STORM_R: the storm glow's radius (or the band's depth over the whole map), in css px
 // over the whole map: the storm glow's band (rgba stops down from the view's top) and the haze under it
 const STORM_BAND=[[14,18,36,0.88],[20,25,48,0.7],[26,32,60,0]], STORM_HAZE=[165,192,255,0.12];
 function overHaze([r,g,b,a]){ const [hr,hg,hb,ha]=STORM_HAZE, k=ha*(1-a), o=a+k; // source-over: the band on the haze
@@ -3414,8 +3460,8 @@ function drawBoltColumn(c,t,glows,ink,top,bot){
     ctx.save(); ctx.globalAlpha*=on; ctx.lineJoin='round'; ctx.lineCap='round';
     line(P,7,'rgba(140,170,255,.4)'); line(P,2.4+OW,ink); line(P,2.4,'#dfe8ff'); line(P,1,'#ffffff'); ctx.restore();
     const [ex,ey]=P[P.length-1]; glows.push({x:ex,y:ey-20,r:50,c:'190,205,255',a:0.7*on*c.a}); }
-  // the storm glow at the view's top edge (centred 60 css px down it, under the top bar, and about 380 deep), dark, lit by whatever is striking
-  const px=1/(scale*cam.z), R=380*px, ty=top+40+60*px, lit=Math.max(big,on*0.5);
+  // the storm glow at the view's top edge (centred 60 css px down it, under the top bar, and about STORM_R deep), dark, lit by whatever is striking
+  const px=1/(scale*cam.z), R=STORM_R*px, ty=top+40+60*px, lit=Math.max(big,on*0.5);
   if(W){ // (over the whole map: a band right across the view's top)
     // the dark band over the blue haze, as one fill down the whole view: each stop is the band's colour laid over the haze's
     const band=[[0,STORM_BAND[0]],[(ty-top)/H,STORM_BAND[1]],[(ty+R-top)/H,STORM_BAND[2]]], g=ctx.createLinearGradient(0,top,0,bot);
@@ -3425,7 +3471,7 @@ function drawBoltColumn(c,t,glows,ink,top,bot){
     if(lit>0.02){ const lg=ctx.createLinearGradient(0,top,0,ty+R*0.9); lg.addColorStop(0,`rgba(215,226,255,${0.5*Math.min(1,lit)})`); lg.addColorStop(1,'rgba(215,226,255,0)');
       ctx.fillStyle=lg; ctx.fillRect(v0-20,top,v1-v0+40,ty+R*0.9-top); glows.push({x,y:ty,r:R*0.9,c:'170,190,255',a:0.6*Math.min(1,lit)*c.a}); }
     return; }
-  ctx.save(); ctx.translate(x,ty); ctx.scale(Math.max(1.4,200/R),1);
+  ctx.save(); ctx.translate(x,ty); ctx.scale(Math.max(1.4,80/R),1); // (never under 80 wide either way)
   const sg=ctx.createRadialGradient(0,0,0,0,0,R); sg.addColorStop(0,'rgba(14,18,36,.88)'); sg.addColorStop(0.5,'rgba(26,32,60,.5)'); sg.addColorStop(1,'rgba(26,32,60,0)');
   ctx.fillStyle=sg; ctx.fillRect(-R,-R,R*2,R*2);
   if(lit>0.02){ const lg=ctx.createRadialGradient(0,0,0,0,0,R*0.9); lg.addColorStop(0,`rgba(215,226,255,${0.75*Math.min(1,lit)})`); lg.addColorStop(1,'rgba(215,226,255,0)');
@@ -4763,7 +4809,7 @@ function newMatch(){
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
             isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetCrates(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
   turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; nextTurn(); // nextTurn hands the turn to the next team, so any may open
@@ -4771,10 +4817,10 @@ function newMatch(){
   $('#dbl').classList.add('hidden');
   updateHud();
 }
-// a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (CPU) when the computer drives it for a player
+// a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (AI) when the computer drives it for a player
 function vehLabel(p){
   if(setup.teamSize<=1) return VEH[p.type].name;
-  return VEH[p.type].name+' '+(p.slot+1)+(p.isAI&&players.some(q=>q.team===p.team&&!q.isAI)?' (CPU)':'');
+  return VEH[p.type].name+' '+(p.slot+1)+(p.isAI&&players.some(q=>q.team===p.team&&!q.isAI)?' (AI)':'');
 }
 function nextTurn(){
   // the next team still in it moves (the match is over before fewer than two are left), with its next living vehicle in slot order
@@ -4952,7 +4998,7 @@ function gameOver(){
     const badge=t===wt?(T.length>1?'Winners':'Winner'):setup.teams<3?'':wt===null&&overPlace[t]===1?'Draw':PLACE[overPlace[t]-1];
     return `<div class="side" style="--tc:${COLORS[t]};--tct:${TEAM_TXT[t]}"><h3><b></b>${escHtml(teamName(t))}${badge?'<em>'+badge+'</em>':''}</h3>`+
       '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!setup.cpu[t];
-      return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>CPU</small>':''}</td>`+
+      return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>AI</small>':''}</td>`+
         `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
   [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));
@@ -6017,7 +6063,7 @@ function render(){
   drawDiamonds(t,ink,v0,v1); // diamonds, buried ones too (diamonds.js)
   // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
-  const mTop=SCENE.biome.mote.fall?cam.y-worldH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
+  const mTop=SCENE.biome.mote.fall?cam.y-viewH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
   for(const m of motes) for(let x=m.x+Math.ceil((v0-5-m.x)/MOTE_W)*MOTE_W;x<=v1+5;x+=MOTE_W) for(let y=m.y;y>=mTop-5;y-=mH){ ctx.globalAlpha=m.a; ctx.beginPath(); ctx.arc(x,y,m.s,0,7); ctx.fill(); if(!SCENE.biome.mote.fall) break; }
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
@@ -6164,7 +6210,7 @@ function drawEnemyArrow(){
   if(phase!=='aim'||!players.length||demoOn) return;
   const o=targetOf(players[cur]), [v0,v1]=viewSpan(); if(!o||(o.x>v0+12&&o.x<v1-12)) return;
   const W=canvas.width/dpr, H=canvas.height/dpr, s=o.x<v0?-1:1, R=miniRect(), z=cam.z*(1+cam.bump);
-  const y=clamp(scale*(worldH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);
+  const y=clamp(scale*(viewH/2+(o.y-VEH_BOX[o.type].cy-cam.y)*z),R.y+R.h+26,H-26), x=s<0?16:W-16, k=reduceMotion?1:1+0.08*Math.sin(performance.now()/160);
   ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.translate(x,y); ctx.scale(s*k,k);
   ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-6,-10); ctx.quadraticCurveTo(-9,-11,-8,-7); ctx.lineTo(-3,0); ctx.lineTo(-8,7); ctx.quadraticCurveTo(-9,11,-6,10); ctx.closePath();
   ctx.lineJoin='round'; ctx.strokeStyle=inkColor(); ctx.lineWidth=3.5; ctx.stroke(); ctx.fillStyle=COLORS[o.team]; ctx.fill();
@@ -7171,7 +7217,7 @@ const demoCache={}; // per vehicle: {cap: each weapon's long-flight bonus at mos
 function demoCanvas(){
   const A=DEMO.W/DEMO.SPAN; dpr=1; scale=A;
   const w=Math.round(VIEW_W*A), h=Math.round(w*DEMO.H/DEMO.W); if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
-  worldH=h/A;
+  worldH=viewH=h/A;
 }
 // the ground's top at each x for a stage: base level gy, the vehicle at x0 and its target at x1
 function demoTop(kind,x0,x1,gy,W){
@@ -7567,15 +7613,17 @@ function showPicks(){
   for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t), nb=T.querySelector('button.tname'), cpuTeam=setup.cpu[t]; T.classList.toggle('solo',n===1);
     T.classList.toggle('hidden',t>=setup.teams);
     if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+': rename'); } // (being renamed, it's an input for now)
-    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'CPU':'Player'; d.classList.toggle('cpu',cpuTeam);
-    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the computer drives it':': players drive it')); d.title='Who drives this team: tap to switch';
+    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'AI':'Player'; d.classList.toggle('cpu',cpuTeam);
+    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the AI drives it':': players drive it')); d.title='Who drives this team: tap to switch';
     T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
-      f.querySelector('.what').textContent=what||'Drag a vehicle here';
+      const wh=f.querySelector('.what'), e=VEH[S.veh]?.el; // its name, its element just before it (on the picture's side)
+      if(what){ wh.innerHTML=(e?`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`:'')+'<span class="nm"></span>'; wh.querySelector('.nm').textContent=what; }
+      else wh.innerHTML='Drag a vehicle here<small>Left empty: a random one</small>';
       f.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+(what||'empty'));
-      const w=f.querySelector('.who'); w.textContent=cpu?'CPU':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam;
-      w.setAttribute('aria-label',cpu?'Computer drives it':'A player drives it'); w.title=cpuTeam?'The computer drives its whole team':'Who drives it: tap to switch'; }); }
+      const w=f.querySelector('.who'); w.textContent=cpu?'AI':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam;
+      w.setAttribute('aria-label',cpu?'The AI drives it':'A player drives it'); w.title=cpuTeam?'The AI drives its whole team':'Who drives it: tap to switch'; }); }
   $('#rndBoth').textContent=setup.teams>2?'Random all for every team':'Random all for both teams';
   paintFrames();
 }
@@ -7588,7 +7636,6 @@ function paintFrames(){
 function showSetupRow(){
   const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]);
   $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
-  $('#modeSeg [data-mode="hotseat"]').textContent=N+' players, one phone';
   $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
   $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
@@ -7705,7 +7752,7 @@ $$('.card').forEach(c=>{
 window.addEventListener('pointerdown',e=>{ if(!e.target.closest('.card')) hideInfo(); });
 $('#menu').addEventListener('scroll',hideInfo);
 
-// the presets set every team's Player / CPU switch: all players, or the first team's players against the computer's other teams
+// the presets set every team's Player / AI switch: all players (Human versus Human), or the first team's players against the AI's other teams (Human versus AI)
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.cpu=setup.cpu.map((_,t)=>b.dataset.mode==='ai'&&t>0); showPicks();
 }));
@@ -7766,8 +7813,10 @@ $('#mapOpts').addEventListener('toggle',()=>{ if($('#mapOpts').open) drawMapView
 function drawMapView(){
   const cv=$('#mapView'), r=cv.getBoundingClientRect(); if(r.width<1) return; // menu hidden
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-  // MAPV_H world units tall and as wide as the canvas makes that; past the whole map's width, the top is cropped instead
-  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,fieldSize())), s=Math.max(r.height/MAPV_H,r.width/WW), W=r.width/s, H=MAPV_H, y0=H-r.height/s, c=cv.getContext('2d');
+  // the layout made for a view MAPV_H tall, shown as tall as it grew (L.H) and as wide as the canvas makes that; past the whole
+  // map's width, the top is cropped instead
+  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,fieldSize())), L=makeLayout(mapShown.hills,MAPV_H,WW,seeded(mapSeed+1),mapShown.base==='float',mapShown.layout);
+  const H=L.H, s=Math.max(r.height/H,r.width/WW), W=r.width/s, y0=H-r.height/s, c=cv.getContext('2d');
   c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
   const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
   const keep=SCENE; SCENE={time:T,biome:B,stars:[]}; // the colour helpers (fgColor, inkColor, skPal) read the scene
@@ -7792,7 +7841,7 @@ function drawMapView(){
       for(let x=0;x<=W+8;x+=8) c.lineTo(x,H*(base-amp*(Math.sin(x/260+ph[0])*0.6+Math.sin(x/97+ph[1])*0.3+Math.sin(x/41+ph[2])*0.1)));
       c.lineTo(W+8,H); c.closePath(); c.fill(); }
     // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
-    const L=makeLayout(mapShown.hills,H,WW,rnd,mapShown.base==='float',mapShown.layout), P=B.soil, cap=B.cap, Ps=L.pieces;
+    const P=B.soil, cap=B.cap, Ps=L.pieces;
     for(const v of L.caves){ const p=Ps[v.p]; for(let x=v.xa;x<=v.xb;x++) if(v.roof[x-v.xa]===-Infinity) p.top[x-p.xa]=v.floor[x-v.xa]; } // the caves' mouths cut down
     // islands and tiers: the view slides along the map to the first channel, or to the highest island, so it shows what the layout is
     let ox=0;
