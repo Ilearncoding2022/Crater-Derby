@@ -4,7 +4,7 @@
 // post: the menu toggle for the post-processing pass. tier: how much of it runs (main.js lowers it when frames run slow, before
 // turning the pass off): 3 all of it, 2 without the grain, 1 without the bloom too (grading and vignette only)
 const FX={post:true, tier:3};
-let bloomCv=null, bloomBlurCv=null, grainCv=null, grainPat=null, faintCv=null, vignetteCv=null;
+let bloomCv=null, bloomBlurCv=null, grainCv=null, grainPat=null, vignetteCv=null;
 
 // Soft round glows (sparks, blast flashes, shell halos, the bloom's lights) are painted once per look, rad pixels in radius,
 // and then stamped with drawImage and globalAlpha, instead of building a fresh radial gradient for each of them every frame
@@ -25,30 +25,22 @@ function drawEffects(glows,ink){
   const W=canvas.width, H=canvas.height;
   // smoke behind, then chunks, then flash and ring on top. Smoke is cartoon puffs: outline, base, lit top-left.
   // outline every puff first, then fill them, so a cluster of puffs reads as one cloud
-  const puffs=[];
-  for(const e of effects){ if(e.kind!=='smoke'||e.delay>0) continue; const f=1-clamp(e.life/e.max,0,1);
+  const puffs=[], M=ctx.getTransform(), off=(x,y,r)=>{ const sx=M.a*x+M.e, sy=M.d*y+M.f, sr=M.a*r; return sx+sr<0||sx-sr>W||sy+sr<0||sy-sr>H; }; // out of view
+  for(const e of effects){ if(e.kind!=='smoke'||e.delay>0||off(e.x,e.y,e.r*1.7)) continue; const f=1-clamp(e.life/e.max,0,1);
     const fire=e.fire&&f<0.38;
     const col=e.col&&!fire?e.col:fire?(f<0.12?['#fffbe0','#ffe27a']:f<0.25?['#ffe27a','#ffb02e']:['#ffb02e','#f0632a']):e.dark?['#6e6a7a','#46424f']:e.gas?['#e6f2a8','#a9c25a']:e.steam?['#ffffff','#dfe9f4']:['#dde0ea','#a3a8be'];
     if(fire) glows.push({x:e.x,y:e.y,r:e.r*1.6,c:'255,170,80',a:0.5*(1-f/0.38)});
     const r=e.r*(f>0.75?1-(f-0.75)*3.2:1); if(r>0.3) puffs.push({x:e.x,y:e.y,r,col,a:Math.min(1,e.life*2)*(e.dark?0.9:0.85),faint:e.faint}); }
   for(const e of effects) if(e.kind==='gwave'&&!(e.delay>0)) wavePuffs(e,puffs);
   // smoke from damaged vehicles is drawn solid on its own layer, then laid over the frame at 25%,
-  // so each puff's outline doesn't show through its fill. The layer covers only the puffs (it runs most frames once vehicles are hurt)
-  const faint=puffs.filter(u=>u.faint);
-  if(faint.length){
-    const M=ctx.getTransform(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-    for(const u of faint){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
-    const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
-    if(dw>0&&dh>0){
-      faintCv=scratchCv(faintCv,dw,dh);
-      const fc=faintCv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
-      drawPuffs(fc,faint,ink);
-      ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(faintCv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
-    }
-  }
+  // so each puff's outline doesn't show through its fill. Each cluster of puffs (FAINT_GAP apart) gets a layer of its own, covering
+  // only its puffs, rather than one stretched over every damaged vehicle on screen (it runs most frames once vehicles are hurt)
+  const faint=puffs.filter(u=>u.faint).sort((a,b)=>a.x-b.x);
+  for(let i=0,n=0;i<faint.length;n++){ let j=i+1; while(j<faint.length&&faint[j].x-faint[j-1].x<FAINT_GAP) j++;
+    faintLayer(faint.slice(i,j),n,M,W,H,ink); i=j; }
   drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
   ctx.globalAlpha=1;
-  for(const q of particles){
+  for(const q of particles){ if(off(q.x,q.y,(q.s||4)*2.5+18)) continue; // (reach: a ribbon or feather is about 2 sizes long, a streak up to 14 units)
     ctx.globalAlpha=clamp(q.life,0,1);
     if(q.kind==='dirt'){ // a lumpy clod: six corners at their own reach (from its size, so each keeps its shape), then a lit top
       ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); const k=q.s;
@@ -116,6 +108,18 @@ function wavePuffs(e,puffs){
   for(const s of [-1,1]) for(let i=0;i<3;i++){ const px=e.x+s*e.R*(0.7+1.7*ez-i*0.28), py=surfAt(px,e.y-e.R);
     if(!(py<Infinity)||Math.abs(py-e.y)>e.R) continue;
     const r=e.R*(0.2-i*0.045)*(0.5+0.9*ez); puffs.push({x:px,y:py-r*0.55,r,col,a,faint:false}); }
+}
+// one cluster of faint puffs drawn solid on layer n (each cluster its own, so none waits on another's), laid on at 25%
+const FAINT_GAP=120, faintCvs=[];
+function faintLayer(list,n,M,W,H,ink){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const u of list){ const r=u.r+OW+1; x0=Math.min(x0,u.x-r); y0=Math.min(y0,u.y-r); x1=Math.max(x1,u.x+r); y1=Math.max(y1,u.y+r); }
+  const dx=clamp(Math.floor(M.a*x0+M.e)-1,0,W), dy=clamp(Math.floor(M.d*y0+M.f)-1,0,H), dw=clamp(Math.ceil(M.a*x1+M.e)+1,0,W)-dx, dh=clamp(Math.ceil(M.d*y1+M.f)+1,0,H)-dy;
+  if(dw<=0||dh<=0) return;
+  const cv=faintCvs[n]=scratchCv(faintCvs[n],dw,dh);
+  const fc=cv.getContext('2d'); fc.setTransform(1,0,0,1,0,0); fc.clearRect(0,0,dw,dh); fc.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
+  drawPuffs(fc,list,ink);
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.25; ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); ctx.restore();
 }
 function postFX(glows,W,H){
   // bloom: quarter-res additive pass, skipped when no glow reaches the view (or at tier 1)

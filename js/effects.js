@@ -1,15 +1,18 @@
 // Particles, smoke, explosions, wheel dust and the per-frame tick for effects (landing debris also heaps real ground)
 'use strict';
 
+// A wreck that has burned WRECK_SMOKE_T seconds thins to a slower column of bigger puffs (about half as many in the air: a team battle
+// piles wrecks up and each one smokes until the end)
+const WRECK_SMOKE_T=8, WRECK_SMOKE_K=1.4;
 function vehicleSmoke(q,dt){
   if(q.sunk) return; // under the hazard
-  const frac=q.hp/VEH[q.type].hp;
+  const frac=q.hp/VEH[q.type].hp, old=q.dead&&q.deathT>=WRECK_SMOKE_T;
   let rate=0;
-  if(q.dead) rate=q.deathT<4?10:2.5; else if(frac<0.3) rate=3; else if(frac<0.6) rate=0.8;
+  if(q.dead) rate=q.deathT<4?10:old?2.5/(WRECK_SMOKE_K*1.4):2.5; else if(frac<0.3) rate=3; else if(frac<0.6) rate=0.8;
   if(rate<=0) return;
   q.smokeAcc=(q.smokeAcc||0)+dt*rate;
-  while(q.smokeAcc>=1){ q.smokeAcc-=1;
-    effects.push({kind:'smoke',dark:q.dead,faint:!q.dead,x:q.x+(Math.random()*2-1)*6,y:q.y-14,r:q.dead?7+Math.random()*7:4+Math.random()*4,vx:(Math.random()*2-1)*0.25,vy:-(q.dead?0.9:0.6)-Math.random()*0.5,life:q.dead?2.4+Math.random():1.2+Math.random()*0.8,max:q.dead?3.2:2}); }
+  while(q.smokeAcc>=1){ q.smokeAcc-=1; const k=old?WRECK_SMOKE_K:1;
+    effects.push({kind:'smoke',dark:q.dead,faint:!q.dead,x:q.x+(Math.random()*2-1)*6,y:q.y-14,r:(q.dead?7+Math.random()*7:4+Math.random()*4)*k,vx:(Math.random()*2-1)*0.25,vy:-(q.dead?0.9:0.6)-Math.random()*0.5,life:q.dead?2.4+Math.random():1.2+Math.random()*0.8,max:q.dead?3.2:2}); }
 }
 // driving (q.odo moved since last frame): suspension and antenna state (vehicles.js), and dust kicked up behind the rear wheel in the ground's own colours
 function wheelDust(q,dt){
