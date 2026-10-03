@@ -10,39 +10,56 @@ function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6
 // world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
 const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, the kill cam or the victory close-up (viewport.js)
 let backScene=null, backSize='', backKey='', backSets={}, cloudTmp=null; // backKey: the build every set must match (scene, size and a count)
-// L: {cv,x,y,w,h}, reused. Paints world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom. cw: fixed pixel width.
-function backLayer(L,x,y,w,h,d,paint,cw){
+// L: {cv,x,y,w,h}, reused. Sizes it to world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom, cleared
+// (cw: a fixed pixel width), then backPaint paints it
+function backLayer(L,x,y,w,h,d,cw){
   // pixels per world unit, capped at 8 Mpx a layer and 8192 px across (wider than a GPU texture, it would be drawn without the GPU)
   let px=dpr*scale*(1+(CAM_ZMAX-1)*d); px=Math.min(px,Math.sqrt(8e6/(w*h)),8192/w);
   L=L||{cv:document.createElement('canvas')}; Object.assign(L,{x,y,w,h});
   cw=cw||Math.max(1,Math.ceil(w*px)); const ch=Math.max(1,Math.ceil(h*px));
   if(L.cv.width!==cw||L.cv.height!==ch){ L.cv.width=cw; L.cv.height=ch; }
   const c=L.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch);
-  c.save(); c.setTransform(cw/w,0,0,ch/h,-x*cw/w,-y*ch/h); paint(c); c.restore();
   return L;
 }
-// the layer set for time of day k (a TIMES key), built on first use (reusing the canvases of an outdated one)
-function backSet(k){ const S=backSets[k]=backSets[k]||{hills:[],clouds:[]}; if(S.key!==backKey){ buildBackdrop(S,TIMES[k]); S.key=backKey; } return S; }
-// paints set S for time of day T. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are swapped to T's for the while
-function buildBackdrop(S,T){
-  const keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=sunY(T); S.T=T; S.sy=SUN.y;
-  try{
-  const P=BACK_PAD, sx=SUN.x, sy=SUN.y, [k0,k1]=layerSpan(SKY_D);
+// paints layer L's pixel columns p0..p1 (all of it by default): the whole picture, clipped to them, so strips painted one at a
+// time come out exactly as one paint would
+function backPaint(L,paint,p0=0,p1=L.cv.width){
+  const c=L.cv.getContext('2d'), cw=L.cv.width, ch=L.cv.height;
+  c.save(); c.setTransform(1,0,0,1,0,0); if(p0>0||p1<cw){ c.beginPath(); c.rect(p0,0,p1-p0,ch); c.clip(); }
+  c.setTransform(cw/L.w,0,0,ch/L.h,-L.x*cw/L.w,-L.y*ch/L.h); paint(c); c.restore();
+}
+// A set is built a step at a time (buildBackdrop): the next stage's while this one still shows, a few milliseconds a frame (at
+// 2x a hill layer alone took up to 200 ms, a stall the moment it was built). One that's needed before it's done finishes at once.
+const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4; // the pixels a hill layer paints in one step; the time a frame gives the next set
+// the layer set for time of day k (a TIMES key), built on first use (reusing the canvases of an outdated one), whole
+function backSet(k){ const S=backJob(k); while(S.job) if(S.job.next().done) S.job=null; return S; }
+// builds more of set k, for about ms (at least one step)
+function backPrep(k,ms){ const S=backJob(k), end=performance.now()+ms; do{ if(S.job&&S.job.next().done) S.job=null; } while(S.job&&performance.now()<end); }
+function backJob(k){ const S=backSets[k]=backSets[k]||{hills:[],clouds:[]}; if(S.key!==backKey){ S.key=backKey; S.job=buildBackdrop(S,TIMES[k]); } return S; }
+// paints set S for time of day T, yielding between steps. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are
+// swapped to T's for each step (never across a yield: the frame goes on drawing in between)
+function* buildBackdrop(S,T){
+  S.T=T; S.sy=sunY(T);
+  const as=f=>{ const keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=S.sy; try{ return f(); } finally{ SCENE.time=keepT; SUN.y=keepY; } };
+  const P=BACK_PAD, sx=SUN.x, sy=S.sy, [k0,k1]=layerSpan(SKY_D);
   // sky gradient: it only varies with height, so a thin strip stretched across. It reaches up as far as a drag can look
   // (LOOK_UP, slid by this depth), holding the top colour above the world
   const up=P+SKY_D*LOOK_UP;
-  S.sky=backLayer(S.sky,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,c=>{
+  S.sky=backLayer(S.sky,k0-P,-up,k1-k0+2*P,worldH+P+up,SKY_D,4);
+  backPaint(S.sky,c=>{
     const sky=c.createLinearGradient(0,0,0,worldH);
     sky.addColorStop(0,T.sky[0]); sky.addColorStop(0.35,T.sky[1]); sky.addColorStop(0.62,T.sky[2]); sky.addColorStop(0.85,T.sky[3]); sky.addColorStop(1,T.sky[4]);
-    c.fillStyle=sky; c.fillRect(k0-P,-up,k1-k0+2*P,worldH+P+up); },4);
+    c.fillStyle=sky; c.fillRect(k0-P,-up,k1-k0+2*P,worldH+P+up); });
   // sun or moon, then its halo slid in behind (destination-over); the moon is a real crescent, its dark side cut away
-  S.sun=backLayer(S.sun,sx-172,sy-172,344,344,SKY_D,c=>{
+  S.sun=backLayer(S.sun,sx-172,sy-172,344,344,SKY_D);
+  backPaint(S.sun,c=>{
     c.fillStyle=T.sun; c.beginPath(); c.arc(sx,sy,T.moon?20:24,0,7); c.fill();
     if(T.moon){ c.globalCompositeOperation='destination-out'; c.beginPath(); c.arc(sx+8,sy-5,16,0,7); c.fill(); }
     const halo=c.createRadialGradient(sx,sy,10,sx,sy,170);
     halo.addColorStop(0,`rgba(${T.sunGlow},${T.moon?0.45:0.75})`); halo.addColorStop(0.3,`rgba(${T.sunGlow},${T.moon?0.15:0.28})`); halo.addColorStop(1,`rgba(${T.sunGlow},0)`);
     c.globalCompositeOperation='destination-over'; c.fillStyle=halo; c.fillRect(sx-172,sy-172,344,344); c.globalCompositeOperation='source-over'; });
-  // hill layers, cropped to where they have paint
+  yield;
+  // hill layers, cropped to where they have paint, each painted in strips
   S.hills.length=Math.min(S.hills.length,SKYLINE_COUNT);
   for(let i=0;i<SKYLINE_COUNT;i++){
     const near=i===SKYLINE_COUNT-1, [x0,x1]=layerSpan(skylineDepth(i));
@@ -50,12 +67,13 @@ function buildBackdrop(S,T){
       if(near){ const haze=c.createLinearGradient(0,worldH*0.45,0,worldH*0.75); // haze at horizon, held to the bottom so deep valleys show no edge
         haze.addColorStop(0,`rgba(${T.haze},0)`); haze.addColorStop(1,`rgba(${T.haze},.28)`);
         c.fillStyle=haze; c.fillRect(x0-P,worldH*0.45,x1-x0+2*P,worldH*0.55+P); } };
-    const top=paintedTop(paint,x0-P,x1+P);
-    S.hills[i]=backLayer(S.hills[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i),c=>{ paint(c); extendEdges(c,P); });
+    const top=as(()=>paintedTop(paint,x0-P,x1+P)); yield;
+    const L=S.hills[i]=backLayer(S.hills[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i)), cw=L.cv.width, sw=Math.max(64,Math.floor(BACK_STRIP_PX/L.cv.height));
+    for(let p0=0;p0<cw;p0+=sw){ as(()=>backPaint(L,paint,p0,Math.min(cw,p0+sw))); yield; }
+    as(()=>{ const c=L.cv.getContext('2d'); c.save(); c.setTransform(cw/L.w,0,0,L.cv.height/L.h,-L.x*cw/L.w,-L.y*L.cv.height/L.h); extendEdges(c,P); c.restore(); });
   }
   S.clouds.length=Math.min(S.clouds.length,clouds.length);
-  clouds.forEach((cl,i)=>{ S.clouds[i]=buildCloudSprite(S.clouds[i],i,cl); });
-  } finally { SCENE.time=keepT; SUN.y=keepY; }
+  for(let i=0;i<clouds.length;i++){ as(()=>{ S.clouds[i]=buildCloudSprite(S.clouds[i],i,clouds[i]); }); yield; }
 }
 // topmost world y a layer paints at within world x x0..x1, found on a coarse probe (8 world units a pixel)
 let probeCv=null;
@@ -87,8 +105,8 @@ function drawBackdrop(t,glows){
   const key=[canvas.width,canvas.height,dpr*scale,worldH,SKYLINE_COUNT].join();
   if(SCENE!==backScene||key!==backSize){ backScene=SCENE; backSize=key; backKey=key+':'+(++backGen); }
   const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
-  // the next set is built ahead of its blend, at a turn change (a quiet moment) in the last stretch of the stage, else when the blend starts
-  if(!B&&dayLeft()<DAY_BLEND+25&&(phase==='banner'||phase==='settle')) backSet(d.b);
+  // the next set is built ahead of its blend, a little a frame over the last stretch of the stage (finished at once if the blend starts first)
+  if(!B&&dayLeft()<DAY_BLEND+25) backPrep(d.b,BACK_PREP_MS);
   for(const s in backSets) if(s!==d.a&&s!==d.b) delete backSets[s]; // only two at once
   const sets=B?[[A,1-k],[B,k]]:[[A,1]];
   // where each disc stands: one gliding, or one setting and one rising

@@ -3,8 +3,12 @@
 
 let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (smaller y) than this
 // Changed ground only repaints the cache tiles it touches: markTerrain(a,b) adds world x a..b to the dirty range, no arguments = all
-let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0; // terrainVer counts changes (the minimap resamples on it)
-function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; terrainVer++; }
+let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0, geoDirty=true; // terrainVer counts changes (the minimap resamples on it); geoDirty: the outline needs rebuilding
+function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; geoDirty=true; terrainVer++; }
+// The time of day stepped on: the ground's colours changed, not its shape (its sunlit slopes too, if the sun moved). Every tile is
+// out of date, but paintTerrain repaints only those in view at once, and the rest one a frame after (or as they come into view):
+// all of them at once was a stall at every step of a blend
+function recolorTerrain(sunMoved){ for(const T of terrainTiles) T.stale=true; if(sunMoved) geoDirty=true; terrainDirty=true; }
 let ground0=null, base0=null, craters=[]; // the top of the ground as generated and the bottom of its lowest run (the top layer survives where ground still matches it), and hits so far
 let pile=null, lastDug=0; // loose debris heaped on each column's top surface, and the area the latest crater dug out (its chunks share part of it)
 // The ground is two-dimensional: cols[x] lists column x's solid runs from the top down, RS numbers each: top, bottom, the loose
@@ -387,18 +391,25 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
-// Repaints the tiles the dirty range touches (all of them after a resize or a new map), then clears the range
+// Repaints the tiles the dirty range touches (all of them after a resize or a new map), then clears the range. Stale tiles
+// (recolorTerrain) are repainted whole: those in view (STALE_PAD round the view, for shake) now, else the nearest one, in a frame
+// that repaints none in view; terrainDirty stays set until none is left
+const STALE_PAD=64;
 function paintTerrain(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
   const key=terrainSeed+':'+cw+'x'+ch+':'+worldH.toFixed(1);
-  let a=dirtyA, b=dirtyB; if(!(a<=b)||key!==soilKey){ a=-Infinity; b=Infinity; } // a bare terrainDirty=true means everything
+  let a=dirtyA, b=dirtyB; if(key!==soilKey){ a=-Infinity; b=Infinity; }
   terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
   if(key!==soilKey){ paintSoil(cw,ch,px); soilKey=key; }
-  buildGeo();
-  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px);
-    if(T.key!==key){ T.key=key; paintTile(T,soilTiles[i]); } // never painted for this map and size: all of it
+  if(geoDirty){ buildGeo(); geoDirty=false; }
+  const [v0,v1]=viewSpan(); let shown=false, next=-1;
+  for(let i=0;i<MAP_K;i++){ const T=terrainTile(terrainTiles,i,cw,ch,px), c0=i*TILE_W;
+    if(T.key!==key){ T.key=key; T.stale=false; paintTile(T,soilTiles[i]); } // never painted for this map and size: all of it
+    else if(T.stale){ if(c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD){ T.stale=false; paintTile(T,soilTiles[i]); shown=true; }
+      else if(next<0||Math.abs(c0+TILE_W/2-cam.x)<Math.abs(next*TILE_W+TILE_W/2-cam.x)) next=i; }
     else if(T.x0<=b&&T.x0+T.w>=a) paintTile(T,soilTiles[i],a,b); }
-  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
+  if(next>=0&&!shown){ terrainTiles[next].stale=false; paintTile(terrainTiles[next],soilTiles[next]); }
+  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=terrainTiles.some(T=>T.stale);
 }
 
 /* ---------- outline ---------- */

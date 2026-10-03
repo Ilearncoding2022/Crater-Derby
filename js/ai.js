@@ -123,6 +123,12 @@ function* planAI(p){
   const wr=4*Math.min(1,1.5/VEH[p.type].wind); let perceived=wind+rnd(-wr,wr); if(Math.random()<0.1) perceived=-wind;
   const leap=()=>!!ARMS[p.type][p.wpn].leap, okLand=l=>!leap()||safeLand(l); // a leap only where it can land safely
   const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
+  // A shot's flight depends only on the weapon, the way it faces, its aim, power and wind (simulate is free of effects and
+  // randomness), and one plan asks for the same ones again and again: for each enemy it weighs, the close look, the fine solve over
+  // the coarse one, the fallbacks. Each is flown once a plan (flown: this one was, so the plan may yield its slice of time after it)
+  const memo=new Map(); let flown=false;
+  const sim=(a,w,wd,all)=>{ const k=(all?'v':'s')+p.wpn+','+p.facing+','+a+','+w+','+wd; flown=!memo.has(k);
+    if(flown) memo.set(k,all?simulateAll(p,a,w,wd):simulate(p,a,w,wd)); return memo.get(k); };
   // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
   // every st degrees and st power. With all, its AI_KEEP best, best first.
   // A straight snap goes where its angle points whatever the power, which only sets how far it can get: so every degree, each flown
@@ -131,12 +137,12 @@ function* planAI(p){
     const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
       if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
-    if(S) for(let a=Math.max(mn,-35);a<=a1;a++){ const l=simulate(p,a,100,perceived); yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
-    else for(let a=Math.max(mn,-35);a<=a1;a+=st) for(let w=15;w<=100;w+=st){ const l=simulate(p,a,w,perceived); yield; keep(a,w,l); }
+    if(S) for(let a=Math.max(mn,-35);a<=a1;a++){ const l=sim(a,100,perceived); if(flown) yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
+    else for(let a=Math.max(mn,-35);a<=a1;a+=st) for(let w=15;w<=100;w+=st){ const l=sim(a,w,perceived); if(flown) yield; keep(a,w,l); }
     return all?top:top[0]||null; }
   // is the shot safe for its own side, every piece of it, whichever way the wind it misread really blows: anywhere within its
   // misreading (every 2), or the other way entirely
-  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=simulateAll(p,a,w,wd); yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
+  function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=sim(a,w,wd,true); if(flown) yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
   let selfOk=false; // (set below when every shot that could hurt the enemy would catch itself too)
   const last=p.lastShot, land=p.lastLand, lt=last&&players[last.tid];
   // starting its turn in a stink cloud, it first drives out, the nearer way it can (then thinks again from there)
@@ -198,7 +204,7 @@ function* planAI(p){
   fit({a:Math.round(ang),w:pw});
   // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
   // none, the tongue. And never fires where it would hurt its own side (as it reads the wind): the nearest safe shot instead
-  if(leap()){ const l=simulate(p,ang,pw,perceived); yield;
+  if(leap()){ const l=sim(ang,pw,perceived); if(flown) yield;
     if(!l||!safeLand(l)){ let b=yield* solve(tgt,safeLand);
       if(!b){ p.wpn=ARMS[p.type].findIndex((A,i)=>!A.leap&&armOK(p,i)); if(p.wpn<0) p.wpn=0; updateArms(); b=yield* solve(tgt,()=>true); }
       if(b) fit(b); } }
