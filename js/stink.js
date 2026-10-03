@@ -3,7 +3,7 @@
 // of its next turns. Every vehicle suffers, teammates too, as blasts hurt them, but Skunks less (VEH stinkK), and never from their own.
 'use strict';
 
-// A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, once per vehicle a team with teams),
+// A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, twice a round of play with more),
 // sliding STINK_DRIFT world units downwind per unit of wind each time, and settles on whatever ground it drifts over.
 // It hangs about a third of its width high (STINK_H0 to STINK_H1) and hugs the ground under it: at each x it rests on the surface
 // there (stinkFloorAt), sinking into dips (down to STINK_SINK of its height below its floor) and climbing rises; ground rising more

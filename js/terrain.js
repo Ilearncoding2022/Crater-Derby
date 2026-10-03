@@ -135,7 +135,7 @@ function spawnSpots(L,W,loose){
 }
 // For two vehicles, [left, right] or null: one in each half, 900-2600 apart on a medium map (in proportion on others). Fair,
 // unless loose: about as high as each other, with about as much room to move and about as far from a drop.
-// For more (teams), n start points anywhere, both teams mixed, in random order, each at least SPAWN_GAP from the others
+// For more (teams), n start points anywhere, every team mixed, in random order, each at least SPAWN_GAP from the others
 // (120 when loose), with no fairness checks
 function pickSpawns(L,H,W,rnd,loose,n=2){
   const f=W/(TILE_W*4), all=spawnSpots(L,W,loose);
@@ -173,10 +173,10 @@ function layoutWithSpawns(lv,n){
   if(!xs){ how='any'; xs=anySpawns(L,WORLD_W,n); }
   return {L,xs,how};
 }
-function genTerrain(n=2){ // n: how many vehicles need a start point (two teams of n/2)
+function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
   const r=$('#stage').getBoundingClientRect(); worldH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
-  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],Math.ceil(n/2)); buildLattices();
+  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],n); buildLattices();
   const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
   terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
   const {L,xs,how}=layoutWithSpawns(lv,n);

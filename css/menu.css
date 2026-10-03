@@ -9,21 +9,25 @@
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
 .top{align-items:center}
-/* setup row: the mode, and how many vehicles a team */
+/* setup row: the presets, then how many teams and how many vehicles a team (side by side, wrapping on phones) */
 .setupRow{display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px}
+.countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
+.countRow .sizeRow{flex:1 1 260px} .countRow .teamsRow{flex:1 1 170px}
+.seg button:disabled{opacity:.35;cursor:default}
 .sizeRow{display:flex;align-items:center;gap:10px}
 .sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
 .sizeRow .seg{flex:1}
 .sizeRow .seg button{padding:10px 0;font-weight:600}
-/* the teams either side of the gallery (on narrower screens, side by side over it) */
+/* the teams either side of the gallery, 0 and 2 stacked on the left and 1 and 3 on the right (on narrower screens, side by side over it) */
 .vehicles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"t0 t1" "gal gal";gap:12px;align-items:start}
-#team0{grid-area:t0} #team1{grid-area:t1}
+#teamsL{grid-area:t0} #teamsR{grid-area:t1}
+.teamCol{display:flex;flex-direction:column;gap:12px;min-width:0}
 .gallery{grid-area:gal;justify-self:center;width:100%;max-width:680px;display:flex;flex-direction:column;gap:8px}
 /* a team: its name, then a frame per vehicle: its number, the model (or, empty, a dashed outline to drop one in) and who drives it */
 .team{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:var(--panel2)}
 .team h3{display:flex;align-items:center;gap:8px;margin:0 2px 2px;font-size:16px;font-weight:500}
 .team h3 b{width:12px;height:12px;border-radius:50%;flex:none}
-.team[data-team="0"]{--tc:var(--p1)} .team[data-team="1"]{--tc:var(--p2)}
+.team[data-team="0"]{--tc:var(--p1)} .team[data-team="1"]{--tc:var(--p2)} .team[data-team="2"]{--tc:var(--p3)} .team[data-team="3"]{--tc:var(--p4);--tct:#2e2408} /* --tct: text on the team colour */
 .team h3 b{background:var(--tc)}
 /* the team's name: tap to rename (a pencil says so); renaming, an input in its place */
 .team h3 .tname{min-width:0;font-size:16px;font-weight:500;border-radius:8px}
@@ -31,11 +35,14 @@
 .team h3 button.tname::after{content:'✎';margin-left:6px;font-size:14px;color:var(--muted)}
 .team h3 button.tname:hover{background:var(--panel)}
 .team h3 input.tname{flex:1;max-width:16ch;padding:3px 8px;margin:-5px 0;font-family:inherit;border:2px solid var(--tc);background:var(--panel);color:var(--text);outline:none;user-select:text;-webkit-user-select:text}
-.team .rndAll{margin-left:auto;padding:6px 12px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)}
+.team .rndAll{padding:6px 12px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)}
+/* who drives the team: players or the computer (tap to switch) */
+.team .drv{margin-left:auto;flex:none;padding:6px 10px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel);color:var(--muted)}
+.team .drv.cpu{color:var(--text);font-weight:600}
 .frame{position:relative;display:flex;align-items:center;gap:10px;min-height:78px;padding:6px 8px 6px 6px;border-radius:14px;background:var(--panel);
   border:3px solid transparent;touch-action:none;cursor:grab}
 .frame canvas.veh{display:block;width:108px;height:66px;flex:none;border-radius:10px;background:var(--panel2)}
-.frame i{position:absolute;top:2px;left:2px;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--tc);color:#fff;font-style:normal;font-weight:600;font-size:13px}
+.frame i{position:absolute;top:2px;left:2px;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--tc);color:var(--tct,#fff);font-style:normal;font-weight:600;font-size:13px}
 .team.solo .frame i{display:none}
 .frame .what{flex:1;min-width:0;font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frame .who{flex:none;min-width:52px;padding:8px 10px;font-size:14px;border-radius:12px;background:var(--panel2);color:var(--muted)}
@@ -143,8 +150,11 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .elPent .elName,.elPent .elSmall{fill:var(--muted)}
 .elPent .elBig{fill:var(--text)}
 
-/* phones: a frame is its model over its name and switch */
+/* phones: a team's name on a line of its own, its two buttons sharing the one under it; a frame is its model over its name and switch */
 @media (max-width:600px){
+  .team h3{flex-wrap:wrap;row-gap:8px}
+  .team h3 .tname{flex:1 1 calc(100% - 28px);text-align:left}
+  .team .drv,.team .rndAll{flex:1 1 0;margin-left:0;padding:6px 8px;font-size:13px;white-space:nowrap}
   .frame{flex-wrap:wrap;gap:4px 6px;padding:6px}
   .frame canvas.veh{width:100%;height:58px}
   .frame .what{font-size:14px}

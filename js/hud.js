@@ -28,8 +28,8 @@ $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.datase
 // how Fire sets the strength, per team (#modes, kept on this device): hold, charging while it's held, or drag, the strength following the
 // pointer along the gauge (input.js). Space charges by holding either way
 const MODE_KEY='craterDerby.shootMode', FIRE_HINT={hold:'Hold to charge, release to shoot',drag:'Drag to the strength, release to shoot'};
-let shootMode=['hold','hold'];
-try{ const s=JSON.parse(localStorage.getItem(MODE_KEY)); if(Array.isArray(s)) shootMode=[0,1].map(t=>s[t]==='drag'?'drag':'hold'); } catch(e){}
+let shootMode=Array(TEAMS_MAX).fill('hold');
+try{ const s=JSON.parse(localStorage.getItem(MODE_KEY)); if(Array.isArray(s)) shootMode=shootMode.map((_,t)=>s[t]==='drag'?'drag':'hold'); } catch(e){}
 const dragMode=()=>shootMode[players[cur].team]==='drag';
 function updateModes(){
   const m=shootMode[players[cur].team];
@@ -42,17 +42,18 @@ function selectMode(m){
 }
 $$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the team panels: names, and with teams a chip per vehicle (its number, its health as a bar, a ring round the one to move,
-// greyed once it's gone); in 1v1 health, vehicle and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
+// the team panels (teams 0 and 2 on the left, 1 and 3 on the right, the ones not playing hidden): names, and with teams a chip per
+// vehicle (its number, its health as a bar, a ring round the one to move, greyed once it's gone); with one vehicle a team its health,
+// kind and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
 // Called on every hit (several in one frame, or a grind's every few frames), so the markup is rebuilt as text and only what
 // changed goes into the page (each element keeps what it was last given)
 const setText=(el,v)=>{ if(el._t!==v){ el._t=v; el.textContent=v; } }, setHtml=(el,v)=>{ if(el._h!==v){ el._h=v; el.innerHTML=v; } };
 const setVar=(el,k,v)=>{ const c=el._v||(el._v={}); if(c[k]!==v){ c[k]=v; el.style.setProperty(k,v); } };
 function updateHud(){
   if(!players.length) return;
-  for(const t of [0,1]){
-    const h=$('#hud'+t), T=players.filter(q=>q.team===t);
-    setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]);
+  for(let t=0;t<TEAMS_MAX;t++){
+    const h=$('#hud'+t), T=players.filter(q=>q.team===t); h.classList.toggle('hidden',!T.length); if(!T.length) continue;
+    setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]); setVar(h,'--tct',TEAM_TXT[t]);
     h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
     const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
     if(T.length>1) setHtml(R,T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;

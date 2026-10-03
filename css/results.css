@@ -29,18 +29,19 @@
 .stats span{display:flex;flex-direction:column;align-items:center;min-width:96px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.24);font-size:13px;color:rgba(255,255,255,.7)}
 .stats b{font-size:24px;font-weight:600;line-height:1.15;color:#fff}
 .stats small{font-size:15px;font-weight:400;color:rgba(255,255,255,.6)}
-/* the table: a column per team (--tc its colour), team 0's on the left as in the picture, a line per vehicle, the wrecks faded */
+/* the table: a column per team (--tc its colour, --tct the text on it), two to a row, in the order they placed with more than two
+   teams (with two, team 0's on the left as in the picture), a line per vehicle, the wrecks faded */
 .roll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
 .roll .side{border-radius:14px;background:rgba(0,0,0,.24);padding:10px 14px 8px;overflow-x:auto}
 .roll h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding:0 6px;font-size:18px;font-weight:600}
 .roll h3 b{width:12px;height:12px;border-radius:50%;background:var(--tc);flex:none}
-.roll h3 em{margin-left:auto;padding:2px 10px;border-radius:99px;background:var(--tc);font-size:13px;font-style:normal;font-weight:600}
+.roll h3 em{margin-left:auto;padding:2px 10px;border-radius:99px;background:var(--tc);color:var(--tct,#fff);font-size:13px;font-style:normal;font-weight:600}
 .roll table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}
 .roll th{font-size:13px;font-weight:600;letter-spacing:.03em;color:rgba(255,255,255,.6);padding:5px 6px;text-align:right}
 .roll th:first-child,.roll td:first-child{text-align:left}
 .roll td{padding:7px 6px;text-align:right;border-top:1px solid rgba(255,255,255,.08)}
 .roll td:first-child{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.roll td b{width:24px;height:24px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:13px;flex:none}
+.roll td b{width:24px;height:24px;border-radius:50%;background:var(--tc);color:var(--tct,#fff);display:grid;place-items:center;font-size:13px;flex:none}
 .roll td small{font-size:12px;color:rgba(255,255,255,.55)}
 .roll tr.gone td{opacity:.45}
 @media (max-width:640px){ .roll{grid-template-columns:minmax(0,1fr)} } /* phones: one team over the other */

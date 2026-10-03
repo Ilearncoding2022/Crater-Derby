@@ -22,12 +22,16 @@
     <button data-mode="hotseat" class="on">2 players, one phone</button>
     <button data-mode="ai">Versus computer</button>
   </div>
+  <div class="countRow">
+  <div class="sizeRow teamsRow"><span class="lab" id="teamsLab">Teams</span>
+  <div class="seg" id="teamsSeg" role="group" aria-labelledby="teamsLab"><button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
   <div class="sizeRow"><span class="lab" id="sizeLab">Vehicles per team</span>
   <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLab"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
   </div>
   </div>
+  </div>
   <div class="vehicles">
-    <div class="team" id="team0" data-team="0"></div>
+    <div class="teamCol" id="teamsL"><div class="team" id="team0" data-team="0"></div><div class="team hidden" id="team2" data-team="2"></div></div>
     <div class="gallery">
       <button id="rndBoth">Random all for both teams</button>
       <div class="cards">
@@ -47,7 +51,7 @@
       </div>
       <div class="elRing" id="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>
     </div>
-    <div class="team" id="team1" data-team="1"></div>
+    <div class="teamCol" id="teamsR"><div class="team" id="team1" data-team="1"></div><div class="team hidden" id="team3" data-team="3"></div></div>
   </div>
   <div id="vehInfo" class="hidden" role="tooltip"></div>
   <details id="mapOpts" class="drop">
@@ -81,15 +85,15 @@
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. With more than one vehicle a team, the teams take turns and each moves its vehicles in order; blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
   </div>
 </section>
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
+    <div class="hs"><div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud2"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
     <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Sudden Death</div></div>
-    <div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div>
+    <div class="hs r"><div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud3"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
