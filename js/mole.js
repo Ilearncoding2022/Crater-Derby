@@ -52,7 +52,7 @@ function digVictim(pr){
 function tossUp(q,pr){
   q.air=true; q.shove=null;
   return {x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
-    bounces:0,chute:false,burn:0,pierce:0,wait:2,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*TOSS_UP),top:q.y,soft:true}};
+    bounces:0,chute:false,burn:0,pierce:0,wait:2,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*TOSS_UP),soft:true}};
 }
 
 /* ---------- Rivet Burst ---------- */
@@ -107,16 +107,14 @@ function caveIn(pr){
 }
 
 /* ---------- looks ---------- */
-// a rivet striking: a spray of sparks and a little ring, no fire
+// a rivet striking: a little white pop and a puff of dust, no fire
 function rivetHit(x,y,R){
   blastPop(x,y,clamp(R*1.2,8,14),{n:6,pal:['#ffffff','#c9d3e3','#ffffff'],sharp:0.4});
-  hitStreaks(x,y,6,5);
   blastPuffs(x,y,R,1,{col:dustCol(),r:R*0.6,life:0.7});
   blastDebris(x,y,R,{n:0.5});
 }
-// a Drill Charge bursting out of the ground: a jet of soil and rock thrown up, sparks off the bit, then the blast
+// a Drill Charge bursting out of the ground: a jet of soil and rock thrown up, then the blast
 function drillHit(x,y,R){
   explode(x,y,R,false,{flash:0.8,sparks:0.6,smoke:0.6});
   hitBits('shard',x,y,10,{cs:['#c9c3b9','#9a948b','#76716a'],sp:9,spread:0.5,s:[2.5,5],life:1.2,hard:true});
-  hitStreaks(x,y,6,6,-Math.PI/2,0.6,['#ffffff','#dfe7f2','#ffd166']);
 }

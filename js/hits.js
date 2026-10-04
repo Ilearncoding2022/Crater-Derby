@@ -32,8 +32,6 @@ function hitBits(kind,x,y,n,o){
     particles.push(q); }
 }
 const hitBubbles=(x,y,n,s=[1.4,3.6])=>hitBits('bubble',x,y,n,{cs:['#e6f8ff'],sp:2,spread:Math.PI,s,life:1.2,rise:true,jx:6});
-// n streaks of hot metal flying out along a0, give or take spread, at about speed sp
-const hitStreaks=(x,y,n,sp,a0=-Math.PI/2,spread=Math.PI,cs=['#fff3c4','#ffd166','#ffae4a'])=>hitBits('streak',x,y,n,{cs,sp,a0,spread,s:[1.1,1.8],life:0.4});
 
 /* ---------- the hits ---------- */
 // what impact (combat.js) calls once the crater is dug: true if pr's weapon has a hit of its own here (R: its crater's radius,
@@ -198,31 +196,28 @@ function stormHit(x,y,R,splash){
 }
 
 /* ---------- the guns ---------- */
-// Tank's Heavy Shell (and each Triple Salvo shell): a white-hot core, then the fireball with streaks of hot shrapnel, then a column
+// Tank's Heavy Shell (and each Triple Salvo shell): a white-hot core, then the fireball, then a column
 // of dark smoke rising out of it
 function heavyHit(x,y,R){
   blastFlash(x,y,R*1.1,'255,255,240',0.12);
   explode(x,y,R,false,{smoke:0.7,pop:{n:10}});
-  hitStreaks(x,y,10,9);
   for(let i=0;i<6;i++) effects.push({kind:'smoke',dark:true,x:x+(Math.random()*2-1)*R*0.2,y:y-R*0.3-i*R*0.12,r:R*(0.3+i*0.03),vx:(Math.random()*2-1)*0.2,
     vy:-1.1-i*0.08,life:2.2,max:2.6,delay:0.15+i*0.06});
 }
-// Sabot Round: no fireball, it's a dart: a cold flash, sparks and metal shards sprayed on along its flight (a), a kick of dust that way
+// Sabot Round: no fireball, it's a dart: a cold flash, metal shards sprayed on along its flight (a), a kick of dust that way
 function sabotHit(x,y,R,a){
   blastFlash(x,y,R*1.2,'235,242,255',0.15);
   blastPop(x,y,clamp(R,14,22),{n:6,pal:['#ffffff','#c9d3e6','#ffffff'],sharp:0.3});
   blastLight(x,y,R*0.6);
-  hitStreaks(x,y,16,10,a,0.55);
   hitBits('shard',x,y,8,{cs:[TONES.steel.hi,TONES.steel.mid,TONES.gun.mid],sp:7,a0:a,spread:0.7,s:[2,4],life:1,hard:true});
   blastRing(x,y,R*2,'225,232,245');
   blastWave(x,y,R);
   blastDebris(x,y,R,{n:0.8});
   blastPuffs(x,y,R,4,{col:dustCol(),r:R*0.45,dx:Math.cos(a)*1.4,vx:0.3,up:0.3,life:1});
 }
-// Rocket's Booster and Swarm Pods (and an airstrike's missiles): a fast, bright fuel flash, thin streaks flying far, black oily smoke
+// Rocket's Booster and Swarm Pods (and an airstrike's missiles): a fast, bright fuel flash, black oily smoke
 function rocketHit(x,y,R){
   explode(x,y,R,false,{smoke:0.5,flash:1.25,pop:{n:8,sharp:0.36}});
-  hitStreaks(x,y,14,11,-Math.PI/2,Math.PI*0.9,['#ffffff','#ffe27a','#ff9a3c']);
   blastPuffs(x,y,R,4,{dark:true,r:R*0.42,up:0.8,life:2,stagger:0.08});
 }
 // Mortar's Bouncer (its small bombs too) and Roller: the cartoon bomb's BOOM, a fat round star and a ring of puffs bursting out
@@ -251,12 +246,10 @@ function junkHit(x,y,R){
   explode(x,y,R,false,{smoke:0.7});
   hitBits('junk',x,y,R<12?3:6,{cs:[TONES.steel.hi,TONES.gun.hi,TONES.brass.mid],sp:6,s:[2.4,3.6],life:1.4,hard:true,spin:0.4,each:(q,i)=>{ q.j=i%3; }});
 }
-// a Scattergun pellet: no fireball, it ricochets: sparks glancing off whatever it struck (back off a hull, on and up off the ground,
-// a: the way it flew) and a kick of dust
+// a Scattergun pellet: no fireball, a little white pop where it struck and a kick of dust (a: the way it flew; direct: it struck a hull)
 function pelletHit(x,y,R,a,direct){
   const s=Math.sign(Math.cos(a))||1;
   blastPop(x,y,9,{n:5,pal:['#ffffff','#ffe27a','#ffffff'],sharp:0.3});
-  hitStreaks(x,y,6,7,direct?-Math.PI/2-s*0.9:-Math.PI/2+s*0.7,0.6);
   blastDebris(x,y,R,{n:direct?0.3:0.6,blades:0.5});
   if(!direct) blastPuffs(x,y,R,2,{col:dustCol(),r:5,life:0.7,dx:s*0.6});
 }
@@ -266,9 +259,6 @@ function pelletHit(x,y,R,a,direct){
 function drawBit(q,ink){
   const K=q.kind, k=q.s;
   ctx.lineJoin='round'; ctx.lineCap='round';
-  if(K==='streak'){ // hot metal: a line along its flight, its colour round a white core
-    const v=Math.hypot(q.vx,q.vy)||1, L=Math.min(14,v*2), x1=q.x-q.vx/v*L, y1=q.y-q.vy/v*L;
-    ctx.beginPath(); ctx.moveTo(q.x,q.y); ctx.lineTo(x1,y1); ctx.strokeStyle=q.c; ctx.lineWidth=k*1.8; ctx.stroke(); ctx.strokeStyle='#ffffff'; ctx.lineWidth=k*0.6; ctx.stroke(); return; }
   if(K==='junk'){ // scrap off a Buggy's bomblet: a nut, a bolt or a spring
     ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot);
     if(q.j===2){ ctx.beginPath(); for(let i=0;i<=6;i++){ const px=-k+i*k/3, py=i%2?-k*0.45:k*0.45; i?ctx.lineTo(px,py):ctx.moveTo(px,py); }

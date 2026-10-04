@@ -118,7 +118,7 @@ function shotDamage(type,i,f){
   if(A.roll&&!A.grow&&!A.boulder) more.push(`+${ROLL_DPS} a second rolling through a vehicle`);
   if(A.boulder) more.push(`+${BOULDER_DPS} a second grinding`);
   if(A.anchor) more.push('plus the fall, if dragged off a ledge');
-  if(A.uproot) more.push('plus the fall');
+  if(A.uproot) more.push(`plus ${UPROOT_SLAM} as it slams down`);
   if(A.tunnel) more.push('snared: no driving next turn');
   if(A.stink) more.push(`its cloud: ${A.stink.dmg} to a vehicle starting a turn in it${A.stink.grow?', more each turn':''}`);
   if(A.reek) more.push(`reek: ${REEK_DMG} a turn for ${REEK_TURNS} turns`);
@@ -133,7 +133,7 @@ function shotDamage(type,i,f){
   if(A.dig) more.push('bursts where its U comes back up');
   if(A.cave) more.push('to each vehicle on its roof, plus the fall into the trench');
   if(A.lava) more.push(`its lava: ${LAVA_DMG} to a vehicle starting a turn in it, ${LAVA_IN} to drive in`);
-  if(A.embers) more.push('and lava wherever it flies low');
+  if(A.spray) more.push(`plus ${A.spray.n} small fireballs, ${A.spray.dmg} each, each with a pool of lava half as wide`);
   return {main:(r(lo)===r(hi)?r(lo):r(lo)+' - '+r(hi))+(n>1?` a ${unit} × ${n}`:''), more:more.join(' · ')};
 }
 

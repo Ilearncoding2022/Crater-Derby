@@ -20,7 +20,7 @@ function setMapSize(k,n=2){ WORLD_W=Math.round(TILE_W*4*mapWidthK(k,n)); MAP_K=M
 // Shots fly SHOT_K times faster to cross the wider map. Every frame count below is SHOT_K times longer too, so each
 // trajectory keeps its old shape, just SHOT_K^2 bigger (gravity and wind stay as they were)
 const SHOT_K=1.9;
-const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, MOVE_SPEED=1.3*1.5; // DOUBLE_TURNS: turns each before Sudden Death (double damage, an ultimate charge every turn)
+const T_MAX=150*SHOT_K, G=0.32, WIND_K=0.0045, CHARGE_MS=1400, TURN_S=20, DOUBLE_TURNS=5, SD_T=300, MOVE_SPEED=1.3*1.5; // Sudden Death (double damage, an ultimate charge every turn, rain and lightning: storms.js) comes once every vehicle has had DOUBLE_TURNS turns or the clock passes SD_T seconds, whichever is first
 // The power bar runs straight from its weakest shot to its strongest. Weakest: POW_MIN times the launch speed (5) and, for an
 // engine, the push (0.2) it once had, for about a third the distance. Strongest: POW_MAX times 18 (engines: times 5 and 0.56), and a
 // reach the charge sets (a tongue, a snap, a root) POW_MAX times the reach its weapon lists (spawn in combat.js)
@@ -50,9 +50,9 @@ const VEH={
   thunderbird:{name:'Thunderbird', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
   porcupine:{name:'Porcupine', hp:210, dmg:13, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
   beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55},
-  croc:{name:'Crocodile', hp:230, dmg:30, splash:50, crater:26, wind:1.0, speed:1, move:200, w:44, h:12, aimC:25, aimS:30, aim0:25},
+  croc:{name:'Crocodile', hp:230, dmg:30, splash:50, crater:26, wind:1.0, speed:1, move:200, w:44, h:12, aimC:25, aimS:15, aim0:25},
   mole:{name:'Drill Mole', hp:230, dmg:28, splash:46, crater:22, wind:1.1, speed:0.95, move:170, w:40, h:16, aimC:35, aimS:35, aim0:35},
-  dragon:{name:'Dragon', hp:190, dmg:32, splash:50, crater:22, wind:1.0, speed:1, move:240, w:38, h:16, hover:true, upright:true, aimC:35, aimS:40, aim0:30, lavaK:0.75}
+  dragon:{name:'Dragon', hp:190, dmg:32, splash:50, crater:22, wind:1.0, speed:1, move:240, w:38, h:16, hover:true, aimC:35, aimS:40, aim0:30, lavaK:0.75}
 };
 function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; } // lowest and highest aim, from the hull
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
@@ -69,7 +69,7 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
 // quills.js), reach (as VEH reach, for this weapon only), burr (quills its burst throws out in a ring), grow (a roll grows as it
 // goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
-// into), dig (the share of its crater it actually digs out; its blast, look and knockback keep the full size), twin (two streams weaving
+// into), craterK (the share of its crater it actually digs out; its blast, look and knockback keep the full size), twin (two streams weaving
 // round the one arc they share, each its own hit: combat.js), shaft (it bores a slim shaft this long where it lands, the way it
 // // was going, instead of its crater, longer after a long flight; its blast keeps its crater's size: carveShaft in terrain.js), hops (it
 // hops on that many times where it lands, a little damage each hop, and goes off at the end of the last: croc.js), mud (its splash
@@ -78,7 +78,7 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // ground where it lands and bursts where it comes up: mole.js), rivets (a burst at the top of its arc into this many rivets, fanned by
 // fan), cave (it drills a shallow tunnel this long just under the ground, whose roof then falls in), lava (its crater fills with a pool
 // of lava w wide: dragon.js), breath (a cone of fire this long from the jaws, with no drop and no wind; the charge sets how far it
-// reaches), embers (it drops embers as it flies low, each leaving a little lava). Stats not given come from VEH.
+// reaches), spray (n smaller shells fanned round it, fan degrees apart, three to a side for six, each with its own dmg, splash, crater and lava width; one leaves the gun every gap frames after it, alternating out from the middle). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -99,14 +99,14 @@ const ARMS={
     {id:'airstrike',name:'Airstrike',tip:'A flare marks the spot; five missiles rain down on it',look:'flare',ult:true,dmg:30,splash:55,crater:22,thrust:1,flare:5}],
   drifter:[
     {id:'chute',name:'Chute Mine',tip:'Sails with the wind after its apex',look:'mine',chute:true},
-    {id:'anchor',name:'Grapple Anchor',tip:'Hooks a vehicle and drags it along; off a ledge, the fall hurts',look:'anchor',dmg:15,splash:36,crater:0,wind:0.6,anchor:true},
+    {id:'anchor',name:'Grapple Anchor',tip:'Hooks a vehicle and drags it along, over any edge in the way',look:'anchor',dmg:15,splash:36,crater:0,wind:0.6,anchor:true},
     {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}],
   oak:[
     {id:'acorn',name:'Acorn',tip:'A heavy acorn: hard hit, big crater, drifts in wind',look:'acorn'},
     {id:'snare',name:'Root Snare',tip:'Tunnels under the ground as far as you charge; the vehicle it bursts under can\'t drive next turn',look:'root',dmg:16,splash:40,crater:8,tunnel:2400},
-    {id:'uproot',name:'Uproot',tip:'Giant roots throw anything in reach into the air',look:'seed',ult:true,dmg:30,splash:55,crater:10,uproot:150}],
+    {id:'uproot',name:'Uproot',tip:'Giant roots throw anything in reach into the air, to slam back down',look:'seed',ult:true,dmg:30,splash:55,crater:10,uproot:150}],
   frog:[
-    {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true,dig:0.1},
+    {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true,craterK:0.1},
     {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
     {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}],
   skunk:[
@@ -140,7 +140,7 @@ const ARMS={
   dragon:[
     {id:'fireball',name:'Fireball',tip:'A big lob whose crater fills with lava that runs downhill and stays for two turns',look:'fireball',lava:{w:90}},
     {id:'breath',name:'Flame Breath',tip:'A short, wide cone of fire, no drop, no wind: hardest up close; the charge sets how far it reaches, up to 600',look:'flame',dmg:30,splash:0,crater:0,wind:0,breath:600},
-    {id:'dragonfire',name:'Dragonfire',tip:'Rains fire all along its arc: a long strip of lava wherever it flies low over the ground, and a pool where it lands',look:'fireball',ult:true,dmg:30,splash:52,crater:20,embers:true,lava:{w:110}}]
+    {id:'dragonfire',name:'Dragonfire',tip:'One big fireball and six small ones in a narrow fan, each leaving a pool of lava where it lands, the big one twice as wide',look:'fireball',ult:true,dmg:30,splash:52,crater:20,lava:{w:220},spray:{n:6,fan:2,gap:12,dmg:10,splash:26,crater:10,lava:110}}]
 };
 function aimClamp(type,a){ const [mn,mx]=aimRange(type); return clamp(a,mn,mx); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
@@ -157,10 +157,10 @@ const VEH_SIZE=0.85, VEH_S=1.95*VEH_SIZE, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
 // top = world units from q.y up to the roof (the health tag floats over it)
 const VEH_BOX=Object.fromEntries(Object.entries({tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
-  rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
-  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:37,rx:36,ry:20,cy:12},thunderbird:{top:86,rx:31,ry:23,cy:32},
+  rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:93.5,rx:35,ry:17.8,cy:5.8},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
+  skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:37,rx:36,ry:20,cy:12},thunderbird:{top:77.8,rx:31,ry:28.9,cy:17.9},
   porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16},croc:{top:40,rx:46,ry:18,cy:10},mole:{top:58,rx:42,ry:26,cy:18},
-  dragon:{top:84,rx:34,ry:24,cy:30}}).map(([k,b])=>[k,{top:b.top*VEH_SIZE,rx:b.rx*VEH_SIZE,ry:b.ry*VEH_SIZE,cy:b.cy*VEH_SIZE}]));
+  dragon:{top:54.8,rx:34,ry:17.9,cy:6.9}}).map(([k,b])=>[k,{top:b.top*VEH_SIZE,rx:b.rx*VEH_SIZE,ry:b.ry*VEH_SIZE,cy:b.cy*VEH_SIZE}]));
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 function vehHitR(q,x,y,r){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/(b.rx+r),(y-(q.y-b.cy))/(b.ry+r))<1; } // a ball r round touching it
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
@@ -233,7 +233,7 @@ const teamCap=n=>TEAM_CAP[n]||TEAM_MAX;
 const slotDef=()=>({veh:null,cpu:false});
 // (it opens on Human versus AI: the first team the player's, the rest the computer's)
 const setup={teams:2, teamSize:1, cpu:Array.from({length:TEAMS_MAX},(_,t)=>t>0), slots:Array.from({length:TEAMS_MAX},()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{player:Array(TEAMS_MAX).fill(''), cpu:Array(TEAMS_MAX).fill('')}}; // names: each team's own name, one for when players drive it and one for when the computer does ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
-let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false;
+let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false, sdZapped=false; // doubleOn: Sudden Death; sdZapped: its lightning has struck at this turn change
 // Teams: players holds team 0's vehicles, then team 1's and so on, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns in order, each moving through its own living vehicles in slot order (nextTurn in match.js).
 let turnTeam=0; const teamAt=Array(TEAMS_MAX).fill(0); // the team whose turn it is, and the slot each team moves next

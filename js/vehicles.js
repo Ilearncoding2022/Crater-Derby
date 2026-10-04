@@ -215,6 +215,7 @@ function vehicleParts(q,phi,t){
     part(rrP(10.4,-13.4,5,2.6,0.8),'gun',-13.4,-10.8); // launcher mount
     gun(12.9,-12.2,[[-1.6,7,4.2,'gun'],[3,4.2,5,'brass'],[6.6,10.6,6.4,'brass']],10.6);
     line([[-11.4,-8.6],[-11.4,-6.4]],0.6,'wood',{ow:1.2}); part(polyP([[-12.4,-6.6],[-10.4,-6.6],[-9.3,-3.6],[-10,-1.8],[-12.8,-1.8],[-13.5,-3.6]]),'canvas',-6.6,-1.8); // sandbag
+    moveParts(P,new DOMMatrix().translate(0,HOVER_DROP.drifter)); // (the whole airship, nearer the ground)
   } else if(q.type==='oak'){
     // the oak is a trebuchet: an old tree on a timber sled, its crown leaning out over the front, with a rope-lashed limb pivoted
     // in a fork at the back as the throwing arm. Cocked, the arm lies back on a forked rest, its carved spoon holding an acorn; a
@@ -448,8 +449,8 @@ function vehicleParts(q,phi,t){
       else { const per=1.5/(1+Math.abs(w)*0.08);
         for(let k=0;k<3;k++){ const u=t/per+k*0.37+q.id*0.21, n=Math.floor(u); if(u-n<0.13) spark(Math.floor(sHash(n,k+11)*anchors.length),n*3+k); } }
     }
-    // the whole bird hovers BIRD_LIFT clear of the ground, rising and falling a little with its wingbeats
-    moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT+(still?0:Math.cos(ph)*0.7)));
+    // the whole bird hovers BIRD_LIFT (less its HOVER_DROP) clear of the ground, rising and falling a little with its wingbeats
+    moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT+HOVER_DROP.thunderbird+(still?0:Math.cos(ph)*0.7)));
   } else if(q.type==='porcupine'){
     // a round, bristly porcupine in a leather saddle with brass buckles, trotting on short legs. A crest of cream, dark-tipped quills stands
     // out of its back; they thin out as it fires (q.bare) and grow back while it waits (driveTick). Its stubby quilled tail arches up over
@@ -621,7 +622,7 @@ function vehicleParts(q,phi,t){
     const smooth=(pts,tone,o,sharp)=>{ const [a,b]=yb(pts); cel(smoothP(pts,sharp),tone,a,b,o); };
     const taper=(pts,w0,tone,o)=>{ const k=taperOf(pts,w0); smooth(k.out,tone,o,[k.tip]); };
     const flat=(pts,w,tone,o)=>line(pts,w,tone,Object.assign({ow:0},o));
-    const wv=still?0:ph*0.5+t*0.6, lift=-BIRD_LIFT-1+(still?0:Math.sin(wv*1.3)*0.8); // it floats BIRD_LIFT clear of the ground, bobbing with its waves
+    const wv=still?0:ph*0.5+t*0.6, lift=-BIRD_LIFT-1+HOVER_DROP.dragon+(still?0:Math.sin(wv*1.3)*0.8); // it floats BIRD_LIFT (less its HOVER_DROP) clear of the ground, bobbing with its waves
     const kc=dead?clamp(q.deathT,0,1):0, W=DRAGON_WRECK, ez=x=>x*x*(3-2*x), eu=u=>ez(clamp(kc*1.5-u*0.5,0,1)); // how far each part of it has coiled
     const fl=i=>dead?1-0.45*kc:still?1:1+0.18*Math.sin(t*9+i*1.7+q.id);
     // alive, the spine runs up from the tail tip in two travelling waves, through the shoulders and up into the neck
@@ -711,6 +712,11 @@ function vehicleParts(q,phi,t){
 const DRAGON_WRECK={head:[15.5,-5.5],ha:1.15,op:0.22,q:[10,-16]};
 const wreckRoll=q=>q.type==='dragon'?0:1.25; // how far a wreck rolls onto its side (the Dragon coils up instead)
 const BIRD_LIFT=6; // how far the Thunderbird (and the Dragon) hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
+// how much nearer the ground each hoverer's art sits than it first did, in local units (2026-10-04: the gaps under the Drifter and the
+// Thunderbird halved, the Dragon's cut by four fifths); VEH_BOX follows. A wreck sinks the rest of the way (wreckDrop)
+const HOVER_DROP={drifter:3.3,thunderbird:4.2,dragon:15};
+// how far a wreck settles as it dies, in local units: a hoverer's sinks to the ground (the Dragon's coil is drawn on it already)
+const wreckDrop=q=>VEH[q.type].hover?7-(q.type==='dragon'?0:HOVER_DROP[q.type]||0):3;
 // The Oak's trebuchet arm (local units and radians, facing right; an angle is the long end's direction): its axle in the back
 // fork, the angle it lies cocked at on its rest, the angle its stop catches it at, nearly upright, and the acorn's place in the
 // spoon in the arm's own frame. A spoon swinging round the axle throws square to the arm, so the arm lets go at the aim less a
@@ -782,6 +788,16 @@ function hullSlope(q){
   const y=q.y+8, c=surfAt(q.x,y); if(!(c<Infinity)||xb<=xa) return 0; // over open air it stays level
   let a=surfAt(xa,y), b=surfAt(xb,y); if(!(a<Infinity)) a=c; if(!(b<Infinity)) b=c; // hanging off an edge: tilt by the side still on ground
   return Math.atan2(b-a,xb-xa);
+}
+// where q's shadow lies, in its own drawing frame (drawVehicleNow scales it by VEH_S about (q.x, q.y+VEH_A)): y, how dark (k, 0..1) and
+// its tilt (a, radians). A hoverer's lies on the ground right under its middle, along that ground's slope, fainter the higher it
+// floats (gone at SHADOW_FADE over it) and wider (w); over open air it has none. Anything else's sits under its wheels
+const SHADOW_FADE=180;
+function shadowAt(q){
+  if(!ground||q.preview||!VEH[q.type].hover) return {y:q.y+7,k:1,a:0,w:1};
+  const g=surfAt(q.x,q.y+8); if(!(g<Infinity)) return {y:q.y+7,k:0,a:0,w:1};
+  const ay=q.y+VEH_A, k=clamp(1-Math.max(0,g-1-(q.y+7))/SHADOW_FADE,0,1);
+  return {y:ay+(g-1-ay)/VEH_S,k,a:Math.atan(slopeAt(q.x,g-4,10)),w:1+0.5*(1-k)};
 }
 // q.angle is measured from the hull; these turn it into the world's (0 = level toward the side it faces, 90 = straight up,
 // past 90 = back over itself) and back, in degrees
@@ -962,8 +978,9 @@ const VEH_PAD=6, VEH_CULL=40; // local units round the sprite (bob, outlines, la
 // the world rect [x0,y0,x1,y1] a still vehicle paints: the die-cast window turned with the hull (and a wreck's roll) and its shadows
 function vehRect(q,pad=VEH_PAD){
   const V=VEH[q.type], dead=!!q.dead, dk=dead?Math.min(1,q.deathT/0.6):0, ease=dk<1?1-Math.pow(1-dk,3):1;
-  const rot=hullSlope(q)+(dead?ease*q.deathSpin*wreckRoll(q):0), c=Math.cos(rot), s=Math.sin(rot), oy=q.y+(dead?ease*(V.hover?7:3):0), lift=dead?ease*4:0, [bx,by,bw,bh]=DC_BOX;
-  let x0=q.x-V.w*1.4, x1=q.x+V.w*1.4, y0=q.y+7-V.w*0.35, y1=q.y+7+V.w*0.35; // the contact and cast shadows
+  const rot=hullSlope(q)+(dead?ease*q.deathSpin*wreckRoll(q):0), c=Math.cos(rot), s=Math.sin(rot), oy=q.y+(dead?ease*wreckDrop(q):0), lift=dead?ease*4:0, [bx,by,bw,bh]=DC_BOX;
+  const S=shadowAt(q), R=V.w*(0.5+0.9*S.w), sy=V.w*0.35*S.w+R*Math.abs(Math.sin(S.a)); // the contact and cast shadows
+  let x0=q.x-R, x1=q.x+R, y0=S.y-sy, y1=S.y+sy;
   for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=q.x+u*c-(v-lift)*s, y=oy+u*s+(v-lift)*c; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
   const ay=q.y+VEH_A, k=VEH_S; // drawVehicleNow scales the whole vehicle by VEH_S about (q.x, ay)
   return [q.x+(x0-pad-q.x)*k, ay+(y0-pad-ay)*k, q.x+(x1+pad-q.x)*k, ay+(y1+pad-ay)*k];
@@ -983,7 +1000,7 @@ function drawSprite(q,t,M){
   const r=vehRect(q), ex=M.a*r[0]+M.e, ey=M.d*r[1]+M.f, dx=Math.floor(ex), dy=Math.floor(ey), w=Math.ceil(M.a*r[2]+M.e)-dx+1, h=Math.ceil(M.d*r[3]+M.f)-dy+1;
   const tick=q.dead?0:Math.floor(t*(LIVE_HZ_K[q.type]||LIVE_HZ)+q.id*0.37); // a live one's idle life moves on a step at a time, each vehicle at its own moment
   const f=q.hp/VEH[q.type].hp;
-  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.dead?1:0,q.deathSpin,q.odo,Math.round((q.recoil||0)*20),Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),
+  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.dead?1:0,q.deathSpin,q.odo,Math.round((q.recoil||0)*20),Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),Math.round(shadowAt(q).y*4),
     Math.sign(SUN.x-q.x),f<0.3?2:f<0.6?1:0,tick,Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
   if(S.key!==key){ S.key=key; const cv=S.cv;
     if(cv.width<w||cv.height<h){ cv.width=Math.max(w,cv.width); cv.height=Math.max(h,cv.height); } // grows only: a resize reallocates it
@@ -1007,18 +1024,19 @@ function drawVehicleNow(q,t){
   const ls=Math.sign(SUN.x-q.x)||1;
   ctx.save(); ctx.translate(q.x,q.y+VEH_A); ctx.scale(VEH_S,VEH_S); ctx.translate(-q.x,-q.y-VEH_A);
   // contact shadow and a long cast shadow away from the sun, soft to match the backdrop lighting
-  if(!q.air&&!q.fall&&!q.sunk){ // (off the ground, the leap or the throw draws its own shadow; falling, it has none)
-    const sh=ctx.createRadialGradient(q.x,q.y+7,2,q.x,q.y+7,V.w*0.7);
-    sh.addColorStop(0,'rgba(16,14,40,.45)'); sh.addColorStop(1,'rgba(16,14,40,0)');
-    ctx.fillStyle=sh; ctx.save(); ctx.translate(q.x,q.y+7); ctx.scale(1,0.35); ctx.beginPath(); ctx.arc(0,0,V.w*0.7,0,7); ctx.fill(); ctx.restore();
-    { const cs=ctx.createRadialGradient(0,0,2,0,0,V.w*0.9); cs.addColorStop(0,'rgba(16,14,40,.3)'); cs.addColorStop(1,'rgba(16,14,40,0)');
-      ctx.save(); ctx.translate(q.x-ls*V.w*0.5,q.y+6); ctx.scale(1,0.2); ctx.fillStyle=cs; ctx.beginPath(); ctx.arc(0,0,V.w*0.9,0,7); ctx.fill(); ctx.restore(); }
+  const S=shadowAt(q); // (a hoverer's on the ground under it, along its slope)
+  if(!q.air&&!q.fall&&!q.sunk&&S.k>0.02){ // (off the ground, the leap or the throw draws its own shadow; falling, it has none)
+    ctx.save(); ctx.translate(q.x,S.y); ctx.rotate(S.a);
+    const blob=(x,y,r,sy,a)=>{ const g=ctx.createRadialGradient(0,0,2,0,0,r); g.addColorStop(0,`rgba(16,14,40,${(a*S.k).toFixed(3)})`); g.addColorStop(1,'rgba(16,14,40,0)');
+      ctx.save(); ctx.translate(x,y); ctx.scale(1,sy); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.fill(); ctx.restore(); };
+    blob(0,0,V.w*0.7*S.w,0.35,0.45); blob(-ls*V.w*0.5,-1,V.w*0.9*S.w,0.2,0.3);
+    ctx.restore();
   }
   // body frame: tilt with the slope (plus the death spin), then mirror so parts always face right
   const rot=slope+(dead?ease*q.deathSpin*wreckRoll(q):0);
   // the body bobs over planted wheels: a slow idle float, plus suspension bounce tied to distance driven (q.drv fades it in and out)
   const od=q.odo||0, bob=dead?0:(V.hover?Math.sin(t*1.7+q.x)*0.24:Math.sin(t*3+q.x)*0.4)+(live&&q.drv?q.drv*(BOUNCE[q.type]||0.7)*(Math.sin(od*0.42)*0.7+Math.sin(od*1.13+1)*0.3):0);
-  ctx.save(); ctx.translate(q.x-q.facing*recoil+kick*7,q.y+(dead?ease*(V.hover?7:3):0)); ctx.rotate(rot); // a dead balloon's gondola drops to the ground
+  ctx.save(); ctx.translate(q.x-q.facing*recoil+kick*7,q.y+(dead?ease*wreckDrop(q):0)); ctx.rotate(rot); // a dead balloon's gondola drops to the ground
   if(kick){ const px=Math.sign(kick)*V.w*0.4; ctx.translate(px,9); ctx.rotate(kick*0.1); ctx.translate(-px,-9); }
   if(sq){ ctx.translate(0,9); ctx.scale(1+sq*0.6,1-sq); ctx.translate(0,-9); } // anchored at the wheels
   if(dead) ctx.translate(0,-ease*4);

@@ -31,7 +31,7 @@ function simulate(p,ang,pw,w){
 // jumps; a Snap Shot says how far along its reach it did its work (peak, 0..1: it hits hardest at 1); Ball Lightning lists the
 // vehicles it arcs to on the way (arcs)
 function flySim(p,pr,w,vs){
-  const arcs=[], spread=pr.arm.lava?pr.arm.lava.w/2+60:pr.arm.cave?pr.arm.cave/2:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
+  const arcs=[], spread=pr.arm.lava?(pr.lavaW??pr.arm.lava.w)/2+60:pr.arm.cave?pr.arm.cave/2:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
   const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist,arcs});
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
@@ -84,14 +84,16 @@ function aiCanDrive(p,dir,away,escape){
     if(!escape&&lavaAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!lavaAt(p,p.x,p.y,AI_STINK_PAD)) return false; } // (nor into lava: dragon.js)
   return true;
 }
-// which weapon to take this turn: the ultimate about half the time once it's ready, else the second weapon where it suits
+// which weapon to take this turn: the ultimate about half the time once it's ready (most turns in Sudden Death, when every turn
+// charges it), else the second weapon where it suits
+const AI_ULT=0.55, AI_ULT_SD=0.85;
 function pickArm(p){
-  const tgt=targetOf(p), R=Math.random;
-  if(p.type==='croc'){ if(ultReady(p)&&lungeFor(p,tgt)!==null&&R()<0.8) return 2; return !tgt.mud&&R()<0.3?1:0; } // the roll only when it can reach; mud now and then
-  if(ultReady(p)&&R()<0.55) return 2;
+  const tgt=targetOf(p), R=Math.random, uk=doubleOn?AI_ULT_SD:AI_ULT;
+  if(p.type==='croc'){ if(ultReady(p)&&lungeFor(p,tgt)!==null&&R()<Math.max(0.8,uk)) return 2; return !tgt.mud&&R()<0.3?1:0; } // the roll only when it can reach; mud now and then
+  if(ultReady(p)&&R()<uk) return 2;
   if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
-  if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target off a ledge
+  if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target over an edge into the hazard
   if(p.type==='frog') return p.snaredNow||Math.abs(tgt.x-p.x)<560&&R()<0.75?1:0; // the tongue when it can reach (or can't leap), else flop at it
   if(p.type==='skunk') return Math.abs(tgt.x-p.x)<420&&R()<0.7?1:0; // the musk when it can soak them, else a stink bomb
   if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (with no clear line, its solve turns to the jets)
@@ -103,12 +105,14 @@ function pickArm(p){
   if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;
 }
-// is there a drop past tgt, within a grapple anchor's drag (the way p shoots), steep enough to fall down and deep enough to hurt?
+// is there an edge past tgt, within a grapple anchor's drag (the way p shoots, stopping at a wall as the drag does), with nothing
+// under it but the hazard? Falls don't hurt, so only a drop into the hazard is worth the drag
 function ledgeBeyond(p,tgt){
-  if(VEH[tgt.type].hover) return false;
-  let fall=0;
-  for(let d=0;d<TOW_D;d+=5){ const s=restY(tgt,tgt.x+p.facing*(d+5))-restY(tgt,tgt.x+p.facing*d); if(s>6) fall+=s; }
-  return fall>40;
+  if(VEH[tgt.type].hover||!hazardOn()) return false;
+  for(let d=5,y=tgt.y;d<=TOW_D;d+=5){ const g=restY(tgt,tgt.x+p.facing*d);
+    if(!(g<Infinity)||g>hazardY()-30) return true;
+    if(g<y-TOW_V*1.5) return false; y=g; }
+  return false;
 }
 // would the frog be safe landing at l: ground under it, clear of the hazard, and no drop of more than 70 within 40 either side
 function safeLand(l){

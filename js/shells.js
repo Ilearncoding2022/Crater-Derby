@@ -66,7 +66,7 @@ function celBall(x,y,r,tn,ink,lx,ly){
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
   stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
-  wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire',ember:'fire'};
+  wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
 const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1}; // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
@@ -86,7 +86,6 @@ function shellGlow(pr,glows){
   else if(L==='thunder') glows.push({x:pr.x,y:pr.y,r:26,c:'255,210,100',a:0.85});
   else if(L==='feather') glows.push({x:pr.x,y:pr.y,r:14,c:'255,215,120',a:0.45});
   else if(L==='fireball') glows.push({x:pr.x,y:pr.y,r:pr.r*4.5,c:'255,140,50',a:0.85});
-  else if(L==='ember') glows.push({x:pr.x,y:pr.y,r:12,c:'255,140,50',a:0.7});
   else if(L==='wbubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.2,c:'190,235,255',a:0.35});
   else if(L==='stinkbomb'||L==='musk'||L==='mudball'||L==='bit'||L==='rivetcan'||L==='rivet') {}
   else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||L==='quill'||L==='burr'||L==='dung'||L==='boulder'||NO_SHELL[L]) {}
@@ -338,9 +337,9 @@ function drawRivet(pr,ink){
   ctx.strokeStyle=TONES.steel.mid; ctx.lineWidth=2.4; ctx.stroke();
   celBall(pr.x,pr.y,2.6,TONES.steel,ink,c,s);
 }
-// the Dragon's Fireball (and the embers Dragonfire drops): a molten core in a flickering skin of flame
+// the Dragon's Fireball (and Dragonfire's, big and small): a molten core in a flickering skin of flame
 function drawFireball(pr,ink,lx,ly){
-  const r=pr.look==='ember'?pr.r:pr.r*1.2, h=Math.atan2(pr.vy,pr.vx), fl=reduceMotion?0:Math.sin(pr.age*0.9)*0.15;
+  const r=pr.r*1.2, h=Math.atan2(pr.vy,pr.vx), fl=reduceMotion?0:Math.sin(pr.age*0.9)*0.15;
   ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
   const tail=()=>{ ctx.beginPath(); ctx.moveTo(r,0); ctx.arc(0,0,r,0,Math.PI*0.5); ctx.quadraticCurveTo(-r*1.6,r*(0.8+fl),-r*(2.8+fl*2),0); ctx.quadraticCurveTo(-r*1.6,-r*(0.8-fl),0,-r); ctx.arc(0,0,r,-Math.PI*0.5,0); ctx.closePath(); };
   tail(); ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=TONES.lava.lo; ctx.fill();
@@ -434,7 +433,7 @@ function drawShells(glows,ink){
     else if(L==='bit'){ if(!pr.dig&&!pr.cave) drawBit(pr,ink,lx,ly); } // the Drill Mole's: underground, it's the cracks over it that show
     else if(L==='rivetcan') drawRivetCan(pr,ink,lx,ly);
     else if(L==='rivet') drawRivet(pr,ink);
-    else if(L==='fireball'||L==='ember') drawFireball(pr,ink,lx,ly);
+    else if(L==='fireball') drawFireball(pr,ink,lx,ly);
     else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }
