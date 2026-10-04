@@ -80,7 +80,7 @@ function blastDebris(x,y,R,o={}){
   tufts=tufts.filter(tf=>Math.abs(tf.x-x)>R*1.05); // grass tufts that lost their ground
   scrubProps(x,R); // and ground props (props.js)
 }
-// gold: the Thunderbird's lightning (thunder.js brings its own flash and rings): no fireball, gold sparks and a little pale smoke.
+// gold: the Phoenix's lightning (thunder.js brings its own flash and rings): no fireball, gold sparks and a little pale smoke.
 // Fire opens with a pop (bigger for its size on a small blast) and sends a dust wave along the ground both ways. o tunes it for the
 // guns' own hits (hits.js): flash and popK scale the flash and the pop, pop: the pop's options, sparks and smoke: how many of each
 function explode(x,y,R,gold,o={}){
@@ -115,7 +115,7 @@ function tickEffects(dt){
     if(q.kind==='flame'){ q.vx*=Math.pow(0.93,k); q.vy=q.vy*Math.pow(0.93,k)-0.06*k; q.x+=q.vx*k; q.y+=q.vy*k; q.s*=Math.pow(1.025,k); q.life-=dt; // a lick of the Dragon's breath (dragon.js)
       if(q.x>=0&&q.x<WORLD_W&&solidAt(q.x,q.y)) q.life=Math.min(q.life,0.05); continue; }
     if(q.rise){ q.vy=Math.max(-1.4,q.vy-0.05*k); q.vx*=Math.pow(0.92,k); q.x+=(q.vx+Math.sin(t0*7+q.ph)*0.3)*k; q.y+=q.vy*k; q.life-=dt; continue; } // a bubble wobbling up (hits.js)
-    q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k; // (plume: the Thunderbird's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
+    q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k; // (plume: the Phoenix's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
     if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
     if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; continue; } // swallowed by the hazard
     if((q.kind==='dirt'||q.hard) && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy);

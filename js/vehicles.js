@@ -70,10 +70,12 @@ function taperOf(pts,w0,n=4){ const t=tubeOf(pts,u=>w0*(1-u)+0.05,n); return {ou
 const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino',croc:'croc',mole:'rust',dragon:'dragon'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
+// a menu picture held still; a gallery card's vehicle drives on the spot (q.roam: menu.js), so it moves like one driving in the match
+const posed=q=>q.preview&&!q.roam;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
 function whipPts(x,y,A,n,l){ const pts=[[x,y]]; for(let k=1;k<=n;k++){ const th=A*Math.pow(k/n,1.5); x+=l*Math.sin(th); y-=l*Math.cos(th); pts.push([x,y]); } return pts; }
 // the antenna's lean: q.ant is a spring angle (driveTick) leaning with the wind and the driving, plus a little idle sway
-const antA=(q,t)=>q.preview?-0.1:(q.ant||0)*(reduceMotion?0.35:1)+(reduceMotion||q.dead?0:Math.sin(t*2.3+q.id*2)*0.05*(1+Math.abs(wind)*0.12));
+const antA=(q,t)=>posed(q)?-0.1:(q.ant||0)*(reduceMotion?0.35:1)+(reduceMotion||q.dead?0:Math.sin(t*2.3+q.id*2)*0.05*(1+Math.abs(wind)*0.12));
 
 // wheels, tyres, rims and tracks are gnd: they stay on the ground while the body bobs over them
 function vehicleParts(q,phi,t){
@@ -94,8 +96,8 @@ function vehicleParts(q,phi,t){
     P.gun={x,y,tx:x+Math.cos(phi)*tip,ty:y+Math.sin(phi)*tip,phi}; };
   const blink=(k,ph)=>{ const f=(t*k+q.id*0.37+ph)%1; return 0.12+0.88*clamp((0.55-f)*14,0,1)*clamp(f*14,0,1); };
   const aimAt=(x,y,tip)=>{ P.gun={x,y,tx:x+Math.cos(phi)*tip,ty:y+Math.sin(phi)*tip,phi}; }; // a gun with no tube of its own
-  // idle life, still in previews: leaves sway, jaws twitch, the throat breathes
-  const live=!q.preview&&!reduceMotion&&!q.dead, sway=(k,ph,a)=>live?Math.sin(t*k+q.id*1.3+ph)*a:0;
+  // idle life, still in posed menu pictures: leaves sway, jaws twitch, the throat breathes
+  const live=!posed(q)&&!reduceMotion&&!q.dead, sway=(k,ph,a)=>live?Math.sin(t*k+q.id*1.3+ph)*a:0;
   const yb=pts=>pts.reduce((m,p)=>[Math.min(m[0],p[1]),Math.max(m[1],p[1])],[Infinity,-Infinity]); // top and bottom, for the lit and shaded bands
   const shape=(pts,tone,o)=>{ const [a,b]=yb(pts); part(polyP(pts),tone,a,b,o); };
   const ellR=(x,y,a,b,r)=>{ const p=new Path2D(); p.ellipse(x,y,a,b,r,0,7); return p; }; // an ellipse turned by r
@@ -190,7 +192,7 @@ function vehicleParts(q,phi,t){
     // airship cart: a long striped, patched envelope on ropes over a plank gondola floating clear of the ground (no wheels: it hovers
     // level, bobbing, see drawVehicle), sandbags, a pusher propeller and a bell-mouthed mine launcher.
     // The balloon bobs, leans downwind and flutters (more in a stiff wind); a wreck's balloon goes slack and flops down beside it, lying flat
-    const dd=q.dead?clamp(q.deathT/1.5,0,1):0, still=q.preview||reduceMotion||q.dead, fl=still?0:1+Math.abs(wind)*0.2;
+    const dd=q.dead?clamp(q.deathT/1.5,0,1):0, still=posed(q)||reduceMotion||q.dead, fl=still?0:1+Math.abs(wind)*0.2;
     const R=q.dead?(1-Math.pow(1-Math.min(1,q.deathT/0.6),3))*q.deathSpin*1.25:0; // the wreck's roll, as drawVehicle turns it
     const bob=Math.sin(t*1.6+q.x)*0.4, lean=q.preview?0:wind*0.5*q.facing, sw=fl*Math.sin(t*6.3+q.id*2)*0.025;
     const rot=(fl*(Math.sin(t*4.7+q.id)*0.035+Math.sin(t*7.9+q.x)*0.015)+lean*0.03)*(1-dd)-dd*R*q.facing;
@@ -380,77 +382,130 @@ function vehicleParts(q,phi,t){
     P.push({seam:turn(gx,gy,phi,[[12,-0.4],[18.6,-1]])});
     P.gun={x:gx,y:gy,tx:gx+Math.cos(phi)*26,ty:gy+Math.sin(phi)*26,phi};
   } else if(q.type==='thunderbird'){
-    // a golden eagle hovering on its own wingbeats, in brass flying goggles and a leather chest harness with a brass buckle. Its hooked
-    // beak is the gun: it points along the aim and opens wide to fire (gaping a little as the shot charges). The wings never rest
-    // (q.flap, driveTick): slow beats while it waits, quicker on its turn and quicker again as it moves, wider in a strong wind, and one
-    // big downbeat as it fires. Gold sparks snap off it every so often (more often in wind) and glints run over its feathers.
-    // Previews, reduced motion and wrecks hold one pose, wings raised, with one steady spark (none on a wreck)
-    const still=q.preview||reduceMotion||q.dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0, w=q.preview?0:wind;
-    const up=still?1.2:0.6+0.95*(1+Math.abs(w)*0.03)*Math.sin(ph); // the wing's angle past straight back: + raised, - lowered
-    const wa=Math.PI+up-(still?0:rk*(up+0.45)); // (firing: one big downbeat)
-    // a wing in its own frame, out along +u from the shoulder: a rounded leading edge, then five pointed flight feathers trailing on the -v
-    // side, so they hang back and down as it beats; shaded across its length like the guns
-    const wingPts=[[0,3.2],[5,4.8],[11,5.4],[17,5],[22,3.8],[26,2],[28.6,0.4],[24.6,-1],[26.2,-3.2],[21.6,-2.6],[22.6,-5.2],[18,-4],[18.4,-6.4],[13.8,-4.6],[13.4,-6.6],[9.4,-4.4],[8.4,-5.8],[4.6,-3.8],[0,-3.4]];
-    const wing=(sx,sy,a,k,tone,near)=>{ const W=pts=>turn(sx,sy,a,pts.map(([u,v])=>[u*k,v*k])), pts=W(wingPts), [y0,y1]=yb(pts), wp=polyP(pts);
-      P.push({p:wp,tone,y0,y1,flat:true,ang:a});
-      if(near) P.push({p:polyP(W([[0,3.2],[5,4.8],[11,5.4],[17,5],[22,3.8],[20,1.4],[13,1.8],[6,1.4],[0,0.4]])),tone:'goldlt',flat:true,ang:a,det:true,clip:wp}); // coverts along the leading edge
-      for(const [u,v] of [[24.6,-1],[21.6,-2.6],[18,-4],[13.8,-4.6],[9.4,-4.4]]) P.push({seam:W([[u,v],[u+1,1.4]]),clip:wp}); // the flight feathers' edges
-      return W; };
-    // the far wing, behind everything, a beat behind the near one
-    wing(1.4,-13.4,wa+0.3,0.88,'golddk',false);
-    // the tail fan, then the far leg: a feathered thigh, a yellow shank and dark talons, tucked up under it
-    shape([[-9,-5.6],[-18,-8],[-22.4,-8],[-25,-5.6],[-23.4,-4.6],[-25.6,-2.6],[-23.6,-1.4],[-25,1],[-22.4,2],[-18.6,1.8],[-9,-0.4]],'golddk');
-    seam([-11,-4],[-23.4,-4.6]); seam([-11,-2.4],[-23.6,-1.4]);
-    part(ellR(-3.4,-1.2,3,4,0.25),'golddk',-5.2,2.8); line([[-2.8,2],[-2.4,5]],1.3,'sun'); line([[-4,5.8],[-2.4,5],[-0.8,5.8]],0.8,'gun',{ow:1});
-    // the body, a pale breast, the harness and its buckle
-    const B=ellR(-1,-7,11.6,7.4,-0.28); part(B,'gold',-15.6,1.6,{side:true,gl:[-8.4,-12.8]});
-    part(ellR(5,-6,5.6,5.8,-0.3),'goldlt',-11.8,-0.2,{det:true,clip:B});
-    seam([3,-4.4],[4.6,-3.2],[6.2,-4.4]); seam([4.2,-1.4],[5.8,-0.2],[7.4,-1.4]);
-    part(polyP([[0.6,-15.4],[4,-15.4],[1.6,2],[-1.8,2]]),'leather',-15.4,2,{det:true,clip:B});
-    part(rrP(0.2,-8.8,3.4,3.2,0.7),'brass',-8.8,-5.6,{det:true}); part(rrP(1.2,-7.8,1.4,1.2,0.3),'leather',-7.8,-6.6,{det:true});
-    // neck and head: a swept-back crest, a pale cheek, goggles on a strap (the pupil looks along the aim) and a stern brow
-    const hx=11.6, hy=-16.4;
-    part(ellR(8,-12,4.6,5.4,0.5),'gold',-17.4,-6.6);
-    shape([[hx-3.4,hy-3.6],[hx-9,hy-5],[hx-6.6,hy-2.4],[hx-9.6,hy-1.4],[hx-4.6,hy+0.8]],'gold');
-    const H=circP(hx,hy,5.2); part(H,'gold',hy-5.2,hy+5.2,{side:true,gl:[hx-3.4,hy-4.6]});
-    part(ellP(hx+1.2,hy+2,3.6,2.6),'goldlt',hy-0.6,hy+4.6,{det:true,clip:H});
-    const gx=hx+1.4, gy=hy-1.2;
-    line([[hx-5,hy-1.2],[hx-1.4,hy-2.2],[gx-2,gy-0.6]],1.1,'leather',{det:true});
-    part(circP(gx,gy,2.5),'brass',gy-2.5,gy+2.5); part(circP(gx,gy,1.7),'glass',gy-1.7,gy+1.7,{det:true});
-    part(circP(gx+Math.cos(phi)*0.6,gy+Math.sin(phi)*0.6,0.75),'ink',gy-1,gy+1,{det:true}); part(circP(gx-0.7,gy-0.8,0.42),'ivory',gy-1.2,gy-0.4,{det:true});
-    line([[gx-2.6,gy-3],[gx+2.9,gy-2.2]],0.9,'golddk',{det:true});
-    // the beak, in its own frame along the aim: a yellow cere at its base, the hooked upper bill, and the lower bill hinged at the gape,
-    // opening to fire (a red mouth showing inside)
-    const mine=!still&&q===players[cur], op=still?0.04:Math.max(rk*0.75,mine&&charging?0.12+0.3*power/100:0.04);
-    const bx=hx+3.6, by=hy+0.8, M=at(bx,by,phi), M2=M.translate(-1.6,0.7).rotate(op*180/Math.PI).translate(1.6,-0.7);
-    const bk=(p,m,tone)=>P.push({p:moved(p,m),tone,flat:true,ang:phi});
-    if(op>0.08) bk(polyP([[-1.6,0.7],[6.6,1],turn(-1.6,0.7,op,[[9.8,-0.1]])[0]]),M,'red');
-    bk(polyP([[-2.4,0.6],[3,0.4],[6,0.9],[5.4,2.4],[1.6,2.8],[-2.4,2.4]]),M2,'gun'); // lower bill
-    bk(polyP([[-2.6,-2.4],[2.4,-2.8],[6,-2],[8.6,0.2],[8.4,2.4],[7,1.2],[3,0.4],[-2.6,0.8]]),M,'gun'); // upper bill, hooked
-    bk(rrP(-3,-2.6,3,3.4,1),M,'sun'); // cere
-    P.gun={x:bx,y:by,tx:bx+Math.cos(phi)*9,ty:by+Math.sin(phi)*9,phi};
-    // the near leg, then the near wing over everything
-    part(ellR(2.4,-0.8,3.2,4.2,0.2),'gold',-5,3.4); line([[3,2.4],[3.4,5.2]],1.3,'sun'); line([[2,6],[3.4,5.2],[5,6]],0.8,'gun',{ow:1});
-    const W=wing(-1,-12.4,wa,1,'gold',true);
-    // glints twinkling over its feathers, one after another
-    const glint=(x,y,r)=>part(polyP([[x,y-r],[x+r*0.28,y-r*0.28],[x+r,y],[x+r*0.28,y+r*0.28],[x,y+r],[x-r*0.28,y+r*0.28],[x-r,y],[x-r*0.28,y-r*0.28]]),'ivory',y-r,y+r,{det:true});
-    if(!q.dead) [W([[9,1.6]])[0],W([[19,1.4]])[0],[-5.6,-9.4],[hx-2.2,hy-2.6],[-17.4,-4.4]].forEach(([x,y],i)=>{
-      const r=still?(i%2?0:1.3):1.6*Math.max(0,Math.sin(t*3.1+i*1.9+q.id)*1.4-0.4); if(r>0.3) glint(x,y,r); });
-    // sparks: a forked gold spark snaps off a wingtip, the breast, the back, the tail, the belly or the crest, in three staggered slots,
-    // each lit about a fifth of a second every period (shorter in a strong wind); held still, one steady spark off the wingtip.
+    // the Phoenix (its id is still thunderbird): a lean gold phoenix in brass goggles and a leather chest harness, hovering on its own
+    // wingbeats, with a crest of flame, flame-tipped wings, and three dark red ribbon streamers riding travelling waves off its tail
+    // as the Dragon's body does, a glowing lantern feather at each tip. It is drawn in the Dragon's cel finish (dcCel), in a brown
+    // ink. Each wing has three bones (arm, forearm, hand), the outer ones a beat behind, so it whips through each beat, its feathers
+    // fanning open on the downbeat and folding on the upbeat; the beats (q.flap, driveTick) are slow while it waits, quicker on its
+    // turn and quicker again as it moves, and one big downbeat fires. Its small hooked beak is the gun: it points along the aim and
+    // opens to fire (gaping a little as the shot charges). The streamers droop in still air, stream out flatter in wind and snap
+    // back as it fires; lightning arcs off its body every so often (dcZap). Previews, reduced motion and wrecks hold one pose,
+    // one steady arc off its back. A wreck doesn't roll over (wreckRoll): it settles, wings folded back, its streamers coiling round it
+    const dead=!!q.dead, still=posed(q)||reduceMotion||dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0, w=q.preview?0:wind;
+    const mine=!still&&q===players[cur], chg=mine&&charging?power/100:-1; // the shot charging, 0..1 (-1: not)
+    const ed=dead?(x=>x*x*(3-2*x))(clamp((q.deathT||0)/0.8,0,1)):0; // how far a wreck has settled
+    const cel=(p,tone,y0,y1,o)=>{ part(p,tone,y0,y1,Object.assign({cel:true,ink:'#3a1208',shade:'rgba(90,20,0,.34)'},o)); return p; };
+    const smooth=(pts,tone,o,sharp)=>{ const [a,b]=yb(pts); return cel(smoothP(pts,sharp),tone,a,b,o); };
+    const taper=(pts,w0,tone,o)=>{ const k=taperOf(pts,w0); return smooth(k.out,tone,o,[k.tip]); };
+    const flat=(pts,wd,tone,o)=>line(pts,wd,tone,Object.assign({ow:0},o));
+    const nrm=a=>[-Math.sin(a),Math.cos(a)], dir=a=>[Math.cos(a),Math.sin(a)], add=(p,v,s)=>[p[0]+v[0]*s,p[1]+v[1]*s];
+    const lerp=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+    const ell=(x,y,a,b,r=0,n=14)=>{ const c=Math.cos(r), s=Math.sin(r); return Array.from({length:n},(_,i)=>{ const th=i/n*2*Math.PI, u=Math.cos(th)*a, v=Math.sin(th)*b; return [x+u*c-v*s,y+u*s+v*c]; }); };
+    // the beat: the body rises and falls with it (the head a fifth as much), the feathers fan open on the downbeat
+    const open=still?0.55:0.5-0.5*Math.cos(ph), oy=still?0:Math.cos(ph)*0.9, hx=11.6, hy=-16.4+oy*0.2, wv=still?0:ph*0.5+t*0.9;
+    const U=p=>0.42+0.78*(1+Math.abs(w)*0.03)*Math.sin(p);
+    // how far each bone of a wing is raised past straight back: the outer ones follow the shoulder a beat later (lag), so the wing
+    // whips through; firing, one big downbeat; held still, raised and curving up to the tip; a wreck's fold back
+    const wingUps=(lag,off=0)=>{ let u=still?[0.8,1,1.2]:[U(ph-off),U(ph-off-lag)*1.05,U(ph-off-2*lag)*1.15];
+      if(!still) u=u.map(x=>x-rk*(x+0.45));
+      if(dead) u=u.map((x,i)=>x+([-0.3,-0.12,0.02][i]-x)*ed);
+      return u; };
+    // a wing's bones from the shoulder (sx,sy), k its size: the joints J and each bone's angle A; a point and the angle at s (0..1)
+    // along them, the angle eased across each joint
+    const bones=(sx,sy,ups,k)=>{ const L=[8,8.6,9.6], J=[[sx,sy]], A=[];
+      for(let i=0;i<3;i++){ const a=Math.PI+ups[i]; A.push(a); J.push(add(J[i],dir(a),L[i]*k)); }
+      return {J,A,k}; };
+    const along=(B,s)=>{ const f=clamp(s,0,1)*3, i=Math.min(2,Math.floor(f)); return lerp(B.J[i],B.J[i+1],f-i); };
+    const angAt=(B,s)=>{ const f=clamp(s,0,1)*3-0.5, i=clamp(Math.floor(f),0,1), g=clamp(f-i,0,1); return B.A[i]+(B.A[i+1]-B.A[i])*g*g*(3-2*g); };
+    // a feather from root r along angle a, l long and wd wide, rounded to a point
+    const feather=(r,a,l,wd)=>{ const d=dir(a), n=nrm(a); return [add(r,n,wd*0.45),add(add(r,d,l*0.55),n,wd*0.5),add(r,d,l),add(add(r,d,l*0.55),n,-wd*0.5),add(r,n,-wd*0.45)]; };
+    // a feathered wing: secondaries hanging off the arm, primaries fanning off the hand, then the coverts over their roots and a lit
+    // band along the leading edge (+n, the top as it beats back)
+    const wing=(B,T)=>{ const {J,A,k}=B, sp=0.45+0.75*open;
+      for(let j=0;j<5;j++){ const s=0.12+j*0.15, a=angAt(B,s)-(1.3-j*0.12)*(0.85+0.15*sp); smooth(feather(along(B,s),a,(8.4-j*0.3)*k,4.2*k),T.sec,{},[2]); }
+      for(let i=4;i>=0;i--){ const r=lerp(J[2],J[3],0.92-i*0.19), a=A[2]-(0.06+i*0.21)*sp; smooth(feather(r,a,(13.4-i*1.2)*k,3.8*k),T.prim,{},[2]); }
+      const top=[], bot=[]; for(let i=0;i<=9;i++){ const s=i/9, p=along(B,s), n=nrm(angAt(B,s)); top.push(add(p,n,(2.8-1.3*s)*k)); bot.push(add(p,n,-(2.6-1*s)*k)); }
+      const cov=smooth([...top,add(J[3],dir(A[2]),1.4*k),...bot.reverse()],T.cov);
+      if(T.lt){ const lt=[]; for(let i=0;i<=9;i++){ const s=i/9, p=along(B,s), n=nrm(angAt(B,s)); lt.push(add(p,n,(3-1.3*s)*k)); }
+        for(let i=9;i>=0;i--){ const s=i/9, p=along(B,s), n=nrm(angAt(B,s)); lt.push(add(p,n,(1-0.5*s)*k)); }
+        smooth(lt,T.lt,{det:true,clip:cov}); }
+      return B; };
+    // a flame from (x,y) toward (ax,ay), h long, its tip curling back, flickering on its own (i), as the Dragon's do
+    const flame=(x,y,ax,ay,h,i)=>{ h*=dead?1-0.55*ed:still?1:1+0.18*Math.sin(t*9+i*1.7+q.id); const l=Math.hypot(ax,ay), ux=ax/l, uy=ay/l, nx=-uy, ny=ux;
+      smooth([[x-nx*h*0.36,y-ny*h*0.36],[x+ux*h*0.5-nx*h*0.3,y+uy*h*0.5-ny*h*0.3],[x+ux*h-nx*h*0.5+ux*0.4,y+uy*h-ny*h*0.5],[x+ux*h*0.6+nx*h*0.1,y+uy*h*0.6+ny*h*0.1],[x+nx*h*0.36,y+ny*h*0.36]],'flame',{det:true},[2]); };
+    // a leg tucked up under it: a feathered thigh, a yellow shank and pale talons
+    const leg=(x,y,thigh)=>{ smooth(ell(x,y,3,4,0.2,10),thigh); taper([[x+0.4,y+2.6],[x+0.7,y+5.4]],1.6,'sun');
+      for(const [a,b] of [[-1.6,1.2],[0.2,1.8],[1.8,1.2]]) taper([[x+0.7,y+5.2],[x+0.7+a,y+5.2+b]],0.9,'dhorndk',{det:true}); };
+    // a streamer from (x0,y0), len long, its wave off by off: a tapering ribbon along a spine that rolls back in travelling waves,
+    // ending in a lantern feather, a teardrop with a glowing heart (dark on a wreck)
+    const streamer=(x0,y0,len,off)=>{ const N=9, sp=[];
+      for(let i=0;i<=N;i++){ const f=i/N, amp=(0.4+4*f)*(1-0.65*rk), droop=f*f*(still?3.4:2-Math.min(1.8,Math.abs(w)*0.2));
+        let x=x0-f*len*(1+0.1*rk), y=y0+droop+(still?Math.sin(i*0.85+off)*amp*0.5:amp*Math.sin(i*0.85-wv+off));
+        if(dead){ const e=(z=>z*z*(3-2*z))(clamp(ed*1.6-f*0.6,0,1)), th=Math.PI*0.6+f*2*Math.PI*1.2, R=11-5*f; x+=(-3+R*Math.cos(th)-x)*e; y+=(5+R*0.35*Math.sin(th)-y)*e; } // coiling round it
+        sp.push([x,y]); }
+      const T=tubeOf(sp,easeProf([[0,3.6],[0.12,2.6],[0.8,2.4],[1,1.8]]),6), e=T.sp[T.sp.length-1], a=Math.atan2(e.ty,e.tx), d=dir(a), n=nrm(a), L=7.4, W=5, c=[e.x,e.y];
+      smooth(T.out,'dragondk');
+      smooth([add(c,n,0.7),add(add(c,d,L*0.4),n,W/2),add(add(c,d,L*0.85),n,W*0.3),add(c,d,L),add(add(c,d,L*0.85),n,-W*0.3),add(add(c,d,L*0.4),n,-W/2),add(c,n,-0.7)],'tbfar',{},[3]);
+      const m=add(c,d,L*0.5), r=W*0.27;
+      if(dead) cel(circP(m[0],m[1],r),'golddk',m[1]-r,m[1]+r,{det:true}); else P.push({p:circP(m[0],m[1],r),tone:'lamp',y0:m[1]-r,y1:m[1]+r,lamp:{x:m[0],y:m[1],r,L:1}}); };
+    // the two far streamers and the far wing (a beat behind, in shade), the tail fan, the near streamer and the far leg
+    streamer(-8,-7.4+oy,27,1); streamer(-8,-6.5+oy,30.5,2.2);
+    wing(bones(1.6,-13.6+oy,wingUps(0.45,0.3),0.86),{prim:'dragondk',sec:'tbfar',cov:'golddk'});
+    for(const i of [-1,1,0]) smooth(feather([-8,-5.8+oy],Math.PI+0.2+i*0.18+(still?0:0.08*Math.sin(ph-1.2)),11-Math.abs(i),4),'dragon',{},[2]);
+    streamer(-8,-5.6+oy,34,0);
+    leg(-3.4,-1.4+oy,'tbfar');
+    // the body, a smooth tube from the tail's root up through the shoulders into the neck, its cream-gold breast (the Dragon's belly
+    // colour) and the harness with its buckle
+    const B=smooth(tubeOf([[-10,-5.6],[-4,-6.8],[2,-8.6],[6.6,-11.4],[9.4,-14.6]].map(([x,y])=>[x,y+oy]),easeProf([[0,4.6],[0.3,10.6],[0.65,9.9],[1,8]])).out,'gold');
+    smooth(ell(5.4,-7.4+oy,5,5,-0.3),'dbelly',{det:true,clip:B});
+    for(const [x,y] of [[4.4,-7.4],[6.8,-8.6],[5.8,-5.2]]) flat([[x-1.1,y+oy-0.6],[x,y+oy+0.3],[x+1.1,y+oy-0.6]],0.3,'dbelt'); // (lines don't clip: kept inside the chest)
+    smooth([[0.4,-15.6+oy],[3.8,-15.4+oy],[1.8,2+oy],[-1.8,2+oy]],'leather',{det:true,clip:B});
+    cel(rrP(0,-9+oy,3.6,3.4,0.8),'brass',-9+oy,-5.6+oy,{det:true}); cel(rrP(1.1,-8+oy,1.4,1.3,0.3),'leather',-8+oy,-6.7+oy,{det:true});
+    // the head: a crest of flame, a pale cheek, goggles on a strap (the pupil looks along the aim; a wreck's lens is cracked)
+    for(let i=0;i<4;i++) flame(hx-3.2,hy-2.6+i*1.3,-1,-0.55+i*0.3,6.6-i*0.9,30+i);
+    const H=smooth(ell(hx,hy,5.2,5,0,14),'gold');
+    smooth(ell(hx+1.2,hy+2,3.6,2.6,0,10),'dbelly',{det:true,clip:H});
+    { const gx=hx+1.4, gy=hy-1.2, gr=2.5;
+      flat([[hx-5,hy-1.4],[gx-gr*0.9,gy-0.3]],gr*0.45,'leather');
+      cel(circP(gx,gy,gr),'brass',gy-gr,gy+gr); cel(circP(gx,gy,gr*0.68),'glass',gy-gr*0.68,gy+gr*0.68,{det:true});
+      if(dead) flat([[gx-1.2,gy-1],[gx-0.2,gy+0.1],[gx+0.4,gy-0.4],[gx+1.2,gy+1]],0.32,'rubber');
+      else cel(circP(gx+Math.cos(phi)*0.6,gy+Math.sin(phi)*0.6,gr*0.32),'ink',gy-gr,gy+gr,{det:true});
+      cel(circP(gx-gr*0.3,gy-gr*0.34,gr*0.18),'ivory',gy-gr,gy,{det:true}); }
+    // the beak, in its own frame along the aim (half size): the hooked upper bill and the lower one hinged at the gape, opening to
+    // fire with a red mouth showing inside
+    { const op=still?0.04:Math.max(rk*0.75,chg>=0?0.12+0.3*chg:0.04), bx=hx+4.4, by=hy+0.9, s=0.5;
+      const M=at(bx,by,phi).scale(s), M2=M.translate(-1.6,0.7).rotate(op*180/Math.PI).translate(1.6,-0.7);
+      const jw=(pts,m,tone,sharp)=>smooth(pts.map(([x,y])=>{ const p=m.transformPoint({x,y}); return [p.x,p.y]; }),tone,{},sharp);
+      if(op>0.08) P.push({p:moved(polyP([[-1.6,0.7],[6.6,1],turn(-1.6,0.7,op,[[9.8,-0.1]])[0]]),M),tone:'red',flat:true,ang:phi});
+      jw([[-2.4,0.6],[3,0.5],[6,1],[5.2,2.4],[1.6,2.8],[-2.4,2.4]],M2,'dhorndk',[2]);
+      jw([[-2.8,-2.6],[2.4,-2.9],[6.2,-2],[8.8,0.4],[8.4,2.8],[6.8,1.2],[3,0.5],[-2.8,0.9]],M,'dhorn',[4]);
+      P.gun={x:bx,y:by,tx:bx+Math.cos(phi)*9*s,ty:by+Math.sin(phi)*9*s,phi}; }
+    // the near leg and the near wing over everything, and embers drifting off the wingtip and crest
+    leg(2.4,-1+oy,'gold');
+    const N=wing(bones(-1,-12.4+oy,wingUps(0.45),1),{prim:'dragon',sec:'flame',cov:'gold',lt:'goldlt'});
+    if(!still) for(let k=0;k<3;k++){ const s=(t*0.7+k*0.33+q.id*0.2)%1, [x,y]=k<2?add(N.J[3],[-s*6,-s*5],1):[hx-6-s*5,hy-4-s*7]; if(s<0.8) flame(x,y,-0.3,-1,2.2*(1-s),50+k); }
+    // lightning arcing off its body: a jagged arc from a point on it out into the air, with a fork or two off it (dcZap draws it: a
+    // white-hot core in a gold glow, no ink). Its big kinks hold for its life while the fine ones crawl, re-struck 30 times a second;
+    // it strikes out in a blink, then flickers away (s: 0..1 through its life). Three staggered, quicker in wind
     // (q.bare: none, for measuring how high the bird itself reaches: artTopsAt)
-    if(!q.dead&&!q.bare){
-      const tip=W([[28.6,0.4]])[0], ftip=turn(1.4,-13.4,wa+0.3,[[25,0]])[0];
-      const anchors=[[tip[0],tip[1],Math.cos(wa),Math.sin(wa)],[ftip[0],ftip[1],Math.cos(wa+0.3),Math.sin(wa+0.3)],[9,-5,1,0.3],[-5,-14,-0.4,-1],[-23.4,-2,-1,0.1],[-1,1.4,0.1,1],[hx-8,hy-3,-0.9,-0.6]];
-      const spark=(i,k)=>{ const [x,y,dx,dy]=anchors[i], l=Math.hypot(dx,dy), ux=dx/l, uy=dy/l, nx=-uy, ny=ux, L=7+sHash(k,3)*5, pts=[[x+ux,y+uy]];
-        for(let j=1;j<=3;j++){ const o=(j%2?1:-1)*(1+sHash(k,j)*1.2)*(j<3?1:0.4); pts.push([x+ux*(1+L*j/3)+nx*o,y+uy*(1+L*j/3)+ny*o]); }
-        line(pts,0.95,'spark',{ow:1.1}); const [fx,fy]=pts[1], s=sHash(k,5)<0.5?1:-1; line([[fx,fy],[fx+ux*3+nx*s*2.8,fy+uy*3+ny*s*2.8]],0.7,'spark',{ow:1}); };
-      if(still) spark(0,7);
-      else { const per=1.5/(1+Math.abs(w)*0.08);
-        for(let k=0;k<3;k++){ const u=t/per+k*0.37+q.id*0.21, n=Math.floor(u); if(u-n<0.13) spark(Math.floor(sHash(n,k+11)*anchors.length),n*3+k); } }
-    }
-    // the whole bird hovers BIRD_LIFT (less its HOVER_DROP) clear of the ground, rising and falling a little with its wingbeats
-    moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT+HOVER_DROP.thunderbird+(still?0:Math.cos(ph)*0.7)));
+    const jag=(a,b,seed,fine,r)=>{ let pts=[a,b], d=Math.hypot(b[0]-a[0],b[1]-a[1])*r; // midpoint displacement, four levels
+      for(let lv=0;lv<4;lv++){ const o=[pts[0]], sd=lv<2?seed:seed*7+fine;
+        for(let i=1;i<pts.length;i++){ const u=pts[i-1], v=pts[i], ex=v[0]-u[0], ey=v[1]-u[1], l=Math.hypot(ex,ey)||1, j=(sHash(sd+lv*31,i)-0.5)*2*d;
+          o.push([(u[0]+v[0])/2-ey/l*j,(u[1]+v[1])/2+ex/l*j],v); }
+        pts=o; d*=0.55; }
+      return pts; };
+    const bolt=(x,y,dx,dy,k,s)=>{ const fine=still?0:Math.floor(t*30), a0=Math.atan2(dy,dx)+(sHash(k,1)-0.5)*0.9, L=10+sHash(k,2)*8;
+      const main=jag([x,y],[x+Math.cos(a0)*L,y+Math.sin(a0)*L],k,fine,0.28), m=still?main.length:Math.max(2,Math.ceil(main.length*clamp(s/0.08,0,1)));
+      const fl=still?0.9:s<0.1?1:Math.pow(1-s,1.2)*(0.55+0.45*sHash(fine,k)), w0=0.55; // full in its strike, then flickering out
+      P.push({zap:{pts:main.slice(0,m),w:w0,a:fl}});
+      if(still||s>0.08&&s<0.65) for(let f=0;f<2;f++){ const r=main[5+Math.floor(sHash(k,4+f)*8)], ba=a0+(sHash(k,6+f)<0.5?1:-1)*(0.45+sHash(k,8+f)*0.5), bl=L*(0.3+sHash(k,10+f)*0.25);
+        P.push({zap:{pts:jag(r,[r[0]+Math.cos(ba)*bl,r[1]+Math.sin(ba)*bl],k*3+f,fine,0.3),w:w0*0.6,a:fl*0.8}}); } };
+    if(!dead&&!q.bare){ const B0=[[8.6,-8+oy,1,0.25],[-1,-14.6+oy,-0.3,-1],[2.4,0.4+oy,0.2,1],[-8.4,-8.4+oy,-1,-0.5],[4,-13.6+oy,0.5,-1],[hx-3.6,hy-4.4,-0.6,-1],[-5,-2+oy,-0.6,0.8]];
+      if(still) bolt(...B0[1],5,0.2);
+      else { const per=0.9/(1+Math.abs(w)*0.08);
+        for(let k=0;k<3;k++){ const u=t/per+k*0.34+q.id*0.21, m=Math.floor(u), s=(u-m)/0.4; if(s<1) bolt(...B0[Math.floor(sHash(m,k+21)*B0.length)],m*3+k,s); } } }
+    // the whole bird hovers BIRD_LIFT (less its HOVER_DROP) clear of the ground; a settling wreck sinks nearer it
+    moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT+HOVER_DROP.thunderbird+ed*3));
   } else if(q.type==='porcupine'){
     // a round, bristly porcupine in a leather saddle with brass buckles, trotting on short legs. A crest of cream, dark-tipped quills stands
     // out of its back; they thin out as it fires (q.bare) and grow back while it waits (driveTick). Its stubby quilled tail arches up over
@@ -559,7 +614,7 @@ function vehicleParts(q,phi,t){
     part(rrP(-0.6,-2.4,3.4,3,0.7),'brass',-2.4,0.6,{det:true}); part(rrP(0.3,-1.5,1.6,1.2,0.3),'leather',-1.5,-0.3,{det:true});
     // the head, in its own frame along the aim from the neck: a long flat snout, a bump for the eye with its goggle, nostrils at the
     // tip, teeth along the jaw line; the lower jaw hinges open to fire
-    const still=q.preview||reduceMotion||q.dead, rk=clamp((q.recoil||0)/6,0,1), mine=!still&&q===players[cur];
+    const still=posed(q)||reduceMotion||q.dead, rk=clamp((q.recoil||0)/6,0,1), mine=!still&&q===players[cur];
     const op=still?0.03:Math.max(rk*0.55,mine&&charging?0.06+0.22*power/100:0.03);
     const hx=11.4, hy=-3.6, M=at(hx,hy,phi), M2=M.translate(1,1.4).rotate(op*180/Math.PI).translate(-1,-1.4);
     const hd=(p,m,tone,o)=>P.push(Object.assign({p:moved(p,m),tone,flat:true,ang:phi},o));
@@ -583,7 +638,7 @@ function vehicleParts(q,phi,t){
   } else if(q.type==='mole'){
     // a riveted steam boiler on short treads, rust red with iron bands, a smokestack, a porthole and a pressure gauge, and a huge
     // spiralled drill cone on the front. The drill head is the gun: it tilts with the aim, and its spiral turns while it's its turn
-    const spin=(q.preview||reduceMotion||q.dead?0:t*(q===players[cur]?9:1.5))+roll*0.3;
+    const spin=(posed(q)||reduceMotion||q.dead?0:t*(q===players[cur]?9:1.5))+roll*0.3;
     const B=beltP([[-15,3.2,4.6],[13.4,3.2,4.6],[9.4,6,3.2],[-11,6,3.2]]);
     P.push({p:B.p,tone:'rubber',y0:-1.4,y1:9.2,gnd:true,belt:B});
     for(const [x,r] of [[-15,3.4],[13.4,3.4]]) P.push({p:gearP(x,3.2,r,8,roll/4.6,1),tone:'gun',y0:3.2-r,y1:3.2+r,gnd:true,det:true});
@@ -617,7 +672,7 @@ function vehicleParts(q,phi,t){
     // its flames burnt down to grey stubs, its neck sliding over the front of the coil and its head hanging limp to the ground
     // (DRAGON_WRECK). The coil is a helix seen from a little above; the body is drawn in runs, the back halves of its loops first,
     // then the front halves, so the loops stack
-    const dead=!!q.dead, still=q.preview||reduceMotion||dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0;
+    const dead=!!q.dead, still=posed(q)||reduceMotion||dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0;
     const cel=(p,tone,y0,y1,o)=>part(p,tone,y0,y1,Object.assign({cel:true},o));
     const smooth=(pts,tone,o,sharp)=>{ const [a,b]=yb(pts); cel(smoothP(pts,sharp),tone,a,b,o); };
     const taper=(pts,w0,tone,o)=>{ const k=taperOf(pts,w0); smooth(k.out,tone,o,[k.tip]); };
@@ -710,10 +765,10 @@ function vehicleParts(q,phi,t){
 // where a wrecked Dragon's head ends up as it coils: hanging limp over the front of the coil to the ground. The head's centre and tilt,
 // how far its jaws hang open and the point its neck bends through on the way over
 const DRAGON_WRECK={head:[15.5,-5.5],ha:1.15,op:0.22,q:[10,-16]};
-const wreckRoll=q=>q.type==='dragon'?0:1.25; // how far a wreck rolls onto its side (the Dragon coils up instead)
-const BIRD_LIFT=6; // how far the Thunderbird (and the Dragon) hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
+const wreckRoll=q=>q.type==='dragon'||q.type==='thunderbird'?0:1.25; // how far a wreck rolls onto its side (the Dragon coils up instead, and the Phoenix settles)
+const BIRD_LIFT=6; // how far the Phoenix (and the Dragon) hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
 // how much nearer the ground each hoverer's art sits than it first did, in local units (2026-10-04: the gaps under the Drifter and the
-// Thunderbird halved, the Dragon's cut by four fifths); VEH_BOX follows. A wreck sinks the rest of the way (wreckDrop)
+// Thunderbird (now the Phoenix) halved, the Dragon's cut by four fifths); VEH_BOX follows. A wreck sinks the rest of the way (wreckDrop)
 const HOVER_DROP={drifter:3.3,thunderbird:4.2,dragon:15};
 // how far a wreck settles as it dies, in local units: a hoverer's sinks to the ground (the Dragon's coil is drawn on it already)
 const wreckDrop=q=>VEH[q.type].hover?7-(q.type==='dragon'?0:HOVER_DROP[q.type]||0):3;
@@ -754,6 +809,7 @@ function moveParts(P,M){
     if(p.gl) p.gl=pt(p.gl);
     if(p.line){ p.line=p.line.map(pt); p.w*=k; }
     if(p.seam) p.seam=p.seam.map(pt); if(p.bolts) p.bolts=p.bolts.map(pt);
+    if(p.zap){ p.zap.pts=p.zap.pts.map(pt); p.zap.w*=k; }
   }
   const g=P.gun; if(g){ [g.x,g.y]=pt([g.x,g.y]); [g.tx,g.ty]=pt([g.tx,g.ty]); }
 }
@@ -842,7 +898,7 @@ function hurtTone(tn,k){ const key=tn.mid+k; return hurtT[key]||(hurtT[key]={hi:
 // a dark line under its bottom ones, and it casts a hard shadow onto the parts drawn before it. Gunmetal and steel turn to chrome.
 // The parts are painted on a layer of their own (dcCv) so those shadows land only on the vehicle, then the layer goes onto the canvas
 const DC_CHROME=new Set(['gun','steel']);
-const DC_BOX=[-48,-62,96,80]; // the layer's window round a vehicle, in local units (x, y, w, h): wide and tall enough for a raised gun, a crown or a beating wing
+const DC_BOX=[-60,-62,108,80]; // the layer's window round a vehicle, in local units (x, y, w, h): wide and tall enough for a raised gun, a crown, a beating wing or the Phoenix's streamers
 const DC_SHADE='rgba(10,4,18,.45)', DC_SX=0.28, DC_SY=0.55; // a part's shadow on the parts behind it, and how far it falls (away from the sun, and down)
 // a colour with its saturation scaled by k
 function satHex(h,k){ const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), m=(r+g+b)/3, f=v=>clamp(Math.round(m+(v-m)*k),0,255).toString(16).padStart(2,'0'); return '#'+f(r)+f(g)+f(b); }
@@ -857,7 +913,7 @@ function dcTone(name,t){ const key=name+t.hi+t.mid; let d=dcT.get(key); if(d) re
   d.g=new Map(); dcT.set(key,d); return d; }
 // the horizon reflection down a part from y0 to y1 (cached per part height; dcCv's context makes them all)
 function dcGrad(d,y0,y1){ const key=y0.toFixed(2)+','+y1.toFixed(2); let g=d.g.get(key); if(g) return g;
-  if(d.g.size>48) d.g.clear(); // parts that move up and down (the Thunderbird's body) would otherwise pile up
+  if(d.g.size>48) d.g.clear(); // parts that move up and down (the Phoenix's body) would otherwise pile up
   g=ctx.createLinearGradient(0,y0,0,y1);
   g.addColorStop(0,d.sky); g.addColorStop(0.1,d.hi); g.addColorStop(0.4,mixHex(d.mid,d.hi,0.35)); g.addColorStop(0.44,d.dark); g.addColorStop(0.62,d.lo); g.addColorStop(0.88,d.mid); g.addColorStop(1,d.bounce);
   d.g.set(key,g); return g; }
@@ -882,7 +938,8 @@ function dcParts(P,o){
   for(const p of P){
     if(p.hide) continue;
     const b=p.gnd?0:bob; if(b) ctx.translate(0,b);
-    if(p.seam){ if(lod>=2){ // a panel gap: a dark groove with light catching its lower lip
+    if(p.zap){} // (arcs go straight onto the canvas after the layer: drawVehicleNow)
+    else if(p.seam){ if(lod>=2){ // a panel gap: a dark groove with light catching its lower lip
         ctx.save(); if(p.clip) ctx.clip(p.clip); if(p.dash) ctx.setLineDash([0.9,0.9]);
         ctx.lineWidth=0.42; ctx.strokeStyle='rgba(6,3,12,.75)'; strokeLine(p.seam);
         ctx.translate(0.12,0.3); ctx.lineWidth=0.22; ctx.strokeStyle='rgba(255,255,255,.45)'; strokeLine(p.seam); ctx.restore(); } }
@@ -897,9 +954,19 @@ function dcParts(P,o){
     if(b) ctx.translate(0,-b);
   }
 }
-// a line part: a chrome-edged rod, except sparks, which glow, and inked marks (a mouth), which stay flat
+// an electric arc (zap: pts, w, a): a soft gold glow added over what is under it, a brighter gold sheath, and a white-hot core that
+// tapers from w at its root to a third of that at its tip, all at strength a. No ink: light has no outline. Drawn on the canvas
+// itself, over the vehicle's layer, so the glow adds to the sky too
+function dcZap(z){ const {pts,w,a}=z, n=pts.length; if(a<0.02||n<2) return;
+  const path=()=>{ ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<n;i++) ctx.lineTo(pts[i][0],pts[i][1]); };
+  ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round'; ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=0.2*a; ctx.strokeStyle='#ffb43c'; ctx.lineWidth=w*5.5; path(); ctx.stroke();
+  ctx.globalAlpha=0.45*a; ctx.strokeStyle='#ffd84a'; ctx.lineWidth=w*2.4; path(); ctx.stroke();
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=Math.min(1,a*1.2); ctx.strokeStyle='#fffbe8';
+  for(let i=1;i<n;i++){ ctx.lineWidth=w*(1-0.67*i/(n-1)); ctx.beginPath(); ctx.moveTo(pts[i-1][0],pts[i-1][1]); ctx.lineTo(pts[i][0],pts[i][1]); ctx.stroke(); }
+  ctx.restore(); }
+// a line part: a chrome-edged rod, except inked marks (a mouth), which stay flat
 function dcLine(p,tn,d){
-  if(p.tone==='spark'){ ctx.strokeStyle=tn.mid; ctx.lineWidth=p.w; strokeLine(p.line); ctx.strokeStyle=tn.hi; ctx.lineWidth=p.w*0.45; strokeLine(p.line); return; }
   if(p.tone==='ink'||p.ow===0){ ctx.strokeStyle=tn.mid; ctx.lineWidth=p.w; strokeLine(p.line); return; }
   ctx.strokeStyle=d.edge; ctx.lineWidth=p.w+0.35; strokeLine(p.line);
   ctx.strokeStyle=d.lo; ctx.lineWidth=p.w; strokeLine(p.line);
@@ -952,7 +1019,7 @@ function dcCel(p,tn,o){
   const {sunSide}=o, h=Math.max(0.5,p.y1-p.y0), s=Math.min(2.2,Math.max(0.5,h*0.3)), r=Math.min(0.9,Math.max(0.3,h*0.12));
   if(p.clip){ ctx.save(); ctx.clip(p.clip); }
   const small=p.det&&h<4; // small details (claws, flame tips, fangs): too small for a shadow or bands to show
-  if(!small){ const k=p.det?0.4:0.8; ctx.globalCompositeOperation='source-atop'; ctx.fillStyle='rgba(60,8,30,.38)';
+  if(!small){ const k=p.det?0.4:0.8; ctx.globalCompositeOperation='source-atop'; ctx.fillStyle=p.shade||'rgba(60,8,30,.38)';
     ctx.translate(-0.4*sunSide*k,0.6*k); ctx.fill(p.p); ctx.translate(0.4*sunSide*k,-0.6*k); ctx.globalCompositeOperation='source-over'; }
   if(small){ ctx.fillStyle=tn.mid; ctx.fill(p.p); }
   else { ctx.save(); ctx.clip(p.p);
@@ -960,7 +1027,7 @@ function dcCel(p,tn,o){
   ctx.translate(0,-s); ctx.clip(p.p); ctx.translate(0,s); ctx.fillStyle=tn.hi; ctx.fill(p.p); // the rim, left showing along the top
   ctx.translate(-sunSide*0.2,r); ctx.clip(p.p); ctx.translate(sunSide*0.2,-r); ctx.fillStyle=tn.mid; ctx.fill(p.p);
   ctx.restore(); }
-  ctx.lineWidth=p.det?0.34:0.55; ctx.strokeStyle='#3a0c18'; ctx.stroke(p.p);
+  ctx.lineWidth=p.det?0.34:0.55; ctx.strokeStyle=p.ink||'#3a0c18'; ctx.stroke(p.p);
   if(p.clip) ctx.restore();
 }
 
@@ -1014,7 +1081,7 @@ function drawVehicleNow(q,t){
   const V=VEH[q.type];
   // menu previews (q.preview) stand level and in still air, whatever the last match left behind
   const slope=hullSlope(q);
-  const recoil=q.recoil||0, live=!q.preview&&!reduceMotion;
+  const recoil=q.recoil||0, live=!posed(q)&&!reduceMotion;
   // squash on firing: squat then overshoot into a little stretch as the recoil dies away
   const rk=recoil/6, sq=live?0.09*rk*Math.cos((1-rk)*Math.PI*1.5):0;
   // knockback: a springy shove away from the blast plus a tip onto the far wheel, for looks only (q.x/q.y never move)
@@ -1052,6 +1119,7 @@ function drawVehicleNow(q,t){
   const M0=ctx.getTransform(), lod=Math.hypot(M0.a,M0.b);
   dieCast(P,{bob,lod,dead,hurt,sunSide,roll:roll(q)});
   ctx.translate(0,bob); // the rest rides on the body
+  for(const p of P) if(p.zap) dcZap(p.zap); // electric arcs, lighting up what is behind them (a layer can't: dieCast)
   // after dark lit lamps throw a small soft glow (a purely decorative extra, so it goes with the post pass)
   const nk=q.preview?0:SCENE.time.inkNight/0.55;
   if(FX.post&&!dead&&nk>0.2){ ctx.globalCompositeOperation='lighter';
@@ -1059,7 +1127,8 @@ function drawVehicleNow(q,t){
       g.addColorStop(0,`rgba(${c},${0.45*nk*l.L})`); g.addColorStop(1,`rgba(${c},0)`); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(l.x,l.y,l.r*4.5,0,7); ctx.fill(); }
     ctx.globalCompositeOperation='source-over'; }
   // flat scorch blotches and a glowing crack as HP drops (on the hovering bird's body, up where it flies)
-  if(frac<0.6||dead){ ctx.save(); if(q.type==='thunderbird'||q.type==='dragon'&&!dead) ctx.translate(0,-BIRD_LIFT-3); else if(q.type==='dragon'){ ctx.translate(-2,-2); ctx.scale(0.7,0.7); } // on the wreck's coil
+  if(frac<0.6||dead){ ctx.save(); if(dead&&q.type==='thunderbird') ctx.translate(0,-1.5); // (on the settled Phoenix)
+    else if(q.type==='thunderbird'||q.type==='dragon'&&!dead) ctx.translate(0,-BIRD_LIFT-3); else if(q.type==='dragon'){ ctx.translate(-2,-2); ctx.scale(0.7,0.7); } // on the wreck's coil
     const n=dead?6:(frac<0.3?5:3); ctx.fillStyle='rgba(38,24,30,.7)';
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.32,-3-((i*7+q.id*5)%9),2.4+(i%3),1.6+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-9); ctx.stroke(); }
@@ -1068,7 +1137,7 @@ function drawVehicleNow(q,t){
   // fades over 80 ms, never quite opaque: brief enough that the blast over it still reads
   const hf=q.preview?0:clamp(1-((t-q.hitAt)-0.03)/0.08,0,1)*(reduceMotion?0.45:0.9); // reduced motion: a soft pale wash, not a white flash
   if(hf>0){ ctx.globalAlpha=hf; ctx.fillStyle=ctx.strokeStyle='#fff';
-    for(const p of P){ if(p.seam||p.bolts||p.hide) continue; if(p.gnd) ctx.translate(0,-bob); if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); if(p.gnd) ctx.translate(0,bob); } ctx.globalAlpha=1; }
+    for(const p of P){ if(p.seam||p.bolts||p.zap||p.hide) continue; if(p.gnd) ctx.translate(0,-bob); if(p.line){ ctx.lineWidth=p.w; strokeLine(p.line); } else ctx.fill(p.p); if(p.gnd) ctx.translate(0,bob); } ctx.globalAlpha=1; }
   const M=MUZ[q.type];
   if(q.muzT>0&&!dead&&P.gun&&M.L>0){ const g=P.gun; ctx.save(); ctx.translate(M.back?g.x:g.tx,M.back?g.y:g.ty); ctx.rotate(g.phi+(M.back?Math.PI:0));
     drawBurst(M,clamp(q.muzT/M.t,0,1),ink,!reduceMotion&&Math.round(q.muzT*60)%2); ctx.restore(); }
@@ -1099,7 +1168,7 @@ function treadCleats(B,s,c){
 const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8,croc:0.6,mole:0.5,dragon:0.06};
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback.
-// The Thunderbird's wingbeat phase (q.flap) runs on: about once a second while it waits, faster on its turn, faster again while it moves,
+// The Phoenix's (and the Dragon's) wingbeat phase (q.flap) runs on: about once a second while it waits, faster on its turn, faster again while it moves,
 // and a little faster in wind
 function driveTick(q,d,dt){
   q.drv=d?Math.min(1,(q.drv||0)+dt*10):Math.max(0,(q.drv||0)-dt*6);

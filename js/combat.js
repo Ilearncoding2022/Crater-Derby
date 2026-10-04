@@ -96,7 +96,7 @@ function muzzleBlast(p){
   for(let i=0;i<M.smoke;i++){ const j=Math.sin(i*2.4+p.id), sp=0.5+i*0.9/M.smoke, ox=-dy*j*0.35, oy=dx*j*0.35;
     effects.push({kind:'smoke',fire:!M.gas&&!M.dust&&i<2,gas:M.gas,x:m.x+dx*(3+i*3),y:m.y+dy*(3+i*3),r:M.sr*(1-i*0.12),vx:(dx+ox)*sp,vy:(dy+oy)*sp-0.15-M.rise*(1+i*0.3),life:0.5+i*0.1,max:0.8}); }
   if(p.type==='porcupine') p.bare=Math.min(1,(p.bare||0)+0.3); // quills gone from its back (they grow back while it waits: driveTick)
-  // the Thunderbird's downbeat throws gold sparks off its wings (hashed, not random, like the smoke above)
+  // the Phoenix's downbeat throws gold sparks off its wings (hashed, not random, like the smoke above)
   if(M.sparks&&!reduceMotion) for(let i=0;i<M.sparks;i++){ const h=k=>sHash(p.shots*M.sparks+i,k)*2-1, a=-Math.PI/2+h(1)*1.6, sp=3+h(2)*1.5;
     particles.push({x:p.x-p.facing*10+h(3)*30,y:p.y-34+h(4)*16,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.45+h(5)*0.15,s:1.6,kind:'spark',c:'#ffd84a'}); }
 }
@@ -405,7 +405,7 @@ function stepProjectiles(){
       for(let i=1;i<=n;i++) carve(pr.px+(pr.x-pr.px)*i/n,pr.py+(pr.y-pr.py)*i/n,BOIL_R);
       if(pr.age%2===0) effects.push({kind:'smoke',steam:true,x:pr.x,y:pr.y-4,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.4,vy:-1-Math.random()*0.5,life:0.45,max:0.6}); }
     if((pr.look==='fuse'||pr.look==='drill')&&!pr.burrow&&pr.age%3===0) particles.push({x:pr.x+Math.cos(pr.age*0.3)*4,y:pr.y-6,vx:(Math.random()*2-1)*1.5,vy:-Math.random()*1.5,life:0.25,s:1.5,kind:'spark',c:'#ffcc66'});
-    if((pr.look==='feather'||pr.look==='ball'||pr.look==='thunder')&&pr.age%5===0) particles.push({x:pr.x,y:pr.y,vx:(Math.random()*2-1)*0.6,vy:(Math.random()*2-1)*0.6,life:0.3,s:1.4,kind:'spark',c:'#ffd84a'}); // the Thunderbird's shots shed gold glitter
+    if((pr.look==='feather'||pr.look==='ball'||pr.look==='thunder')&&pr.age%5===0) particles.push({x:pr.x,y:pr.y,vx:(Math.random()*2-1)*0.6,vy:(Math.random()*2-1)*0.6,life:0.3,s:1.4,kind:'spark',c:'#ffd84a'}); // the Phoenix's shots shed gold glitter
     if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),3); // the bunker buster spits soil as it digs
     if(pr.stuck>0&&pr.age%2===0){ // the airstrike flare: red sparks and smoke going up
       particles.push({x:pr.x,y:pr.y-4,vx:(Math.random()*2-1)*1.2,vy:-1.5-Math.random()*2.5,life:0.4+Math.random()*0.3,s:1.6+Math.random()*1.4,kind:'spark',c:'#ff4a3a'});
@@ -469,7 +469,7 @@ function impact(pr){
   if(pr.arm.anchor){ groundPuff(pr.x,surfAt(pr.x,pr.y),10); if(pr.direct) puff(pr.x,pr.y,'#dfe6f0',6); shake=Math.max(shake,reduceMotion?0:4); } // an anchor thumps in (clanging off a hull): no blast
   else if(pr.arm.tongue){ tongueHit(pr.x,pr.y,!!pr.direct); if(pr.direct) shake=Math.max(shake,reduceMotion?0:3); } // a slap, no blast (hits.js)
   else if(pr.quill) quillThunk(pr); // a quill thuds in: no fire, a puff, and the quill left standing if it found ground (quills.js)
-  else if(pr.arm.gust||pr.arm.arc||pr.arm.chain){ carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater,true); shake=Math.max(shake,reduceMotion?0:crater/4); thunderImpact(pr,splash); } // the Thunderbird's: lightning, not fire (thunder.js)
+  else if(pr.arm.gust||pr.arm.arc||pr.arm.chain){ carve(pr.x,pr.y,crater); explode(pr.x,pr.y,crater,true); shake=Math.max(shake,reduceMotion?0:crater/4); thunderImpact(pr,splash); } // the Phoenix's: lightning, not fire (thunder.js)
   else if(pr.arm.twin){ carveShaft(pr.x,pr.y,shaft,heading); jetHit(pr.x,pr.y); shake=Math.max(shake,reduceMotion?0:shaft/16); } // a splash of water, no fire (hits.js)
   else if(pr.arm.mud) mudHit(pr.x,pr.y,splash); // a splat of mud, no hole (croc.js)
   else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)

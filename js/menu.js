@@ -3,7 +3,9 @@
 
 /* ---------- menu previews ---------- */
 // a vehicle drawn into canvas cv as the menu shows it: the real in-game model on a strip of ground, facing into the arena (facing).
-// 'random' is the tank's shadow with a question mark on it. Drawn at the size it was first made (1/VEH_SIZE of the battlefield's)
+// 'random' is the tank's shadow with a question mark on it. Drawn at the size it was first made (1/VEH_SIZE of the battlefield's).
+// move: a gallery card's drive on the spot (tickGallery), at time t: its wheels roll, legs walk and wings beat as they do driving in
+// the match, and the floor's line slides back under it
 let shadowCv=null, vehCv=null, floorCv=null; // (spare canvases: the shadow is cut from one, the model and its reflection drawn on the others)
 const FLOOR_A=0.34, FLOOR_FADE=0.16; // the reflection's strength at the wheels, and how far down it fades out, as a share of the picture's height
 // src (a canvas the size of c's) mirrored about device row gy onto c, below that row only, fading out over fade px
@@ -15,20 +17,40 @@ function mirrorUnder(c,src,gy,fade){
   m.fillStyle=f; m.fillRect(0,0,W,H); m.globalCompositeOperation='source-over'; m.clearRect(0,0,W,gy);
   c.save(); c.setTransform(1,0,0,1,0,0); c.drawImage(floorCv,0,0,W,H,0,0,W,H); c.restore();
 }
-function paintVeh(cv,veh,facing=1,floor=true){
+// how far each vehicle's picture reaches from where it stands (q.x, q.y), in menu units, facing right: {l, r, up} (l negative).
+// Found once per type by drawing it still on a scratch canvas and finding its solid pixels (its soft shadows don't count)
+const vehReach={};
+function vehExtent(type){
+  if(vehReach[type]) return vehReach[type];
+  const K=2, X=150, Y=200, W=300*K, H=240*K, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const g=cv.getContext('2d',{willReadFrequently:true}), q={preview:true,id:0,type,hp:VEH[type].hp,x:X,y:Y,facing:1,angle:startAim(type)}, main=ctx;
+  g.setTransform(K,0,0,K,0,0); g.translate(X,Y+VEH_A); g.scale(1/VEH_SIZE,1/VEH_SIZE); g.translate(-X,-Y-VEH_A);
+  ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
+  const D=g.getImageData(0,0,W,H).data; let x0=W, x1=0, y0=H;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(D[(y*W+x)*4+3]>160){ if(x<x0) x0=x; if(x>x1) x1=x; if(y<y0) y0=y; }
+  return vehReach[type]=x1<x0?{l:-60,r:60,up:80}:{l:x0/K-X,r:(x1+1)/K-X,up:Y-y0/K};
+}
+// a vehicle's picture sits centred across its canvas, standing on the floor ROOM_DOWN from the bottom, and is drawn smaller where it
+// wouldn't otherwise fit with ROOM_PAD to spare (room for its bounce, wingbeats and waves while it drives)
+const ROOM_DOWN=17, ROOM_PAD=6;
+function paintVeh(cv,veh,facing=1,floor=true,move=null,t=0){
   const r={width:cv.clientWidth,height:cv.clientHeight}; if(r.width<1) return; // hidden
-  const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
-  const c=cv.getContext('2d'), s=Math.min(r.width/150,r.height/118); // world units shown: the tallest vehicle plus the ground strip
-  c.setTransform(d*s,0,0,d*s,0,0);
-  const w=r.width/s, h=r.height/s, rnd=veh==='random', type=rnd?'tank':veh, muted=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
-  const q={preview:true,id:0,type,hp:VEH[type].hp,x:w/2-9*facing,y:h-17,facing,angle:startAim(type)};
+  const d=window.devicePixelRatio||1, W=Math.round(r.width*d), H=Math.round(r.height*d);
+  if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; } // (only when it changes: a card's drive repaints it every frame)
+  const rnd=veh==='random', type=rnd?'tank':veh, E=vehExtent(type);
+  const s=Math.min(r.width/150,r.height/118,r.width/(E.r-E.l+2*ROOM_PAD),r.height/(E.up+ROOM_DOWN+ROOM_PAD)); // world units shown: the tallest vehicle plus the ground strip, or more
+  const c=cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W,H); c.setTransform(d*s,0,0,d*s,0,0);
+  const w=r.width/s, h=r.height/s, muted=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+  const q={preview:true,id:0,type,hp:VEH[type].hp,x:w/2-facing*(E.l+E.r)/2,y:h-ROOM_DOWN,facing,angle:startAim(type)};
+  if(move) Object.assign(q,{roam:true,odo:move.odo,drv:move.drv,flap:move.flap,ant:move.ant});
   c.globalAlpha=0.3; c.strokeStyle=muted; c.lineWidth=2; c.lineCap='round';
-  c.beginPath(); c.moveTo(q.x-58,q.y+13); c.lineTo(q.x+58,q.y+13); c.stroke(); c.globalAlpha=1;
+  if(move){ c.setLineDash([14,9]); c.lineDashOffset=move.odo*facing*VEH_S/VEH_SIZE; } // (at the wheels' speed as drawn)
+  c.beginPath(); c.moveTo(w/2-58,q.y+13); c.lineTo(w/2+58,q.y+13); c.stroke(); c.globalAlpha=1; c.setLineDash([]);
   const main=ctx, big=g=>{ g.translate(q.x,q.y+VEH_A); g.scale(1/VEH_SIZE,1/VEH_SIZE); g.translate(-q.x,-q.y-VEH_A); };
   if(!rnd){ // the model on a polished floor (unless floor is off): drawn on its own, mirrored under its wheels fading out, then itself on top
-    if(!floor){ c.save(); big(c); ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; c.restore(); } return; }
+    if(!floor){ c.save(); big(c); ctx=c; try{ drawVehicle(q,t); } finally{ ctx=main; c.restore(); } return; }
     vehCv=scratchCv(vehCv,cv.width,cv.height); const g=vehCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height);
-    g.setTransform(d*s,0,0,d*s,0,0); big(g); ctx=g; try{ drawVehicle(q,0); } finally{ ctx=main; }
+    g.setTransform(d*s,0,0,d*s,0,0); big(g); ctx=g; try{ drawVehicle(q,t); } finally{ ctx=main; }
     mirrorUnder(c,vehCv,Math.round(d*s*(q.y+VEH_A+(9-VEH_A)*VEH_S/VEH_SIZE)),cv.height*FLOOR_FADE);
     c.save(); c.setTransform(1,0,0,1,0,0); c.drawImage(vehCv,0,0,cv.width,cv.height,0,0,cv.width,cv.height); c.restore(); return; }
   if(!shadowCv) shadowCv=document.createElement('canvas');
@@ -44,9 +66,22 @@ function drawPreviews(){
   $$('.cards .card').forEach(card=>{
     let cv=card.querySelector('canvas.veh');
     if(!cv){ cv=document.createElement('canvas'); cv.className='veh'; cv.setAttribute('aria-hidden','true'); card.prepend(cv); }
-    paintVeh(cv,card.dataset.veh);
+    paintVeh(cv,card.dataset.veh,1,true,roams[card.dataset.veh],roamT);
   });
   paintFrames();
+}
+// The gallery's vehicles drive on the spot while the menu is up, at half the match's driving speed. A die-cast vehicle costs about as much
+// to draw as the rest of the menu, so the cards are repainted in turn, as many a frame as fit in ROAM_MS (the motion itself keeps
+// time, each card showing it as of its own repaint); cards scrolled out of view are passed over. With reduced motion they stand still
+const ROAM_V=30*MOVE_SPEED, ROAM_MS=2.5, roams={}; let roamT=0, roamNext=0;
+function tickGallery(dt){
+  if(reduceMotion||$('#menu').classList.contains('hidden')) return;
+  roamT+=dt;
+  const cards=$$('.cards .card').filter(c=>VEH[c.dataset.veh]), t0=performance.now();
+  for(const c of cards){ const v=c.dataset.veh, m=roams[v]??={type:v,facing:1,odo:0}; m.odo+=ROAM_V*dt; driveTick(m,ROAM_V*dt,dt); } // (bounce, wingbeats and antennas: vehicles.js)
+  for(let n=0;n<cards.length&&performance.now()-t0<ROAM_MS;n++){ const c=cards[roamNext%cards.length], cv=c.querySelector('canvas.veh'); roamNext=(roamNext+1)%cards.length;
+    const b=cv?.getBoundingClientRect(); if(!b||b.bottom<0||b.top>innerHeight) continue;
+    paintVeh(cv,c.dataset.veh,1,true,roams[c.dataset.veh],roamT); }
 }
 window.addEventListener('resize',drawPreviews);
 // results screen: each team on its own floating chunk of the battlefield's ground, cel-shaded and outlined like the terrain. With two,

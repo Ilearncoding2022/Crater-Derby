@@ -136,7 +136,7 @@ Wave 3 gives three existing play styles an animal of their own, each with a twis
 | Rocket | Cluster shots | Porcupine | Built |
 | Mortar | Rolling shots | Dung Beetle | Built |
 
-### Thunderbird (built)
+### Thunderbird (built; since 2026-10-04 drawn as the Phoenix, and named so in the game)
 
 A golden eagle in brass flying goggles and a leather chest harness. It's a bird on its own, with no cart.
 

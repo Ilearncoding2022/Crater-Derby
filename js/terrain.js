@@ -150,17 +150,20 @@ function buildLayout(lv,H,W,rnd,float,layout,lift,low){
 // CAVE_ROOF of ground over it and CAVE_FLOOR under it, and its open stretch at the mouth (at most CAVE_OPEN long) is a trench
 // down to the opening. Each is returned as {xa,xb,p,roof,floor}: the hollow in each column from xa, top and bottom (roof -Infinity
 // along the trench, open to the sky), in piece p, for genTerrain to dig out. The pieces keep their shape as generated (the
-// soil's strata follow it)
-const CAVE_H=46, CAVE_ROOF=26, CAVE_FLOOR=36, CAVE_OPEN=130;
+// soil's strata follow it). Each is scaled by k, 1 to CAVE_BIG: its length, how deep it goes and its chamber's height (the passage
+// stays CAVE_H, for the vehicles). Big ones only fit in thick ground, so the scale's top comes down over the first CAVE_SHRINK tries
+// and the rest are the usual size
+const CAVE_H=46, CAVE_ROOF=26, CAVE_FLOOR=36, CAVE_OPEN=130, CAVE_BIG=3, CAVE_SHRINK=120;
 function makeCaves(P,H,W,rnd,nLow){
   const R=(a,b)=>a+rnd()*(b-a), want=Math.max(1,Math.round(W/1500+rnd())), caves=[], deep=H-HAZ_D-24;
   for(let tries=0;caves.length<want&&tries<200;tries++){
-    const p=P[Math.floor(rnd()*nLow)], len=Math.round(R(170,300)), d=rnd()<0.5?1:-1;
+    const k=1+(CAVE_BIG-1)*rnd()*Math.max(0,1-tries/CAVE_SHRINK);
+    const p=P[Math.floor(rnd()*nLow)], len=Math.round(R(170,300)*k), d=rnd()<0.5?1:-1;
     const m=p.bot[0]<Infinity?FLOAT_TIP+20:120, a=p.xa+(p.wallL?30:m)+(d<0?len:0), b=p.xb-(p.wallR?30:m)-(d>0?len:0); if(a>b) continue;
     const xm=Math.round(R(a,b)), x0=Math.min(xm,xm+d*len), x1=Math.max(xm,xm+d*len);
     if(caves.some(v=>x0<v.xb+80&&x1>v.xa-80)) continue;
     const top=x=>p.top[x-p.xa], bot=x=>p.bot[x-p.xa];
-    const D=R(30,90), ramp=Math.max(50,D/0.7), hc=R(60,80), rr=hc*0.8, ph=rnd()*6, t0=top(xm);
+    const D=R(30,90)*k, ramp=Math.max(50,D/0.7), hc=R(60,80)*k, rr=hc*0.8, ph=rnd()*6, t0=top(xm);
     const roof=new Float32Array(len+1), floor=new Float32Array(len+1); let open=0, ok=true;
     for(let i=0;i<=len&&ok;i++){ const x=xm+d*i, s=Math.min(1,i/ramp), u=clamp((i-len*0.45)/(len*0.4),0,1);
       const f=t0+4+D*s*s*(3-2*s)+Math.sin(i/23+ph)*2, h=CAVE_H+(hc-CAVE_H)*u*u*(3-2*u);

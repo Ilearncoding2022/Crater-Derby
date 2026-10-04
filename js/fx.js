@@ -75,14 +75,14 @@ function drawEffects(glows,ink){
       ctx.strokeStyle=ink; ctx.globalAlpha=a*0.45; ctx.lineWidth=w+OW*2; ctx.stroke();
       ctx.strokeStyle=e.col?`rgb(${e.col})`:`rgb(${245+10*nk|0},${228-15*nk|0},${190-30*nk|0})`; ctx.globalAlpha=a; ctx.lineWidth=w; ctx.stroke(); ctx.restore(); ctx.globalAlpha=1; }
     else if(e.kind==='pop') drawPop(e,f,ink);
-    else if(e.kind==='zap'){ // a bolt: ink edge, blue halo, white core, flickering out (the Thunderbird's are gold: thunder.js)
+    else if(e.kind==='zap'){ // a bolt: ink edge, blue halo, white core, flickering out (the Phoenix's are gold: thunder.js)
       const a=f*(0.6+0.4*Math.sin(e.life*90)), P=e.pts, line=(w,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
       ctx.lineJoin='round'; ctx.lineCap='round'; ctx.globalAlpha=a;
       if(e.gold){ const w=e.w||1; line(6*w,'rgba(255,196,70,.5)'); line(2.6*w+OW,ink); line(2.6*w,'#ffd84a'); line(w,'#fffbe8'); }
       else { line(7,'rgba(140,170,255,.45)'); line(3.4+OW,ink); line(3.4,'#dfe8ff'); line(1.4,'#ffffff'); }
       ctx.globalAlpha=1;
       const [gx,gy]=P[P.length-1]; glows.push(e.gold?{x:gx,y:gy,r:40*(e.w||1),c:'255,205,90',a:0.85*f}:{x:gx,y:gy-30,r:70,c:'190,205,255',a:0.9*f}); }
-    else if(e.kind==='tfx') drawTfx(e,glows,ink); // the Thunderbird's lightning hits (thunder.js)
+    else if(e.kind==='tfx') drawTfx(e,glows,ink); // the Phoenix's lightning hits (thunder.js)
     else if(e.kind==='qstick') drawQuillStick(e,ink); // a Porcupine's quill standing in the ground (quills.js)
     else if(e.kind==='hfx') drawHfx(e,f,glows,ink); // the animals' own hits (hits.js)
   }

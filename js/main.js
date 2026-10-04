@@ -62,6 +62,7 @@ function loop(ts){
   else if(playing()){ const t0=performance.now(); if(!frozen) update(dt); const t1=performance.now(); updateCamera(rdt); render(); const t2=performance.now();
     if(phase!=='over') watchPerf(ms,t2-t0); recFrame(ts,ms,t1-t0,t2-t1); } // (the performance recorder: perf.js)
   else if(resultShown()) tickResult(dt); // the results picture's smoke (menu.js); nothing to draw behind the menu
+  else tickGallery(dt); // the gallery's vehicles driving on the spot (menu.js)
   requestAnimationFrame(loop);
 }
 

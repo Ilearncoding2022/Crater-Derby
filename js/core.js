@@ -47,7 +47,7 @@ const VEH={
   frog:{name:'Frog', hp:220, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
   skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkK:0.75},
   shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
-  thunderbird:{name:'Thunderbird', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
+  thunderbird:{name:'Phoenix', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
   porcupine:{name:'Porcupine', hp:210, dmg:13, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
   beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55},
   croc:{name:'Crocodile', hp:230, dmg:30, splash:50, crater:26, wind:1.0, speed:1, move:200, w:44, h:12, aimC:25, aimS:15, aim0:25},
@@ -190,9 +190,11 @@ const TONES={
   // skunk fur and its stripe, a pink nose; shrimp shell, and the water in its diving helmet
   fur:{hi:'#5d5870',mid:'#35323f',lo:'#1f1d27'}, furdk:{hi:'#3f3b4c',mid:'#26242e',lo:'#17161d'}, stripe:{hi:'#ffffff',mid:'#eef0f4',lo:'#b9bfcd'}, pink:{hi:'#ffd3dc',mid:'#f39ab0',lo:'#c4607a'},
   shrimp:{hi:'#ffc9bd',mid:'#f4847c',lo:'#bf4d57'}, water:{hi:'#d9f6ff',mid:'#86d2ef',lo:'#4596c8'},
-  // the Thunderbird's gold plumage (body, wing backs and tail, chest and crown) and its sparks
+  // the Phoenix's gold plumage (body, wing coverts, and their lit edge) and its sparks
   gold:{hi:'#fff0a0',mid:'#f2bc36',lo:'#b97a1c'}, golddk:{hi:'#f7c95c',mid:'#cc8a24',lo:'#8c5616'}, goldlt:{hi:'#fffbe2',mid:'#ffe38c',lo:'#e2ad48'},
   spark:{hi:'#fffbe8',mid:'#ffe066',lo:'#f0a828'},
+  // the Phoenix's gold in shade (the far wing and leg, and its lantern feathers)
+  tbfar:{hi:'#e0aa48',mid:'#a8701e',lo:'#6e4412'},
   // the Porcupine's brown fur, a tan snout, and its quills (cream shafts, dark tips)
   pfur:{hi:'#9a7458',mid:'#6b4d39',lo:'#43301f'}, pfurdk:{hi:'#6e523f',mid:'#4a3527',lo:'#2e2018'}, snout:{hi:'#f2d3b0',mid:'#cfa47c',lo:'#94704f'},
   quill:{hi:'#ffffff',mid:'#f1ead8',lo:'#bdb29a'}, qtip:{hi:'#5a4a40',mid:'#2e2522',lo:'#1a1412'},

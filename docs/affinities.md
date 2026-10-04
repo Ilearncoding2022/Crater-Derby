@@ -36,7 +36,7 @@ Five elements, three vehicles each at 15. Each element **beats one** and **is be
 | Water | Frog, Pistol Shrimp, Crocodile | amphibian; water jets and bubbles; a river animal with water bombs and mud | 220, 170, 230 | full |
 | Fire | Rocket, Buggy, Dragon | both fire rockets off a burning engine; it breathes fire and leaves lava | 200, 180, 190 | full |
 | Steel | Tank, Porcupine, Drill Mole | armour and points: the Sabot bores through, quills pierce and stick, a steel drill bores tunnels | 240, 210, 230 | full |
-| Sky | Drifter, Thunderbird, Skunk | they fly, or their shots ride the wind (the Skunk's clouds drift with it) | 160, 200, 200 | full |
+| Sky | Drifter, Phoenix, Skunk | they fly, or their shots ride the wind (the Skunk's clouds drift with it) | 160, 200, 200 | full |
 | Earth | Mortar, Oak, Dung Beetle | pits, roots and grooves: they all work the ground | 220, 250, 220 | full |
 
 The ring is ordered so the frailest element (Sky, 187 HP on average) beats the toughest (Earth, 230 and the Oak's Regrowth), rather than the other way round, which would pile one weakness on another.
@@ -57,7 +57,7 @@ Three elements, four vehicles each now and five at 15. Each beats one and is bea
 | Element | Vehicles | Beats |
 | --- | --- | --- |
 | Blast (fire) | Tank, Buggy, Mortar, Rocket | Wild |
-| Storm (water and air) | Drifter, Thunderbird, Frog, Pistol Shrimp | Blast |
+| Storm (water and air) | Drifter, Phoenix, Frog, Pistol Shrimp | Blast |
 | Wild (growth) | Oak, Porcupine, Dung Beetle, Skunk | Storm |
 
 - **Pros:** the simplest possible rule, learnt in one look; it splits 4/4/4 today, so Random is fair right now; it matters in most matches, so drafting a team of four feels meaningful.

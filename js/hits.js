@@ -179,7 +179,7 @@ function burrHit(x,y,R){
   blastDebris(x,y,R,{n:0.8});
   blastPuffs(x,y,R,3,{col:dustCol(),r:R*0.4,life:1.1});
 }
-// a Thunderhead's strike: blue lightning bursting out where its bolt comes down, as the Thunderbird's gold does (thunder.js)
+// a Thunderhead's strike: blue lightning bursting out where its bolt comes down, as the Phoenix's gold does (thunder.js)
 function stormHit(x,y,R,splash){
   const B=TPAL.blue, g=surfAt(x,y-4);
   tfx('sky',x,y,{life:0.16,a:0.14,pal:B});
