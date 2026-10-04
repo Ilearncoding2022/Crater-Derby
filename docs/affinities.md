@@ -7,7 +7,7 @@ Every vehicle has an element, and some elements hit others harder (water douses 
 - **Read at a glance.** Up to eight vehicles of any mix can share a field, so the rule has to fit on one small diagram and on a health tag.
 - **Nudge, not decide.** Picks are made openly on one shared screen, and Random is popular. A counter should make a matchup better, never make it hopeless, or the side that picks second wins.
 - **Fit the creature.** Like the weapons, a vehicle's element should be guessable from its picture.
-- **Grow to 15.** Twelve vehicles now, three more planned (one of them the Wave 2 trapper), with every element ending up the same size.
+- **Grow to 15.** Fifteen vehicles now (Wave 4 filled the last three slots), every element the same size.
 
 ## Three options
 
@@ -33,15 +33,15 @@ Five elements, three vehicles each at 15. Each element **beats one** and **is be
 
 | Element | Vehicles now | Why | HP | Open slots |
 | --- | --- | --- | --- | --- |
-| Water | Frog, Pistol Shrimp | amphibian; water jets and bubbles | 220, 170 | 1 |
-| Fire | Rocket, Buggy | both fire rockets off a burning engine | 200, 180 | 1 |
-| Steel | Tank, Porcupine | armour and points: the Sabot bores through, quills pierce and stick | 240, 210 | 1 |
+| Water | Frog, Pistol Shrimp, Crocodile | amphibian; water jets and bubbles; a river animal with water bombs and mud | 220, 170, 230 | full |
+| Fire | Rocket, Buggy, Dragon | both fire rockets off a burning engine; it breathes fire and leaves lava | 200, 180, 190 | full |
+| Steel | Tank, Porcupine, Drill Mole | armour and points: the Sabot bores through, quills pierce and stick, a steel drill bores tunnels | 240, 210, 230 | full |
 | Sky | Drifter, Thunderbird, Skunk | they fly, or their shots ride the wind (the Skunk's clouds drift with it) | 160, 200, 200 | full |
 | Earth | Mortar, Oak, Dung Beetle | pits, roots and grooves: they all work the ground | 220, 250, 220 | full |
 
 The ring is ordered so the frailest element (Sky, 187 HP on average) beats the toughest (Earth, 230 and the Oak's Regrowth), rather than the other way round, which would pile one weakness on another.
 
-**The next three vehicles** then go to Water, Fire and Steel, one each:
+**The next three vehicles** then go to Water, Fire and Steel, one each (built as Wave 4: the Crocodile, the Dragon and the Drill Mole; the options first weighed were):
 
 - **Trapper (Wave 2 slot 1):** the **Octopus** fits Water straight away. The **Spider** can be Steel ("silk stronger than steel"), and then the other two are Water and Fire.
 - **Fire:** a firefly, a fire salamander or a bombardier beetle (sprays boiling spray; but we already have a beetle).

@@ -37,7 +37,7 @@ function limbPts(pts,w0,w1){
   return L.concat(R.reverse());
 }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino',croc:'croc',mole:'rust',dragon:'dragon'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // whip antenna from (x,y): n links of length l, bending most near the tip by angle A (+ = tip forward)
@@ -507,6 +507,134 @@ function vehicleParts(q,phi,t){
     leg([10.4,-1],[13.6,-2.4],[16.4+walk(3),6.6],[19+walk(3),9],'rhino',1.5); leg([0.6,0],[-2.6,-1.4],[-4.8+walk(4),6.6],[-7.4+walk(4),9],'rhino',1.5);
     hind([-7,-0.4],[-12.4,-2],[-14.8,6.6],walk(6),'rhino');
     P.gun={x:H[0],y:H[1],tx:T[0],ty:T[1],phi}; // the ball leaves from over its back, where its hind legs fling it
+  } else if(q.type==='croc'){
+    // a long, low crocodile in a leather saddle with brass studs and flying goggles, its tail swishing behind it and its stubby legs
+    // waddling as it drives. Its head is the gun: it lifts with the aim, and the long jaws open to fire (gaping a little as the shot
+    // charges). Rolling over in a Death Roll (q.spinA), the whole croc turns over and over about its long axis
+    const walk=k=>Math.sin(roll*0.32+k*Math.PI)*1.3, sw=sway(1.6,0.3,1.4);
+    const leg=(x,ph,tone)=>{ const s=walk(ph); shape([[x-2.6,-1],[x+2.4,-1],[x+2.2+s*0.5,6.2],[x+4.6+s,8],[x+5.2+s,9.2],[x-2.4+s,9.2],[x-2.8+s*0.5,6]],tone,{gnd:true});
+      for(const d of [1.4,3,4.6]) line([[x-2.4+s+d,9.2],[x-1.4+s+d,9.7]],0.5,'ivory',{ow:0.9,det:true}); };
+    leg(-10.6,1,'crocdk'); leg(10.2,0,'crocdk'); // far legs
+    // the tail, tapering off the rump, its ridge of scutes along the top
+    const tp=[[-11,-3.4],[-19,-2.6+sw*0.3],[-26,-0.6+sw*0.7],[-32,2.4+sw]], tl=limbPts(tp,10.4,1.6); shape(tl,'croc',{side:true});
+    for(let i=0;i<5;i++){ const u=i/5, x=-13-u*17, y=-7.4+u*7+sw*u*u; shape([[x-1.6,y+1.4],[x,y-1.6+u],[x+1.6,y+1.4]],'crocdk',{det:true}); }
+    // the body: long and low, a pale belly, rows of scutes down the back
+    const B=ellR(-0.6,-2.6,15.4,6.4,0); part(B,'croc',-9,3.8,{side:true,gl:[-10,-7]});
+    part(ellR(0.6,2.4,14,3.2,0),'belly',-0.8,5.6,{det:true,clip:B}); for(const x of [-8,-3,2,7]) seam([x,0.4],[x+0.6,5]);
+    for(let i=0;i<7;i++){ const x=-11+i*3.6, y=-8.4+Math.abs(i-3)*0.25; part(ellR(x,y,1.5,1,0),'crocdk',y-1,y+1,{det:true}); }
+    // the saddle, its girth strap and brass studs
+    shape([[-7.6,-8.8],[-3,-10.6],[3.4,-10.2],[6.4,-7.8],[3.6,-6.2],[-6.4,-6.6]],'leather'); seam([-6.6,-7.6],[4.6,-7.2]); bolts([[-5.6,-8.4],[-0.8,-9.6],[3.4,-8.8]]);
+    part(polyP([[-1.2,-6.6],[1.8,-6.6],[2.4,4.4],[-0.6,4.4]]),'leather',-6.6,4.4,{det:true,clip:B});
+    part(rrP(-0.6,-2.4,3.4,3,0.7),'brass',-2.4,0.6,{det:true}); part(rrP(0.3,-1.5,1.6,1.2,0.3),'leather',-1.5,-0.3,{det:true});
+    // the head, in its own frame along the aim from the neck: a long flat snout, a bump for the eye with its goggle, nostrils at the
+    // tip, teeth along the jaw line; the lower jaw hinges open to fire
+    const still=q.preview||reduceMotion||q.dead, rk=clamp((q.recoil||0)/6,0,1), mine=!still&&q===players[cur];
+    const op=still?0.03:Math.max(rk*0.55,mine&&charging?0.06+0.22*power/100:0.03);
+    const hx=11.4, hy=-3.6, M=at(hx,hy,phi), M2=M.translate(1,1.4).rotate(op*180/Math.PI).translate(-1,-1.4);
+    const hd=(p,m,tone,o)=>P.push(Object.assign({p:moved(p,m),tone,flat:true,ang:phi},o));
+    part(ellR(hx-1.4,hy+0.8,4.6,4.4,0),'croc',hy-3.6,hy+5.2); // the neck
+    if(op>0.06) hd(polyP([[0,1.4],[17,1.6],turn(1,1.4,op,[[17,0]])[0]]),M,'red');
+    hd(polyP([[-1,0.8],[5,1.6],[13,1.8],[19,2],[20,3.2],[13,4.2],[4,4.6],[-1,4.2]]),M2,'croc'); // lower jaw
+    for(let i=0;i<5;i++){ const x=5+i*3; hd(polyP([[x,1.9],[x+0.9,0.3],[x+1.8,1.9]]),M2,'ivory',{det:true}); }
+    const U=polyP([[-2,-4.4],[4,-5.6],[9,-3.4],[16,-2.6],[20.4,-1.6],[21.6,0.4],[20.6,2],[13,1.6],[4,1.4],[-2,1.6]]); hd(U,M,'croc');
+    for(let i=0;i<5;i++){ const x=6+i*3; hd(polyP([[x,1.4],[x+0.9,3],[x+1.8,1.4]]),M,'ivory',{det:true}); }
+    hd(ellR(20,-1.4,1.6,1,0),M,'croc'); hd(circP(20.3,-1.6,0.45),M,'ink',{det:true}); // nostril bump
+    hd(polyP([[3,1.2],[10,1.4],[16,1.5],[20,1.9]]),M,'crocdk',{det:true}); // the lip line, shaded
+    // the eye, high on the head, behind a brass goggle on a strap; the pupil looks along the aim
+    hd(ellR(3.6,-5,3.4,2.6,0),M,'croc');
+    const [ex,ey]=turn(hx,hy,phi,[[3.8,-5.8]])[0];
+    line([[ex-4.4,ey+1.6],[ex-1.6,ey+0.6]],1,'leather',{det:true});
+    part(circP(ex,ey,2.3),'brass',ey-2.3,ey+2.3); part(circP(ex,ey,1.6),'glass',ey-1.6,ey+1.6,{det:true});
+    part(ellP(ex+Math.cos(phi)*0.5,ey+Math.sin(phi)*0.5,0.4,1),'ink',ey-1,ey+1,{det:true}); part(circP(ex-0.6,ey-0.7,0.4),'ivory',ey-1.1,ey-0.3,{det:true});
+    P.gun={x:hx,y:hy,tx:hx+Math.cos(phi)*21,ty:hy+Math.sin(phi)*21,phi};
+    leg(-8.4,0,'croc'); leg(12.4,1,'croc'); // near legs over the belly
+    if(q.spinA){ const c=Math.cos(q.spinA), k=Math.abs(c)<0.15?Math.sign(c||1)*0.15:c; moveParts(P,new DOMMatrix([1,0,0,k,0,-2.6-(-2.6)*k])); } // rolling over
+  } else if(q.type==='mole'){
+    // a riveted steam boiler on short treads, rust red with iron bands, a smokestack, a porthole and a pressure gauge, and a huge
+    // spiralled drill cone on the front. The drill head is the gun: it tilts with the aim, and its spiral turns while it's its turn
+    const spin=(q.preview||reduceMotion||q.dead?0:t*(q===players[cur]?9:1.5))+roll*0.3;
+    const B=beltP([[-15,3.2,4.6],[13.4,3.2,4.6],[9.4,6,3.2],[-11,6,3.2]]);
+    P.push({p:B.p,tone:'rubber',y0:-1.4,y1:9.2,gnd:true,belt:B});
+    for(const [x,r] of [[-15,3.4],[13.4,3.4]]) P.push({p:gearP(x,3.2,r,8,roll/4.6,1),tone:'gun',y0:3.2-r,y1:3.2+r,gnd:true,det:true});
+    for(const x of [-6.8,-1.4,4]){ P.push({p:circP(x,6,2.4),tone:'steel',y0:3.6,y1:8.4,gnd:true,det:true,rim:{x,y:6,r:2.4,n:4,rot:roll/3.2}}); }
+    // the smokestack, its brass cap, and the boiler: a long riveted drum with iron bands
+    part(rrP(-14.4,-24.4,3.8,10.6,0.8),'gun',-24.4,-13.8); part(rrP(-15.2,-26,5.4,2.2,0.8),'brass',-26,-23.8);
+    const H=rrP(-18.6,-16.4,27.4,17,6); part(H,'rust',-16.4,0.6,{side:true,gl:[-14,-14.6]});
+    for(const x of [-12,-3.6]){ part(rrP(x,-16.4,2.4,17,0.6),'gun',-16.4,0.6,{det:true,clip:H}); bolts([[x+1.2,-13.6],[x+1.2,-8],[x+1.2,-2.4]]); }
+    part(rrP(-18,-1.6,26,2.6,1),'gun',-1.6,1,{det:true});
+    // a porthole and a pressure gauge, its needle twitching
+    part(circP(-7.6,-8.6,3),'brass',-11.6,-5.6); part(circP(-7.6,-8.6,2.1),'glass',-10.7,-6.5,{det:true});
+    part(circP(3.4,-12.4,2.2),'brass',-14.6,-10.2); part(circP(3.4,-12.4,1.5),'ivory',-13.9,-10.9,{det:true});
+    { const a=-2.2+sway(3.1,1,0.25); line([[3.4,-12.4],[3.4+Math.cos(a)*1.3,-12.4+Math.sin(a)*1.3]],0.35,'red',{ow:0.6,det:true}); }
+    lamp(-17.8,-6,1.1,lampL(q,blink(0.6,0.2)),'red');
+    // the drill: a brass collar on the boiler's front, then the cone along the aim, its spiral turning
+    const px=9.6, py=-7.6, M=at(px,py,phi), dr=(p,tone,o)=>P.push(Object.assign({p:moved(p,M),tone,flat:true,ang:phi},o));
+    part(circP(px,py,6.2),'gun',py-6.2,py+6.2);
+    dr(rrP(-1.6,-6.4,5.6,12.8,1.6),'brass');
+    const cone=polyP([[3.4,-6],[24,0],[3.4,6]]); dr(cone,'drill');
+    for(let i=0;i<6;i++){ const u=((i/6+spin*0.05)%1+1)%1, x=3.4+u*20.6, h=6*(1-u); P.push({seam:turn(px,py,phi,[[x-1.4,-h],[x+1.4,h*0.92]]),clip:moved(cone,M)}); }
+    dr(rrP(6,-1.6,14,0.9,0.45),'ivory',{det:true,clip:moved(cone,M)}); // its glint
+    P.gun={x:px,y:py,tx:px+Math.cos(phi)*24,ty:py+Math.sin(phi)*24,phi};
+  } else if(q.type==='dragon'){
+    // a stocky dragon, red-orange with gold belly scales and swept-back horns, in brass goggles and a leather saddle, hovering on
+    // its beating bat wings (q.flap, driveTick: slow while it waits, quicker on its turn and as it moves). Its jaws are the gun: the
+    // head follows the aim and the jaws open to fire, a glow of fire inside them as the shot charges. Previews, reduced motion and
+    // wrecks hold one pose, wings raised
+    const still=q.preview||reduceMotion||q.dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0;
+    const up=still?0.62:0.5+0.8*Math.sin(ph), wa=Math.PI+up-(still?0:rk*(up+0.4));
+    // a bat wing in its own frame, out along +u from the shoulder: an arm bone along the leading edge, finger spars fanning back, and
+    // scalloped webbing between them
+    const wing=(sx,sy,a,k,tone,web,near)=>{ const W=pts=>turn(sx,sy,a,pts.map(([u,v])=>[u*k,v*k]));
+      const out=[[0,2.6],[9,4],[17,3.4],[26,1.6],[23.6,-2.4],[20.6,-5.8],[17,-4],[13.6,-7.6],[10,-4.6],[6,-7],[3,-3.6],[0,-3]];
+      const wp=polyP(W(out)), [y0,y1]=yb(W(out)); P.push({p:wp,tone:web,y0,y1,flat:true,ang:a});
+      line(W([[0,1.6],[9,3],[17,2.6],[26,1.2]]),1.5*k,tone,{ow:1.2});
+      for(const f of [[23.6,-2.4],[20.6,-5.8],[13.6,-7.6],[6,-7]]) line(W([[17,2.6],f]),0.8*k,tone,{ow:1});
+      if(near) part(circP(...W([[26.4,1.2]])[0],1.1),'ivory',y0,y1,{det:true}); // the claw at its tip
+      return W; };
+    wing(-1,-14.6,wa+0.3,1.1,'dragondk','wingweb',false);
+    // the tail: thick at the rump, curling down and back to a spade tip
+    const sw=still?0:Math.sin(t*2.2+q.id)*1.2, tl=[[-9,-6],[-17,-4],[-23,-0.4+sw*0.5],[-27,4+sw]];
+    shape(limbPts(tl,7.4,1.8),'dragon',{side:true});
+    { const [x,y]=tl[3]; shape([[x+1,y-1],[x-4.6,y-3.4],[x-6.4,y+1.6],[x-2.4,y+3]],'dragondk'); }
+    for(let i=0;i<4;i++){ const u=(i+0.5)/4, x=-11-u*14, y=-9.4+u*7.6+sw*u*0.5; shape([[x-1.3,y+1.2],[x+0.2,y-1.6],[x+1.3,y+1.2]],'dragondk',{det:true}); }
+    part(ellR(-5.6,-1,2.8,3.8,0.3),'dragondk',-4.8,2.8); line([[-5,2.2],[-5.6,5]],1.3,'dragondk'); line([[-7,5.8],[-5.6,5],[-4,5.8]],0.7,'ivory',{ow:1}); // far leg
+    // the body, its gold belly plates, the saddle and its buckle
+    const B=ellR(-1.6,-8,12,7.6,-0.18); part(B,'dragon',-15.6,-0.4,{side:true,gl:[-8.6,-13.4]});
+    part(ellR(3.4,-5.6,6.4,5.4,-0.3),'sun',-11,0,{det:true,clip:B}); for(const y of [-8.4,-5.6,-2.8]) seam([0.6,y],[7.6,y-1.2]);
+    for(let i=0;i<5;i++){ const x=-9.4+i*3.4, y=-15.2+Math.abs(i-2)*0.6; shape([[x-1.3,y+1.6],[x,y-1.2],[x+1.3,y+1.6]],'dragondk',{det:true}); } // spines down its back
+    shape([[-7.6,-15.6],[-3,-17],[3,-16.2],[5.4,-13.6],[2.6,-12],[-6.6,-12.6]],'leather'); seam([-6.6,-13.8],[3.6,-13.2]); bolts([[-5.2,-14.6],[-0.6,-15.6],[3,-14.6]]);
+    part(polyP([[-0.6,-12.4],[2.4,-12.4],[3.2,-1],[0.2,-1]]),'leather',-12.4,-1,{det:true,clip:B});
+    part(rrP(0,-7.6,3.4,3,0.7),'brass',-7.6,-4.6,{det:true}); part(rrP(0.9,-6.7,1.6,1.2,0.3),'leather',-6.7,-5.5,{det:true});
+    // the neck, then the head: a brow ridge, horns swept back, the goggle (its pupil looks along the aim)
+    const hx=11.6, hy=-18.4;
+    shape(limbPts([[5,-11],[8.6,-15],[hx-1,hy+1.4]],7.4,6.2),'dragon',{side:true});
+    for(const [x,y] of [[6.2,-13.4],[8.2,-16.2]]) seam([x-1.6,y+1.4],[x+1.4,y+2.6]);
+    shape([[hx-3.6,hy-2.4],[hx-9,hy-6.2],[hx-10.6,hy-5.4],[hx-5.2,hy-0.6]],'canvas',{side:true}); // far horn
+    const Hd=circP(hx,hy,4.8); part(Hd,'dragon',hy-4.8,hy+4.8,{side:true,gl:[hx-3,hy-4]});
+    shape([[hx-2.6,hy-3.8],[hx-8.6,hy-8.6],[hx-10.6,hy-8],[hx-4.4,hy-1.6]],'canvas',{side:true}); // near horn
+    const gx=hx+1, gy=hy-1.4;
+    line([[hx-4.6,hy-0.6],[hx-1.6,hy-1.6],[gx-2,gy-0.4]],1.1,'leather',{det:true});
+    part(circP(gx,gy,2.4),'brass',gy-2.4,gy+2.4); part(circP(gx,gy,1.6),'glass',gy-1.6,gy+1.6,{det:true});
+    part(circP(gx+Math.cos(phi)*0.6,gy+Math.sin(phi)*0.6,0.75),'ink',gy-1,gy+1,{det:true}); part(circP(gx-0.7,gy-0.8,0.42),'ivory',gy-1.2,gy-0.4,{det:true});
+    line([[gx-2.8,gy-2.8],[gx+2.8,gy-2.4]],1,'dragondk',{det:true}); // the brow
+    // the jaws, in their own frame along the aim: the long upper jaw with a nostril and fangs, the lower jaw hinged at the gape,
+    // opening to fire with fire glowing inside
+    const mine=!still&&q===players[cur], op=still?0.04:Math.max(rk*0.7,mine&&charging?0.1+0.3*power/100:0.04);
+    const bx=hx+3, by=hy+1, M=at(bx,by,phi), M2=M.translate(-1.4,1).rotate(op*180/Math.PI).translate(1.4,-1);
+    const jw=(p,m,tone,o)=>P.push(Object.assign({p:moved(p,m),tone,flat:true,ang:phi},o));
+    if(op>0.08) jw(polyP([[-1.4,1],[8,1.2],turn(-1.4,1,op,[[9.6,0.6]])[0]]),M,mine&&charging||rk>0.2?'lamp':'red');
+    jw(polyP([[-2.6,0.8],[3,0.8],[8.6,1.4],[9.4,2.4],[6,3.6],[0,3.8],[-2.6,3.2]]),M2,'dragon'); // lower jaw
+    for(const x of [2,5.4]) jw(polyP([[x,1.2],[x+0.8,-0.4],[x+1.6,1.2]]),M2,'ivory',{det:true});
+    jw(polyP([[-3,-3.6],[3,-4],[8,-2.6],[10.6,-0.6],[10.4,1.2],[6,1],[0,1],[-3,1.4]]),M,'dragon');
+    for(const x of [3.4,7]) jw(polyP([[x,0.9],[x+0.8,2.6],[x+1.6,0.9]]),M,'ivory',{det:true});
+    jw(ellR(8.4,-1.6,1,0.6,0.4),M,'ink',{det:true}); // nostril
+    P.gun={x:bx,y:by,tx:bx+Math.cos(phi)*10.6,ty:by+Math.sin(phi)*10.6,phi};
+    part(ellR(1,-1.2,3,4,0.2),'dragon',-5.2,2.8); line([[1.6,2.4],[2,5.2]],1.3,'dragon'); line([[0.6,6],[2,5.2],[3.6,6]],0.7,'ivory',{ow:1}); // near leg
+    wing(-2.6,-13.6,wa,1.3,'dragon','wingweb',true);
+    // smoke curling from its nostrils while it waits
+    if(!still&&!q.bare){ const s=(t*0.8+q.id*0.3)%1, [nx,ny]=turn(bx,by,phi,[[8.4,-1.6]])[0]; if(s<0.7) part(circP(nx+s*3,ny-s*6,0.8+s*1.6),'ivory',ny-8,ny,{det:true}); }
+    // the whole dragon hovers BIRD_LIFT clear of the ground, rising and falling a little with its wingbeats
+    moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT+(still?0:Math.cos(ph)*0.7)));
   }
   if(ART_K[q.type]) shrinkParts(P,ART_K[q.type]);
   return P;
@@ -569,7 +697,10 @@ const MUZ={
   shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14},
   thunderbird:{t:0.05,L:9,W:6.5,n:7,smoke:1,sr:2.5,rise:0.2,glow:14,sparks:10}, // sparks: gold sparks thrown off the bird as it fires
   porcupine:{t:0.04,L:7,W:4.5,n:5,smoke:2,sr:2.5,rise:0.1,glow:8},
-  beetle:{t:0.05,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true} // dust: no flash, only a puff of dust off its legs as they fling
+  beetle:{t:0.05,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true}, // dust: no flash, only a puff of dust off its legs as they fling
+  croc:{t:0.04,L:0,W:0,n:0,smoke:2,sr:3,rise:0.2,glow:0,dust:true}, // its tail flicks the shot off: a puff of dust, no flash
+  mole:{t:0.06,L:10,W:7,n:6,smoke:4,sr:4,rise:0.3,glow:12},
+  dragon:{t:0.07,L:14,W:9,n:7,smoke:3,sr:4,rise:0.5,glow:18} // a gout of flame out of its jaws
 };
 // the hull's tilt on the canvas (radians, + = nose down when facing right), following the ground under it; a hovering Drifter
 // follows it across the whole stretch it floats over (restY), so a crest or a gully doesn't tip it over. One in the air or a
@@ -734,7 +865,7 @@ function dcPart(p,tn,d,o){
 // A live vehicle standing by (not the one aiming, and nothing moving it) is cached the same way, but its idle life (lamps, sway,
 // bob, wing beats, a propeller) is drawn again LIVE_HZ times a second, each vehicle at its own moment, so a crowd of eight costs
 // about two vehicles a frame. While the zoom is changing every vehicle draws directly: a sprite redrawn every frame only adds a copy
-const WRECK_STILL=1.6, LIVE_HZ=15, LIVE_HZ_K={thunderbird:24,drifter:24}; // seconds; redraws a second (the busiest idlers more)
+const WRECK_STILL=1.6, LIVE_HZ=15, LIVE_HZ_K={thunderbird:24,drifter:24,dragon:24}; // seconds; redraws a second (the busiest idlers more)
 const OAK_ANIM=0.3+OAK_HOLD+OAK_WIND+OAK_GROW; // seconds after a throw the trebuchet arm keeps moving (oakArm)
 const VEH_PAD=6, VEH_CULL=40; // local units round the sprite (bob, outlines, lamp glow); round the off-screen test (recoil, kick, muzzle flash)
 // the world rect [x0,y0,x1,y1] a still vehicle paints: the die-cast window turned with the hull (and a wreck's roll) and its shadows
@@ -819,7 +950,7 @@ function drawVehicleNow(q,t){
       g.addColorStop(0,`rgba(${c},${0.45*nk*l.L})`); g.addColorStop(1,`rgba(${c},0)`); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(l.x,l.y,l.r*4.5,0,7); ctx.fill(); }
     ctx.globalCompositeOperation='source-over'; }
   // flat scorch blotches and a glowing crack as HP drops (on the hovering bird's body, up where it flies)
-  if(frac<0.6||dead){ ctx.save(); if(q.type==='thunderbird') ctx.translate(0,-BIRD_LIFT-3);
+  if(frac<0.6||dead){ ctx.save(); if(q.type==='thunderbird'||q.type==='dragon') ctx.translate(0,-BIRD_LIFT-3);
     const n=dead?6:(frac<0.3?5:3); ctx.fillStyle='rgba(38,24,30,.7)';
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.32,-3-((i*7+q.id*5)%9),2.4+(i%3),1.6+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-9); ctx.stroke(); }
@@ -856,7 +987,7 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8,croc:0.6,mole:0.5,dragon:0.06};
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback.
 // The Thunderbird's wingbeat phase (q.flap) runs on: about once a second while it waits, faster on its turn, faster again while it moves,
@@ -864,7 +995,7 @@ const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog
 function driveTick(q,d,dt){
   q.drv=d?Math.min(1,(q.drv||0)+dt*10):Math.max(0,(q.drv||0)-dt*6);
   if(q.type==='porcupine'&&q.bare>0&&q!==players[cur]) q.bare=Math.max(0,q.bare-dt*0.25); // its back quills grow back while it waits
-  if(q.type==='thunderbird'&&!q.dead){ const mine=q===players[cur]&&phase!=='over'; q.flap=((q.flap||0)+dt*2*Math.PI*(1+(mine?0.6:0)+q.drv*1.1+Math.abs(wind)*0.06))%(2*Math.PI*1000); }
+  if((q.type==='thunderbird'||q.type==='dragon')&&!q.dead){ const mine=q===players[cur]&&phase!=='over'; q.flap=((q.flap||0)+dt*2*Math.PI*(1+(mine?0.6:0)+q.drv*1.1+Math.abs(wind)*0.06))%(2*Math.PI*1000); }
   if(q.type!=='buggy'&&q.type!=='tank') return;
   const dir=Math.sign(d)*q.facing, tgt=clamp(wind*0.025*q.facing,-0.25,0.25)-dir*(0.6+Math.sin((q.odo||0)*0.42)*0.15);
   let v=q.antV||0; const k=reduceMotion?0.4:1;

@@ -232,7 +232,7 @@ window.addEventListener('pointerup',e=>dragEnd(e,true)); window.addEventListener
 // each vehicle's ratings, 1 to 5 and spread from the gallery's worst to its best: health (hp), mobility (a hoverer 5, as it climbs
 // any hill; the rest 1 to 4 by how far they drive a turn), aim (how little its main shot drifts: wind over speed, an engine's flat
 // flight drifting less and a parachute's sail more, a snap not at all) and damage (its main shot's hit, n shells counting √n of one, a
-// wider blast more, a burst's small bombs half, a growing ball halfway grown, a stink cloud one turn of it). RATE_LEAST lifts a rating
+// wider blast more, a burst's small bombs half, a growing ball halfway grown, a stink cloud one turn of it, a Water Bomb's hops half of theirs, lava one turn of it). RATE_LEAST lifts a rating
 // the numbers undersell to at least a level, for a vehicle with any weapon that has the trait. Worked out the first time asked
 const RATE_KEYS=[['hp','Health'],['mob','Mobility'],['aim','Aim'],['dmg','Damage']];
 const RATE_LEAST=[
@@ -247,7 +247,7 @@ function vehRates(){
   for(const v in VEH){ const V=VEH[v], A={...V,...ARMS[v][0]}, n=A.pellets||A.quills||A.salvo||A.swarm||3**(A.split||0);
     const drift=A.snap?0:A.wind*(A.chute?2:1)*(A.thrust?0.7:1)/A.speed;
     raw[v]={hp:V.hp, mob:V.move, aim:-Math.sqrt(drift),
-      dmg:(A.dmg*Math.sqrt(n)*(1+A.splash/200)+(A.burst||0)*A.dmg*BURST_DMG/2)*(A.grow?1+(GROW_MAX-1)*0.375:1)+(A.stink?.dmg||0)}; }
+      dmg:(A.dmg*Math.sqrt(n)*(1+A.splash/200)+(A.burst||0)*A.dmg*BURST_DMG/2)*(A.grow?1+(GROW_MAX-1)*0.375:1)+(A.stink?.dmg||0)+(A.hops||0)*HOP_DMG/2+(A.lava?LAVA_DMG:0)}; }
   for(const [k] of RATE_KEYS){ const mob=k==='mob', top=mob?3:4, xs=Object.keys(raw).filter(v=>!mob||!VEH[v].hover).map(v=>raw[v][k]),
       mn=Math.min(...xs), mx=Math.max(...xs);
     for(const v in raw){ const least=Math.max(1,...RATE_LEAST.filter(([rk,f])=>rk===k&&ARMS[v].some(f)).map(r=>r[2]));

@@ -23,7 +23,8 @@ const TRAILS={
   bubble:{h:0.5,k:true,t:0,s:[[0,'rgba(200,240,255,0)'],[0.6,'rgba(200,240,255,.35)'],[1,'rgba(235,250,255,.8)']]},
   boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]},
   gold:{h:1.1,t:0,s:[[0,'rgba(255,200,80,0)'],[0.6,'rgba(255,215,110,.4)'],[1,'rgba(255,245,190,.85)']]},
-  ball:{h:0.9,k:true,t:0.6,s:[[0,'rgba(255,190,70,0)'],[0.5,'rgba(255,210,100,.3)'],[1,'rgba(255,240,170,.7)']]}
+  ball:{h:0.9,k:true,t:0.6,s:[[0,'rgba(255,190,70,0)'],[0.5,'rgba(255,210,100,.3)'],[1,'rgba(255,240,170,.7)']]},
+  fire:{h:0.85,k:true,t:0.5,s:[[0,'rgba(120,60,50,0)'],[0.35,'rgba(255,90,30,.45)'],[0.8,'rgba(255,170,60,.8)'],[1,'rgba(255,240,170,.95)']]}
 };
 const TR_P=new Float32Array(40), TR_E=new Float32Array(80); // ribbon scratch: kept trail points, then left/right edge points
 
@@ -64,9 +65,10 @@ function celBall(x,y,r,tn,ink,lx,ly){
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
-  stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter'};
+  stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
+  wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire',ember:'fire'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
-const NO_SHELL={frog:1,root:1,throw:1,chain:1}; // (and Chain Lightning's jumps: gold zaps, thunder.js)
+const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1}; // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -83,7 +85,10 @@ function shellGlow(pr,glows){
   else if(L==='ball') glows.push({x:pr.x,y:pr.y,r:pr.r*5,c:'255,205,90',a:0.75+0.25*Math.sin(pr.age*0.7)});
   else if(L==='thunder') glows.push({x:pr.x,y:pr.y,r:26,c:'255,210,100',a:0.85});
   else if(L==='feather') glows.push({x:pr.x,y:pr.y,r:14,c:'255,215,120',a:0.45});
-  else if(L==='stinkbomb'||L==='musk') {}
+  else if(L==='fireball') glows.push({x:pr.x,y:pr.y,r:pr.r*4.5,c:'255,140,50',a:0.85});
+  else if(L==='ember') glows.push({x:pr.x,y:pr.y,r:12,c:'255,140,50',a:0.7});
+  else if(L==='wbubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.2,c:'190,235,255',a:0.35});
+  else if(L==='stinkbomb'||L==='musk'||L==='mudball'||L==='bit'||L==='rivetcan'||L==='rivet') {}
   else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||L==='quill'||L==='burr'||L==='dung'||L==='boulder'||NO_SHELL[L]) {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
@@ -306,10 +311,46 @@ function drawDung(pr,ink,lx,ly){
   if(pr.look==='boulder'){ ctx.strokeStyle=TONES.dung.lo; ctx.lineWidth=r*0.06; ctx.beginPath(); ctx.arc(pr.x,pr.y,r*0.62,a,a+2.2); ctx.moveTo(pr.x+Math.cos(a+3.4)*r*0.45,pr.y+Math.sin(a+3.4)*r*0.45); ctx.arc(pr.x,pr.y,r*0.45,a+3.4,a+5); ctx.stroke(); }
   ctx.restore();
 }
+// the Crocodile's Mud Flick: a lumpy ball of river mud, flecked with grit
+function drawMudBall(pr,ink,lx,ly){
+  celBall(pr.x,pr.y,pr.r,TONES.mud,ink,lx,ly);
+  ctx.fillStyle=TONES.mud.lo; for(let i=0;i<4;i++){ const a=pr.age*0.12+i*1.7, d=pr.r*0.5; ctx.beginPath(); ctx.arc(pr.x+Math.cos(a)*d,pr.y+Math.sin(a)*d,pr.r*0.16,0,7); ctx.fill(); }
+}
+// the Drill Mole's Drill Charge in flight: a steel drill bit, point first, its spiral turning, on a rust-red charge
+function drawBit(pr,ink,lx,ly){
+  const h=Math.atan2(pr.vy,pr.vx), c=Math.cos(h), s=Math.sin(h), P=(a,b)=>[pr.x+c*a-s*b,pr.y+s*a+c*b];
+  const cone=[P(1,-4.4),P(12,0),P(1,4.4)];
+  ctx.beginPath(); cone.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath();
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=TONES.drill.mid; ctx.fill();
+  ctx.strokeStyle=TONES.drill.lo; ctx.lineWidth=0.9; ctx.beginPath();
+  for(let i=0;i<3;i++){ const t=((i/3+pr.age*0.08)%1)*9+2, a=P(t,-4.4*(12-t)/11), b=P(t+1.6,4.4*(12-t-1.6)/11); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } ctx.stroke();
+  celBall(pr.x-c*1.5,pr.y-s*1.5,4.6,TONES.rust,ink,lx,ly);
+}
+// a Rivet Burst before it bursts: a rust-red canister banded in iron
+function drawRivetCan(pr,ink,lx,ly){
+  celBall(pr.x,pr.y,pr.r,TONES.rust,ink,lx,ly);
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*0.7; ctx.beginPath(); ctx.moveTo(pr.x-pr.r,pr.y); ctx.lineTo(pr.x+pr.r,pr.y); ctx.stroke();
+}
+// a rivet: a short steel shank and its domed head, head first along its flight
+function drawRivet(pr,ink){
+  const h=Math.atan2(pr.vy,pr.vx), c=Math.cos(h), s=Math.sin(h);
+  ctx.lineCap='round'; ctx.strokeStyle=ink; ctx.lineWidth=2.4+OW*2; ctx.beginPath(); ctx.moveTo(pr.x-c*5,pr.y-s*5); ctx.lineTo(pr.x,pr.y); ctx.stroke();
+  ctx.strokeStyle=TONES.steel.mid; ctx.lineWidth=2.4; ctx.stroke();
+  celBall(pr.x,pr.y,2.6,TONES.steel,ink,c,s);
+}
+// the Dragon's Fireball (and the embers Dragonfire drops): a molten core in a flickering skin of flame
+function drawFireball(pr,ink,lx,ly){
+  const r=pr.look==='ember'?pr.r:pr.r*1.2, h=Math.atan2(pr.vy,pr.vx), fl=reduceMotion?0:Math.sin(pr.age*0.9)*0.15;
+  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
+  const tail=()=>{ ctx.beginPath(); ctx.moveTo(r,0); ctx.arc(0,0,r,0,Math.PI*0.5); ctx.quadraticCurveTo(-r*1.6,r*(0.8+fl),-r*(2.8+fl*2),0); ctx.quadraticCurveTo(-r*1.6,-r*(0.8-fl),0,-r); ctx.arc(0,0,r,-Math.PI*0.5,0); ctx.closePath(); };
+  tail(); ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=TONES.lava.lo; ctx.fill();
+  ctx.scale(0.75,0.7); tail(); ctx.fillStyle=TONES.lava.mid; ctx.fill(); ctx.restore();
+  celBall(pr.x,pr.y,r*0.62,TONES.lava,ink,lx,ly);
+}
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.arm.tongue) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=surfAt(pr.x,pr.y), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -388,6 +429,12 @@ function drawShells(glows,ink){
     else if(L==='quill') drawQuillShot(pr,ink);
     else if(L==='burr') drawBurr(pr,ink,lx,ly);
     else if(L==='dung'||L==='boulder') drawDung(pr,ink,lx,ly);
+    else if(L==='wbubble') drawBubble(pr,ink,lx,ly); // the Crocodile's: a water bubble, like the shrimp's
+    else if(L==='mudball') drawMudBall(pr,ink,lx,ly);
+    else if(L==='bit'){ if(!pr.dig&&!pr.cave) drawBit(pr,ink,lx,ly); } // the Drill Mole's: underground, it's the cracks over it that show
+    else if(L==='rivetcan') drawRivetCan(pr,ink,lx,ly);
+    else if(L==='rivet') drawRivet(pr,ink);
+    else if(L==='fireball'||L==='ember') drawFireball(pr,ink,lx,ly);
     else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }

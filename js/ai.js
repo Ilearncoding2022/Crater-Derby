@@ -31,7 +31,7 @@ function simulate(p,ang,pw,w){
 // jumps; a Snap Shot says how far along its reach it did its work (peak, 0..1: it hits hardest at 1); Ball Lightning lists the
 // vehicles it arcs to on the way (arcs)
 function flySim(p,pr,w,vs){
-  const arcs=[], spread=pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
+  const arcs=[], spread=pr.arm.lava?pr.arm.lava.w/2+60:pr.arm.cave?pr.arm.cave/2:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
   const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist,arcs});
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
@@ -40,9 +40,13 @@ function flySim(p,pr,w,vs){
     if(r==='split') return at({x:pr.x,y:pr.y,kind:'split'});
     if(r==='hit'||r==='call'||r==='hatch') return at({x:pr.x,y:pr.y,kind:r});
     if(r==='zap') return at({x:pr.x,y:gSky(pr.x)});
-    if(pr.cloud||pr.tun) continue;
-    for(const q of vs){ if(q===p&&(pr.age<=OWN_AGE||pr.arm.leap)) continue;
-      const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(vehHit(q,c.x,c.y)) return at({...c,hit:q}); }
+    if(pr.cloud||pr.tun||pr.dig||pr.cave) continue;
+    if(pr.skipT>0) pr.skipT--;
+    for(const q of vs){ if(q===p&&(pr.age<=OWN_AGE||pr.arm.leap||pr.arm.lunge)||q===pr.skipQ&&pr.skipT>0) continue;
+      const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(!vehHit(q,c.x,c.y)) continue;
+      if(pr.arm.cave&&!pr.cave){ const g=surfAt(c.x,c.y); if(g<Infinity){ pr.x=c.x; pr.y=g+2; startCave(pr); break; } } // a Cave-In tunnels on from under it (mole.js)
+      if(pr.hopsLeft>0){ const b=VEH_BOX[q.type]; pr.x=c.x; pr.y=c.y; hopOff(pr,q.y-b.cy-b.ry); pr.skipQ=q; pr.skipT=24; break; } // a Water Bomb hops on off it, to burst further on (croc.js)
+      return at({...c,hit:q}); }
   }
   return null;
 }
@@ -76,12 +80,14 @@ const AI_CLOSE=500, AI_STINK_PAD=30; // (AI_STINK_PAD: how far clear of a cloud'
 function aiCanDrive(p,dir,away,escape){
   const t=targetOf(p); if(t&&!escape){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
   for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false;
-    if(!escape&&stinkAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!stinkAt(p,p.x,p.y,AI_STINK_PAD)) return false; }
+    if(!escape&&stinkAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!stinkAt(p,p.x,p.y,AI_STINK_PAD)) return false;
+    if(!escape&&lavaAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!lavaAt(p,p.x,p.y,AI_STINK_PAD)) return false; } // (nor into lava: dragon.js)
   return true;
 }
 // which weapon to take this turn: the ultimate about half the time once it's ready, else the second weapon where it suits
 function pickArm(p){
   const tgt=targetOf(p), R=Math.random;
+  if(p.type==='croc'){ if(ultReady(p)&&lungeFor(p,tgt)!==null&&R()<0.8) return 2; return !tgt.mud&&R()<0.3?1:0; } // the roll only when it can reach; mud now and then
   if(ultReady(p)&&R()<0.55) return 2;
   if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
@@ -92,6 +98,8 @@ function pickArm(p){
   if(p.type==='porcupine') return tgt.quills>=3&&R()<0.8||Math.abs(tgt.x-p.x)>1100||R()<0.2?1:0; // the burr to cash in quills, or past the volley's reach
   if(p.type==='beetle') return tgt.y-p.y<-30&&R()<0.6||R()<0.25?1:0; // the kick mostly for a target uphill (a dung ball rolls down to one below)
   if(p.type==='thunderbird') return Math.abs(wind)>=4&&R()<0.6||R()<0.2?1:0; // ball lightning mostly in a good wind, whose arcs reach far
+  if(p.type==='mole') return Math.abs(tgt.x-p.x)<1400&&R()<0.35?1:0; // rivets now and then, within their reach
+  if(p.type==='dragon') return Math.hypot(tgt.x-p.x,tgt.y-p.y)<520&&R()<0.65?1:0; // its breath when the target is close
   if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;
 }
@@ -145,8 +153,8 @@ function* planAI(p){
   function* safe(a,w){ for(const wd of new Set([perceived,perceived-2,perceived+2,perceived-4,perceived+4,-perceived])){ const ls=sim(a,w,wd,true); if(flown) yield; if(ls.some(l=>hurtsTeam(p,l,selfOk))) return false; } return true; }
   let selfOk=false; // (set below when every shot that could hurt the enemy would catch itself too)
   const last=p.lastShot, land=p.lastLand, lt=last&&players[last.tid];
-  // starting its turn in a stink cloud, it first drives out, the nearer way it can (then thinks again from there)
-  if(!p.drove&&p.moves>0){ const c=stinkAt(p,p.x,p.y,AI_STINK_PAD);
+  // starting its turn in a stink cloud (or lava), it first drives out, the nearer way it can (then thinks again from there)
+  if(!p.drove&&p.moves>0){ const c=stinkAt(p,p.x,p.y,AI_STINK_PAD)||lavaAt(p,p.x,p.y,AI_STINK_PAD);
     if(c){ const d0=Math.sign(p.x-c.x)||-p.facing; for(const d of [d0,-d0]) if(aiCanDrive(p,d,false,true)) return {drive:d,escape:true,t:0}; } }
   // a supply crate it can drive to this turn, and would use: it goes for it first (crates.js)
   if(!p.drove&&p.moves>0){ const g=crateFor(p); if(g) return {drive:g.dir,crate:g.c,t:0}; }
@@ -171,6 +179,10 @@ function* planAI(p){
     if(tooClose&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; }
   selfOk=tooClose;
   p.wpn=pickArm(p); updateArms();
+  // a Death Roll: no aim, only how far, as long as nothing else is in the way first (croc.js)
+  if(ARMS[p.type][p.wpn].lunge){ const pw=lungeFor(p,tgt), l=pw!==null?simulate(p,p.angle,Math.min(100,pw+6),perceived):null;
+    if(l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(100,pw+rnd(2,10)),t:0,charging:false}; }
+    p.wpn=0; updateArms(); }
   let ang, pw;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon or target flies differently: start over rather than correct from the last one's miss. A straight snap always
@@ -185,6 +197,7 @@ function* planAI(p){
       const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); straight=!!ARMS[p.type][p.wpn].snap; } else p.wpn=w0; }
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     if(straight){ ang=best.a+rnd(-1.5,1.5); pw=best.w+rnd(-2,6); } // (a hair long only loses a little; short, it pops before it arrives)
+    else if(ARMS[p.type][p.wpn].hops){ ang=best.a+rnd(-3,3); pw=best.w+rnd(-6,6); } // (a Water Bomb's hops carry any error on: it takes more care)
     else { ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14); }
   } else {
     // bracket from the last miss like a person would: overcorrect, then undercorrect
@@ -213,5 +226,6 @@ function* planAI(p){
     for(const b of yield* solve(t,okLand,5,true,selfOk)) if(yield* safe(b.a,b.w)){ fit(b); tgt=p.tgt=t; break search; } }
   face(tgt);
   p.lastShot={ang,pw,tx:tgt.x,tid:tgt.id,px:p.x,wpn:p.wpn}; p.lastLand=null;
+  if(p.mudNow) ang=clamp(ang+rnd(-MUD_AI,MUD_AI),mn,mx); // muddied, it can't hold its aim (croc.js)
   return {ang,pw,t:0,charging:false};
 }

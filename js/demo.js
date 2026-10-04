@@ -25,7 +25,10 @@ const DEMO_SETUP={
   snap:{d:600}, jets:{d:560,ground:'hill'}, boil:{d:560,ground:'hill'},
   feather:{d:600,wind:6}, ball:{d:600,wind:5}, chain:{d:380,wind:7,more:2},
   volley:{d:400}, burr:{d:560}, qstorm:{d:420},
-  dung:{d:540,ground:'down'}, kick:{d:480,ground:'up'}, boulder:{d:500}
+  dung:{d:540,ground:'down'}, kick:{d:480,ground:'up'}, boulder:{d:500},
+  wbomb:{d:620}, mud:{d:520}, deathroll:{d:300},
+  drill:{d:560,ground:'ridge'}, rivets:{d:520}, cavein:{d:560},
+  fireball:{d:560,ground:'down',linger:1.4}, breath:{d:360}, dragonfire:{d:620,linger:1}
 };
 const realNow=performance.now.bind(performance); // the wall clock (a slice runs the game on its own clock: demoT)
 let demoOn=false, demoT=0; // a slice is running (the minimap and the enemy arrow stay off its pictures); its game clock, in seconds
@@ -76,7 +79,7 @@ function demoVeh(type,team,x,facing){
 // a clean turn, as newMatch leaves one
 function demoReset(){
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; acc=0; matchT=DEMO_NOON; doubleOn=false;
-  charging=false; power=0; ai=null; planner=null; resetStorms(); resetStinks(); resetCrates(); clearHolds(); clearProps(players);
+  charging=false; power=0; ai=null; planner=null; resetStorms(); resetStinks(); resetLava(); resetCrates(); clearHolds(); clearProps(players);
   phase='aim'; endT=0; turnT=TURN_S; cur=0; turnTeam=0;
 }
 
@@ -106,9 +109,10 @@ function shotDamage(type,i,f){
   if(A.pellets) f=0;
   let lo=d, hi=d*(1+f);
   if(A.peak) lo=d*SNAP_MIN;
+  if(A.breath){ lo=BREATH_FAR; hi=d; } // (hardest up close; no long-flight bonus: dragon.js)
   if(A.pellets) lo=d*0.3;
   if(A.grow) hi*=1+0.75*(GROW_MAX-1);
-  const [n,unit]=A.pellets?[A.pellets,A.reek?'droplet':'pellet']:A.quills?[A.quills,'quill']:A.salvo?[A.salvo,'shell']:A.swarm?[A.swarm,'pod']:
+  const [n,unit]=A.rivets?[A.rivets,'rivet']:A.pellets?[A.pellets,A.reek?'droplet':'pellet']:A.quills?[A.quills,'quill']:A.salvo?[A.salvo,'shell']:A.swarm?[A.swarm,'pod']:
     A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.twin?[2,'stream']:A.split?[3**A.split,'bomblet']:[1,''];
   if(A.burst) more.push(`then ${A.burst} small bombs, ${r(d*BURST_DMG)} each`);
   if(A.roll&&!A.grow&&!A.boulder) more.push(`+${ROLL_DPS} a second rolling through a vehicle`);
@@ -123,6 +127,13 @@ function shotDamage(type,i,f){
   if(A.quills) more.push(`+${QUILL_DMG} a stuck quill when a blast hits`);
   if(A.burr) more.push(`then ${A.burr} quills, ${RING_DMG} each`);
   if(A.gust) more.push('blows vehicles downwind');
+  if(A.hops) more.push(`+${HOP_DMG} a hop, ${A.hops} hops before it bursts`);
+  if(A.mud) more.push('muddied: its aim swings by itself next turn');
+  if(A.lunge) more.push(`to each vehicle it rolls into, and a ${LUNGE_SHOVE}-unit shove`);
+  if(A.dig) more.push('bursts where its U comes back up');
+  if(A.cave) more.push('to each vehicle on its roof, plus the fall into the trench');
+  if(A.lava) more.push(`its lava: ${LAVA_DMG} to a vehicle starting a turn in it, ${LAVA_IN} to drive in`);
+  if(A.embers) more.push('and lava wherever it flies low');
   return {main:(r(lo)===r(hi)?r(lo):r(lo)+' - '+r(hi))+(n>1?` a ${unit} × ${n}`:''), more:more.join(' · ')};
 }
 
@@ -179,7 +190,7 @@ function* filmShot(type,i){
       if(chargeAt<0&&f>=DEMO.AIM_F){ charging=true; chargeStart=performance.now(); chargeAt=f; }
       if(chargeAt>=0&&(f-chargeAt)/60*1000>=aim.pw/100*CHARGE_MS) fire(p,aim.pw); }
     const dt=1/60;
-    if(phase==='settle'){ matchT+=dt; stepShoves(dt); stepFalls(dt); endT-=dt; tickEffects(dt); tickStorms(dt); tickStinks(dt); tickCrates(dt); } // (update's own settle would start the next turn)
+    if(phase==='settle'){ matchT+=dt; stepShoves(dt); stepFalls(dt); endT-=dt; tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickCrates(dt); } // (update's own settle would start the next turn)
     else update(dt);
     cam.bump*=Math.exp(-6*dt); f++; demoT=f/60;
     if(hit<0&&T.some((q,k)=>q.hp<hp0[k])) hit=pics.length;

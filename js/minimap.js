@@ -1,4 +1,4 @@
-// Minimap across the top of the stage (the whole battlefield: ground, weather, stink clouds, crates, vehicles, shells and the view) and the edge arrow toward an enemy out of view
+// Minimap across the top of the stage (the whole battlefield: ground, weather, stink clouds, lava, crates, vehicles, shells and the view) and the edge arrow toward an enemy out of view
 'use strict';
 
 let miniCv=null, miniKey='';
@@ -48,6 +48,8 @@ function drawMinimap(){
   // stink clouds: a green blob on the ground where each hangs
   for(const c of stinks){ ctx.globalAlpha=c.a*0.85; ctx.fillStyle=STINK_C.mid; const w=Math.max(3,c.w/WORLD_W*R.iw), h=Math.max(3,c.h/worldH*R.ih);
     ctx.beginPath(); ctx.ellipse(mx(c.dx),my(c.dy)-h/2,w/2,h/2,0,0,7); ctx.fill(); }
+  // lava: a glowing orange strip on the ground where each pool lies (dragon.js)
+  for(const c of lavas){ ctx.globalAlpha=c.a; ctx.fillStyle=TONES.lava.mid; const w=Math.max(3,c.w/WORLD_W*R.iw); ctx.fillRect(mx(c.x)-w/2,my(c.y)-2,w,3); }
   ctx.globalAlpha=1;
   drawCratesMini(mx,my,ink); // supply crates (crates.js)
   // vehicles in team colours (the one to move a size up), then live shells
