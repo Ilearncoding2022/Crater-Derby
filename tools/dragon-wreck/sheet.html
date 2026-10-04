@@ -1,0 +1,56 @@
+<style>
+/* Layout: a toolbar, the three coils side by side (stacking on a phone), then a strip of other wrecks for comparison.
+   Colours and type are the game's own (css/base.css tokens, Fredoka); the stages get the menu's soft card ground */
+:root{ --mk-stage:#dfe6f0; --mk-chip:#eef2f8; --mk-pro:#2e8a43; --mk-con:#c0472c }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --mk-stage:#26325a; --mk-chip:#2a3760; --mk-pro:#6fd884; --mk-con:#ff8a6a; color-scheme:dark } }
+:root[data-theme="dark"]{ --mk-stage:#26325a; --mk-chip:#2a3760; --mk-pro:#6fd884; --mk-con:#ff8a6a; color-scheme:dark }
+html{height:auto}
+body{height:auto;min-height:100%;overflow:auto;user-select:text;-webkit-user-select:text;background:var(--bg);color:var(--text)}
+#mock{max-width:1320px;margin:0 auto;padding-block:28px 48px;padding-inline:clamp(16px,3vw,40px);display:grid;gap:22px}
+#mock h1{margin:0;font-size:clamp(28px,4vw,40px);font-weight:700;text-wrap:balance}
+#mock h2{margin:0;font-size:24px;font-weight:600}
+.mkLede{margin:6px 0 0;color:var(--muted);font-size:17px;max-width:70ch;line-height:1.45}
+.mkBar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:var(--panel);border-radius:18px;padding:12px 14px}
+.mkBar button{padding:9px 16px;font-size:16px;font-weight:500}
+.mkBar #mkReplay{background:var(--fire);color:var(--firetext)}
+.mkBar span{color:var(--muted);font-size:15px}
+#mkGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+@media (max-width:980px){ #mkGrid{grid-template-columns:minmax(0,1fr)} }
+.mkAlt{background:var(--panel);border-radius:20px;padding:16px;display:grid;gap:12px;min-width:0}
+.mkAlt header{display:flex;align-items:center;gap:10px}
+.mkKey{display:grid;place-items:center;min-width:34px;height:34px;border-radius:10px;background:var(--fire);color:var(--firetext);font-weight:700;font-size:18px}
+.mkStage{width:100%;aspect-ratio:4/3;max-width:100%;background:var(--mk-stage);border-radius:14px;display:block}
+.mkSmall{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mkSmall figure{margin:0;display:grid;gap:4px}
+.mkSmall canvas{width:100%;aspect-ratio:150/118;background:var(--mk-stage);border-radius:12px;display:block}
+.mkSmall figcaption{font-size:13px;color:var(--muted);text-align:center}
+.mkAlt p{margin:0;font-size:15.5px;line-height:1.45}
+.mkPC{display:grid;gap:10px}
+.mkPC h3{margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.mkPC div:first-child h3{color:var(--mk-pro)} .mkPC div:last-child h3{color:var(--mk-con)}
+.mkPC ul{margin:0;padding-left:18px;display:grid;gap:3px;font-size:14.5px;line-height:1.4}
+.mkRef{background:var(--panel);border-radius:20px;padding:16px;display:grid;gap:12px}
+.mkRefRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:620px){ .mkRefRow{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.mkRefRow figure{margin:0;display:grid;gap:4px} .mkRefRow canvas{width:100%;aspect-ratio:150/118;background:var(--mk-stage);border-radius:12px;display:block}
+.mkRefRow figcaption{font-size:13px;color:var(--muted);text-align:center}
+.mkFoot{color:var(--muted);font-size:15px;line-height:1.45;max-width:80ch;margin:0}
+</style>
+<main id="mock">
+  <div>
+    <h1>Lantern Serpent wreck: three ways to coil</h1>
+    <p class="mkLede">When the Dragon is destroyed it drops and curls into a stacked coil over one second, tail first, its flames burnt down to grey stubs. It takes the same grey wreck finish as every other vehicle. The options differ in where the head ends up. Each stage loops: alive, destroyed, then the settled wreck.</p>
+  </div>
+  <div class="mkBar" role="toolbar" aria-label="Preview controls">
+    <button id="mkReplay">Replay</button>
+    <button id="mkPlay" aria-pressed="false">Pause</button>
+    <button id="mkFace">Face left</button>
+    <span>Drawn live by the game's own renderer.</span>
+  </div>
+  <div id="mkGrid"></div>
+  <section class="mkRef" aria-label="Other wrecks for comparison">
+    <h2>Beside other wrecks</h2>
+    <div class="mkRefRow" id="mkRef"></div>
+  </section>
+  <p class="mkFoot">Gameplay stays the same: the wreck keeps its hit area and smoke. Pick one and I'll lock it in.</p>
+</main>
