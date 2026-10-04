@@ -204,8 +204,11 @@ const TONES={
   mud:{hi:'#a88a62',mid:'#6e5233',lo:'#43301c'},
   // the Drill Mole's rust-red boiler and its drill (bright worked steel)
   rust:{hi:'#e59a74',mid:'#b0533a',lo:'#6e2c22'}, drill:{hi:'#f4f8ff',mid:'#b8c4d6',lo:'#6c7a92'},
-  // the Dragon's red-orange scales (and the far side), its gold belly scales and wing webs, and lava
-  dragon:{hi:'#ff9a6a',mid:'#d9472c',lo:'#8a2420'}, dragondk:{hi:'#c45a3e',mid:'#97301f',lo:'#5e1a16'}, wingweb:{hi:'#ffcf8a',mid:'#e8904a',lo:'#a8552c'},
+  // the Dragon's vermilion scales (and the far side), its cream-gold belly and the plates across it, its mane of flame, its whiskers,
+  // its antlers (and the far one), and lava
+  dragon:{hi:'#ff8a5c',mid:'#e8432c',lo:'#a81e22'}, dragondk:{hi:'#d0503a',mid:'#a82a24',lo:'#701418'},
+  dbelly:{hi:'#fff8d0',mid:'#ffd770',lo:'#e2a234'}, dbelt:{hi:'#e0a040',mid:'#c88628',lo:'#9a6018'}, flame:{hi:'#fff6b0',mid:'#ffb82e',lo:'#f2621c'},
+  whisk:{hi:'#fff2c0',mid:'#ffd060',lo:'#c08a28'}, dhorn:{hi:'#fff6e0',mid:'#e6d0a4',lo:'#a08660'}, dhorndk:{hi:'#d8c49a',mid:'#b29c74',lo:'#7a6448'},
   lava:{hi:'#fff2a8',mid:'#ff8a1e',lo:'#c4300e'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
