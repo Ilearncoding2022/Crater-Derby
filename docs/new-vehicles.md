@@ -267,7 +267,9 @@ In the code (`js/mole.js`):
 
 ### Dragon (Fire)
 
-A stocky red-orange dragon with gold belly scales, in brass goggles and a leather saddle with rivets, hovering on its beating wings. Its jaws are the gun: the head follows the aim and opens to fire.
+A long Eastern dragon in brass goggles: vermilion with a cream-gold belly, a mane of flame down its back, antler horns, a flame beard and long whiskers, swimming through the air in travelling waves with no wings. Its jaws are the gun: the head follows the aim and opens to fire.
+
+It was first drawn as a stocky bat-winged dragon in a riveted saddle, which looked too mechanical. It was redrawn as one smooth body along a curved spine (`tubeOf()` in vehicles.js), in a cel finish of its own (`dcCel()`): flat bands and a bold ink line where the rest of the roster is die-cast. Its hit area didn't change, so its tail reaches past it.
 
 - **Stats:** 190 HP, moves 240, aims 35° ± 40°.
 - **Movement:** it hovers like the Drifter and the Thunderbird (`hover`), and stays level over slopes like the Thunderbird (`upright`): it climbs any slope and takes no fall damage, and with nothing under it on a floating map it sinks slowly into the hazard.
