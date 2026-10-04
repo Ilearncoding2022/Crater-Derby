@@ -113,7 +113,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   background:var(--panel);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.3);font-size:13px;line-height:1.4;pointer-events:none}
 #vehInfo strong{font-size:16px;color:var(--text)}
 /* its ratings: two to a row, five pips each, as many lit as the level in its colour, red (1) to blue (5) */
-#vehInfo .aff{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px} #vehInfo .aff b{font-weight:600} #vehInfo .affEl{display:inline-flex;align-items:center;gap:5px} #vehInfo .aff i{font-style:normal;opacity:.6}
+#vehInfo .aff{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px} #vehInfo .aff b{font-weight:600} #vehInfo .affEl{display:inline-flex;align-items:center;gap:5px} #vehInfo .aff i{font-style:normal;opacity:.6}
 #vehInfo .rates{display:grid;grid-template-columns:auto auto auto auto;align-items:center;column-gap:8px;row-gap:3px;margin-top:2px}
 #vehInfo .rates span:nth-of-type(even){margin-left:8px}
 #vehInfo .rates i{display:flex;gap:3px}

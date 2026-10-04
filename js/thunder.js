@@ -1,7 +1,7 @@
-// The Thunderbird's wind and lightning: its arcs reach a little way upwind but far downwind (more, the stronger the wind), so the
+// The Phoenix's wind and lightning: its arcs reach a little way upwind but far downwind (more, the stronger the wind), so the
 // wind both carries its shots and aims its lightning. Ball Lightning arcs to each vehicle it passes; Chain Lightning jumps on from
 // where it strikes, only downwind; a Gale Feather's gust reaches farther downwind and pushes vehicles that way (impact in combat.js).
-// Its lightning is gold, where the weather's and the Thunderhead's are blue, and it never hurts the Thunderbird that called it;
+// Its lightning is gold, where the weather's and the Thunderhead's are blue, and it never hurts the Phoenix that called it;
 // it does hurt teammates, as blasts and stink do.
 'use strict';
 
@@ -43,7 +43,7 @@ function zapVehicle(pr,q,x,y,dmg,w=1){
 }
 
 /* ---------- Ball Lightning ---------- */
-// in flight: an arc to each vehicle it comes within reach of, once each (never its own Thunderbird)
+// in flight: an arc to each vehicle it comes within reach of, once each (never its own Phoenix)
 function ballArcs(pr){
   const z=pr.zapped||(pr.zapped={});
   for(const q of players){ if(q===pr.owner||q.hp<=0||q.sunk||z[q.id]) continue;
@@ -58,7 +58,7 @@ function chainOf(pr){
     age:OWN_AGE,air:0,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0};
 }
 // one frame of the chain: when its pause is up it jumps to the nearest vehicle downwind within reach that it hasn't struck yet (never
-// its own Thunderbird). In a calm there is no downwind, so it never jumps. False once it's done
+// its own Phoenix). In a calm there is no downwind, so it never jumps. False once it's done
 function chainStep(pr){
   const c=pr.chain; pr.age++;
   if(--c.t>0) return true;
@@ -74,12 +74,12 @@ function chainStep(pr){
 }
 
 /* ---------- hit effects ---------- */
-// The Thunderbird's hits are lightning, not fire: a white-gold plasma flash, forked bolts bursting out of it, arcs crawling over the
+// The Phoenix's hits are lightning, not fire: a white-gold plasma flash, forked bolts bursting out of it, arcs crawling over the
 // ground, gold shock rings, a flash over the whole sky for the big ones and static that crackles on after; the feather's gust adds a
 // whirl of wind tearing off downwind and loose gold down. Each piece is a 'tfx' effect (drawTfx, from fx.js). Forks, crawls and the
 // thunderclap's column pick a new path every couple of frames, so they flicker; reduced motion holds them still and drops the crackle
 const TFX_GOLD='#ffd84a', TFX_HALO='rgba(255,196,70,.5)', TFX_CORE='#fffbe8';
-// the lightning's colours: the Thunderbird's gold, and the blue of the weather's and a Drifter's Thunderhead's (stormHit in hits.js,
+// the lightning's colours: the Phoenix's gold, and the blue of the weather's and a Drifter's Thunderhead's (stormHit in hits.js,
 // via tfx's pal). line, halo, core: a bolt's body, glow and white heart; glow, sky: bloom and sky-flash 'r,g,b'; orb: the flash's three rings
 const TPAL={gold:{line:TFX_GOLD,halo:TFX_HALO,core:TFX_CORE,glow:'255,205,90',sky:'255,214,130',orb:['255,248,210','255,214,90','255,180,60']},
   blue:{line:'#dfe8ff',halo:'rgba(140,170,255,.45)',core:'#ffffff',glow:'170,195,255',sky:'170,195,255',orb:['228,238,255','150,185,255','110,140,255']}};
@@ -98,7 +98,7 @@ function plume(x,y,d){
   particles.push({kind:'plume',x:x+(Math.random()*2-1)*8,y,vx:(Math.random()*2-1)*4+d*2.5,vy:-3-Math.random()*5,life:2.6+Math.random(),s:4+Math.random()*2.5,
     rot:Math.random()*6,spin:reduceMotion?0:(Math.random()*2-1)*0.2,fp:Math.random()*6,fsp:reduceMotion?0:0.1+Math.random()*0.15,ph:Math.random()*6});
 }
-// a shot of the Thunderbird's has gone off at pr (impact in combat.js, after the crater and its debris)
+// a shot of the Phoenix's has gone off at pr (impact in combat.js, after the crater and its debris)
 function thunderImpact(pr,splash){
   const x=pr.x, y=pr.y, g=surfAt(x,y-4), gy=g<Infinity&&g-y<40?g:null, A=pr.arm;
   if(A.gust){ // Gale Feather: a whirl of wind tearing off downwind with lightning riding it, a shock ring stretched that way, static,
