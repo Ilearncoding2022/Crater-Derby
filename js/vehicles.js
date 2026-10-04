@@ -613,15 +613,16 @@ function vehicleParts(q,phi,t){
     // jaws open to fire, a glow of fire inside them as the shot charges. Previews, reduced motion and wrecks hold one pose.
     // It is drawn in the cel finish (dcCel): flat bands and a bold ink line, where the rest of the roster is die-cast.
     // A wreck doesn't roll over (wreckRoll): it drops and curls up into a stacked coil on the ground over a second, tail first,
-    // its flames burnt down to grey stubs, its head ending up as DRAGON_WRECK says. The coil is a helix seen from a little above;
-    // the body is drawn in runs, the back halves of its loops first, then the front halves, so the loops stack
+    // its flames burnt down to grey stubs, its neck sliding over the front of the coil and its head hanging limp to the ground
+    // (DRAGON_WRECK). The coil is a helix seen from a little above; the body is drawn in runs, the back halves of its loops first,
+    // then the front halves, so the loops stack
     const dead=!!q.dead, still=q.preview||reduceMotion||dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0;
     const cel=(p,tone,y0,y1,o)=>part(p,tone,y0,y1,Object.assign({cel:true},o));
     const smooth=(pts,tone,o,sharp)=>{ const [a,b]=yb(pts); cel(smoothP(pts,sharp),tone,a,b,o); };
     const taper=(pts,w0,tone,o)=>{ const k=taperOf(pts,w0); smooth(k.out,tone,o,[k.tip]); };
     const flat=(pts,w,tone,o)=>line(pts,w,tone,Object.assign({ow:0},o));
     const wv=still?0:ph*0.5+t*0.6, lift=-BIRD_LIFT-1+(still?0:Math.sin(wv*1.3)*0.8); // it floats BIRD_LIFT clear of the ground, bobbing with its waves
-    const kc=dead?clamp(q.deathT,0,1):0, W=DRAGON_WRECKS[DRAGON_WRECK], ez=x=>x*x*(3-2*x), eu=u=>ez(clamp(kc*1.5-u*0.5,0,1)); // how far each part of it has coiled
+    const kc=dead?clamp(q.deathT,0,1):0, W=DRAGON_WRECK, ez=x=>x*x*(3-2*x), eu=u=>ez(clamp(kc*1.5-u*0.5,0,1)); // how far each part of it has coiled
     const fl=i=>dead?1-0.45*kc:still?1:1+0.18*Math.sin(t*9+i*1.7+q.id);
     // alive, the spine runs up from the tail tip in two travelling waves, through the shoulders and up into the neck
     const sp=[]; for(let i=0;i<=8;i++){ const x=-42+i*5.6, a=(1-i/8)*4.4+1.2; sp.push([x,-9+lift+a*Math.sin(i*0.95-wv)-(i<2?(2-i)*1.6:0)]); }
@@ -633,7 +634,7 @@ function vehicleParts(q,phi,t){
     const UC=0.8, LOOPS=2.25, RY=0.4, cx=-2; // the bottom loop's front rests on the ground (y 6: drawVehicle lowers a hovering wreck 3 more)
     const coil=u=>{ const f=u/UC, th=Math.PI+2*Math.PI*LOOPS*f, R=11-5.5*f, yc=3.3-11.7*f; return [cx+R*Math.cos(th),yc+R*RY*Math.sin(th),Math.sin(th)]; };
     const C0=coil(UC), hb=turn(W.head[0],W.head[1],W.ha,[[-2.2,1.8]])[0]; // the back of the head, where the neck meets it
-    const neck=u=>{ const s=(u-UC)/(1-UC), a=(1-s)*(1-s), b=2*(1-s)*s, c=s*s; return [a*C0[0]+b*W.q[0]+c*hb[0],a*C0[1]+b*W.q[1]+c*hb[1],W.nd]; };
+    const neck=u=>{ const s=(u-UC)/(1-UC), a=(1-s)*(1-s), b=2*(1-s)*s, c=s*s; return [a*C0[0]+b*W.q[0]+c*hb[0],a*C0[1]+b*W.q[1]+c*hb[1],0.5]; }; // in front of the coil
     const prof=easeProf([[0,1.4],[0.18,4.4],[0.45,7.6],[0.8,7.6],[1,7]]), S=[];
     for(let i=0;i<=64;i++){ const u=i/64, e=eu(u); let [x,y]=aAt(u), d=0;
       if(e>0){ const c=u<=UC?coil(u):neck(u); x+=(c[0]-x)*e; y+=(c[1]-y)*e; d=c[2]*e; }
@@ -694,25 +695,20 @@ function vehicleParts(q,phi,t){
       // smoke curling from its nostrils while it waits
       if(!still&&!q.bare){ const s=(t*0.8+q.id*0.3)%1, [nx,ny]=turn(bx,by,ja,[[9.6,-2.2]])[0]; if(s<0.7) part(circP(nx+s*3,ny-s*6,0.8+s*1.6),'ivory',ny-8,ny,{det:true,puff:1-s/0.7}); }
     };
-    // the far legs, in shade (gone once they have folded in), then the body in runs, deepest first: alive, one run; coiling, a neck
-    // behind the whole coil and a head tucked away there, the back halves of the loops, the front halves, then the head
+    // the far legs, in shade (gone once they have folded in), then the body in runs: alive, one run; coiling, the back halves of the
+    // loops, then the front halves and the neck over them, then the head
     if(eu(0.4)<0.5) leg(0.4,'dragondk',2); if(eu(0.82)<0.5) leg(0.82,'dragondk',2.4);
-    const lay=d=>d<-1?0:d<0?1:2, runs=[]; B.forEach((s,i)=>{ const f=lay(s.d), l=runs[runs.length-1]; if(l&&l.f===f) l.i1=i; else runs.push({f,i0:i,i1:i}); });
-    const tucked=W.tuck&&eh>0.5;
-    for(const f of [0,1,2]){ for(const g of runs) if(g.f===f) run(g.i0,g.i1); if(f===0&&tucked) head(); }
-    if(!tucked) head();
+    const runs=[]; B.forEach((s,i)=>{ const f=s.d>=0, l=runs[runs.length-1]; if(l&&l.f===f) l.i1=i; else runs.push({f,i0:i,i1:i}); });
+    for(const g of runs) if(!g.f) run(g.i0,g.i1);
+    for(const g of runs) if(g.f) run(g.i0,g.i1);
+    head();
   }
   if(ART_K[q.type]) shrinkParts(P,ART_K[q.type]);
   return P;
 }
-// where a wrecked Dragon's head ends up as it coils (DRAGON_WRECK): the head's centre and tilt, how far its jaws hang open, the point its
-// neck bends through and the neck's depth (+ in front of the coil, - behind its loops' front halves, below -1 behind the whole coil),
-// and whether the head is tucked away behind the coil
-const DRAGON_WRECKS={
-  rest:{head:[4,-16.5],ha:0.12,op:0.04,q:[-2,-17],nd:-0.5,tuck:false}, // its chin laid on the top loop
-  droop:{head:[15.5,-5.5],ha:1.15,op:0.22,q:[10,-16],nd:0.5,tuck:false}, // its head hanging limp over the side
-  tuck:{head:[-1,-7],ha:0.9,op:0.04,q:[-4,-14],nd:-1.5,tuck:true}}; // its head hidden behind the coil, the antlers poking out over it
-let DRAGON_WRECK='rest';
+// where a wrecked Dragon's head ends up as it coils: hanging limp over the front of the coil to the ground. The head's centre and tilt,
+// how far its jaws hang open and the point its neck bends through on the way over
+const DRAGON_WRECK={head:[15.5,-5.5],ha:1.15,op:0.22,q:[10,-16]};
 const wreckRoll=q=>q.type==='dragon'?0:1.25; // how far a wreck rolls onto its side (the Dragon coils up instead)
 const BIRD_LIFT=6; // how far the Thunderbird (and the Dragon) hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
 // The Oak's trebuchet arm (local units and radians, facing right; an angle is the long end's direction): its axle in the back

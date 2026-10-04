@@ -582,7 +582,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.28.1</span></h1>
+  <h1>Crater Derby<span class="ver">v0.28.2</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
@@ -6853,16 +6853,20 @@ function curvePts(pts,n=8){ const o=[];
   o.push(pts[pts.length-1]); return o; }
 // a width profile through keys [u,w] (u 0..1 along a tube), eased between them
 const easeProf=keys=>u=>{ for(let i=1;i<keys.length;i++) if(u<=keys[i][0]){ const [a,wa]=keys[i-1], [b,wb]=keys[i], s=(u-a)/(b-a||1); return wa+(wb-wa)*s*s*(3-2*s); } return keys[keys.length-1][1]; };
-// a body of varying width wf(u) along a smooth curve through pts: its outline (rounded ends), and the spine samples sp
-// ({x,y}, unit tangent t, unit normal n, u, half-width w; +n is the left of travel, so down when the curve runs toward +x)
+// a spine from samples [x,y,u,width,depth]: each with its unit tangent t and normal n (+n is the left of travel, so down when the
+// spine runs toward +x), its u, half-width w and depth d (+ toward the viewer)
+function spineOf(S){ return S.map((p,i)=>{ const a=S[Math.max(0,i-1)], b=S[Math.min(S.length-1,i+1)], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1;
+  return {x:p[0],y:p[1],u:p[2],w:p[3]/2,d:p[4]||0,nx:-dy/l,ny:dx/l,tx:dx/l,ty:dy/l}; }); }
+// the outline of a spine's samples i0..i1, rounded off at both ends
+function outlineOf(sp,i0=0,i1=sp.length-1){ const L=[], R=[];
+  for(let i=i0;i<=i1;i++){ const s=sp[i]; L.push([s.x+s.nx*s.w,s.y+s.ny*s.w]); R.push([s.x-s.nx*s.w,s.y-s.ny*s.w]); }
+  const e=sp[i1], b=sp[i0]; return L.concat([[e.x+e.tx*e.w*0.9,e.y+e.ty*e.w*0.9]],R.reverse(),[[b.x-b.tx*b.w*0.9,b.y-b.ty*b.w*0.9]]); }
+const spAt=(sp,u)=>{ let i=0; while(i<sp.length-1&&sp[i+1].u<u) i++; return sp[i]; }; // the sample at u along a spine
+// a body of varying width wf(u) along a smooth curve through pts (u by length along it): its outline and its spine
 function tubeOf(pts,wf,n=8){
   const s=curvePts(pts,n), cum=[0]; for(let i=1;i<s.length;i++) cum.push(cum[i-1]+Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1]));
-  const T=cum[cum.length-1]||1, L=[], R=[], sp=[];
-  s.forEach((p,i)=>{ const a=s[Math.max(0,i-1)], b=s[Math.min(s.length-1,i+1)], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1, u=cum[i]/T, w=wf(u)/2;
-    const nx=-dy/l, ny=dx/l; L.push([p[0]+nx*w,p[1]+ny*w]); R.push([p[0]-nx*w,p[1]-ny*w]); sp.push({x:p[0],y:p[1],nx,ny,tx:dx/l,ty:dy/l,u,w}); });
-  const e=sp[sp.length-1], b=sp[0];
-  const out=L.concat([[e.x+e.tx*e.w*0.9,e.y+e.ty*e.w*0.9]],R.reverse(),[[b.x-b.tx*b.w*0.9,b.y-b.ty*b.w*0.9]]);
-  return {out,sp,at:u=>{ let i=0; while(i<sp.length-1&&sp[i+1].u<u) i++; return sp[i]; }};
+  const T=cum[cum.length-1]||1, sp=spineOf(s.map((p,i)=>[p[0],p[1],cum[i]/T,wf(cum[i]/T)]));
+  return {out:outlineOf(sp),sp,at:u=>spAt(sp,u)};
 }
 // a closed smooth outline through pts: corners rounded off, except the indices in sharp, which stay pointed
 function smoothP(pts,sharp){ const p=new Path2D(), n=pts.length, S=new Set(sharp||[]), mid=i=>{ const a=pts[i%n], b=pts[(i+1)%n]; return [(a[0]+b[0])/2,(a[1]+b[1])/2]; };
@@ -7416,73 +7420,105 @@ function vehicleParts(q,phi,t){
     // trailing back and brass goggles. Its body is one smooth tube along a spine that rolls back in travelling waves (q.flap,
     // driveTick: slow while it waits, quicker on its turn and as it moves). Its jaws are the gun: the head follows the aim and the
     // jaws open to fire, a glow of fire inside them as the shot charges. Previews, reduced motion and wrecks hold one pose.
-    // It is drawn in the cel finish (dcCel): flat bands and a bold ink line, where the rest of the roster is die-cast
-    const still=q.preview||reduceMotion||q.dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0;
+    // It is drawn in the cel finish (dcCel): flat bands and a bold ink line, where the rest of the roster is die-cast.
+    // A wreck doesn't roll over (wreckRoll): it drops and curls up into a stacked coil on the ground over a second, tail first,
+    // its flames burnt down to grey stubs, its neck sliding over the front of the coil and its head hanging limp to the ground
+    // (DRAGON_WRECK). The coil is a helix seen from a little above; the body is drawn in runs, the back halves of its loops first,
+    // then the front halves, so the loops stack
+    const dead=!!q.dead, still=q.preview||reduceMotion||dead, rk=clamp((q.recoil||0)/6,0,1), ph=q.flap||0;
     const cel=(p,tone,y0,y1,o)=>part(p,tone,y0,y1,Object.assign({cel:true},o));
     const smooth=(pts,tone,o,sharp)=>{ const [a,b]=yb(pts); cel(smoothP(pts,sharp),tone,a,b,o); };
     const taper=(pts,w0,tone,o)=>{ const k=taperOf(pts,w0); smooth(k.out,tone,o,[k.tip]); };
     const flat=(pts,w,tone,o)=>line(pts,w,tone,Object.assign({ow:0},o));
-    const wv=still?0:ph*0.5+t*0.6, fl=i=>still?1:1+0.18*Math.sin(t*9+i*1.7+q.id);
-    // the spine: up from the tail tip in two travelling waves, through the shoulders and up into the neck
-    const sp=[]; for(let i=0;i<=8;i++){ const x=-42+i*5.6, a=(1-i/8)*4.4+1.2; sp.push([x,-9+a*Math.sin(i*0.95-wv)-(i<2?(2-i)*1.6:0)]); }
-    sp.push([9,-14],[10.4,-19.6]);
-    const B=tubeOf(sp,easeProf([[0,1.4],[0.18,4.4],[0.45,7.6],[0.8,7.6],[1,7]]));
-    const [by0,by1]=yb(B.out), body=smoothP(B.out);
-    // a leg under the body at u along it: a short tapering limb and three ivory claws
-    const leg=(u,tone,dx)=>{ const s=B.at(u), x=s.x+s.nx*s.w*0.4+dx, y=s.y+s.ny*s.w*0.4;
-      taper([[x,y],[x+1.6,y+3.6],[x+3.6,y+4.4]],3.2,tone);
-      for(const [a,b] of [[2.6,5.2],[4.4,5.4],[5.2,4]]) taper([[x+3,y+4.2],[x+a,y+b],[x+a+0.8,y+b+0.6]],0.9,'dhorn',{det:true}); };
-    leg(0.4,'dragondk',2); leg(0.82,'dragondk',2.4); // the far pair, in shade
-    cel(body,'dragon',by0,by1);
-    // the belly band all the way down, ribbed with plates
-    const e0=B.sp[B.sp.length-1], bel=tubeOf(B.sp.map(s=>[s.x+s.nx*s.w*0.32,s.y+s.ny*s.w*0.32]).filter((_,i)=>i%3===0).concat([[e0.x+1,e0.y]]),easeProf([[0,0.6],[0.2,2.6],[0.5,3.6],[1,3.4]]),4);
-    { const [a,b]=yb(bel.out); cel(smoothP(bel.out),'dbelly',a,b,{det:true,clip:body}); }
-    for(let i=2;i<22;i++){ const s=bel.at(i/22), ww=s.w*0.6; flat([[s.x-s.nx*ww,s.y-s.ny*ww],[s.x+s.tx*0.4,s.y+s.ty*0.4],[s.x+s.nx*ww,s.y+s.ny*ww]],0.3,'dbelt'); }
+    const wv=still?0:ph*0.5+t*0.6, lift=-BIRD_LIFT-1+(still?0:Math.sin(wv*1.3)*0.8); // it floats BIRD_LIFT clear of the ground, bobbing with its waves
+    const kc=dead?clamp(q.deathT,0,1):0, W=DRAGON_WRECK, ez=x=>x*x*(3-2*x), eu=u=>ez(clamp(kc*1.5-u*0.5,0,1)); // how far each part of it has coiled
+    const fl=i=>dead?1-0.45*kc:still?1:1+0.18*Math.sin(t*9+i*1.7+q.id);
+    // alive, the spine runs up from the tail tip in two travelling waves, through the shoulders and up into the neck
+    const sp=[]; for(let i=0;i<=8;i++){ const x=-42+i*5.6, a=(1-i/8)*4.4+1.2; sp.push([x,-9+lift+a*Math.sin(i*0.95-wv)-(i<2?(2-i)*1.6:0)]); }
+    sp.push([9,-14+lift],[10.4,-19.6+lift]);
+    const A=curvePts(sp,8), Ac=[0]; for(let i=1;i<A.length;i++) Ac.push(Ac[i-1]+Math.hypot(A[i][0]-A[i-1][0],A[i][1]-A[i-1][1]));
+    const aAt=u=>{ const d=u*Ac[Ac.length-1]; let i=1; while(i<Ac.length-1&&Ac[i]<d) i++; const f=(d-Ac[i-1])/((Ac[i]-Ac[i-1])||1); return [A[i-1][0]+(A[i][0]-A[i-1][0])*f,A[i-1][1]+(A[i][1]-A[i-1][1])*f]; };
+    // the wreck's coil: LOOPS turns up from the bottom loop to the top one, ending at the back of the top loop, then the neck bends
+    // to the head (a curve through W.q)
+    const UC=0.8, LOOPS=2.25, RY=0.4, cx=-2; // the bottom loop's front rests on the ground (y 6: drawVehicle lowers a hovering wreck 3 more)
+    const coil=u=>{ const f=u/UC, th=Math.PI+2*Math.PI*LOOPS*f, R=11-5.5*f, yc=3.3-11.7*f; return [cx+R*Math.cos(th),yc+R*RY*Math.sin(th),Math.sin(th)]; };
+    const C0=coil(UC), hb=turn(W.head[0],W.head[1],W.ha,[[-2.2,1.8]])[0]; // the back of the head, where the neck meets it
+    const neck=u=>{ const s=(u-UC)/(1-UC), a=(1-s)*(1-s), b=2*(1-s)*s, c=s*s; return [a*C0[0]+b*W.q[0]+c*hb[0],a*C0[1]+b*W.q[1]+c*hb[1],0.5]; }; // in front of the coil
+    const prof=easeProf([[0,1.4],[0.18,4.4],[0.45,7.6],[0.8,7.6],[1,7]]), S=[];
+    for(let i=0;i<=64;i++){ const u=i/64, e=eu(u); let [x,y]=aAt(u), d=0;
+      if(e>0){ const c=u<=UC?coil(u):neck(u); x+=(c[0]-x)*e; y+=(c[1]-y)*e; d=c[2]*e; }
+      S.push([x,y,u,prof(u)*(1-0.22*e),d]); }
+    const B=spineOf(S), bprof=easeProf([[0,0.6],[0.2,2.6],[0.5,3.6],[1,3.4]]);
+    // a leg under the body at u along it: a short tapering limb and three ivory claws, folding in as it coils
+    const leg=(u,tone,dx)=>{ const s=spAt(B,u), g=1-0.5*eu(u), x=s.x+s.nx*s.w*0.4+dx*g, y=s.y+s.ny*s.w*0.4, T=(a,b)=>[x+a*g,y+b*g];
+      taper([T(0,0),T(1.6,3.6),T(3.6,4.4)],3.2*g,tone);
+      for(const [a,b] of [[2.6,5.2],[4.4,5.4],[5.2,4]]) taper([T(3,4.2),T(a,b),T(a+0.8,b+0.6)],0.9*g,'dhorn',{det:true}); };
     // a flame from (x,y) toward (ax,ay), h long, its tip curling back; each flickers on its own (i)
     const flame=(x,y,ax,ay,h,i)=>{ h*=fl(i); const l=Math.hypot(ax,ay), ux=ax/l, uy=ay/l, nx=-uy, ny=ux;
       smooth([[x-nx*h*0.36,y-ny*h*0.36],[x+ux*h*0.5-nx*h*0.3,y+uy*h*0.5-ny*h*0.3],[x+ux*h-nx*h*0.5+ux*0.4,y+uy*h-ny*h*0.5],[x+ux*h*0.6+nx*h*0.1,y+uy*h*0.6+ny*h*0.1],[x+nx*h*0.36,y+ny*h*0.36]],'flame',{det:true},[2]); };
-    for(let i=0;i<12;i++){ const u=0.2+i*0.058, s=B.at(u), bx=s.x-s.nx*s.w*0.8, by=s.y-s.ny*s.w*0.8; flame(bx,by,-s.nx-s.tx*0.9,-s.ny-s.ty*0.9,2.4+2.2*Math.sin(Math.min(1,u)*Math.PI*0.85),i); }
-    { const e=B.sp[0]; for(const [a,h,i] of [[0.5,6,20],[0,7.4,21],[-0.5,5.4,22]]){ const c=Math.cos(a), s=Math.sin(a); flame(e.x,e.y,-e.tx*c+e.ty*s,-e.ty*c-e.tx*s,h,i); } }
-    leg(0.44,'dragon',0); leg(0.86,'dragon',0.4);
-    // the head: a broad brow over a long blunt muzzle, antler horns, a mane of flame behind it
-    const hx=12.6, hy=-21.4;
-    for(let i=0;i<4;i++) flame(hx-3.6,hy+0.6+i*1.2,-1,-0.25+i*0.28,4.4-i*0.3,30+i);
-    const ant=(dx,tone)=>{ taper([[hx-1.6+dx,hy-3.4],[hx-4.6+dx,hy-7.4],[hx-9.2+dx,hy-9]],2.2,tone); taper([[hx-4.4+dx,hy-6.8],[hx-4.8+dx,hy-10.2],[hx-3.4+dx,hy-12]],1.3,tone); };
-    ant(-1.4,'dhorndk');
-    smooth([[hx-4.4,hy+1.8],[hx-4.4,hy-2.6],[hx-1.4,hy-5],[hx+3.2,hy-4.6],[hx+5.4,hy-2.4],[hx+5.4,hy+1.6],[hx+1.6,hy+4],[hx-2.6,hy+3.8]],'dragon');
-    // the jaws, in their own frame along the aim: the upper jaw with fangs and a nostril, the lower jaw hinged at the gape, opening
-    // to fire with fire glowing inside
-    const mine=!still&&q===players[cur], op=still?0.04:Math.max(rk*0.7,mine&&charging?0.1+0.3*power/100:0.04), k=11/10.6;
-    const bx=hx+3, by=hy+1, M=at(bx,by,phi), M2=M.translate(-1.4,1).rotate(op*180/Math.PI).translate(1.4,-1);
-    const jw=(pts,m,tone,o,sharp)=>{ const ps=pts.map(([u,v])=>[u<0?u:u*k,v]), [y0,y1]=yb(ps.map(([x,y])=>{ const r=m.transformPoint({x,y}); return [r.x,r.y]; }));
-      cel(moved(smoothP(ps,sharp),m),tone,y0,y1,o); };
-    if(op>0.08) P.push({p:moved(polyP([[-1.4,1],[8*k,1.2],turn(-1.4,1,op,[[9.6*k,0.6]])[0]]),M),tone:mine&&charging||rk>0.2?'lamp':'red',flat:true,ang:phi});
-    jw([[-3,0.6],[3,0.9],[8.4,1.3],[9.6,2.1],[7,3.6],[1,4],[-3,3.2]],M2,'dragon'); // lower jaw
-    for(const x of [2.2,5.4]) jw([[x,1.1],[x+0.8,-0.5],[x+1.6,1.1]],M2,'ivory',{det:true},[1]);
-    jw([[-3.4,-4.2],[2.6,-4.4],[6.6,-3.6],[9.4,-3.6],[11.4,-1.8],[11.2,0.6],[9.6,1.1],[4,0.9],[-3,1.4]],M,'dragon');
-    for(const x of [3.4,7]) jw([[x,0.8],[x+0.8,2.6],[x+1.6,0.8]],M,'ivory',{det:true},[1]);
-    jw([[8.6,-2.2],[9.8,-1.9],[9.6,-1.3],[8.5,-1.5]],M,'ink',{det:true}); // nostril
-    P.gun={x:bx,y:by,tx:bx+Math.cos(phi)*11,ty:by+Math.sin(phi)*11,phi};
-    ant(0,'dhorn');
-    // whiskers from the muzzle trailing back and swaying, and a flame beard under the jaw
-    { const [[nx,ny],[cx,cy]]=turn(bx,by,phi,[[9.6,-2.2],[3.4,2.6]]), s1=still?0:Math.sin(t*2.4+q.id)*1.2, s2=still?0:Math.sin(t*2.4+q.id+1.2)*1.4;
-      flat(curvePts([[nx,ny],[nx-2.6,ny-1.6],[nx-8,ny-1+s1],[nx-14,ny+2.4+s1*1.4],[nx-18,ny+6+s2]],5),0.5,'whisk');
-      flat(curvePts([[nx-0.6,ny+0.2],[nx-3.4,ny+1.8],[nx-7,ny+6+s2],[nx-9,ny+10.4+s1*1.2]],5),0.42,'whisk');
-      for(let i=0;i<3;i++) flame(cx-1+i*0.4,cy+0.6,-0.5+i*0.18,1,3.2-i*0.5,40+i); }
-    // goggles on a strap (the pupil looks along the aim), and a heavy brow
-    { const gx=hx+1.4, gy=hy-1.6, gr=2.3;
-      flat([[hx-4,hy-0.6],[(hx-4+gx)/2,Math.min(hy-0.6,gy)-0.8],[gx-gr+0.2,gy]],gr*0.45,'leather');
-      cel(circP(gx,gy,gr),'brass',gy-gr,gy+gr); cel(circP(gx,gy,gr*0.68),'glass',gy-gr*0.68,gy+gr*0.68,{det:true});
-      cel(circP(gx+Math.cos(phi)*0.6,gy+Math.sin(phi)*0.6,gr*0.32),'ink',gy-gr,gy+gr,{det:true}); cel(circP(gx-gr*0.3,gy-gr*0.34,gr*0.18),'ivory',gy-gr,gy,{det:true}); }
-    flat([[hx-1.2,hy-4.4],[hx+1.6,hy-5],[hx+4,hy-3.6]],1.1,'dragondk');
-    // smoke curling from its nostrils while it waits
-    if(!still&&!q.bare){ const s=(t*0.8+q.id*0.3)%1, [nx,ny]=turn(bx,by,phi,[[9.6,-2.2]])[0]; if(s<0.7) part(circP(nx+s*3,ny-s*6,0.8+s*1.6),'ivory',ny-8,ny,{det:true,puff:1-s/0.7}); }
-    // the whole dragon floats BIRD_LIFT clear of the ground, rising and falling a little with its waves
-    moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT-1+(still?0:Math.sin(wv*1.3)*0.8)));
+    // a run of the body (samples i0..i1, overlapping its neighbours by one): the body, its belly band ribbed with plates, the mane of
+    // flame down its back, the tuft at the tail's end and the near legs along it
+    const run=(i0,i1)=>{ const j0=Math.max(0,i0-1), j1=Math.min(B.length-1,i1+1), out=outlineOf(B,j0,j1), body=smoothP(out), [a,b]=yb(out), u0=B[i0].u, u1=B[i1].u, has=u=>u>=u0&&u<=u1;
+      cel(body,'dragon',a,b);
+      const bel=B.slice(j0,j1+1).map(s=>Object.assign({},s,{x:s.x+s.nx*s.w*0.32,y:s.y+s.ny*s.w*0.32,w:bprof(s.u)/2})), bo=outlineOf(bel), [c,d]=yb(bo);
+      cel(smoothP(bo),'dbelly',c,d,{det:true,clip:body});
+      for(const s of bel) if(Math.round(s.u*64)%3===0&&s.u>0.09&&has(s.u)){ const ww=s.w*0.6; flat([[s.x-s.nx*ww,s.y-s.ny*ww],[s.x+s.tx*0.4,s.y+s.ty*0.4],[s.x+s.nx*ww,s.y+s.ny*ww]],0.3,'dbelt'); }
+      for(let i=0;i<12;i++){ const u=0.2+i*0.058; if(!has(u)) continue; const s=spAt(B,u), bx=s.x-s.nx*s.w*0.8, by=s.y-s.ny*s.w*0.8; flame(bx,by,-s.nx-s.tx*0.9,-s.ny-s.ty*0.9,2.4+2.2*Math.sin(Math.min(1,u)*Math.PI*0.85),i); }
+      if(i0===0){ const e=B[0]; for(const [a,h,i] of [[0.5,6,20],[0,7.4,21],[-0.5,5.4,22]]){ const c=Math.cos(a), s=Math.sin(a); flame(e.x,e.y,-e.tx*c+e.ty*s,-e.ty*c-e.tx*s,h,i); } }
+      if(has(0.44)) leg(0.44,'dragon',0); if(has(0.86)) leg(0.86,'dragon',0.4); };
+    // the head at (hx,hy) turned by ha: a broad brow over a long blunt muzzle, antler horns, a mane of flame behind it
+    const eh=eu(1), hx=12.6+(W.head[0]-12.6)*eh, hy=-21.4+lift+(W.head[1]+21.4-lift)*eh, ha=W.ha*eh, hc=Math.cos(ha), hs=Math.sin(ha);
+    const H=(dx,dy)=>[hx+dx*hc-dy*hs,hy+dx*hs+dy*hc], r=(dx,dy)=>[dx*hc-dy*hs,dx*hs+dy*hc];
+    const head=()=>{
+      for(let i=0;i<4;i++) flame(...H(-3.6,0.6+i*1.2),...r(-1,-0.25+i*0.28),4.4-i*0.3,30+i);
+      const ant=(dx,tone)=>{ taper([H(-1.6+dx,-3.4),H(-4.6+dx,-7.4),H(-9.2+dx,-9)],2.2,tone); taper([H(-4.4+dx,-6.8),H(-4.8+dx,-10.2),H(-3.4+dx,-12)],1.3,tone); };
+      ant(-1.4,'dhorndk');
+      smooth([H(-4.4,1.8),H(-4.4,-2.6),H(-1.4,-5),H(3.2,-4.6),H(5.4,-2.4),H(5.4,1.6),H(1.6,4),H(-2.6,3.8)],'dragon');
+      // the jaws, in their own frame along the aim: the upper jaw with fangs and a nostril, the lower jaw hinged at the gape, opening
+      // to fire with fire glowing inside (a wreck's hang as W.op says)
+      const mine=!still&&q===players[cur], op=dead?0.04+(W.op-0.04)*eh:still?0.04:Math.max(rk*0.7,mine&&charging?0.1+0.3*power/100:0.04), k=11/10.6, ja=phi+ha;
+      const [bx,by]=H(3,1), M=at(bx,by,ja), M2=M.translate(-1.4,1).rotate(op*180/Math.PI).translate(1.4,-1);
+      const jw=(pts,m,tone,o,sharp)=>{ const ps=pts.map(([u,v])=>[u<0?u:u*k,v]), [y0,y1]=yb(ps.map(([x,y])=>{ const p=m.transformPoint({x,y}); return [p.x,p.y]; }));
+        cel(moved(smoothP(ps,sharp),m),tone,y0,y1,o); };
+      if(op>0.08) P.push({p:moved(polyP([[-1.4,1],[8*k,1.2],turn(-1.4,1,op,[[9.6*k,0.6]])[0]]),M),tone:mine&&charging||rk>0.2?'lamp':'red',flat:true,ang:ja});
+      jw([[-3,0.6],[3,0.9],[8.4,1.3],[9.6,2.1],[7,3.6],[1,4],[-3,3.2]],M2,'dragon'); // lower jaw
+      for(const x of [2.2,5.4]) jw([[x,1.1],[x+0.8,-0.5],[x+1.6,1.1]],M2,'ivory',{det:true},[1]);
+      jw([[-3.4,-4.2],[2.6,-4.4],[6.6,-3.6],[9.4,-3.6],[11.4,-1.8],[11.2,0.6],[9.6,1.1],[4,0.9],[-3,1.4]],M,'dragon');
+      for(const x of [3.4,7]) jw([[x,0.8],[x+0.8,2.6],[x+1.6,0.8]],M,'ivory',{det:true},[1]);
+      jw([[8.6,-2.2],[9.8,-1.9],[9.6,-1.3],[8.5,-1.5]],M,'ink',{det:true}); // nostril
+      P.gun={x:bx,y:by,tx:bx+Math.cos(ja)*11,ty:by+Math.sin(ja)*11,phi:ja};
+      ant(0,'dhorn');
+      // whiskers from the muzzle trailing back and swaying, and a flame beard under the jaw
+      { const [[nx,ny],[cx,cy]]=turn(bx,by,ja,[[9.6,-2.2],[3.4,2.6]]), s1=still?0:Math.sin(t*2.4+q.id)*1.2, s2=still?0:Math.sin(t*2.4+q.id+1.2)*1.4, wp=(dx,dy)=>{ const [a,b]=r(dx,dy); return [nx+a,ny+b]; };
+        flat(curvePts([[nx,ny],wp(-2.6,-1.6),wp(-8,-1+s1),wp(-14,2.4+s1*1.4),wp(-18,6+s2)],5),0.5,'whisk');
+        flat(curvePts([wp(-0.6,0.2),wp(-3.4,1.8),wp(-7,6+s2),wp(-9,10.4+s1*1.2)],5),0.42,'whisk');
+        for(let i=0;i<3;i++) flame(cx-1+i*0.4,cy+0.6,...r(-0.5+i*0.18,1),3.2-i*0.5,40+i); }
+      // goggles on a strap (the pupil looks along the aim; a wreck's lens is cracked), and a heavy brow
+      { const [gx,gy]=H(1.4,-1.6), gr=2.3;
+        flat([H(-4,-0.6),H(-1.3,-2.4),[gx-(gr-0.2)*hc,gy-(gr-0.2)*hs]],gr*0.45,'leather');
+        cel(circP(gx,gy,gr),'brass',gy-gr,gy+gr); cel(circP(gx,gy,gr*0.68),'glass',gy-gr*0.68,gy+gr*0.68,{det:true});
+        if(dead) flat([[gx-1.2,gy-1],[gx-0.2,gy+0.1],[gx+0.4,gy-0.4],[gx+1.2,gy+1]],0.32,'rubber');
+        else cel(circP(gx+Math.cos(ja)*0.6,gy+Math.sin(ja)*0.6,gr*0.32),'ink',gy-gr,gy+gr,{det:true});
+        cel(circP(gx-gr*0.3,gy-gr*0.34,gr*0.18),'ivory',gy-gr,gy,{det:true}); }
+      flat([H(-1.2,-4.4),H(1.6,-5),H(4,-3.6)],1.1,'dragondk');
+      // smoke curling from its nostrils while it waits
+      if(!still&&!q.bare){ const s=(t*0.8+q.id*0.3)%1, [nx,ny]=turn(bx,by,ja,[[9.6,-2.2]])[0]; if(s<0.7) part(circP(nx+s*3,ny-s*6,0.8+s*1.6),'ivory',ny-8,ny,{det:true,puff:1-s/0.7}); }
+    };
+    // the far legs, in shade (gone once they have folded in), then the body in runs: alive, one run; coiling, the back halves of the
+    // loops, then the front halves and the neck over them, then the head
+    if(eu(0.4)<0.5) leg(0.4,'dragondk',2); if(eu(0.82)<0.5) leg(0.82,'dragondk',2.4);
+    const runs=[]; B.forEach((s,i)=>{ const f=s.d>=0, l=runs[runs.length-1]; if(l&&l.f===f) l.i1=i; else runs.push({f,i0:i,i1:i}); });
+    for(const g of runs) if(!g.f) run(g.i0,g.i1);
+    for(const g of runs) if(g.f) run(g.i0,g.i1);
+    head();
   }
   if(ART_K[q.type]) shrinkParts(P,ART_K[q.type]);
   return P;
 }
+// where a wrecked Dragon's head ends up as it coils: hanging limp over the front of the coil to the ground. The head's centre and tilt,
+// how far its jaws hang open and the point its neck bends through on the way over
+const DRAGON_WRECK={head:[15.5,-5.5],ha:1.15,op:0.22,q:[10,-16]};
+const wreckRoll=q=>q.type==='dragon'?0:1.25; // how far a wreck rolls onto its side (the Dragon coils up instead)
 const BIRD_LIFT=6; // how far the Thunderbird (and the Dragon) hovers over where it would stand, in local units (the Drifter's gondola floats about as high)
 // The Oak's trebuchet arm (local units and radians, facing right; an angle is the long end's direction): its axle in the back
 // fork, the angle it lies cocked at on its rest, the angle its stop catches it at, nearly upright, and the acorn's place in the
@@ -7735,7 +7771,7 @@ const VEH_PAD=6, VEH_CULL=40; // local units round the sprite (bob, outlines, la
 // the world rect [x0,y0,x1,y1] a still vehicle paints: the die-cast window turned with the hull (and a wreck's roll) and its shadows
 function vehRect(q,pad=VEH_PAD){
   const V=VEH[q.type], dead=!!q.dead, dk=dead?Math.min(1,q.deathT/0.6):0, ease=dk<1?1-Math.pow(1-dk,3):1;
-  const rot=hullSlope(q)+(dead?ease*q.deathSpin*1.25:0), c=Math.cos(rot), s=Math.sin(rot), oy=q.y+(dead?ease*(V.hover?7:3):0), lift=dead?ease*4:0, [bx,by,bw,bh]=DC_BOX;
+  const rot=hullSlope(q)+(dead?ease*q.deathSpin*wreckRoll(q):0), c=Math.cos(rot), s=Math.sin(rot), oy=q.y+(dead?ease*(V.hover?7:3):0), lift=dead?ease*4:0, [bx,by,bw,bh]=DC_BOX;
   let x0=q.x-V.w*1.4, x1=q.x+V.w*1.4, y0=q.y+7-V.w*0.35, y1=q.y+7+V.w*0.35; // the contact and cast shadows
   for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=q.x+u*c-(v-lift)*s, y=oy+u*s+(v-lift)*c; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
   const ay=q.y+VEH_A, k=VEH_S; // drawVehicleNow scales the whole vehicle by VEH_S about (q.x, ay)
@@ -7788,7 +7824,7 @@ function drawVehicleNow(q,t){
       ctx.save(); ctx.translate(q.x-ls*V.w*0.5,q.y+6); ctx.scale(1,0.2); ctx.fillStyle=cs; ctx.beginPath(); ctx.arc(0,0,V.w*0.9,0,7); ctx.fill(); ctx.restore(); }
   }
   // body frame: tilt with the slope (plus the death spin), then mirror so parts always face right
-  const rot=slope+(dead?ease*q.deathSpin*1.25:0);
+  const rot=slope+(dead?ease*q.deathSpin*wreckRoll(q):0);
   // the body bobs over planted wheels: a slow idle float, plus suspension bounce tied to distance driven (q.drv fades it in and out)
   const od=q.odo||0, bob=dead?0:(V.hover?Math.sin(t*1.7+q.x)*0.24:Math.sin(t*3+q.x)*0.4)+(live&&q.drv?q.drv*(BOUNCE[q.type]||0.7)*(Math.sin(od*0.42)*0.7+Math.sin(od*1.13+1)*0.3):0);
   ctx.save(); ctx.translate(q.x-q.facing*recoil+kick*7,q.y+(dead?ease*(V.hover?7:3):0)); ctx.rotate(rot); // a dead balloon's gondola drops to the ground
@@ -7814,7 +7850,7 @@ function drawVehicleNow(q,t){
       g.addColorStop(0,`rgba(${c},${0.45*nk*l.L})`); g.addColorStop(1,`rgba(${c},0)`); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(l.x,l.y,l.r*4.5,0,7); ctx.fill(); }
     ctx.globalCompositeOperation='source-over'; }
   // flat scorch blotches and a glowing crack as HP drops (on the hovering bird's body, up where it flies)
-  if(frac<0.6||dead){ ctx.save(); if(q.type==='thunderbird'||q.type==='dragon') ctx.translate(0,-BIRD_LIFT-3);
+  if(frac<0.6||dead){ ctx.save(); if(q.type==='thunderbird'||q.type==='dragon'&&!dead) ctx.translate(0,-BIRD_LIFT-3); else if(q.type==='dragon'){ ctx.translate(-2,-2); ctx.scale(0.7,0.7); } // on the wreck's coil
     const n=dead?6:(frac<0.3?5:3); ctx.fillStyle='rgba(38,24,30,.7)';
     for(let i=0;i<n;i++){ ctx.beginPath(); ctx.ellipse(Math.sin(i*2.1+q.id*3)*V.w*0.32,-3-((i*7+q.id*5)%9),2.4+(i%3),1.6+(i%2),i,0,7); ctx.fill(); }
     if(frac<0.3||dead){ ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-2,-8); ctx.lineTo(1,-4); ctx.lineTo(5,-9); ctx.stroke(); }
