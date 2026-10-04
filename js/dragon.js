@@ -1,5 +1,5 @@
-// The Dragon's fire, and its lava. A Fireball's crater fills with a pool of lava, and Dragonfire drops embers as it flies low over the
-// ground, each leaving a little lava where it lands. Lava runs downhill (pouring into any opening it reaches: a crater, a tunnel), a
+// The Dragon's fire, and its lava. A Fireball's crater fills with a pool of lava, and so does each of Dragonfire's fireballs (one big,
+// with a pool twice as wide, and six small ones fanned round it: volleyOf in combat.js). Lava runs downhill (pouring into any opening it reaches: a crater, a tunnel), a
 // short way at most, and settles; a crater dug under it later lets it run on. It stays for the other side's next LAVA_TURNS/2 turns
 // (counted at the weather's turn changes, as the stink clouds are) and hurts a vehicle that starts its turn in it, or drives into it,
 // hovering ones too (the heat rises), teammates too. A Dragon's own lava never hurts it, another Dragon's less (VEH lavaK).
@@ -8,13 +8,11 @@
 'use strict';
 
 // lava: ticks it lasts (two of the other side's turns in a one-on-one), the damage for starting a turn in it and for driving into it
-// (once a turn per pool), how far a pool runs at most, how fast, the widest a pool gets as pools run together, an ember's pool
-const LAVA_TURNS=4, LAVA_DMG=10, LAVA_IN=5, LAVA_FLOW=260, LAVA_V=1.4, LAVA_WMAX=420, EMBER_W=36;
+// (once a turn per pool), how far a pool runs at most, how fast, the widest a pool gets as pools run together
+const LAVA_TURNS=4, LAVA_DMG=10, LAVA_IN=5, LAVA_FLOW=260, LAVA_V=1.4, LAVA_WMAX=420;
 const LAVA_TXT='#ffb15a';
 // Flame Breath: how fast its front reaches out, the cone's half angle (radians), its damage at the far end of its full reach
 const BREATH_V=16, BREATH_CONE=0.24, BREATH_FAR=12;
-// Dragonfire: frames between embers, and the highest over the ground it drops them
-const EMBER_EVERY=8, EMBER_H=260;
 let lavas=[], lavaN=0; // live pools: {id,x,y,w,left,owner,flow,a,dying}
 
 function resetLava(){ lavas=[]; }
@@ -105,15 +103,6 @@ function lineClear(x0,y0,x1,y1,skip){
   for(let i=1;i<n;i++){ const u=i/n; if(L*(1-u)<skip) break; const x=x0+(x1-x0)*u, y=y0+(y1-y0)*u; if(x>=0&&x<WORLD_W&&solidAt(x,y)) return false; }
   return true;
 }
-
-/* ---------- Dragonfire ---------- */
-// an ember dropped from it while it flies low (stepProjectiles); where it lands it leaves a little lava
-function emberOf(pr){
-  return {x:pr.x,y:pr.y,px:pr.x,py:pr.y,owner:pr.owner,arm:pr.arm,look:'ember',ember:true,piece:true,dmg:0,splash:0,crater:0,windF:0.4,splits:0,r:3,age:OWN_AGE,air:0,trail:[],
-    bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:pr.vx*0.12,vy:Math.max(0,pr.vy)*0.3+1.5};
-}
-const emberDue=pr=>pr.arm.embers&&!pr.ember&&!pr.landed&&pr.age>OWN_AGE&&pr.age%EMBER_EVERY===0&&surfAt(pr.x,pr.y)-pr.y<EMBER_H;
-function emberHit(pr){ addLava(pr.x,pr.y,EMBER_W,pr.owner); lavaHiss(pr.x,pr.y); }
 
 /* ---------- looks ---------- */
 // lava meeting something cool: a hiss of steam and a few sparks

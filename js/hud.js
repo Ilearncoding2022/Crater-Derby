@@ -96,11 +96,21 @@ function fuelGauge(p){
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
 // every frame: each readout is written only when it changes, and the turn timer shrinks by transform, which needs no layout
-const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock')};
+const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock'), sd:$('#dbl')};
 function tickHud(p){
   fuelGauge(p);
   const ti=HUD_EL.timer, frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
   if(ti._f!==frac){ ti._f=frac; ti.style.transform=frac<1?`scaleX(${frac})`:''; ti.classList.toggle('low',frac<0.34); }
   setVar(HUD_EL.fire,'--pw',String(charging?power:0));
-  const m=Math.floor(matchT/60), s=Math.floor(matchT%60); setText(HUD_EL.clock,m+':'+(s<10?'0':'')+s);
+  setText(HUD_EL.clock,clockText(matchT));
+  sdChip();
+}
+const clockText=t=>{ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; };
+// the chip under the clock: how far off Sudden Death is, by the clock and by turns (whichever comes first starts it: sdLeft in
+// match.js), lit amber in its last minute or last turn; then, red, that it's on
+function sdChip(){
+  const el=HUD_EL.sd; if(doubleOn){ setText(el,'Sudden Death'); return; }
+  const L=sdLeft(), n=Math.ceil(L.n);
+  setText(el,L.due?'Sudden Death after this turn':'Sudden Death in '+clockText(Math.ceil(L.s))+' or '+n+(n===1?' turn':' turns'));
+  const near=L.s<=60||n<=1; if(el.classList.contains('near')!==near) el.classList.toggle('near',near);
 }

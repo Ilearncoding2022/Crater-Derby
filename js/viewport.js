@@ -31,7 +31,7 @@ function remapHeight(h){
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
   remapSkyline(k); remapWeather(k);
   SUN.y*=k; cam.y*=k;
-  for(const q of players){ q.y*=k; if(q.fall) q.fall.y0*=k; if(q.air||q.fall||q.sunk) continue; const ny=restY(q); if(ny<Infinity) q.y=ny; }
+  for(const q of players){ q.y*=k; if(q.air||q.fall||q.sunk) continue; const ny=restY(q); if(ny<Infinity) q.y=ny; }
   gTop=ground.reduce((a,b)=>Math.min(a,b),worldH);
 }
 window.addEventListener('resize',resize);

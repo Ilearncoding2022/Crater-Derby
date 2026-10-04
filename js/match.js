@@ -25,12 +25,12 @@ function newMatch(){
             isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
   });
   prepArtTops(players.map(q=>q.type)); // how high each one's art reaches at every aim, for its tag (vehicles.js)
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; charging=false; power=0; ai=null;
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; sdZapped=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetLava(); resetCrates(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
   turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; nextTurn(); // nextTurn hands the turn to the next team, so any may open
   snapCamera(); // open on whoever moves first
-  $('#dbl').classList.add('hidden');
+  $('#dbl').classList.remove('on','near');
   updateHud();
 }
 // a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (AI) when the computer drives it for a player
@@ -44,7 +44,7 @@ function nextTurn(){
   const T=players.filter(q=>q.team===turnTeam);
   let p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
   teamAt[turnTeam]=(p.slot+1)%T.length; cur=p.id;
-  wind=Math.round((Math.random()*2-1)*10);
+  wind=Math.round((Math.random()*2-1)*10); sdZapped=false;
   for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
   p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
@@ -52,7 +52,7 @@ function nextTurn(){
   p.mudNow=!!p.mud; p.mud=false; p.mudT=0; // Mud Flick: its aim swings by itself this turn (croc.js)
   if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
   const earned=(doubleOn||p.turns%ULT_EVERY===0)&&p.ults<ULT_MAX; if(earned) p.ults++; // every ULT_EVERY-th turn, or every turn in Sudden Death
-  if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i));
+  if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i)); // it keeps last turn's shot, the ultimate too while a charge is left; else the first it can use
   charging=false; power=0; ai=null; clearHolds();
   const stink=[stinkTurn(p),lavaTurn(p)].filter(Boolean).join(' · '); // stink clouds age and drift, and they and the reek act on p (stink.js); lava ages and burns (dragon.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
@@ -135,7 +135,7 @@ function fire(p,pw){
   if(W){ for(const pr of vol){ pr.wait+=W; pr.gun=true; } p.windT=p.windN=W; p.throwS=undefined; }
   projectiles.push(...vol);
   if(armOf(p).lunge) p.towed=true; // the crocodile rolls itself: nothing else moves it meanwhile (croc.js)
-  if(armOf(p).ult){ p.ults--; p.wpn=Math.max(0,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); } // back to the classic shot, so the next ultimate is always a choice
+  if(armOf(p).ult) p.ults--; // (it stays picked: nextTurn keeps it if a charge is left)
   if(!W){ muzzleBlast(p); p.recoil=6; }
   charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds(); updateArms();
@@ -185,13 +185,20 @@ function update(dt){
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
       noteFalls(); if(aliveTeams().length<2) gameOver(); // all but one team wiped out (or every one: a draw)
-      else if(!doubleOn && players.every(q=>q.hp<=0||q.turns>=DOUBLE_TURNS)){ // every vehicle still in it has had its DOUBLE_TURNS turns: Sudden Death
-        doubleOn=true; $('#dbl').classList.remove('hidden'); banner('Sudden Death','Every hit counts twice · every turn earns an ultimate charge',2200); endT=2.2; } // (then the next turn, once it's read)
+      else if(!doubleOn && sdLeft().due){ // every vehicle still in it has had its DOUBLE_TURNS turns, or the clock has passed SD_T: Sudden Death
+        doubleOn=true; $('#dbl').classList.add('on'); updateStormHud(); // (rain sweeps in: storms.js)
+        banner('Sudden Death','Every hit counts twice · an ultimate charge every turn · lightning strikes everyone at every turn',2600); endT=2.6; } // (then its first lightning, once it's read)
+      else if(doubleOn && !sdZapped){ sdZapped=true; sdStrike(); endT=0.9; } // Sudden Death's lightning hits every vehicle, then the turn passes (or the match ends) once it's done
       else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
   tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickCrates(dt);
   tickHud(p);
+}
+// how far off Sudden Death is: seconds left on the clock, and the most turns any vehicle still in it has to start (due: either has run out)
+function sdLeft(){
+  const s=Math.max(0,SD_T-matchT), n=Math.max(0,...players.map(q=>q.hp>0?DOUBLE_TURNS-q.turns:0));
+  return {s,n,due:s<=0||n<=0};
 }
 // the order the teams fell in: teamFell[t] counts up as teams are found wiped out at the end of a turn (null while still in it), so
 // teams gone in the same turn share a place. overPlace[t]: the team's place, 1 for the winners (or those sharing a draw), counting the

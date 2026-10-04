@@ -40,7 +40,7 @@ function drawEffects(glows,ink){
     faintLayer(faint.slice(i,j),n,M,W,H,ink); i=j; }
   drawPuffs(ctx,puffs.filter(u=>!u.faint),ink);
   ctx.globalAlpha=1;
-  for(const q of particles){ if(off(q.x,q.y,(q.s||4)*2.5+18)) continue; // (reach: a ribbon or feather is about 2 sizes long, a streak up to 14 units)
+  for(const q of particles){ if(off(q.x,q.y,(q.s||4)*2.5+18)) continue; // (reach: a ribbon or feather is about 2 sizes long)
     ctx.globalAlpha=clamp(q.life,0,1);
     if(q.kind==='dirt'){ // a lumpy clod: six corners at their own reach (from its size, so each keeps its shape), then a lit top
       ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); const k=q.s;

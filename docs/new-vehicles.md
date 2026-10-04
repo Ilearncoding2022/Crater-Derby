@@ -272,10 +272,10 @@ A long Eastern dragon in brass goggles: vermilion with a cream-gold belly, a man
 It was first drawn as a stocky bat-winged dragon in a riveted saddle, which looked too mechanical. It was redrawn as one smooth body along a curved spine (`tubeOf()` in vehicles.js), in a cel finish of its own (`dcCel()`): flat bands and a bold ink line where the rest of the roster is die-cast. Its hit area didn't change, so its tail reaches past it. Its wreck coils up instead of rolling over (`wreckRoll()`): the body blends from its living wave into a helix over a second, tail first, drawn in runs (the loops' back halves, then their front halves) so the loops stack, with the head hanging over the side (`DRAGON_WRECK`). Resting the chin on top and tucking the head behind the coil were tried and set aside.
 
 - **Stats:** 190 HP, moves 240, aims 35° ± 40°.
-- **Movement:** it hovers like the Drifter and the Thunderbird (`hover`), and stays level over slopes like the Thunderbird (`upright`): it climbs any slope and takes no fall damage, and with nothing under it on a floating map it sinks slowly into the hazard.
+- **Movement:** it hovers like the Drifter and the Thunderbird (`hover`), tilting with the ground under it like the Drifter (it stayed level, `upright`, until 2026-10-04): it climbs any slope, and with nothing under it on a floating map it sinks slowly into the hazard. It floats just over the ground (`HOVER_DROP` in `js/vehicles.js`), and its hit area reaches down to the ground, so ground attacks hit it.
 - **Fireball:** a big lob that hits for 32. Its crater fills with lava.
 - **Flame Breath:** a short, wide cone of fire about 600 units long, with no wind and no drop. It hits everything in it, 30 up close falling to 12 at the far end, and leaves no lava.
-- **Dragonfire (ultimate):** flies along its arc dropping fire all the way, and leaves a long strip of lava wherever the path crosses the ground.
+- **Dragonfire (ultimate):** one big fireball and six small ones in a narrow fan (±6°). Each leaves a pool of lava where it lands, the big one's 220 wide and each small one's 110 (it used to drop embers along its arc instead; changed 2026-10-04).
 
 **New system: lava.** Lava runs downhill from where it lands and stays for 2 turns, counted like the stink clouds.
 - **Damage:** a vehicle that starts its turn in lava takes 10, and driving into it costs 5 once. That includes hovering vehicles (the heat rises) and teammates, and it counts double once double damage is on.
@@ -289,7 +289,7 @@ It was first drawn as a stocky bat-winged dragon in a riveted saddle, which look
 In the code (`js/dragon.js`):
 - **Lava:** `lavas` holds the pools (`addLava()`). `tickLava()` runs each one downhill a step at a time along `surfAt()`, so a pool at the mouth of a crater or a tunnel pours into it, up to `LAVA_FLOW` units, then settles; settled pools side by side run together. `lavaTurn()` ages them at the weather's turn changes and burns the vehicle about to move; `lavaDrive()` (from `driveStep()`) burns one driving in. Drawn by `drawLava()` (render.js, on the ground) and on the minimap.
 - **Flame Breath:** `breathStep()` moves its front out, free of effects (the computer's simulation flies it too); `breathFire()` burns what the front has reached in the cone with a clear line from the jaws (`lineClear()`), and throws the flames (`flame` particles in effects.js).
-- **Dragonfire:** `emberDue()` and `emberOf()` drop an ember every 8 frames while it flies within 260 units of the ground; each leaves a small pool (`emberHit()`).
+- **Dragonfire:** the `spray` flag in `ARMS` (`{n, fan, dmg, splash, crater, lava}`); `volleyOf()` in `js/combat.js` fires the big shell plus `n` small ones, each carrying its own stats and `lavaW`, which `impact()` uses for its pool.
 
 ### Wave 4 balance so far
 

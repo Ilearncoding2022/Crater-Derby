@@ -278,6 +278,24 @@ function tapCard(card,how){
 // each card's element badge in its corner, and the ring of elements under the gallery and in the pause menu (affinity.js)
 $$('.card').forEach(c=>{ const e=VEH[c.dataset.veh]?.el; if(e) c.insertAdjacentHTML('beforeend',`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`); });
 $$('.elRing').forEach(r=>{ r.innerHTML=elemRingHtml(); });
+// the gallery's order: A to Z (as the page lists them), or by element. By element, five across, each element has a column of three, in
+// the ring's order (water, fire, steel, sky, earth), A to Z down it, with Random alone under them; fewer across, the elements follow one
+// another in that order, A to Z within each. The cards themselves move, so the keys step through them as they're seen. Remembered
+const SORT_KEY='craterDerby.gallerySort', fiveAcross=matchMedia('(min-width:1600px)');
+const azCards=$$('.cards .card'), rndCard=azCards.find(c=>c.dataset.veh==='random');
+let gallerySort='az'; try{ if(localStorage.getItem(SORT_KEY)==='el') gallerySort='el'; } catch(e){}
+function arrangeCards(){
+  let order=azCards.filter(c=>c!==rndCard);
+  if(gallerySort==='el'){
+    const cols=ELEM_RING.map(e=>order.filter(c=>VEH[c.dataset.veh].el===e)); // (each already A to Z)
+    order=fiveAcross.matches?cols[0].flatMap((_,r)=>cols.map(col=>col[r])):cols.flat();
+  }
+  $('.cards').append(...order,rndCard);
+  $$('#sortSeg button').forEach(b=>{ const on=b.dataset.sort===gallerySort; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+}
+$$('#sortSeg button').forEach(b=>b.addEventListener('click',()=>{ gallerySort=b.dataset.sort; try{ localStorage.setItem(SORT_KEY,gallerySort); } catch(e){} arrangeCards(); }));
+fiveAcross.addEventListener('change',()=>{ if(gallerySort==='el') arrangeCards(); });
+arrangeCards();
 $$('.card').forEach(c=>{
   if(VEH[c.dataset.veh]) c.setAttribute('aria-expanded','false');
   c.addEventListener('pointerdown',e=>dragStart(e,c.dataset.veh,null,c));

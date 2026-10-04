@@ -21,7 +21,7 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.28.2</span></h1>
+  <h1>Crater Derby<span class="ver">v0.29.0</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
@@ -38,7 +38,7 @@
   <div class="vehicles">
     <div class="teamCol" id="teamsL"><div class="team" id="team0" data-team="0"></div><div class="team hidden" id="team2" data-team="2"></div></div>
     <div class="gallery">
-      <button id="rndBoth">Random all for both teams</button>
+      <div class="galBar"><div class="seg" id="sortSeg" role="group" aria-label="Arrange the vehicles"><button data-sort="az" class="on" aria-pressed="true">A–Z</button><button data-sort="el" aria-pressed="false">Elements</button></div><button id="rndBoth">Random all for both teams</button></div>
       <div class="cards">
         <div class="card" tabindex="0" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind.</small></div>
         <div class="card" tabindex="0" data-veh="croc"><strong>Crocodile</strong><small>Water bombs that hop on and burst, mud that sets the aim swinging, and a death roll.</small></div>
@@ -100,7 +100,7 @@
 <section id="play" class="screen hidden">
   <header id="hud">
     <div class="hs"><div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud2"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
-    <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl" class="hidden">Sudden Death</div></div>
+    <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl"></div></div>
     <div class="hs r"><div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud3"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
   </header>
   <div id="stage">
