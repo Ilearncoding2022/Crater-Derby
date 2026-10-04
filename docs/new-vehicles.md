@@ -1,12 +1,13 @@
 # New vehicles
 
-Where the roster is heading: what has been built, the rules a new vehicle follows, the options for the last Wave 2 slot, and Wave 3.
+Where the roster is heading: what has been built, the rules a new vehicle follows, the options for the last Wave 2 slot, Wave 3, and the Wave 4 design.
 
 ## Where things stand
 
 - **Wave 1 (shipped):** the **Oak** and the **Frog**. Their rules are in the Vehicles and Weapons tables in the [README](../README.md).
 - **Wave 2 (in progress):** three animals, one for each role below. The **Skunk** (slot 2) and the **Pistol Shrimp** (slot 3) are built, and their rules are in the README. Slot 1, the trapper, is still open: the Spider or the Octopus below.
 - **Wave 3 (in progress):** three animals that each take on an existing play style, with a twist. All three are built: the **Thunderbird** (like the Drifter: the wind), the **Porcupine** (like the Rocket: cluster shots) and the **Dung Beetle** (like the Mortar: rolling shots). See Wave 3 below.
+- **Wave 4 (designed, not built):** the last three, bringing the roster to 15 with three vehicles per element: the **Crocodile** (Water), the **Drill Mole** (Steel, a machine) and the **Dragon** (Fire). See Wave 4 below.
 
 ## What a new vehicle has to do
 
@@ -214,6 +215,68 @@ From 30 one-on-one computer matches each, three against every other vehicle:
 - **Porcupine:** won 18 of 30 (60%), before a final trim of the Burr Bomb (24 to 20 damage, ring quills 8 to 6). It beat the Drifter, the Buggy, the Oak and the Thunderbird 3 of 3, and lost all 3 to the Mortar and all 3 to the Frog. The computer mostly fires the Burr Bomb, because matches start farther apart than the volley reaches.
 - **Dung Beetle:** won 17 of 30 (57%). It beat the Mortar and the Buggy 3 of 3, and lost all 3 to the Thunderbird.
 - **Head to head:** the Porcupine beat the Thunderbird 3 of 3, and the Thunderbird beat the Dung Beetle 3 of 3.
+
+## Wave 4: the last three (designed, not built)
+
+Wave 4 brings the roster to 15 and every element to three vehicles, using the slots [affinities](affinities.md) left open: one Water, one Fire and one Steel. Two are animals and one is a machine. Each adds one new system:
+
+| Vehicle | Element | Kind | New system |
+| --- | --- | --- | --- |
+| Crocodile | Water | Animal | Mud: the target's aim dial swings on its next turn |
+| Drill Mole | Steel | Machine | U-shaped tunnels: shots that dive under the ground and burst back up |
+| Dragon | Fire | Animal | Lava that runs downhill (and into tunnels) and stays 2 turns |
+
+The matchups chain: the Crocodile beats the Dragon, the Dragon beats the Drill Mole, and the Drill Mole beats the Sky vehicles.
+
+Considered and set aside: water machines (a paddle steamer, a submarine, an icebreaker), which don't suit a battle on land; a support vehicle (healing teammates), which isn't wanted; and an ambush for the Crocodile (Lurk), which would have filled the trapper role, still open in Wave 2.
+
+All numbers below are starting points to tune in computer matches.
+
+### Crocodile (Water)
+
+A long, low crocodile in a leather saddle with brass studs and goggles, its tail swishing behind it. Its head is the gun: it lifts with the aim, and the jaws open to fire. Its hull is long and flat (about 44 wide and 12 tall).
+
+- **Stats:** about 230 HP, moves about 200, aims 25° ± 30° (−5° to 55°).
+- **Water Bomb:** one water bubble on an ordinary arc, pushed by the wind. Where it lands it hops 3 times, carrying on the way it was flying, each hop lower and shorter; a faster landing makes longer hops. Each hop does 6 to a vehicle it lands on and keeps going, and splashes without a crater. After the third hop it blows up for 30 with a crater (48 at most if everything lands on one vehicle). Only the flight before the first landing counts toward the long-flight bonus.
+- **Mud Flick:** the tail flings a ball of mud: no blast, no crater, no knockback. Its small splash (about half a vehicle wide) does 15 and **muddies** every vehicle in it, teammates included.
+- **Death Roll (ultimate):** the crocodile lunges forward along the ground, following the slope. The power sets the distance, from 50 units (an empty gauge) to 400 (a full one); the aim dial greys out, since the direction is fixed. Every vehicle it passes, teammates included, takes 40 and is shoved 40 units ahead, over a ledge too. It stops at the edge of any drop rather than roll off it. The Oak takes the 40 but doesn't move (Deep Roots), and the roll stops there.
+
+**New system: mud.** A muddied vehicle's aim dial swings back and forth across its whole aim range on its next turn, one sweep every 0.8 seconds, and the shot leaves at whatever angle the dial is at when it fires (Hold-Shoot or Drag-Shoot alike). Power works as normal, and it can drive. Only that vehicle's own next turn is muddied, like the reek. It doesn't stack, and a Shield soaks it like any damage. A muddied computer vehicle's chosen angle is thrown off by up to about ±12° instead.
+
+### Drill Mole (Steel)
+
+A riveted steam boiler on short treads with a huge spiralled drill cone on the front. The drill head is the gun: it tilts with the aim and spins when it fires. It drives on its treads like the Tank.
+
+- **Stats:** 230 HP, moves 170, aims 35° ± 35° (0° to 70°).
+- **Drill Charge:** flies like an ordinary shell. On a vehicle, it bursts there with a smaller blast. On the ground, it drills a **U**: it bores in at the angle it landed at, curves round the bottom and comes back up at that same angle, a faster landing making the U wider and deeper. It bursts as it breaks out of the ground for 28; a vehicle standing over the exit is hit from below and thrown up a little. Breaking into any open space underground (a cave, an earlier tunnel, the air under floating ground) counts as coming out, so it bursts there. The wind and the long-flight bonus count only in the air.
+- **Rivet Burst:** a quick, low shot that bursts at the top of its arc into 5 rivets fanning forward, 8 each (40 if all five hit one vehicle).
+- **Cave-In (ultimate):** lands like a Drill Charge, then drills a wide, shallow U (about 300 units) just under the surface. The thin roof over it always crumbles, even on floating maps where cut-off ground normally stays put, so everything standing on it drops into the trench: 20, plus the fall damage.
+
+**New system: U-shaped tunnels.** The U is real, lasting ground: later shots and vehicles go through it, and ground left with nothing holding it up falls in (`collapse()` in `js/terrain.js`). The Root Snare's underground travel (`TUN_V`, `TUN_D` in `js/combat.js`) is a starting point for the path, and the computer's simulation must not carve, as with the Boiling Bubble.
+
+### Dragon (Fire)
+
+A stocky red-orange dragon with gold belly scales, in brass goggles and a leather saddle with rivets, hovering on its beating wings. Its jaws are the gun: the head follows the aim and opens to fire.
+
+- **Stats:** 190 HP, moves 240, aims 35° ± 40°.
+- **Movement:** it hovers like the Drifter and the Thunderbird (`hover`), and stays level over slopes like the Thunderbird (`upright`): it climbs any slope and takes no fall damage, and with nothing under it on a floating map it sinks slowly into the hazard.
+- **Fireball:** a big lob that hits for 32. Its crater fills with lava.
+- **Flame Breath:** a short, wide cone of fire about 600 units long, with no wind and no drop. It hits everything in it, 30 up close falling to 12 at the far end, and leaves no lava.
+- **Dragonfire (ultimate):** flies along its arc dropping fire all the way, and leaves a long strip of lava wherever the path crosses the ground.
+
+**New system: lava.** Lava runs downhill from where it lands and stays for 2 turns, counted like the stink clouds.
+- **Damage:** a vehicle that starts its turn in lava takes 10, and driving into it costs 5 once. That includes hovering vehicles (the heat rises) and teammates, and it counts double once double damage is on.
+- **The Dragon itself:** its own lava never hurts it, and another Dragon's costs it 75% (like the Skunk's `stinkK`).
+- **With stink clouds:** lava and a stink cloud both hurt a vehicle that starts its turn in both. Only one stink cloud still hurts per turn.
+- **Blasts:** they don't clear lava. A crater dug under it lets it flow on downhill.
+- **Openings:** lava pours into openings in the ground, including the Drill Mole's tunnels.
+- **Water:** the Crocodile's water doesn't put it out.
+- **The computer:** `aiCanDrive()` must keep it out of lava, as it does for stink clouds.
+
+### Wave 4 pros and cons
+
+- **Pros:** three new systems that don't overlap (mud, U tunnels, lava); the roster reaches 15 with three vehicles per element; lava pouring into tunnels gives the Dragon and the Drill Mole team combos.
+- **Cons:** the Dragon is a third hovering vehicle, and it's Fire, not Sky, so Steel's "flak brings fliers down" doesn't touch it; lava that flows downhill and into tunnels is the biggest new piece of engine work; lava stacking with stink clouds (a Fireball can do 32, plus 5 to drive in, plus 10 a turn) could make a Skunk and Dragon team very strong; old tunnels can make a later Drill Charge burst early; the computer plays mud by a different rule than people do.
 
 ## Wave 1 balance to watch
 
