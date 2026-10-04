@@ -14,7 +14,7 @@ const ELEMS={
 const ELEM_RING=Object.keys(ELEMS);
 const elemBeats=e=>ELEM_RING[(ELEM_RING.indexOf(e)+1)%ELEM_RING.length]; // the element e beats
 const elemBeatenBy=e=>ELEM_RING[(ELEM_RING.indexOf(e)+ELEM_RING.length-1)%ELEM_RING.length]; // the element that beats e
-const VEH_ELEM={water:['frog','shrimp'], fire:['rocket','buggy'], steel:['tank','porcupine'], sky:['drifter','thunderbird','skunk'], earth:['mortar','oak','beetle']};
+const VEH_ELEM={water:['frog','shrimp','croc'], fire:['rocket','buggy','dragon'], steel:['tank','porcupine','mole'], sky:['drifter','thunderbird','skunk'], earth:['mortar','oak','beetle']};
 for(const e in VEH_ELEM) for(const v of VEH_ELEM[e]) VEH[v].el=e;
 // 1 + AFF_UP if a's element beats t's, 1 - AFF_DOWN if t's beats a's, else 1 (vehicle types)
 function affinity(a,t){ const ea=VEH[a]?.el, et=VEH[t]?.el; return !ea||!et?1:elemBeats(ea)===et?1+AFF_UP:elemBeats(et)===ea?1-AFF_DOWN:1; }

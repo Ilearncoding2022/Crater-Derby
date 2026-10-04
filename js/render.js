@@ -1,4 +1,4 @@
-// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, weather events, crates, vehicles (and shields) and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, a lightning strike's flash, the post pass, the kill cam's bars, then the minimap
+// Draws a frame: backdrop, terrain and its blast light, tufts and props, embers, splats, lava, weather events, crates, vehicles (and shields) and their blast light, stink clouds, the hazard, aim, blowing sand, shells, effects, floating text, a lightning strike's flash, the post pass, the kill cam's bars, then the minimap
 'use strict';
 
 function render(){
@@ -31,17 +31,19 @@ function render(){
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
   drawSplats(ink); // dung splats lying on the ground (hits.js)
+  drawLava(t,glows,ink); // lava pools (dragon.js)
   drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
   drawCrates(t,glows,ink); // supply crates, landed or on their way down (crates.js)
   // vehicles, then the blast light on their facing sides
-  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); drawShield(q,t,ink); }
+  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); if(!q.dead&&(q.mud||q.mudNow)) drawMud(q,t,ink); drawShield(q,t,ink); }
   if(lights) vehicleLight(lights,t);
   drawStinks(t,ink); // stink clouds hanging over the ground, see-through (stink.js)
   drawHazard(t,glows,ink); // the sea, quicksand, icy water or lava under floating ground (hazard.js)
   for(const q of players) drawTag(q,t); // health tags float over everything on the ground
   // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
   const p=players[cur];
-  if(phase==='aim' && p.hp>0){
+  if(phase==='aim' && p.hp>0&&armOf(p).lunge) drawRollReach(p,ink); // a Death Roll: how far along the ground it will roll, instead of the dial
+  else if(phase==='aim' && p.hp>0){
     const D=aimDial(p); drawDialArc(p,D,ink);
     const m=muzzle(p); const a=worldAim(p)*Math.PI/180; const len=84+(charging?power:0)*1.8;
     for(let i=1;i<=12;i++){ const d=i/12*len; const r=3-i*0.15;
@@ -67,6 +69,16 @@ function render(){
   drawMinimap(); drawEnemyArrow(); // screen space, after the post pass so neither is bloomed or graded (minimap.js)
 }
 
+// A Death Roll's reach: the dial greyed out (the aim plays no part), and dots along the ground ahead out to where the charge would
+// carry it, stopping where the roll would (lungeStep): at a drop, a wall or the world's end
+function drawRollReach(p,ink){
+  const D=aimDial(p); ctx.save(); ctx.globalAlpha=0.35; const tc=COLORS[p.team]; COLORS[p.team]='#8a8f9c';
+  try{ drawDialArc(p,D,ink); } finally{ COLORS[p.team]=tc; } ctx.restore();
+  const A=armOf(p), reach=LUNGE_MIN+(A.lunge-LUNGE_MIN)*(charging?power:0)/100, pr={x:p.x,y:p.y-LUNGE_CY,owner:p,lunge:{left:reach,dir:p.facing}}, pts=[];
+  for(let n=0;n<200&&lungeStep(pr)==='fly';n++) if(n%3===0) pts.push([pr.x,pr.y+LUNGE_CY-2]);
+  pts.forEach(([x,y],i)=>{ const r=2.6-i/Math.max(1,pts.length)*1;
+    ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW*0.8,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); });
+}
 // The aim dial: an arc in the team colour ringing the gun, in front of it, over the angles the vehicle can aim at, with a knob
 // at the aim and its angle beside it. ↑/↓ turn it, or drag it (input.js). Sizes are world units, but never smaller on screen
 // than a finger needs (px = world units per css pixel).

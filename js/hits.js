@@ -49,6 +49,10 @@ function signatureHit(pr,R,splash){
   else if(A.boulder) boulderHit(x,y,R);
   else if(A.grow) dungHit(x,y,R);
   else if(A.burr) burrHit(x,y,R);
+  else if(pr.rivet) rivetHit(x,y,R); // a Drill Mole's rivet, and its bit bursting out of the ground (mole.js)
+  else if(A.dig) drillHit(x,y,R);
+  else if(A.hops) bubbleHit(x,y,R); // the Crocodile's Water Bomb bursts like a pistol shrimp's bubble
+  else if(A.lava) fireballHit(x,y,R); // the Dragon's fire (dragon.js)
   else if(A.id==='heavy'||A.id==='salvo') heavyHit(x,y,R);
   else if(A.id==='sabot') sabotHit(x,y,R,Math.atan2(pr.vy||0,pr.vx||pr.owner.facing));
   else if(A.id==='booster'||A.id==='swarm'||pr.missile) rocketHit(x,y,R);
@@ -331,7 +335,8 @@ function drawSplats(ink){
     const f=clamp(e.life/e.max,0,1), grow=Math.min(1,(e.max-e.life)/0.1), pts=[];
     for(const b of e.blobs){ const px=e.x+b.dx, py=surfAt(px,e.y-20); if(py<Infinity&&Math.abs(py-e.y)<30) pts.push([px,py,b.r*grow]); }
     ctx.globalAlpha=f<0.3?f/0.3:1;
-    for(const pass of [0,1,2]){ ctx.fillStyle=pass===0?ink:pass===1?TONES.dung.mid:TONES.dung.hi; ctx.beginPath();
+    const tn=e.mud?TONES.mud:TONES.dung; // (the Crocodile's mud splats like dung)
+    for(const pass of [0,1,2]){ ctx.fillStyle=pass===0?ink:pass===1?tn.mid:tn.hi; ctx.beginPath();
       for(const [px,py,r] of pts){ if(pass===2){ ctx.moveTo(px-r*0.2+r*0.4,py-r*0.25); ctx.ellipse(px-r*0.2,py-r*0.25,r*0.4,r*0.12,0,0,7); }
         else { const o=pass?0:OW; ctx.moveTo(px+r+o,py-1); ctx.ellipse(px,py-1,r+o,r*0.42+o,0,0,7); } }
       ctx.fill(); }

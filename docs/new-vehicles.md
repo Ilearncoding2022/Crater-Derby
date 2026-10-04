@@ -1,13 +1,13 @@
 # New vehicles
 
-Where the roster is heading: what has been built, the rules a new vehicle follows, the options for the last Wave 2 slot, Wave 3, and the Wave 4 design.
+Where the roster is heading: what has been built, the rules a new vehicle follows, the options for the last Wave 2 slot, Wave 3, and Wave 4.
 
 ## Where things stand
 
 - **Wave 1 (shipped):** the **Oak** and the **Frog**. Their rules are in the Vehicles and Weapons tables in the [README](../README.md).
 - **Wave 2 (in progress):** three animals, one for each role below. The **Skunk** (slot 2) and the **Pistol Shrimp** (slot 3) are built, and their rules are in the README. Slot 1, the trapper, is still open: the Spider or the Octopus below.
 - **Wave 3 (in progress):** three animals that each take on an existing play style, with a twist. All three are built: the **Thunderbird** (like the Drifter: the wind), the **Porcupine** (like the Rocket: cluster shots) and the **Dung Beetle** (like the Mortar: rolling shots). See Wave 3 below.
-- **Wave 4 (designed, not built):** the last three, bringing the roster to 15 with three vehicles per element: the **Crocodile** (Water), the **Drill Mole** (Steel, a machine) and the **Dragon** (Fire). See Wave 4 below.
+- **Wave 4 (built):** the last three, bringing the roster to 15 with three vehicles per element: the **Crocodile** (Water), the **Drill Mole** (Steel, a machine) and the **Dragon** (Fire). Their rules are in the README; the design and the code notes are in Wave 4 below.
 
 ## What a new vehicle has to do
 
@@ -216,7 +216,7 @@ From 30 one-on-one computer matches each, three against every other vehicle:
 - **Dung Beetle:** won 17 of 30 (57%). It beat the Mortar and the Buggy 3 of 3, and lost all 3 to the Thunderbird.
 - **Head to head:** the Porcupine beat the Thunderbird 3 of 3, and the Thunderbird beat the Dung Beetle 3 of 3.
 
-## Wave 4: the last three (designed, not built)
+## Wave 4: the last three (built)
 
 Wave 4 brings the roster to 15 and every element to three vehicles, using the slots [affinities](affinities.md) left open: one Water, one Fire and one Steel. Two are animals and one is a machine. Each adds one new system:
 
@@ -230,7 +230,7 @@ The matchups chain: the Crocodile beats the Dragon, the Dragon beats the Drill M
 
 Considered and set aside: water machines (a paddle steamer, a submarine, an icebreaker), which don't suit a battle on land; a support vehicle (healing teammates), which isn't wanted; and an ambush for the Crocodile (Lurk), which would have filled the trapper role, still open in Wave 2.
 
-All numbers below are starting points to tune in computer matches.
+The numbers below are as built; the code notes for each follow its design.
 
 ### Crocodile (Water)
 
@@ -243,6 +243,11 @@ A long, low crocodile in a leather saddle with brass studs and goggles, its tail
 
 **New system: mud.** A muddied vehicle's aim dial swings back and forth across its whole aim range on its next turn, one sweep every 0.8 seconds, and the shot leaves at whatever angle the dial is at when it fires (Hold-Shoot or Drag-Shoot alike). Power works as normal, and it can drive. Only that vehicle's own next turn is muddied, like the reek. It doesn't stack, and a Shield soaks it like any damage. A muddied computer vehicle's chosen angle is thrown off by up to about ±12° instead.
 
+In the code (`js/croc.js`):
+- **Water Bomb:** `hopOff()` bounces it on from the ground, or from a hull, at 55° with a share of its landing speed (`HOP_K`, 0.3, 0.24 and 0.18, never more than `HOP_VMAX`), and `waterHop()` splashes. Hops never count toward the long-flight bonus (`pr.landed`). The computer's simulation (`flySim`) hops it off hulls too, so it aims the burst, not the first landing.
+- **Mud:** `q.mud` is set by the splash (`muddy()`), turned into `q.mudNow` at the start of that vehicle's turn (`nextTurn`), and `mudAim()` sets the angle each frame of that turn. `dialAim()` refuses a drag while it lasts.
+- **Death Roll:** `lungeStep()` rolls the shell (the crocodile's middle) along the ground; `lungeHits()` moves the crocodile with it, hits and shoves; the roll ends on `'out'` (`lungeEnd()`). The crocodile is `towed` meanwhile, so nothing else moves it. `drawRollReach()` (render.js) shows the reach by running `lungeStep()` itself. The computer rolls only when `lungeFor()` says it reaches and a simulated roll hits its target first.
+
 ### Drill Mole (Steel)
 
 A riveted steam boiler on short treads with a huge spiralled drill cone on the front. The drill head is the gun: it tilts with the aim and spins when it fires. It drives on its treads like the Tank.
@@ -252,7 +257,13 @@ A riveted steam boiler on short treads with a huge spiralled drill cone on the f
 - **Rivet Burst:** a quick, low shot that bursts at the top of its arc into 5 rivets fanning forward, 8 each (40 if all five hit one vehicle).
 - **Cave-In (ultimate):** lands like a Drill Charge, then drills a wide, shallow U (about 300 units) just under the surface. The thin roof over it always crumbles, even on floating maps where cut-off ground normally stays put, so everything standing on it drops into the trench: 20, plus the fall damage.
 
-**New system: U-shaped tunnels.** The U is real, lasting ground: later shots and vehicles go through it, and ground left with nothing holding it up falls in (`collapse()` in `js/terrain.js`). The Root Snare's underground travel (`TUN_V`, `TUN_D` in `js/combat.js`) is a starting point for the path, and the computer's simulation must not carve, as with the Boiling Bubble.
+**New system: U-shaped tunnels.** The U is real, lasting ground: later shots and vehicles go through it, and ground left with nothing holding it up falls in (`collapse()` in `js/terrain.js`).
+
+In the code (`js/mole.js`):
+- **The U:** `startDig()` turns the landing into a circle's arc from −θ to θ (θ the landing angle, held to 0.35 to 1.4 radians; the width 12 units per unit of landing speed, 100 to 340), and `digStep()` follows it, free of effects, so the computer's simulation runs it too. `digWork()` bores the tunnel (`bore()`, its roof left standing) three steps behind the bit, so the bit is always in solid ground until it breaks out.
+- **Breaking out under a vehicle:** `digVictim()` finds it and `tossUp()` throws it 36 units up with a soft landing (`toss.soft` in `tossStep()`).
+- **Rivet Burst:** a split (`split:1`) whose pieces are `rivetsOf()`.
+- **Cave-In:** `startCave()` and `caveStep()` tunnel along the surface; `caveDone()` reports the tunnel's middle (where the computer aims it). On impact `caveIn()` cuts everything from the surface down to the tunnel's floor, whatever the map, and drops the soil in as falling chunks that heap in the trench.
 
 ### Dragon (Fire)
 
@@ -271,7 +282,19 @@ A stocky red-orange dragon with gold belly scales, in brass goggles and a leathe
 - **Blasts:** they don't clear lava. A crater dug under it lets it flow on downhill.
 - **Openings:** lava pours into openings in the ground, including the Drill Mole's tunnels.
 - **Water:** the Crocodile's water doesn't put it out.
-- **The computer:** `aiCanDrive()` must keep it out of lava, as it does for stink clouds.
+- **The computer:** `aiCanDrive()` keeps it out of lava, as it does for stink clouds, and it drives out of lava it starts its turn in.
+
+In the code (`js/dragon.js`):
+- **Lava:** `lavas` holds the pools (`addLava()`). `tickLava()` runs each one downhill a step at a time along `surfAt()`, so a pool at the mouth of a crater or a tunnel pours into it, up to `LAVA_FLOW` units, then settles; settled pools side by side run together. `lavaTurn()` ages them at the weather's turn changes and burns the vehicle about to move; `lavaDrive()` (from `driveStep()`) burns one driving in. Drawn by `drawLava()` (render.js, on the ground) and on the minimap.
+- **Flame Breath:** `breathStep()` moves its front out, free of effects (the computer's simulation flies it too); `breathFire()` burns what the front has reached in the cone with a clear line from the jaws (`lineClear()`), and throws the flames (`flame` particles in effects.js).
+- **Dragonfire:** `emberDue()` and `emberOf()` drop an ember every 8 frames while it flies within 260 units of the ground; each leaves a small pool (`emberHit()`).
+
+### Wave 4 balance so far
+
+From computer-against-computer matches, two against every other vehicle (28 each; few enough that one match more or less moves a rate by 4 points):
+- **Crocodile:** won 14 of 28 (50%), dealing about 140 a match. At first it won 9 of 28: the computer's usual aim scatter (±6° and ±14 power) is carried on through the Water Bomb's hops, so its bursts landed far off. It now takes more care with it (±3°, ±6 power), as it does with the Pistol Shrimp's straight snaps. It beat the Buggy, the Dragon, the Mortar and the Pistol Shrimp 2 of 2, and lost both to the Frog, the Porcupine, the Skunk and the Thunderbird. It rarely rolls: matches start farther apart than a Death Roll reaches, and the computer doesn't drive in to use one.
+- **Drill Mole:** won 13 of 28 (46%), dealing about 120 a match, mostly with Drill Charges and Cave-Ins. It beat the Crocodile, the Drifter and the Mortar 2 of 2, and lost both to the Frog, the Porcupine, the Rocket and the Tank.
+- **Dragon:** won 13 of 28 (46%), dealing about 150 a match, with Fireballs and Dragonfire; it seldom breathes fire, for the same reason the Crocodile seldom rolls. It beat the Drill Mole, the Oak and the Pistol Shrimp 2 of 2, and lost both to the Crocodile, the Dung Beetle, the Mortar and the Thunderbird.
 
 ### Wave 4 pros and cons
 

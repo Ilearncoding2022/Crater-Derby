@@ -21,7 +21,7 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.27.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.28.0</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
@@ -41,7 +41,10 @@
       <button id="rndBoth">Random all for both teams</button>
       <div class="cards">
         <div class="card" tabindex="0" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind.</small></div>
+        <div class="card" tabindex="0" data-veh="croc"><strong>Crocodile</strong><small>Water bombs that hop on and burst, mud that sets the aim swinging, and a death roll.</small></div>
+        <div class="card" tabindex="0" data-veh="dragon"><strong>Dragon</strong><small>Hovers on bat wings. Fireballs fill craters with lava; breathes a cone of fire up close.</small></div>
         <div class="card" tabindex="0" data-veh="drifter"><strong>Drifter</strong><small>Floating airship that drives up any hill. Its parachute mine sails with the wind.</small></div>
+        <div class="card" tabindex="0" data-veh="mole"><strong>Drill Mole</strong><small>Its charges drill a U under the ground and burst up behind cover. Slow and tough.</small></div>
         <div class="card" tabindex="0" data-veh="beetle"><strong>Dung Beetle</strong><small>Flings dung balls that roll on, carving a groove and growing into a bigger burst.</small></div>
         <div class="card" tabindex="0" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></div>
         <div class="card" tabindex="0" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></div>
@@ -52,7 +55,7 @@
         <div class="card" tabindex="0" data-veh="skunk"><strong>Skunk</strong><small>Lobs stink bombs: green clouds that drift and hurt anyone who starts a turn inside.</small></div>
         <div class="card" tabindex="0" data-veh="tank"><strong>Tank</strong><small>One heavy shell: big crater, hard hit, drifts a lot in wind. Slow to move.</small></div>
         <div class="card" tabindex="0" data-veh="thunderbird"><strong>Thunderbird</strong><small>A golden eagle hovering on its wingbeats. Its shots and lightning ride the wind hard.</small></div>
-        <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the twelve, picked when the match starts.</small></div>
+        <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the fifteen, picked when the match starts.</small></div>
       </div>
       <div class="elRing" id="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>
     </div>
@@ -165,6 +168,9 @@
 <script src="js/thunder.js"></script>
 <script src="js/quills.js"></script>
 <script src="js/dung.js"></script>
+<script src="js/croc.js"></script>
+<script src="js/mole.js"></script>
+<script src="js/dragon.js"></script>
 <script src="js/hits.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/hud.js"></script>

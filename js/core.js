@@ -31,6 +31,7 @@ const POW_MIN=0.53, POW_MAX=1.25;
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
 // regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
 // stinkK: stink clouds and reek hurt it only this much (stink.js); a vehicle's own stink never hurts it.
+// lavaK: likewise another's lava (lava.js); a vehicle's own lava never hurts it.
 // el: its element, set from VEH_ELEM in affinity.js.
 // upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt), so it aims from the level.
 // aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
@@ -48,7 +49,10 @@ const VEH={
   shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
   thunderbird:{name:'Thunderbird', hp:200, dmg:34, splash:56, crater:16, wind:2.8, speed:1, move:240, w:34, h:16, hover:true, upright:true, aimC:20, aimS:50, aim0:20},
   porcupine:{name:'Porcupine', hp:210, dmg:13, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
-  beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55}
+  beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55},
+  croc:{name:'Crocodile', hp:230, dmg:30, splash:50, crater:26, wind:1.0, speed:1, move:200, w:44, h:12, aimC:25, aimS:30, aim0:25},
+  mole:{name:'Drill Mole', hp:230, dmg:28, splash:46, crater:22, wind:1.1, speed:0.95, move:170, w:40, h:16, aimC:35, aimS:35, aim0:35},
+  dragon:{name:'Dragon', hp:190, dmg:32, splash:50, crater:22, wind:1.0, speed:1, move:240, w:38, h:16, hover:true, upright:true, aimC:35, aimS:40, aim0:30, lavaK:0.75}
 };
 function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; } // lowest and highest aim, from the hull
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
@@ -67,7 +71,14 @@ function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]
 // goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
 // into), dig (the share of its crater it actually digs out; its blast, look and knockback keep the full size), twin (two streams weaving
 // round the one arc they share, each its own hit: combat.js), shaft (it bores a slim shaft this long where it lands, the way it
-// was going, instead of its crater, longer after a long flight; its blast keeps its crater's size: carveShaft in terrain.js). Stats not given come from VEH.
+// // was going, instead of its crater, longer after a long flight; its blast keeps its crater's size: carveShaft in terrain.js), hops (it
+// hops on that many times where it lands, a little damage each hop, and goes off at the end of the last: croc.js), mud (its splash
+// muddies what it soaks: on its next turn the aim swings by itself), lunge (the vehicle itself rolls along the ground as far as the
+// charge sets, up to this far, hurting and shoving what it passes; the aim plays no part), dig (a Drill Charge: it drills a U under the
+// ground where it lands and bursts where it comes up: mole.js), rivets (a burst at the top of its arc into this many rivets, fanned by
+// fan), cave (it drills a shallow tunnel this long just under the ground, whose roof then falls in), lava (its crater fills with a pool
+// of lava w wide: dragon.js), breath (a cone of fire this long from the jaws, with no drop and no wind; the charge sets how far it
+// reaches), embers (it drops embers as it flies low, each leaving a little lava). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -117,7 +128,19 @@ const ARMS={
   beetle:[
     {id:'dung',name:'Dung Ball',tip:'Lobbed high, it rolls downhill, carving a groove and growing as it goes: the farther it rolls, the bigger it bursts',look:'dung',roll:true,grow:true},
     {id:'kick',name:'Kick Ball',tip:'Kicked low and fast, it rolls on at that speed, uphill too, growing until it slows and bursts',look:'dung',dmg:22,splash:40,crater:18,speed:0.9,roll:true,grow:true,kick:true},
-    {id:'boulder',name:'Boulder',tip:'A ball as tall as a vehicle: it rolls on, shoving and grinding what it meets (off ledges too), then bursts',look:'boulder',ult:true,dmg:36,splash:70,crater:44,wind:0.5,roll:true,boulder:true}]
+    {id:'boulder',name:'Boulder',tip:'A ball as tall as a vehicle: it rolls on, shoving and grinding what it meets (off ledges too), then bursts',look:'boulder',ult:true,dmg:36,splash:70,crater:44,wind:0.5,roll:true,boulder:true}],
+  croc:[
+    {id:'wbomb',name:'Water Bomb',tip:'A water bubble that hops three times where it lands, a splash each hop, and bursts at the end of the last',look:'wbubble',hops:3},
+    {id:'mud',name:'Mud Flick',tip:'A ball of river mud: what it splashes is muddied, and on its next turn its aim swings back and forth by itself',look:'mudball',dmg:15,splash:20,crater:0,mud:true},
+    {id:'deathroll',name:'Death Roll',tip:'Rolls straight ahead along the ground as far as you charge, up to 400: everything it passes takes a hit and a shove',look:'croc',ult:true,dmg:40,splash:0,crater:0,wind:0,lunge:400}],
+  mole:[
+    {id:'drill',name:'Drill Charge',tip:'Drills a U under the ground where it lands and bursts where it comes back up, so it can come up behind a ridge',look:'bit',dig:true},
+    {id:'rivets',name:'Rivet Burst',tip:'A quick, low shot that bursts at the top of its arc into five rivets fanning forward',look:'rivetcan',dmg:8,splash:16,crater:5,wind:0.6,speed:1.1,split:1,rivets:5,fan:4},
+    {id:'cavein',name:'Cave-In',tip:'Drills a long, shallow tunnel just under the ground where it lands; then the roof falls in, and everything on it with it',look:'bit',ult:true,dmg:20,splash:30,crater:10,cave:300}],
+  dragon:[
+    {id:'fireball',name:'Fireball',tip:'A big lob whose crater fills with lava that runs downhill and stays for two turns',look:'fireball',lava:{w:90}},
+    {id:'breath',name:'Flame Breath',tip:'A short, wide cone of fire, no drop, no wind: hardest up close; the charge sets how far it reaches, up to 600',look:'flame',dmg:30,splash:0,crater:0,wind:0,breath:600},
+    {id:'dragonfire',name:'Dragonfire',tip:'Rains fire all along its arc: a long strip of lava wherever it flies low over the ground, and a pool where it lands',look:'fireball',ult:true,dmg:30,splash:52,crater:20,embers:true,lava:{w:110}}]
 };
 function aimClamp(type,a){ const [mn,mx]=aimRange(type); return clamp(a,mn,mx); } // an aim held to what the vehicle can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
@@ -136,7 +159,8 @@ const VEH_SIZE=0.85, VEH_S=1.95*VEH_SIZE, VEH_A=7;
 const VEH_BOX=Object.fromEntries(Object.entries({tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
   rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:100,rx:35,ry:21,cy:9},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
   skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:37,rx:36,ry:20,cy:12},thunderbird:{top:86,rx:31,ry:23,cy:32},
-  porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16}}).map(([k,b])=>[k,{top:b.top*VEH_SIZE,rx:b.rx*VEH_SIZE,ry:b.ry*VEH_SIZE,cy:b.cy*VEH_SIZE}]));
+  porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16},croc:{top:40,rx:46,ry:18,cy:10},mole:{top:58,rx:42,ry:26,cy:18},
+  dragon:{top:84,rx:34,ry:24,cy:30}}).map(([k,b])=>[k,{top:b.top*VEH_SIZE,rx:b.rx*VEH_SIZE,ry:b.ry*VEH_SIZE,cy:b.cy*VEH_SIZE}]));
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 function vehHitR(q,x,y,r){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/(b.rx+r),(y-(q.y-b.cy))/(b.ry+r))<1; } // a ball r round touching it
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
@@ -174,7 +198,15 @@ const TONES={
   quill:{hi:'#ffffff',mid:'#f1ead8',lo:'#bdb29a'}, qtip:{hi:'#5a4a40',mid:'#2e2522',lo:'#1a1412'},
   // the Dung Beetle's glossy black-maroon shell (and its far side, in shade), the rusty fuzz at its joints, and dung
   rhino:{hi:'#7d6377',mid:'#3e2a39',lo:'#1b1118'}, rhinodk:{hi:'#4a3846',mid:'#271b25',lo:'#120b11'}, rfuzz:{hi:'#f0a868',mid:'#b2602c',lo:'#713818'},
-  dung:{hi:'#b99a6c',mid:'#7d5d3c',lo:'#4e3824'}
+  dung:{hi:'#b99a6c',mid:'#7d5d3c',lo:'#4e3824'},
+  // the Crocodile's olive scales (and its far side, in shade), its pale belly, and river mud
+  croc:{hi:'#a9b86a',mid:'#5f7a3a',lo:'#3a4d24'}, crocdk:{hi:'#6f8446',mid:'#445a2a',lo:'#2a3818'}, belly:{hi:'#fbf3c8',mid:'#e2d496',lo:'#b0a061'},
+  mud:{hi:'#a88a62',mid:'#6e5233',lo:'#43301c'},
+  // the Drill Mole's rust-red boiler and its drill (bright worked steel)
+  rust:{hi:'#e59a74',mid:'#b0533a',lo:'#6e2c22'}, drill:{hi:'#f4f8ff',mid:'#b8c4d6',lo:'#6c7a92'},
+  // the Dragon's red-orange scales (and the far side), its gold belly scales and wing webs, and lava
+  dragon:{hi:'#ff9a6a',mid:'#d9472c',lo:'#8a2420'}, dragondk:{hi:'#c45a3e',mid:'#97301f',lo:'#5e1a16'}, wingweb:{hi:'#ffcf8a',mid:'#e8904a',lo:'#a8552c'},
+  lava:{hi:'#fff2a8',mid:'#ff8a1e',lo:'#c4300e'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
   const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);

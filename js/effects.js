@@ -112,6 +112,8 @@ function tickEffects(dt){
   const k=dt*60;
   for(const q of particles){ if(q.stuck){ q.life-=dt; continue; } // goo lying where it splatted (hits.js)
     if(q.kind==='confetti'||q.kind==='plume'||q.kind==='blade'||q.fl){ flutter(q,dt,k); continue; }
+    if(q.kind==='flame'){ q.vx*=Math.pow(0.93,k); q.vy=q.vy*Math.pow(0.93,k)-0.06*k; q.x+=q.vx*k; q.y+=q.vy*k; q.s*=Math.pow(1.025,k); q.life-=dt; // a lick of the Dragon's breath (dragon.js)
+      if(q.x>=0&&q.x<WORLD_W&&solidAt(q.x,q.y)) q.life=Math.min(q.life,0.05); continue; }
     if(q.rise){ q.vy=Math.max(-1.4,q.vy-0.05*k); q.vx*=Math.pow(0.92,k); q.x+=(q.vx+Math.sin(t0*7+q.ph)*0.3)*k; q.y+=q.vy*k; q.life-=dt; continue; } // a bubble wobbling up (hits.js)
     q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k; // (plume: the Thunderbird's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
     if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)

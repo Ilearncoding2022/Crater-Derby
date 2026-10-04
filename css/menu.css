@@ -81,7 +81,7 @@
 .card strong{font-size:17px;font-weight:600}
 .card small{display:none} /* (the details' text) */
 .card.on{border-color:var(--focus)}
-.card[data-veh="random"]{grid-column:2/4;justify-self:center;width:calc(50% - 5px)} /* alone on the last row: in the middle, a card wide */
+.card[data-veh="random"]{grid-column:4} /* (the last row's far corner, after the three left over) */
 /* a vehicle's shots, opened under its card's row (demo.js): a row per weapon, its stop-motion film beside its name, what it does and
    its damage, on a panel whose notch points up at the card. It grows open (grid rows 0fr to 1fr) */
 .shots{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
@@ -216,7 +216,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 @media (min-width:1600px){
   .vehicles,.top{grid-template-columns:minmax(250px,1fr) minmax(0,810px) minmax(250px,1fr)}
   .cards{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .card[data-veh="random"]{grid-column:-2;width:auto} /* (in the last row's far corner, apart from the two left over) */
+  .card[data-veh="random"]{grid-column:3;width:auto} /* (alone on the last row, in the middle) */
   .frame:not(.empty) .who{position:absolute;top:6px;right:8px;z-index:1;min-width:0;padding:3px 8px;font-size:12px;border-radius:9px}
   #teamsL .frame:not(.empty) .who{right:auto;left:8px}
 }
