@@ -61,6 +61,18 @@ function paintVeh(cv,veh,facing=1,floor=true,move=null,t=0){
   c.font='700 58px Fredoka, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round'; c.lineWidth=7; c.strokeStyle=VEH_INK; c.fillStyle='#fff';
   c.strokeText('?',q.x,q.y-30); c.fillText('?',q.x,q.y-30);
 }
+// a small still picture of a vehicle, THUMB_W by THUMB_H css px, as an image URL (the HUD's roster chips: updateHud), made once
+// per kind, facing and screen density
+const THUMB_W=40, THUMB_H=24, thumbs={};
+function vehThumb(type,facing){
+  const d=Math.max(2,window.devicePixelRatio||1), key=type+facing+'@'+d; if(thumbs[key]) return thumbs[key];
+  const E=vehExtent(type), down=12, s=Math.min(THUMB_W/(E.r-E.l+4),THUMB_H/(E.up+down+2)), w=THUMB_W/s, h=THUMB_H/s;
+  const cv=document.createElement('canvas'); cv.width=Math.round(THUMB_W*d); cv.height=Math.round(THUMB_H*d);
+  const c=cv.getContext('2d'), q={preview:true,id:0,type,hp:VEH[type].hp,x:w/2-facing*(E.l+E.r)/2,y:h-down-1,facing,angle:startAim(type)}, main=ctx;
+  c.setTransform(d*s,0,0,d*s,0,0); c.translate(q.x,q.y+VEH_A); c.scale(1/VEH_SIZE,1/VEH_SIZE); c.translate(-q.x,-q.y-VEH_A);
+  ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; }
+  const url=cv.toDataURL(); cv.width=cv.height=0; return thumbs[key]=url;
+}
 // every menu canvas: the gallery's cards, and the frames that have a vehicle
 function drawPreviews(){
   $$('.cards .card').forEach(card=>{
@@ -356,7 +368,7 @@ $$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
 buildTeams(); showPicks();
 
 /* ---------- map options ---------- */
-// a time of day and a ground (or Random), and the hills slider, whose own Random button it switches off when moved
+// a ground (or Random) and the rest, and the hills slider, whose own Random button it switches off when moved
 $$('#mapOpts .seg[data-key]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
   setup.map[s.dataset.key]=b.dataset.v; s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); showMapView();
 })));
@@ -372,15 +384,17 @@ $('#hillsRnd').addEventListener('click',()=>setHills('random'));
 // A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
 // colours, shaped by the game's own recipe (makeLayout: the hills, grounded or floating, one piece, islands or tiers, over its
 // hazard) on a seeded sequence, so only those settings reshape it.
-// Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
+// Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion). The time of day
+// isn't an option (every match picks its own), so the preview shows a random one, picked again with each shuffle.
 const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
 const MAP_OPTS={biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float'], layout:Object.keys(LAYOUT_NAMES)};
 const BASE_NAMES={ground:'Grounded', float:'Floating'};
-const mapShown={time:'dawn', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const mapShown={time:DAY[Math.floor(Math.random()*DAY.length)], biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
 const fieldSize=()=>setup.teams*setup.teamSize; // vehicles on the field: MAP_CROWD or more grow the map
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
+  if(shuffle){ const o=DAY.filter(x=>x!==mapShown.time); mapShown.time=o[Math.floor(Math.random()*o.length)]; } // (no option: always random)
   for(const k in MAP_OPTS){
     if(setup.map[k]!=='random'){ mapShown[k]=setup.map[k]; continue; }
     mapShown.rnd.push(k);

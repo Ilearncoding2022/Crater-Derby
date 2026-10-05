@@ -17,7 +17,7 @@ const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=8;
 // Sudden Death (doubleOn): rain over the whole map, and at every turn change a bolt comes down on every vehicle still in it for SD_ZAP,
 // flat (double damage doesn't apply to it; a shield takes it instead, and breaks). The rain is for looks: shells fly through it as before
-const SD_ZAP=5;
+const SD_ZAP=10;
 // a bolt onto a vehicle (the storm's, and a column's: boltDown) flashes on the ground under it, if that is within twice this, and digs nothing
 const BOLT_MARK=8;
 // cyclone: width range; frames a caught shell spins; the forward speed the fling adds to the shell's own; the fling's least climb

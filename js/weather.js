@@ -15,10 +15,10 @@ let bolt=null, boltT=0; // the live strike, seconds to the next one
 
 function resetWeather(){
   sandK=0; sandW=0; sandX=0; bolt=null;
-  boltT=8+Math.random()*12; // counts down only at night, so the first strike comes a while into it
+  boltT=8+Math.random()*12; // counts down only at night, the first strike a while into the match
   recolorWeather();
 }
-// the sand's colours under the time of day's wash (again as the day moves on: setTime in scene.js)
+// the sand's colours under the time of day's wash
 function recolorWeather(){ const B=BIOMES.desert, rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(); sandCol=[B.cap.hi,B.soil.speckLight,B.cap.mid].map(h=>rgb(fgColor(h))); }
 // test hook for screenshot scripts: the next tick starts a strike
 function weatherForce(){ boltT=0; bolt=null; }

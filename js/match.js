@@ -14,9 +14,10 @@ function roster(){
 function newMatch(){
   unpause(); showScreen('play');
   // the HUD filled in (as it will be in a moment) before the stage is measured: empty on the first match, it was shorter, and that
-  // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized
+  // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized. The last map is
+  // dropped first (ground null), so a HUD taller or shorter than last match's never stretches it, with these unplaced vehicles on it
   const R=roster(); players=R.map((r,i)=>({id:i, team:r.team, slot:r.slot, type:r.type, hp:VEH[r.type].hp, wpn:0, turns:0, ults:0})); cur=0;
-  updateArms(); updateHud(); resize();
+  updateArms(); updateHud(); ground=null; resize();
   genTerrain(R.length);
   const xs=terra.spawns; // one start point per vehicle (pickSpawns in terrain.js); with one each, team 0 starts on the left
   players=R.map((r,i)=>{
@@ -145,7 +146,7 @@ function fire(p,pw){
 function update(dt){
   if(phase==='loading'){ if(loadStep()){ nextTurn(); snapCamera(); resetPerfWatch(); } tickHud(players[cur]); return; } // loaded: the first turn (loading.js; the slow loading frames never count as slow: main.js)
   const p=players[cur];
-  if(phase!=='over'){ matchT+=dt; tickDay(); } // the time of day moves on with the game clock (scene.js)
+  if(phase!=='over') matchT+=dt;
   stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){

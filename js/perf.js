@@ -10,14 +10,14 @@
 'use strict';
 
 // BIG_MS: a hitch this long is a visible stutter (under 30 fps for a moment), whatever the screen's rate
-// REC_RECENT: a hitch lists the events of this many ms before it (a time-of-day step's repaints land a few frames after it)
+// REC_RECENT: a hitch lists the events of this many ms before it (a repaint can land a few frames after what caused it)
 const HITCH_K=1.7, BIG_MS=33, REC_MAX=150000, REC_SHOW_MS=250, WORK_MIN=0.5, REC_RECENT=500; // frames kept (20 minutes at 120 fps); readout refresh; see REC_WORK
 // hooks: game functions timed while recording, by the name a report gives them. Work is noted in a frame when it took WORK_MIN ms
 // or more there; an event, every time it happens
 const REC_WORK={paintTile:'terrain repaint', paintSoil:'soil repaint', buildGeo:'terrain outline', backSet:'sky', backPrep:'sky build (spread)',
   thinkAI:'AI thinking', artTopsAt:'tag art measure', drawSprite:'vehicle pictures'};
 const REC_EVENT={newMatch:'match start', nextTurn:'turn change', fire:'shot fired', impact:'impact', explode:'blast', carve:'crater',
-  hitStop:'hit-stop', startKillCam:'kill cam', gameOver:'match over', setTime:'time-of-day step', resize:'resize'};
+  hitStop:'hit-stop', startKillCam:'kill cam', gameOver:'match over', resize:'resize'};
 const recNow=performance.now.bind(performance); // the wall clock (the menu's films swap performance.now for their own: demo.js)
 // frames: [t, ms since the last (null after a gap), update ms, render ms, phase, matchT, hooks [[name, ms, calls]] or 0], t from t0
 const rec={on:false, hooked:false, t0:0, lastTs:-1, gap:true, frames:[], hitches:[], events:[], heap:[], loaf:[], cur:{}, q:'',
