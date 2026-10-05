@@ -19,11 +19,16 @@ const CRATE_KINDS={
 let crates=[], crateN=0; // {id,kind,x,y,x0,x1,y0,land,chute,vy,ph,gone}
 
 function resetCrates(){ crates=[]; }
+// the crates sealed in caves (makeCaves in terrain.js), waiting on the floor for whoever blasts in to them. They aren't among the
+// CRATE_MAX dropped ones
+function caveCrates(){ const ks=Object.keys(CRATE_KINDS);
+  for(const v of terra.caves) if(v.crate){ const {x,y}=v.crate;
+    crates.push({id:++crateN, kind:ks[Math.floor(Math.random()*ks.length)], x, y, x0:x, x1:x, y0:y, land:y, chute:false, vy:0, ph:Math.random()*6, gone:false, cave:true}); } }
 // at each turn change (nextTurn, after the weather): one drops when due. Returns the banner's news ('' for none)
 function cratesTurn(){
   if(!stormTick()) return '';
   const n=stormRound();
-  if(n<CRATE_T0||(n-CRATE_T0)%CRATE_EVERY||crates.length>=CRATE_MAX) return '';
+  if(n<CRATE_T0||(n-CRATE_T0)%CRATE_EVERY||crates.filter(c=>!c.cave).length>=CRATE_MAX) return '';
   return dropCrate()?'Supply drop incoming':'';
 }
 // safe ground to land on: the topmost surface at x, clear of the hazard and the map's ends, fairly flat, and apart from other crates

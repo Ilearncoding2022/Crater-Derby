@@ -143,10 +143,12 @@ function* planAI(p){
     if(flown) memo.set(k,all?simulateAll(p,a,w,wd):simulate(p,a,w,wd)); return memo.get(k); };
   // the shot doing its work closest to tg (of those ok() accepts, never one that hurts its own side): a solve over its range,
   // every st degrees and st power. With all, its AI_KEEP best, best first.
-  // A straight snap goes where its angle points whatever the power, which only sets how far it can get: so every degree, each flown
-  // at full reach, with the power it needs to just get there (a Snap Shot hits hardest at the end of its reach)
-  function* solve(tg,ok,st=5,all,selfOk){ const top=[], S=ARMS[p.type][p.wpn].snap;
+  // A straight snap, or the frog's tongue, goes where its angle points whatever the power, which only sets how far it can get: so
+  // every degree, each flown at full reach, with the power it needs to just get there (a Snap Shot hits hardest at the end of its
+  // reach). A tongue does nothing but strike: one that misses its target is never near enough, however close it lands
+  function* solve(tg,ok,st=5,all,selfOk){ const top=[], A=ARMS[p.type][p.wpn], S=A.snap||A.tongue;
     const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
+      if(A.tongue&&l.hit!==tg) e+=AI_HIT;
       if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
     if(S) for(let a=Math.max(mn,-35);a<=a1;a++){ const l=sim(a,100,perceived); if(flown) yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
@@ -189,16 +191,18 @@ function* planAI(p){
     p.wpn=0; updateArms(); }
   let ang, pw;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
-  // a different weapon or target flies differently: start over rather than correct from the last one's miss. A straight snap always
-  // starts over: it misses by its angle, not its power, and a fresh solve finds the line
-  let straight=!!ARMS[p.type][p.wpn].snap;
+  // a different weapon or target flies differently: start over rather than correct from the last one's miss. A straight snap (or a
+  // tongue) always starts over: it misses by its angle, not its power, and a fresh solve finds the line
+  const isStraight=()=>{ const A=ARMS[p.type][p.wpn]; return !!(A.snap||A.tongue); };
+  let straight=isStraight();
   const fresh=straight||selfOk||!last||!land||last.wpn!==p.wpn||last.tid!==tgt.id||Math.abs(tgt.x-last.tx)>80*AI_K||Math.abs(lastMiss)>260*AI_K||Math.abs(p.x-last.px)>20; // (a frog that leapt shoots from somewhere new)
   if(fresh){
     // first look: rough solve, then a wide scatter
     let best=(yield* solve(tgt,okLand,5,false,selfOk))||(yield* solve(tgt,okLand,5,false,true)); // with no safe shot, one that may catch itself
-    // a straight snap with no clear line to its target: the other standard weapon may get there (the Twin Jets lob over what's in the way)
+    // a straight snap or tongue with no clear line to its target: the other standard weapon may get there (the Twin Jets lob over
+    // what's in the way; the frog leaps at it)
     if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&!A.ult);
-      const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); straight=!!ARMS[p.type][p.wpn].snap; } else p.wpn=w0; }
+      const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); straight=isStraight(); } else p.wpn=w0; }
     if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
     if(straight){ ang=best.a+rnd(-1.5,1.5); pw=best.w+rnd(-2,6); } // (a hair long only loses a little; short, it pops before it arrives)
     else if(ARMS[p.type][p.wpn].hops){ ang=best.a+rnd(-3,3); pw=best.w+rnd(-6,6); } // (a Water Bomb's hops carry any error on: it takes more care)

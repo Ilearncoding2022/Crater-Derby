@@ -12,13 +12,14 @@
 // pace per round however many teams and vehicles there are; in 1v1 that is every turn.
 const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 // lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
-// lands; HP a vehicle standing in the column loses, once a turn (boltDown: cover can take it instead)
+// lands (its crater: only how big its blast looks, as no event's lightning digs); HP a vehicle standing in the column loses, once a
+// turn (boltDown: cover can take it instead)
 const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=8;
 // Sudden Death (doubleOn): rain over the whole map, and at every turn change a bolt comes down on every vehicle still in it for SD_ZAP,
 // flat (double damage doesn't apply to it; a shield takes it instead, and breaks). The rain is for looks: shells fly through it as before
 const SD_ZAP=5;
-// a bolt onto a vehicle (the storm's, and a column's: boltDown) leaves a divot this big where it ends
-const BOLT_DIVOT=8;
+// a bolt onto a vehicle (the storm's, and a column's: boltDown) flashes on the ground under it, if that is within twice this, and digs nothing
+const BOLT_MARK=8;
 // cyclone: width range; frames a caught shell spins; the forward speed the fling adds to the shell's own; the fling's least climb
 // (degrees: a shell climbing more steeply as it went in keeps its own climb). Only the shell's forward speed and climb feed the
 // fling, so more power always carries farther through a cyclone, and every width flings the same
@@ -80,19 +81,19 @@ function boltFirst(q){
   return f;
 }
 // a bolt meant for q, from above the view (from x sx, a column's middle) to the first thing in its way: a vehicle takes dmg (a
-// blocked bolt's goes to the vehicle over q, on top of its own) and gets a BOLT_DIVOT divot in the ground right under it; ground in
-// the way takes only the divot. kick: the x a struck vehicle is jolted away from. Returns the vehicle struck, or null
+// blocked bolt's goes to the vehicle over q, on top of its own) and the ground right under it flashes; ground in the way only
+// flashes. Neither is dug. kick: the x a struck vehicle is jolted away from. Returns the vehicle struck, or null
 function boltDown(q,dmg,sx=q.x,kick){
   const f=boltFirst(q), x=f.q?f.q.x:q.x;
   effects.push({kind:'zap',pts:boltPath(sx+(Math.random()*2-1)*20,Math.min(f.y-500,viewTop()),x,f.y,9,Math.random),life:0.32,max:0.32});
   let gy=f.y;
-  if(f.q){ damage(f.q,dmg,'#bcd0ff',kick); gy=f.q.air?Infinity:surfAt(x,f.q.y-2); if(gy-f.q.y>BOLT_DIVOT*2) gy=Infinity; } // (a hoverer high over the ground, or one in the air, leaves none)
-  if(gy<Infinity){ carve(x,gy,BOLT_DIVOT); boltMark(x,gy); }
+  if(f.q){ damage(f.q,dmg,'#bcd0ff',kick); gy=f.q.air?Infinity:surfAt(x,f.q.y-2); if(gy-f.q.y>BOLT_MARK*2) gy=Infinity; } // (a hoverer high over the ground, or one in the air, leaves none)
+  if(gy<Infinity) boltMark(x,gy);
   return f.q;
 }
-// where a bolt bites the ground: a blue flash and ring, sparks and a little soil
+// where a bolt meets the ground: a blue flash and ring, and sparks
 function boltMark(x,y){
-  blastFlash(x,y,22,'200,215,255',0.3); blastRing(x,y,16,'215,228,255'); blastDebris(x,y,BOLT_DIVOT);
+  blastFlash(x,y,22,'200,215,255',0.3); blastRing(x,y,16,'215,228,255');
   for(let k=0;k<6;k++){ const a=-Math.PI/2+(Math.random()*2-1)*1.1, s=2+Math.random()*3;
     particles.push({x,y:y-2,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.3+Math.random()*0.3,s:1.5+Math.random()*2,kind:'spark',c:'#cfe0ff'}); }
 }
@@ -192,7 +193,8 @@ function boltPath(x0,y0,x1,y1,j,r){
   return pts;
 }
 const viewTop=()=>cam.y-viewH/(2*cam.z)-60;
-// the bolt: from above the view down to the ground where the shell went off (the crater floor it left), then a blast there
+// the bolt: from above the view down to the ground where the shell went off (the crater floor it left), then a blast there that
+// digs nothing (impact)
 function skyStrike(pr){
   const s=surfAt(pr.x,pr.y-2), gy=s-pr.y<60?s:pr.y; // (a shell that went off on a vehicle over open air: there)
   effects.push({kind:'zap',pts:boltPath(pr.x+(Math.random()*2-1)*20,Math.min(gy-500,viewTop()),pr.x,gy,9,Math.random),life:0.28,max:0.28});

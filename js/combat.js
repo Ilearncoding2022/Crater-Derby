@@ -290,7 +290,8 @@ function towStep(pr){
       if(!V.hover&&!t.vy&&pr.age%4===0){ const fx=q.x+t.dir*V.w*0.45*VEH_S; groundPuff(fx,surfAt(fx,q.y+8),2); } } // soil ploughed up ahead
   }
   const gy=restY(q);
-  if(V.hover) q.y=gy<q.y?gy:q.y+(gy-q.y)*0.25;
+  if(V.hover){ q.y=gy<q.y?gy:q.y+Math.min(3,(gy-q.y)*0.25); // sinking no faster than a balloon falls, so over nothing (gy Infinity) it never goes to Infinity
+    if(hazardOn()&&q.y+8>=hazardY()){ sinkVehicle(q); return 'towed'; } }
   else if(!t.vy&&gy-q.y<=TOW_V*1.2) q.y=gy;
   else { t.vy+=G; q.y=Math.min(gy,q.y+t.vy); // off a ledge
     if(q.y>=gy){ t.vy=0; groundPuff(q.x,gy,8); shake=Math.max(shake,reduceMotion?0:4); }
@@ -473,7 +474,7 @@ function impact(pr){
   else if(pr.arm.twin){ carveShaft(pr.x,pr.y,shaft,heading); jetHit(pr.x,pr.y); shake=Math.max(shake,reduceMotion?0:shaft/16); } // a splash of water, no fire (hits.js)
   else if(pr.arm.mud) mudHit(pr.x,pr.y,splash); // a splat of mud, no hole (croc.js)
   else if(pr.arm.gas){ gasBurst(pr.x,pr.y,pr.arm.stink?(pr.arm.ult?16:10):3); if(crater>0){ carve(pr.x,pr.y,crater); shake=Math.max(shake,reduceMotion?0:crater/5); } } // a soft burst (stink.js)
-  else { if(shaft) carveShaft(pr.x,pr.y,shaft,heading,true); else carve(pr.x,pr.y,crater*(pr.arm.craterK??1)); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js)
+  else { if(shaft) carveShaft(pr.x,pr.y,shaft,heading,true); else if(!pr.skyBolt) carve(pr.x,pr.y,crater*(pr.arm.craterK??1)); if(!signatureHit(pr,crater,splash)) explode(pr.x,pr.y,crater); shake=Math.max(shake, reduceMotion?0:crater/4); } // the animals' own hits, or fire (hits.js); a lightning column's bolt digs nothing (storms.js)
   // a Snap Shot hits hardest at the very end of its reach: SNAP_MIN of its damage at the start, rising with the square of how far along it is
   const u=pr.arm.peak?clamp(pr.dist/pr.reach,0,1):0, snapK=SNAP_MIN+(1-SNAP_MIN)*u*u;
   const mult=(doubleOn?2:1)*dmgM;
