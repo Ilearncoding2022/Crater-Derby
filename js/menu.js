@@ -432,7 +432,7 @@ function drawMapView(){
       c.lineTo(W+8,H); c.closePath(); c.fill(); }
     // the ground: soil with flat strata and speckles, the top layer in three bands, then the ink outline
     const P=B.soil, cap=B.cap, Ps=L.pieces;
-    for(const v of L.caves){ const p=Ps[v.p]; for(let x=v.xa;x<=v.xb;x++) if(v.roof[x-v.xa]===-Infinity) p.top[x-p.xa]=v.floor[x-v.xa]; } // the caves' mouths cut down
+    for(const v of L.caves){ const p=Ps[v.p]; for(let x=v.xa;x<=v.xb;x++){ const gs=v.g[x-v.xa]; if(gs[0]===-Infinity) p.top[x-p.xa]=gs[1]; } } // the caves' openings cut down
     // islands and tiers: the view slides along the map to the first channel, or to the highest island, so it shows what the layout is
     let ox=0;
     if(mapShown.layout!=='one'&&WW>W){ let cx=W/2;
@@ -458,11 +458,14 @@ function drawMapView(){
     for(const [col,w] of [[cap.lo,34],[cap.mid,24],[cap.hi,7]]){ c.strokeStyle=fgColor(col); c.lineWidth=w; c.stroke(edge); } // clipped: only the half below the surface shows
     c.restore();
     // the caves: their dark hollows, outlined with the ground
-    const cave=new Path2D();
-    for(const v of L.caves){ if(v.xb<ox-8||v.xa>xv) continue; let a=v.xa, b=v.xb; while(v.roof[a-v.xa]===-Infinity) a++; while(v.roof[b-v.xa]===-Infinity) b--;
-      cave.moveTo(a,v.roof[a-v.xa]); for(let x=a;x<=b;x++) cave.lineTo(x,v.roof[x-v.xa]); for(let x=b;x>=a;x--) cave.lineTo(x,v.floor[x-v.xa]); cave.closePath(); }
+    // (column by column, every 2: a cave can have hollows stacked over each other; rim: the roof and floor of each, where the next column has it too)
+    const cave=new Path2D(), rim=new Path2D();
+    for(const v of L.caves){ if(v.xb<ox-8||v.xa>xv) continue;
+      for(let x=v.xa;x<=v.xb;x+=2){ const gs=v.g[x-v.xa], ns=x+2<=v.xb?v.g[x+2-v.xa]:null;
+        for(let j=0;j<gs.length;j+=2){ const r=gs[j], f=gs[j+1]; if(r===-Infinity) continue; cave.rect(x-1,r,2.2,f-r);
+          if(ns&&ns.length===gs.length&&ns[j]!==-Infinity){ rim.moveTo(x,r); rim.lineTo(x+2,ns[j]); rim.moveTo(x,f); rim.lineTo(x+2,ns[j+1]); } } } }
     c.fillStyle=fgColor(mixHex(P.deep,'#10121e',0.5)); c.fill(cave);
-    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(body); c.stroke(cave);
+    c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(body); c.stroke(rim);
     if(L.hazard){ const Z=HAZARDS[mapShown.biome], hy=H-HAZ_D, sea=new Path2D(); sea.moveTo(ox-4,hy); for(let x=ox;x<=ox+W+8;x+=8) sea.lineTo(x,hy+Math.sin(x*0.021)*2.4+Math.sin(x*0.047)*1.3); // the hazard below
       const hg=c.createLinearGradient(0,hy,0,H); hg.addColorStop(0,fgColor(Z.top)); hg.addColorStop(0.4,fgColor(Z.mid)); hg.addColorStop(1,fgColor(Z.deep));
       const hb=new Path2D(sea); hb.lineTo(ox+W+8,H+4); hb.lineTo(ox-4,H+4); hb.closePath(); c.fillStyle=hg; c.fill(hb); c.stroke(sea); }

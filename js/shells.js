@@ -316,7 +316,7 @@ function drawMudBall(pr,ink,lx,ly){
   ctx.fillStyle=TONES.mud.lo; for(let i=0;i<4;i++){ const a=pr.age*0.12+i*1.7, d=pr.r*0.5; ctx.beginPath(); ctx.arc(pr.x+Math.cos(a)*d,pr.y+Math.sin(a)*d,pr.r*0.16,0,7); ctx.fill(); }
 }
 // the Drill Mole's Drill Charge in flight: a steel drill bit, point first, its spiral turning, on a rust-red charge
-function drawBit(pr,ink,lx,ly){
+function drawDrillBit(pr,ink,lx,ly){
   const h=Math.atan2(pr.vy,pr.vx), c=Math.cos(h), s=Math.sin(h), P=(a,b)=>[pr.x+c*a-s*b,pr.y+s*a+c*b];
   const cone=[P(1,-4.4),P(12,0),P(1,4.4)];
   ctx.beginPath(); cone.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath();
@@ -430,7 +430,7 @@ function drawShells(glows,ink){
     else if(L==='dung'||L==='boulder') drawDung(pr,ink,lx,ly);
     else if(L==='wbubble') drawBubble(pr,ink,lx,ly); // the Crocodile's: a water bubble, like the shrimp's
     else if(L==='mudball') drawMudBall(pr,ink,lx,ly);
-    else if(L==='bit'){ if(!pr.dig&&!pr.cave) drawBit(pr,ink,lx,ly); } // the Drill Mole's: underground, it's the cracks over it that show
+    else if(L==='bit'){ if(!pr.dig&&!pr.cave) drawDrillBit(pr,ink,lx,ly); } // the Drill Mole's: underground, it's the cracks over it that show
     else if(L==='rivetcan') drawRivetCan(pr,ink,lx,ly);
     else if(L==='rivet') drawRivet(pr,ink);
     else if(L==='fireball') drawFireball(pr,ink,lx,ly);

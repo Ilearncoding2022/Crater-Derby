@@ -104,11 +104,11 @@ function makeLayout(lv,H,W,rnd,float,layout){
   const got=[]; let i=0;
   const L0=buildLayout(lv,H,W,()=>{ const v=rnd(); got.push(v); return v; },float,layout,0,Infinity);
   const L=buildLayout(lv,H,W,()=>i<got.length?got[i++]:rnd(),float,layout,layoutLift(L0,H,float,worldMax(H)-H));
-  L.caves=makeCaves(L.pieces,H,W,rnd,L.nLow);
+  L.caves=makeCaves(L.pieces,H,W,rnd,L.nLow,L.hazard);
   let top=Infinity; for(const p of L.pieces) for(const t of p.top) top=Math.min(top,t);
   const grow=Math.max(0,Math.ceil(H*TOP_ROOM-top)); L.H=H+grow;
   if(grow){ for(const p of L.pieces) for(let j=0;j<p.top.length;j++){ p.top[j]+=grow; p.bot[j]+=grow; }
-    for(const v of L.caves) for(let j=0;j<v.roof.length;j++){ v.roof[j]+=grow; v.floor[j]+=grow; } }
+    for(const v of L.caves){ for(const gs of v.g) for(let j=0;j<gs.length;j++) gs[j]+=grow; if(v.crate) v.crate.y+=grow; } }
   return L;
 }
 // How far to lift a layout made as it falls: floating, till its lowest underside is FLOAT_GAP over the hazard; grounded over the
@@ -146,49 +146,181 @@ function buildLayout(lv,H,W,rnd,float,layout,lift,low){
   }
   return {pieces:P,hazard:true,nLow:n};
 }
-// Caves, a few to a map, each dug into the side of one of the first nLow pieces (the lower ground) with a single opening. From
-// its mouth a passage ramps down CAVE_H tall, widens into a chamber and ends in a rounded wall; once inside it keeps at least
-// CAVE_ROOF of ground over it and CAVE_FLOOR under it, and its open stretch at the mouth (at most CAVE_OPEN long) is a trench
-// down to the opening. Each is returned as {xa,xb,p,roof,floor}: the hollow in each column from xa, top and bottom (roof -Infinity
-// along the trench, open to the sky), in piece p, for genTerrain to dig out. The pieces keep their shape as generated (the
-// soil's strata follow it). Each is scaled by k, 1 to CAVE_BIG: its length, how deep it goes and its chamber's height (the passage
-// stays CAVE_H, for the vehicles). Big ones only fit in thick ground, so the scale's top comes down over the first CAVE_SHRINK tries
-// and the rest are the usual size
-const CAVE_H=46, CAVE_ROOF=26, CAVE_FLOOR=36, CAVE_OPEN=130, CAVE_BIG=3, CAVE_SHRINK=120;
-function makeCaves(P,H,W,rnd,nLow){
-  const R=(a,b)=>a+rnd()*(b-a), want=Math.max(1,Math.round(W/1500+rnd())), caves=[], deep=H-HAZ_D-24;
-  for(let tries=0;caves.length<want&&tries<200;tries++){
-    const k=1+(CAVE_BIG-1)*rnd()*Math.max(0,1-tries/CAVE_SHRINK);
-    const p=P[Math.floor(rnd()*nLow)], len=Math.round(R(170,300)*k), d=rnd()<0.5?1:-1;
-    const m=p.bot[0]<Infinity?FLOAT_TIP+20:120, a=p.xa+(p.wallL?30:m)+(d<0?len:0), b=p.xb-(p.wallR?30:m)-(d>0?len:0); if(a>b) continue;
-    const xm=Math.round(R(a,b)), x0=Math.min(xm,xm+d*len), x1=Math.max(xm,xm+d*len);
-    if(caves.some(v=>x0<v.xb+80&&x1>v.xa-80)) continue;
-    const top=x=>p.top[x-p.xa], bot=x=>p.bot[x-p.xa];
-    const D=R(30,90)*k, ramp=Math.max(50,D/0.7), hc=R(60,80)*k, rr=hc*0.8, ph=rnd()*6, t0=top(xm);
-    const roof=new Float32Array(len+1), floor=new Float32Array(len+1); let open=0, ok=true;
-    for(let i=0;i<=len&&ok;i++){ const x=xm+d*i, s=Math.min(1,i/ramp), u=clamp((i-len*0.45)/(len*0.4),0,1);
-      const f=t0+4+D*s*s*(3-2*s)+Math.sin(i/23+ph)*2, h=CAVE_H+(hc-CAVE_H)*u*u*(3-2*u);
-      const e=clamp((len-i)/rr,0,1), k=Math.sqrt(1-(1-e)*(1-e)); // the far end rounds off, roof and floor meeting a little up
-      const fl=f-h*0.2*(1-k), rf=fl-h*k+Math.sin(i/9+ph*2)*2*k;
-      if(fl+CAVE_FLOOR>bot(x)||fl>deep){ ok=false; break; }
-      if(rf<top(x)+CAVE_ROOF){ if(i>open||fl<=top(x)+1) ok=false; else open=i+1; } // open only at the mouth, cut down into the ground
-      roof[i]=rf; floor[i]=fl; }
-    if(!ok||open>CAVE_OPEN||len-open<100) continue;
-    const v={xa:x0,xb:x1,p:P.indexOf(p),mouth:xm,roof:new Float32Array(len+1),floor:new Float32Array(len+1)};
-    for(let i=0;i<=len;i++){ const x=xm+d*i; v.roof[x-x0]=i<open?-Infinity:roof[i]; v.floor[x-x0]=floor[i]; }
-    caves.push(v);
+// Caves, a few to a map, each dug into one of the first nLow pieces (the lower ground): a passage a little over CAVE_H tall, rising
+// and dipping as it goes but never steeper than CAVE_SLOPE, swelling into one to three chambers with stalactites hanging in them
+// (now and then one long enough to stand over a mound like a broken pillar) and low mounds on their floors, and sometimes a branch
+// forking off it, stacked over or under it. It has 0 to 3 openings, as many caves of each count: a ramp up to the surface from an
+// end of the passage (or of a branch over it) at a drivable CAVE_EXIT slope, coming out in the ground's top or, where a hill's side
+// falls away first, in its face; or a shaft CAVE_SHAFT wide straight down from the surface. Inside, it keeps at least CAVE_ROOF of
+// ground over it (but at its openings), CAVE_FLOOR under it and CAVE_ROCK between stacked passages, and each open stretch is at most
+// CAVE_OPEN long. Each is checked (caveReach): anywhere a vehicle can get to in it, driving or dropping in, it can drive back out of,
+// so a shaft always comes with a way out. A sealed one holds a supply crate CAVE_CRATE of the time (crates.js).
+// Each is returned as {xa,xb,p,mouths,g,crate}: g[x-xa], the hollows in column x top down as [roof, floor, roof, floor...] (roof
+// -Infinity where it's open to the sky), in piece p, for genTerrain to dig out; mouths: each opening's middle; crate: {x,y} or null.
+// The pieces keep their shape as generated (the soil's strata follow it). Each is scaled by k, 1 to CAVE_BIG: its length, how deep it
+// goes and its chambers' height (the passage stays CAVE_H, for the vehicles). Big ones only fit in thick ground, so the scale's top
+// comes down over the first CAVE_SHRINK tries and the rest are the usual size; branches get rarer the same way
+const CAVE_H=46, CAVE_ROOF=26, CAVE_FLOOR=36, CAVE_OPEN=300, CAVE_BIG=3, CAVE_SHRINK=120;
+const CAVE_SLOPE=0.45, CAVE_EXIT=[0.3,0.78], CAVE_RAMP=120, CAVE_LIP=10, CAVE_ROCK=18, CAVE_SHAFT=[44,70], CAVE_CRATE=0.5, CAVE_CLIMB=0.85, CAVE_ARCH=90, CAVE_NW=[0.23,0.22,0.26,0.29];
+function makeCaves(P,H,W,rnd,nLow,hazard){
+  // how many openings the next cave gets: weighted (CAVE_NW) so that what's made, after the tries that don't fit, comes out about
+  // even. want: as many caves as maps had when one by a start point was dropped (now start points keep clear of them: spawnSpots)
+  const want=Math.max(1,Math.round(W/1500*0.78+rnd())), caves=[], deep=H-HAZ_D-24;
+  const pickN=()=>{ let u=rnd(), j=0; while(j<3&&(u-=CAVE_NW[j])>=0) j++; return j; };
+  let n=pickN(), stuck=0; // (stuck: the tries it has had at that count)
+  for(let tries=0;caves.length<want&&tries<600;tries++){
+    if(++stuck>40+40*n){ n=pickN(); stuck=0; } // a count that won't fit: another (more openings are harder to fit, so get longer)
+    const k=1+(CAVE_BIG-1)*rnd()*Math.max(0,1-tries/CAVE_SHRINK), pi=Math.floor(rnd()*nLow), fork=rnd()<0.85*Math.max(0,1-tries/240);
+    const v=caveBuild(P[pi],k,n,fork,rnd,deep);
+    if(!v||caves.some(o=>v.xa<o.xb+80&&v.xb>o.xa-80)||!caveReach(P[pi],v,hazard)) continue;
+    v.p=pi; caves.push(v); n=pickN(); stuck=0;
   }
   return caves;
+}
+// one try at a cave in piece p, scaled k, with n openings (fork: with a branch if it fits); null if it doesn't fit there
+function caveBuild(p,k,n,fork,rnd,deep){
+  const R=(a,b)=>a+rnd()*(b-a), body=Math.round(R(170,300)*k), m=p.bot[0]<Infinity?40:60;
+  // the openings: s shafts, the rest ramps at the passage's ends (L, R) or the far end of a branch over it (B); only a long cave has
+  // room for two ramps (each climbs about 80 at no more than CAVE_EXIT's steepest), so a short one's others are shafts. An end that
+  // ramps up gets CAVE_RAMP more room past the cave's own length for its climb
+  const up=fork&&rnd()<0.5, slots=up?['L','R','B']:['L','R'];
+  let s=n?Math.floor(rnd()*n):0, e=n-s; if(e>slots.length){ s+=e-slots.length; e=slots.length; } if(e>1&&body<340){ s+=e-1; e=1; }
+  const exits=new Set(); while(exits.size<e) exits.add(slots[Math.floor(rnd()*slots.length)]);
+  const len=body+(exits.has('L')?CAVE_RAMP:0)+(exits.has('R')?CAVE_RAMP:0);
+  const a=p.xa+(p.wallL?30:m), b=p.xb-(p.wallR?30:m)-len; if(a>b) return null;
+  const x0=Math.round(R(a,b)), N=len+1, top=i=>p.top[x0+i-p.xa], bot=i=>p.bot[x0+i-p.xa], ph=[R(0,6),R(0,6),R(0,6),R(0,6)];
+  // its chambers, and its height: a little over CAVE_H, narrowing and widening, swelling into each chamber
+  // (kept off the ends that ramp up, so a ramp starts from the passage, not a chamber's sunken floor)
+  const cl=exits.has('L')?0.4:0.05, cr=exits.has('R')?0.6:0.95, span=Math.max(0.2,cr-cl), nc=clamp(Math.floor(len*span/200+rnd()*1.5),1,3), ch=[];
+  for(let j=0;j<nc;j++) ch.push({c:len*(cl+span*(j+R(0.3,0.7))/nc), w:len*span/nc*R(0.5,0.8)/2, h:R(60,80)*k*(nc>1?R(0.75,1):1)});
+  const bump=(i,C)=>{ const u=(i-C.c)/C.w; return Math.abs(u)<1?(1-u*u)**2:0; };
+  const h=new Float32Array(N), hp=new Float32Array(N); // (hp: the passage's own height, without the chambers)
+  for(let i=0;i<N;i++){ hp[i]=h[i]=CAVE_H*(1.08+0.1*Math.sin(i/37+ph[0])); for(const C of ch) h[i]+=(C.h-CAVE_H)*bump(i,C); }
+  // the floor: deep enough for CAVE_ROOF of ground over the passage's roof under the highest ground near it (a chamber sinks it only
+  // a third of its extra height, and rises the rest of the way, as far as the ground over it lets it: below), plus a winding depth
+  // of its own (none toward an end that ramps up to the surface, so the ramp has less to climb), then eased (the least of cones under
+  // every column) so it never climbs or drops faster than CAVE_SLOPE
+  const E=R(0,20)*k, A=R(6,24)*Math.sqrt(k), F=new Float32Array(N), ss=u=>{ u=clamp(u,0,1); return u*u*(3-2*u); };
+  for(let i=0;i<N;i++){ let t=Infinity; for(let j=Math.max(0,i-24);j<=Math.min(len,i+24);j+=4) t=Math.min(t,top(j));
+    const wd=(exits.has('L')?ss(i/(len*0.4)):1)*(exits.has('R')?ss((len-i)/(len*0.4)):1);
+    F[i]=t+CAVE_ROOF+hp[i]+(h[i]-hp[i])/3+4+wd*(E+A*(0.5+0.5*Math.sin(i/41+ph[1]))+A*0.5*(0.5+0.5*Math.sin(i/17+ph[2]))); }
+  for(let i=1;i<N;i++) F[i]=Math.max(F[i],F[i-1]-CAVE_SLOPE);
+  for(let i=N-2;i>=0;i--) F[i]=Math.max(F[i],F[i+1]-CAVE_SLOPE);
+  // a ramp up from floor f at column i0 the way dir goes, at a drivable slope: from where it would reach the surface at the end
+  // column (or the first ground by the way that it does: a hill's face), the floor it gives each column on the way out, and the
+  // column it comes out at; null if it can't within lim columns. allow marks where the roof may open
+  const fl=Float32Array.from(F), allow=new Uint8Array(N);
+  const ramp=(fs,i0,dir,lim)=>{ const sE=R(CAVE_EXIT[0],CAVE_EXIT[1]);
+    for(let d=0;d<=lim;d++){ const i=i0+dir*d, y=fs(i0)-sE*d; if(y<=top(i)+2) return {sE,out:i}; }
+    return null; };
+  let i0=0, i1=len;
+  for(const [L,dir] of [['L',-1],['R',1]]) if(exits.has(L)){
+    // from the first column in from the end that a slope of sT (somewhere in CAVE_EXIT) climbs to the end column's surface from, or
+    // failing that from as far in as it may start, as steep as it must be (no more than CAVE_EXIT's steepest); out to where it meets
+    // the surface (sooner, where a hill's face falls away). Two ramps start no more than 0.42 of the way in, one 0.65
+    const end=dir<0?0:len, sT=R(CAVE_EXIT[0],CAVE_EXIT[1]), dm=Math.floor(len*(e>1?0.42:s?0.5:0.65)); let st=-1, sE=sT;
+    for(let d=1;d<=dm;d++){ const i=end-dir*d; if(F[i]-sT*d<=top(end)){ st=i; break; } }
+    if(st<0){ st=end-dir*dm; sE=(F[st]-top(end))/dm; if(sE>CAVE_EXIT[1]) return null; }
+    let out=-1; for(let i=st;dir<0?i>=0:i<=len;i+=dir){ const y=Math.min(F[i],F[st]-sE*Math.abs(i-st)); fl[i]=y; if(y<top(i)+CAVE_ROOF+h[i]+20) allow[i]=1; if(y<=top(i)+2){ out=i; break; } }
+    if(out<0) return null;
+    if(dir<0) i0=out; else i1=out; }
+  // the chambers as tall as the ground over them lets them be, but never lower than the passage; then the roof, the far ends
+  // rounding off where they're closed (roof and floor meeting a little up)
+  for(let i=i0;i<=i1;i++) if(!allow[i]) h[i]=Math.max(hp[i],Math.min(h[i],fl[i]-top(i)-CAVE_ROOF-2));
+  const rf=new Float32Array(N), shut=(i,end,h0)=>{ const u=clamp(Math.abs(i-end)/Math.max(30,h0*0.8),0,1); return Math.sqrt(1-(1-u)*(1-u)); };
+  for(let i=i0;i<=i1;i++){ let kk=1;
+    if(!exits.has('L')) kk=Math.min(kk,shut(i,i0,h[i0])); if(!exits.has('R')) kk=Math.min(kk,shut(i,i1,h[i1]));
+    fl[i]-=h[i]*0.2*(1-kk); rf[i]=fl[i]-h[i]*kk+Math.sin(i/9+ph[3])*2*kk; }
+  // in the chambers: stalactites (one in four a pillar, down to CAVE_H over the floor, a mound under it), low mounds gentle enough
+  // to drive over, and in a sealed cave maybe a crate, on the first chamber's floor (kept clear of mounds)
+  let crate=null; const boxed=n===0&&rnd()<CAVE_CRATE;
+  const mound=(xm,hm)=>{ const w=hm/0.22, a=Math.max(i0,Math.ceil(xm-w)), z=Math.min(i1,Math.floor(xm+w)); for(let i=a;i<=z;i++) if(fl[i]-rf[i]-CAVE_H<=hm) return; // (only where it all fits)
+    for(let i=a;i<=z;i++) fl[i]-=hm*0.5*(1+Math.cos(Math.PI*(i-xm)/w)); };
+  for(const C of ch){ const c0=Math.round(C.c); if(c0<i0+40||c0>i1-40) continue;
+    if(boxed&&!crate) crate={i:c0};
+    for(let q=0,nq=1+Math.floor(rnd()*3);q<nq;q++){ const xs=Math.round(C.c+R(-0.7,0.7)*C.w), w=R(6,14), pillar=rnd()<0.25;
+      if(xs<i0+20||xs>i1-20) continue; const room=fl[xs]-rf[xs]-CAVE_H; if(room<12) continue;
+      const Ls=pillar?room:R(0.3,0.8)*room;
+      for(let i=Math.max(i0,Math.floor(xs-w));i<=Math.min(i1,Math.ceil(xs+w));i++){ const lim=fl[i]-CAVE_H; if(rf[i]<lim) rf[i]=Math.min(lim,rf[i]+Ls*Math.max(0,1-Math.abs(i-xs)/w)**1.3); }
+      if(pillar&&!(crate&&Math.abs(xs-crate.i)<50)) mound(xs,R(6,10)); }
+    for(let q=0,nq=Math.floor(rnd()*3);q<nq;q++){ const xm=Math.round(C.c+R(-0.8,0.8)*C.w); if(!(crate&&Math.abs(xm-crate.i)<60)) mound(xm,R(4,11)); } }
+  // a branch: from a column well inside the passage, toward one end, drifting over (up) or under it at a drivable slope until
+  // CAVE_ROCK clears the two, then alongside it; its far end rounds off, or ramps up to the surface (B). One over it can climb away
+// steeply (a vehicle on it only ever drops off its tip into the passage); one under it is driven, so it must drop gently
+  let bf=null, br=null;
+  // (from the half of the passage away from the end it heads for. One that won't fit is left out, unless it holds an opening)
+  const dir=rnd()<0.5?1:-1, lo=i0+60, hi=i1-60, xf=Math.round(dir>0?R(lo,(lo+hi)/2):R((lo+hi)/2,hi)), Lb=Math.round((dir>0?i1-30-xf:xf-30-i0)*R(0.6,0.95));
+  const hb=CAVE_H*R(1.05,1.25), sb=up?R(0.5,0.9):R(0.3,0.4); let O=CAVE_ROCK+R(0,up?24:8);
+  if(fork&&hi-lo>=120&&Lb>=100){ if(up){ let mh=0; for(let d=0;d<=Lb;d++){ const i=xf+dir*d; mh=Math.max(mh,fl[i]-rf[i]); } O+=mh; } else O+=hb; }
+  if(fork&&!(hi-lo>=120&&Lb>=100&&sb*Lb>=O+10)){ if(exits.has('B')) return null; fork=false; } // (it must get clear of the passage before it ends)
+  if(fork){ bf=new Float32Array(N).fill(NaN); br=new Float32Array(N).fill(NaN);
+    for(let d=0;d<=Lb;d++){ const i=xf+dir*d; bf[i]=F[i]+(up?-1:1)*Math.min(O,sb*d); }
+    let end=xf+dir*Lb;
+    if(exits.has('B')){ const r=ramp(i=>bf[i],end,dir,dir>0?i1-end:end-i0); if(!r) return null;
+      for(let i=end+dir;i!==r.out+dir;i+=dir){ bf[i]=bf[end]-r.sE*Math.abs(i-end); allow[i]=1; } end=r.out; }
+    for(let i=xf;i!==end+dir;i+=dir){ const kk=exits.has('B')?1:shut(i,end,hb); bf[i]-=hb*0.2*(1-kk); br[i]=bf[i]-hb*kk; } }
+  // the shafts: well inside, apart from each other and from the ramps
+  const shafts=[];
+  for(let q=0;q<s;q++){ let ok=false;
+    for(let t=0;t<20&&!ok;t++){ const w=R(CAVE_SHAFT[0],CAVE_SHAFT[1]), c=Math.round(R(i0+40+w/2,i1-40-w/2)), sa=Math.round(c-w/2), sz=Math.round(c+w/2);
+      if(shafts.some(o=>Math.abs(o-c)<w+60)) continue; let clear=true; for(let i=Math.max(i0,sa-30);i<=Math.min(i1,sz+30);i++) if(allow[i]) clear=false;
+      if(!clear) continue; for(let i=sa;i<=sz;i++) allow[i]=2; shafts.push(c); ok=true; }
+    if(!ok) return null; }
+  // each column's hollows, top down, those too close together run into one; the top one opened to the sky where its roof is too thin
+  // (only where it may be: by a ramp, where a lip CAVE_LIP thick still roofs it over) or a shaft comes down; every floor with
+  // CAVE_FLOOR under it and clear of the hazard
+  const g=[]; let shown=0;
+  for(let i=i0;i<=i1;i++){ const hs=[[rf[i],fl[i]]]; if(bf&&!isNaN(bf[i])) hs.push([br[i],bf[i]]);
+    hs.sort((u,w)=>u[0]-w[0]); for(let j=1;j<hs.length;j++) if(hs[j][0]<hs[j-1][1]+CAVE_ROCK*0.5){ hs[j-1]=[Math.min(hs[j-1][0],hs[j][0]),Math.max(hs[j-1][1],hs[j][1])]; hs.splice(j--,1); }
+    if(allow[i]===2||hs[0][0]<top(i)+(allow[i]?CAVE_LIP:CAVE_ROOF)){ if(!allow[i]) return null; hs[0][0]=-Infinity; } else shown++;
+    for(const [,f] of hs) if(f+CAVE_FLOOR>bot(i)||f>deep) return null;
+    g.push(hs.flat()); }
+  // as many openings as it should have, none too long, at least CAVE_ARCH of roof between any two (no sliver of rock between them),
+  // and enough of it roofed over
+  const mouths=[]; let last=-Infinity; for(let i=i0;i<=i1;){ if(g[i-i0][0]!==-Infinity){ i++; continue; } let j=i; while(j<i1&&g[j+1-i0][0]===-Infinity) j++;
+    if(j-i+1>CAVE_OPEN||i-last<=CAVE_ARCH) return null; mouths.push(x0+(i+j)/2); last=j; i=j+1; }
+  if(mouths.length!==n||shown<100) return null;
+  return {xa:x0+i0, xb:x0+i1, mouths, g, crate:crate&&{x:x0+crate.i, y:fl[crate.i]}};
+}
+// Can every part of cave v (in piece p) that a vehicle can get to, driving in or dropping in, be driven back out of? Over the cave
+// and a little round it, each column's ground in p as runs, the cave dug out, and each run's top a place to stand. From one, a vehicle
+// moves a column either way onto the ground there at its height or, over a hollow, the next ground below it (a drop), unless the
+// ground 5 columns on, at its height, is more than CAVE_CLIMB a column higher (as driveStep looks ahead, in match.js). Out: on ground as generated, past the stretch looked at, or dropping off the piece (but into the hazard)
+function caveReach(p,v,hazard){
+  const x0=Math.max(p.xa,v.xa-40), x1=Math.min(p.xb,v.xb+40), cols=[], base=[]; let N=0;
+  for(let x=x0;x<=x1;x++){ let rs=[[p.top[x-p.xa],p.bot[x-p.xa],0]]; // [top, bottom, a cave floor?]
+    const gs=x>=v.xa&&x<=v.xb?v.g[x-v.xa]:[];
+    for(let j=0;j<gs.length;j+=2){ const r=gs[j], f=gs[j+1], k=rs.findIndex(([t,bb])=>t<f&&bb>f); if(k<0) continue; const [t,bb]=rs[k];
+      rs.splice(k,1,...(r===-Infinity||t>=r?[[f,bb,1]]:[[t,r,rs[k][2]],[f,bb,1]])); }
+    cols.push(rs); base.push(N); N+=rs.length; }
+  const at=(xi,y)=>cols[xi].findIndex(([,bb])=>bb>y); // the run y is in, or the next one under it (-1: none)
+  const OUT=N, nx=[]; // each place's moves either way: another place, OUT, or none
+  for(let xi=0;xi<cols.length;xi++) cols[xi].forEach(([y],j)=>{
+    for(const d of [-1,1]){ const xj=xi+d;
+      if(xj<0||xj>=cols.length){ const off=x0+xj<p.xa||x0+xj>p.xb; if(!off||!hazard) nx.push([base[xi]+j,OUT]); continue; } // (off the piece's end: a drop)
+      const k=at(xj,y); if(k<0){ if(!hazard) nx.push([base[xi]+j,OUT]); continue; }
+      const xl=clamp(xi+d*5,0,cols.length-1), kl=at(xl,y); if(kl>=0&&y-cols[xl][kl][0]>CAVE_CLIMB*Math.max(1,Math.abs(xl-xi))) continue;
+      nx.push([base[xi]+j,base[xj]+k]); } });
+  const cave=new Uint8Array(N+1); cols.forEach((rs,xi)=>rs.forEach((r,j)=>{ cave[base[xi]+j]=r[2]; }));
+  const walk=(fwd)=>{ const seen=new Uint8Array(N+1), adj=Array.from({length:N+1},()=>[]), st=[];
+    for(const [u,w] of nx) fwd?adj[u].push(w):adj[w].push(u);
+    for(let i=0;i<=N;i++) if(i===OUT||!cave[i]){ seen[i]=1; st.push(i); }
+    while(st.length){ const u=st.pop(); for(const w of adj[u]) if(!seen[w]){ seen[w]=1; st.push(w); } }
+    return seen; };
+  const inn=walk(true), back=walk(false);
+  for(let i=0;i<N;i++) if(cave[i]&&inn[i]&&!back[i]) return false;
+  return true;
 }
 // the dark rock at the back of the caves, under the ground over world x lo..hi: wherever ground still roofs a cave over (a blast
 // that opens it to the sky shows the sky there instead)
 function caveWalls(c,lo,hi,P){
   const back=new Path2D(); let any=false;
   for(const v of terra.caves){ const a=Math.max(v.xa,lo), b=Math.min(v.xb,hi); if(a>b) continue;
-    for(let x=a;x<=b;x++){ const r=v.roof[x-v.xa], f=v.floor[x-v.xa], C=cols[x]; if(r===-Infinity) continue; // the trench: open sky
-      for(let k=RS;k<C.length;k+=RS){ const g0=C[k-RS+1], g1=Math.min(C[k],f+30); // a gap between two runs inside the cave, the one
-        if(g0<r-30||g0>=f||g1<=r) continue; // above it still its roof (not ground high over a roof that's gone)
-        back.rect(x-0.5,g0-1,1.6,g1-g0+2); any=true; } } }
+    for(let x=a;x<=b;x++){ const gs=v.g[x-v.xa], C=cols[x];
+      for(let j=0;j<gs.length;j+=2){ const r=gs[j], f=gs[j+1]; if(r===-Infinity) continue; // a trench or a shaft: open sky
+        for(let k=RS;k<C.length;k+=RS){ const g0=C[k-RS+1], g1=Math.min(C[k],f+30); // a gap between two runs inside the hollow, the one
+          if(g0<r-30||g0>=f||g1<=r) continue; // above it still its roof (not ground high over a roof that's gone)
+          back.rect(x-0.5,g0-1,1.6,g1-g0+2); any=true; } } } }
   if(any){ c.fillStyle=fgColor(mixHex(P.deep,'#10121e',0.5)); c.fill(back); }
 }
 // Where the vehicles start. A spot is safe when the vehicle's whole footprint (SPAWN_HW either side) lies on one piece's
@@ -201,9 +333,10 @@ function skyOf(L,W){ // the topmost surface at each x, and which piece it belong
   L.pieces.forEach((p,k)=>{ for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; if(t<sky[x]){ sky[x]=t; own[x]=k; } } });
   return {sky,own};
 }
+// (strict: none by a cave's opening, which would cost the map that cave: genTerrain)
 function spawnSpots(L,W,loose){
-  const {sky,own}=skyOf(L,W), all=[];
-  for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||Math.abs(sky[x+10]-sky[x-10])>16) continue;
+  const {sky,own}=skyOf(L,W), all=[], mouths=loose?[]:L.caves.flatMap(v=>v.mouths);
+  for(let x=150;x<W-150;x+=16){ const k=own[x]; if(k<0||Math.abs(sky[x+10]-sky[x-10])>16||mouths.some(m=>Math.abs(m-x)<=SPAWN_HW+120)) continue;
     let lo=Infinity, hi=-Infinity, ok=true;
     for(let d=-SPAWN_HW;d<=SPAWN_HW&&ok;d+=4){ const y=sky[x+d]; ok=own[x+d]===k; lo=Math.min(lo,y); hi=Math.max(hi,y); }
     if(!ok||hi-lo>SPAWN_RISE*(loose?1.5:1)) continue;
@@ -264,13 +397,14 @@ function genTerrain(n=2){ // n: how many vehicles need a start point (every team
   cols=Array.from({length:WORLD_W},()=>[]);
   for(const p of L.pieces) for(let x=p.xa;x<=p.xb;x++){ const t=p.top[x-p.xa]; cols[x].push(t,p.bot[x-p.xa],0,t); }
   for(const c of cols) if(c.length>RS){ const rs=[]; for(let k=0;k<c.length;k+=RS) rs.push(c.slice(k,k+RS)); rs.sort((a,b)=>a[0]-b[0]); c.length=0; for(const r of rs) c.push(...r); }
-  // the caves (none with its mouth by a start point): the run in each column cut down to the trench's floor, or split round the
-  // hollow, the floor a dug surface either way
-  terra.caves=L.caves.filter(v=>xs.every(s=>Math.abs(s-v.mouth)>SPAWN_HW+120));
-  for(const v of terra.caves) for(let x=v.xa;x<=v.xb;x++){ const r=v.roof[x-v.xa], f=v.floor[x-v.xa], c=cols[x];
-    for(let k=0;k<c.length;k+=RS){ if(c[k]>=f||c[k+1]<=f) continue;
-      if(r===-Infinity){ c[k]=f; c[k+3]=NaN; } else if(c[k]<r) c.splice(k,RS,c[k],r,c[k+2],c[k+3],f,c[k+1],0,NaN);
-      break; } }
+  // the caves (none with an opening by a start point): for each hollow, the run it's in cut down to its floor where it's open to the
+  // sky, or split round it, the floor a dug surface either way
+  terra.caves=L.caves.filter(v=>xs.every(s=>v.mouths.every(m=>Math.abs(s-m)>SPAWN_HW+120)));
+  for(const v of terra.caves) for(let x=v.xa;x<=v.xb;x++){ const gs=v.g[x-v.xa], c=cols[x];
+    for(let j=0;j<gs.length;j+=2){ const r=gs[j], f=gs[j+1];
+      for(let k=0;k<c.length;k+=RS){ if(c[k]>=f||c[k+1]<=f) continue;
+        if(r===-Infinity||c[k]>=r){ c[k]=f; c[k+3]=NaN; } else c.splice(k,RS,c[k],r,c[k+2],c[k+3],f,c[k+1],0,NaN);
+        break; } } }
   ground=new Float32Array(WORLD_W); pile=new Float32Array(WORLD_W); for(let x=0;x<WORLD_W;x++) syncCol(x);
   placeDiamonds(xs); // (diamonds.js)
   base0=Float32Array.from(cols,c=>c.length?c[c.length-RS+1]:NaN); terra.pieces=L.pieces;
@@ -354,10 +488,13 @@ function cutGround(x0,x1,span,roofMin){
   collapse(x0,x1);
 }
 // Grounded maps: ground a blast has cut off from everything holding it up (ground reaching down forever, or a floating island
-// the map was made with) falls, crumbling into chunks that carry its soil down to heap where they land. Each run near the blast
+// the map was made with, or the rock the map was made with over and between a cave's hollows: a roof between two of its openings
+// touches nothing either side) falls, crumbling into chunks that carry its soil down to heap where they land. Each run near the blast
 // floods out to the piece it belongs to, stopping as soon as that piece turns out to be held up. Floating maps leave every
 // piece where it is, and so does ground holding a diamond
-function floatingAt(x,y){ for(const p of terra.pieces){ if(x<p.xa||x>p.xb) continue; const i=x-p.xa; if(p.bot[i]<Infinity&&y>=p.top[i]-PILE_MAX&&y<=p.bot[i]) return true; } return false; }
+function floatingAt(x,y){ for(const p of terra.pieces){ if(x<p.xa||x>p.xb) continue; const i=x-p.xa; if(p.bot[i]<Infinity&&y>=p.top[i]-PILE_MAX&&y<=p.bot[i]) return true; }
+  for(const v of terra.caves){ if(x<v.xa||x>v.xb) continue; const gs=v.g[x-v.xa]; if(y<gs[gs.length-1]) return true; } // (ground over its lowest floor)
+  return false; }
 function collapse(a,b){
   if(terra.float) return;
   const seen=new Map(), held=new Set(); let id=0; // each run looked at, and which flood reached it; the floods found held up
