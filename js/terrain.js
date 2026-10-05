@@ -384,10 +384,13 @@ function layoutWithSpawns(lv,n){
 function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
   const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
-  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],n); buildLattices();
-  const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
-  terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
-  const {L,xs,how}=layoutWithSpawns(lv,n);
+  // King of the Hill has a map of its own, always the same size: the hill and the teams' bases on its shoulders (koth.js)
+  const kh=kothOn(); let L, xs, how='strict';
+  setMapSize(kh?KOTH_SIZE:setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],kh?2:n); buildLattices();
+  if(kh){ terra.float=false; terra.layout='one'; L=kothLayout(viewH,WORLD_W,Math.random); kothMap(L); xs=kothSpawns(n); }
+  else { const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
+    terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
+    ({L,xs,how}=layoutWithSpawns(lv,n)); kothMap(null); }
   worldH=L.H; terra.hazard=L.hazard; terra.spawns=xs; terra.spawnHow=how; // the world as tall as the layout grew it
   // the pieces into columns of runs, top down
   cols=Array.from({length:WORLD_W},()=>[]);
@@ -430,7 +433,7 @@ function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x
 // A blast takes its circle out of the ground. Ground left above the circle in a column stays only if it's at least roofMin
 // thick; a thinner roof falls in with it, so a hit from above opens its crater to the sky as it always has, while a hit into a
 // cliff face or the underside of floating ground leaves an overhang. Ground reaching down forever is never dug below the
-// bedrock floor 12 up from the world's bottom. Slivers thinner than 1.5 go too
+// bedrock floor 12 up from the world's bottom, nor (King of the Hill) into the bedrock under the hill. Slivers thinner than 1.5 go too
 const ROOF_MIN=16;
 function carve(cx,cy,R){
   cutGround(Math.floor(cx-R),Math.ceil(cx+R),x=>{ const dx=x-cx, d=Math.sqrt(Math.max(0,R*R-dx*dx)); return [cy-d,cy+d]; },Math.max(ROOF_MIN,R*0.5));
@@ -468,8 +471,8 @@ function cutGround(x0,x1,span,roofMin){
   lastDug=0;
   for(let x=x0;x<=x1;x++){ const S=span(x);
    for(let j=0;j<S.length;j+=2){
-    const lo=S[j], bot=S[j+1], c=cols[x], out=[];
-    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(bed,bot):bot;
+    const lo=S[j], bot=S[j+1], c=cols[x], out=[], core=Math.min(bed,kothCoreAt(x));
+    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(core,bot):bot;
       if(t>=hi||b<=lo||hi-Math.max(t,lo)<1.5){ out.push(t,b,p,t0); continue; } // (a graze at the circle's edge cuts nothing)
       const roof=lo-t>=roofMin; // otherwise nothing above the circle, or too little to hold
       if(roof) out.push(t,lo,p,t0);
@@ -580,6 +583,7 @@ function paintSoilTile(T,area){
         c.lineTo(s1,worldH); c.fill();
       });
       c.restore(); }
+    paintKothCore(c,lo,hi,P); // King of the Hill's bedrock (koth.js)
     // speckle clusters, as many as the soil area needs
     const nClusters=Math.round(area/2000);
     for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(b0(cx)-g0(cx)), show=on(cx,32);

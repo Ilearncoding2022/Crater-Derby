@@ -75,13 +75,17 @@ function hurtsTeam(p,l,selfOk){
 }
 // may the computer drive on in dir: not over a drop or into the hazard, not into a stink cloud it's clear of, and not right up to
 // the enemy it's after (away: backing off from one too close to shoot at safely, until it's AI_CLOSE off; escape: getting out of a
-// stink cloud, wherever its target is)
-const AI_CLOSE=500, AI_STINK_PAD=30; // (AI_STINK_PAD: how far clear of a cloud's edge it keeps, or drives to get)
-function aiCanDrive(p,dir,away,escape){
-  const t=targetOf(p); if(t&&!escape){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
-  for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false;
-    if(!escape&&stinkAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!stinkAt(p,p.x,p.y,AI_STINK_PAD)) return false;
-    if(!escape&&lavaAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!lavaAt(p,p.x,p.y,AI_STINK_PAD)) return false; } // (nor into lava: dragon.js)
+// stink cloud, wherever its target is; hill: King of the Hill, making for the summit, wherever its target is). In King of the Hill it
+// never drives out of the zone after an enemy, or away from one (koth.js)
+const AI_CLOSE=500, AI_STINK_PAD=30, AI_BRAVE=0.35; // (AI_STINK_PAD: how far clear of a cloud's edge it keeps, or drives to get; AI_BRAVE: the share of its health it needs to drive for King of the Hill's zone through stink or lava)
+function aiCanDrive(p,dir,away,escape,hill){
+  const t=targetOf(p); if(t&&!escape&&!hill){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
+  if(!escape&&!hill&&kothIn(p)&&!kothInX(p.x+dir*48)) return false;
+  const drop=!(hill&&!hazardOn()); // (making for the hill over a map with no hazard, a drop into a crater is no harm: falls don't hurt)
+  const brave=!escape&&hill&&p.hp>=VEH[p.type].hp*AI_BRAVE; // (and it drives through stink and lava on its way while it has the health for it)
+  for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||drop&&g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false;
+    if(!escape&&!brave&&stinkAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!stinkAt(p,p.x,p.y,AI_STINK_PAD)) return false;
+    if(!escape&&!brave&&lavaAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!lavaAt(p,p.x,p.y,AI_STINK_PAD)) return false; } // (nor into lava: dragon.js)
   return true;
 }
 // which weapon to take this turn: the ultimate about half the time once it's ready (most turns in Sudden Death, when every turn
@@ -126,7 +130,7 @@ const AI_K=SHOT_K*SHOT_K;
 // it tries the nearest three with a coarse solve and takes the one it can hit best, leaning toward the weaker and the last, toward one
 // its element beats and away from one whose element beats it (AI_AFF: what a whole 1.0 of affinity is worth, in world units of miss).
 // AI_REACH: a best miss wider than this means that enemy is out of reach from here; AI_HIT: close enough for its blast to tell
-const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12, AI_AFF=300*AI_K; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
+const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12, AI_AFF=300*AI_K, AI_ZONE=900; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
   const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
   const a1=mx>90?mx:Math.min(mx,80); // the highest aim it tries: 80, or all of a range that reaches back over the top (the Drifter's)
@@ -162,15 +166,22 @@ function* planAI(p){
   // starting its turn in a stink cloud (or lava), it first drives out, the nearer way it can (then thinks again from there)
   if(!p.drove&&p.moves>0){ const c=stinkAt(p,p.x,p.y,AI_STINK_PAD)||lavaAt(p,p.x,p.y,AI_STINK_PAD);
     if(c){ const d0=Math.sign(p.x-c.x)||-p.facing; for(const d of [d0,-d0]) if(aiCanDrive(p,d,false,true)) return {drive:d,escape:true,t:0}; } }
-  // a supply crate it can drive to this turn, and would use: it goes for it first (crates.js)
-  if(!p.drove&&p.moves>0){ const g=crateFor(p); if(g) return {drive:g.dir,crate:g.c,t:0}; }
+  // King of the Hill: outside the zone, it makes for the summit first, stopping somewhere inside, short of the top (match.js)
+  if(kothOn()&&!p.drove&&p.moves>0&&Math.abs(p.x-koth.cx)>koth.zw*0.75){ const d=Math.sign(koth.cx-p.x)||1;
+    if(aiCanDrive(p,d,false,false,true)) return {drive:d,hill:true,stop:rnd(25,koth.zw*0.6),t:0}; }
+  // a supply crate it can drive to this turn, and would use: it goes for it first (crates.js), but never out of King of the Hill's zone
+  if(!p.drove&&p.moves>0&&!kothIn(p)){ const g=crateFor(p); if(g) return {drive:g.dir,crate:g.c,t:0}; }
+  if(!foes(p).length) return {pass:true,t:0}; // (King of the Hill: every enemy is down, waiting to come back: nothing to shoot at, so it passes)
   let tgt, reach=0, others=[];
-  if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
+  // (in King of the Hill, it keeps on at its last target only while that one's in the zone or nobody is: koth.js)
+  const zoneFoe=kothOn()&&foes(p).some(kothIn);
+  if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K&&!(zoneFoe&&!kothIn(lt))){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
   else {
-    const hpF=q=>q.hp/VEH[q.type].hp, cand=foes(p).sort((a,b)=>Math.abs(a.x-p.x)+hpF(a)*400-Math.abs(b.x-p.x)-hpF(b)*400).slice(0,3);
+    // (King of the Hill: those in the zone first, as if they stood AI_ZONE nearer)
+    const hpF=q=>q.hp/VEH[q.type].hp, zk=q=>kothIn(q)?AI_ZONE:0, cand=foes(p).sort((a,b)=>Math.abs(a.x-p.x)+hpF(a)*400-zk(a)-Math.abs(b.x-p.x)-hpF(b)*400+zk(b)).slice(0,3);
     p.wpn=Math.max(0,ARMS[p.type].findIndex((A,i)=>!A.ult&&armOK(p,i))); // judged with its standard shot
     let best=null;
-    for(const t of cand){ face(t); const b=yield* solve(t,okLand,10), e=b?b.e:1e9, sc=e+hpF(t)*60*AI_K-(t===lt?30*AI_K:0)-(affinity(p.type,t.type)-1)*AI_AFF;
+    for(const t of cand){ face(t); const b=yield* solve(t,okLand,10), e=b?b.e:1e9, sc=e+hpF(t)*60*AI_K-(t===lt?30*AI_K:0)-(affinity(p.type,t.type)-1)*AI_AFF-(kothIn(t)?60*AI_K:0);
       if(!best||sc<best.sc) best={t,sc,e}; }
     tgt=best.t; reach=best.e; others=cand;
   }

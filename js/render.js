@@ -24,6 +24,7 @@ function render(){
   }
   drawProps(t,ink); // ground props (props.js)
   drawDiamonds(t,ink,v0,v1); // diamonds, buried ones too (diamonds.js)
+  drawKoth(t,ink,v0,v1); // King of the Hill's zone and the summit's flag (koth.js)
   // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
   const mTop=SCENE.biome.mote.fall?cam.y-viewH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)

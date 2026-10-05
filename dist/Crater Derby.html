@@ -62,6 +62,13 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
 .countRow .sizeRow{flex:1 1 260px} .countRow .teamsRow{flex:1 1 170px}
 .seg button:disabled{opacity:.35;cursor:default}
+/* the game mode: Deathmatch or King of the Hill, each with a line on what wins */
+#gameSeg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;font-weight:700}
+#gameSeg small{font-size:12px;font-weight:500;color:var(--muted)}
+/* King of the Hill's map has only its ground to pick */
+#mapOpts.koth .dmOnly{display:none}
+.kothNote{display:none;margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
+#mapOpts.koth .kothNote{display:block}
 /* the play modes: who's on each side, in the first two teams' colours, over the name */
 #modeSeg button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;font-weight:600}
 #modeSeg .vs{display:flex;align-items:center;gap:6px;opacity:.55}
@@ -285,6 +292,12 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .hs.r .nm{text-align:right}
 .pl{min-width:0;position:relative;padding:4px 8px 7px;margin:-4px -8px -7px;border-radius:10px}
 .pl.dead{opacity:.4;filter:grayscale(1)}
+/* King of the Hill: the team's points beside its name, popping as they go up (kothPop) */
+.pl .pts{display:inline-block;margin-left:7px;padding:0 7px;border-radius:8px;background:var(--tc);color:var(--tct,#fff);font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1.5px rgba(10,8,24,.55)}
+.pl .pts:empty{display:none}
+.pl .pts.pop{animation:ptsPop .5s ease-out}
+@keyframes ptsPop{0%{transform:scale(1)}30%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){ .pl .pts.pop{animation:none} }
 /* active player: team-coloured name and dot (--tc set by updateHud) */
 .pl.hot .who{color:color-mix(in srgb,var(--tc) 55%,#fff)}
 .pl.hot .who::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 1.5px rgba(10,8,24,.6),0 0 6px var(--tc);vertical-align:1px}
@@ -579,6 +592,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .roll .side{border-radius:14px;background:rgba(0,0,0,.24);padding:10px 14px 8px;overflow-x:auto}
 .roll h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding:0 6px;font-size:18px;font-weight:600}
 .roll h3 b{width:12px;height:12px;border-radius:50%;background:var(--tc);flex:none}
+.roll h3 .pts{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--tc) 45%,#fff)} /* King of the Hill's points */
 .roll h3 em{margin-left:auto;padding:2px 10px;border-radius:99px;background:var(--tc);color:var(--tct,#fff);font-size:13px;font-style:normal;font-weight:600}
 .roll table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}
 .roll th{font-size:13px;font-weight:600;letter-spacing:.03em;color:rgba(255,255,255,.6);padding:5px 6px;text-align:right}
@@ -610,8 +624,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.34.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.35.0</span></h1>
   <div class="setupRow">
+  <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true">Deathmatch<small>Last team standing</small></button><button data-game="koth" aria-pressed="false">King of the Hill<small>Hold the summit for points</small></button></div>
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
     <button data-mode="hotseat"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icHuman"/></svg></span>Human versus Human</button>
@@ -656,19 +671,20 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     <div class="dropBody">
     <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
     <div class="opts">
+    <p class="kothNote">King of the Hill has its own battlefield: one hill in the middle, with a base for each team on a ledge on either shoulder.</p>
     <div class="opt"><h2>Ground</h2>
       <div class="seg" data-key="biome"><button data-v="random" class="on">Random</button><button data-v="grass">Grass</button><button data-v="desert">Desert</button><button data-v="snow">Snow</button><button data-v="slate">Slate</button></div>
     </div>
-    <div class="opt"><h2>Terrain</h2>
+    <div class="opt dmOnly"><h2>Terrain</h2>
       <div class="seg" data-key="base"><button data-v="random" class="on">Random</button><button data-v="ground">Grounded</button><button data-v="float">Floating</button></div>
     </div>
-    <div class="opt"><h2>Layout</h2>
+    <div class="opt dmOnly"><h2>Layout</h2>
       <div class="seg" data-key="layout"><button data-v="random" class="on">Random</button><button data-v="one">One piece</button><button data-v="islands">Islands</button><button data-v="tiers">Tiers</button></div>
     </div>
-    <div class="opt"><h2>Map size</h2>
+    <div class="opt dmOnly"><h2>Map size</h2>
       <div class="seg" data-key="size"><button data-v="random" class="on">Random</button><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
     </div>
-    <div class="opt"><h2>Hills <small id="hillsName">Random</small></h2>
+    <div class="opt dmOnly"><h2>Hills <small id="hillsName">Random</small></h2>
       <div class="hills">
         <div class="seg"><button id="hillsRnd" class="on">Random</button></div>
         <span class="end">Mountainous</span>
@@ -682,15 +698,15 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. Each match is set at a random time of day: dawn, noon, dusk or night. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. Each match is set at a random time of day: dawn, noon, dusk or night. Last team standing wins. In <b>King of the Hill</b>, two teams fight over the hill in the middle of the map: every vehicle inside the zone round its summit scores at every turn change, 2 points while only its team is in the zone and 1 while both are, and each one still in it at the final whistle (8:00) scores 5 more. A vehicle destroyed sits out its next two turns, then comes back at its base. The zone closes in a little every minute, and from 5:00 Sudden Death's lightning strikes only those outside it. Most points wins; level on points, the team with more health left.</p></details>
   </div>
 </section>
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="hs"><div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud2"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
+    <div class="hs"><div class="pl" id="hud0"><div class="nm"><span class="who"></span><span class="pts"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud2"><div class="nm"><span class="who"></span><span class="pts"></span></div><div class="roster"></div></div></div>
     <div class="mid"><div id="wind" role="img"></div><div class="mt"><div id="clock">0:00</div><div id="dbl"></div></div></div>
-    <div class="hs r"><div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud3"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
+    <div class="hs r"><div class="pl" id="hud1"><div class="nm"><span class="who"></span><span class="pts"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud3"><div class="nm"><span class="who"></span><span class="pts"></span></div><div class="roster"></div></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
@@ -978,7 +994,7 @@ const TEAM_MAX=4, TEAMS_MAX=4, TEAM_CAP={2:4,3:3,4:2};
 const teamCap=n=>TEAM_CAP[n]||TEAM_MAX;
 const slotDef=()=>({veh:null,cpu:false});
 // (it opens on Human versus AI: the first team the player's, the rest the computer's)
-const setup={teams:2, teamSize:1, cpu:Array.from({length:TEAMS_MAX},(_,t)=>t>0), slots:Array.from({length:TEAMS_MAX},()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{player:Array(TEAMS_MAX).fill(''), cpu:Array(TEAMS_MAX).fill('')}}; // names: each team's own name, one for when players drive it and one for when the computer does ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
+const setup={mode:'dm', teams:2, teamSize:1, cpu:Array.from({length:TEAMS_MAX},(_,t)=>t>0), slots:Array.from({length:TEAMS_MAX},()=>Array.from({length:TEAM_MAX},slotDef)), map:{biome:'random', hills:'random', size:'random', base:'random', layout:'random'}, names:{player:Array(TEAMS_MAX).fill(''), cpu:Array(TEAMS_MAX).fill('')}}; // mode: 'dm' Deathmatch (last team standing) or 'koth' King of the Hill (koth.js). names: each team's own name, one for when players drive it and one for when the computer does ('' for the default: teamName). map: a BIOMES / MAP_SIZES key or 'random', hills 0..4 (HILLS) or 'random', base 'ground' or 'float' and layout 'one', 'islands' or 'tiers' (terrain.js), or 'random'
 let players=[], cur=0, phase='banner', wind=0, matchT=0, turnT=TURN_S, doubleOn=false, sdZapped=false; // doubleOn: Sudden Death; sdZapped: its lightning has struck at this turn change
 // Teams: players holds team 0's vehicles, then team 1's and so on, each in slot order, and id is the index (it also seeds animations).
 // The teams take turns in order, each moving through its own living vehicles in slot order (nextTurn in match.js).
@@ -1750,10 +1766,13 @@ function layoutWithSpawns(lv,n){
 function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
   const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
-  setMapSize(setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],n); buildLattices();
-  const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
-  terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
-  const {L,xs,how}=layoutWithSpawns(lv,n);
+  // King of the Hill has a map of its own, always the same size: the hill and the teams' bases on its shoulders (koth.js)
+  const kh=kothOn(); let L, xs, how='strict';
+  setMapSize(kh?KOTH_SIZE:setup.map.size in MAP_SIZES?setup.map.size:sk[Math.floor(Math.random()*sk.length)],kh?2:n); buildLattices();
+  if(kh){ terra.float=false; terra.layout='one'; L=kothLayout(viewH,WORLD_W,Math.random); kothMap(L); xs=kothSpawns(n); }
+  else { const lv=pick(setup.map.hills,HILLS.map((_,i)=>i));
+    terra.float=pick(setup.map.base,['ground','float'])==='float'; terra.layout=pick(setup.map.layout,Object.keys(LAYOUT_NAMES));
+    ({L,xs,how}=layoutWithSpawns(lv,n)); kothMap(null); }
   worldH=L.H; terra.hazard=L.hazard; terra.spawns=xs; terra.spawnHow=how; // the world as tall as the layout grew it
   // the pieces into columns of runs, top down
   cols=Array.from({length:WORLD_W},()=>[]);
@@ -1796,7 +1815,7 @@ function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x
 // A blast takes its circle out of the ground. Ground left above the circle in a column stays only if it's at least roofMin
 // thick; a thinner roof falls in with it, so a hit from above opens its crater to the sky as it always has, while a hit into a
 // cliff face or the underside of floating ground leaves an overhang. Ground reaching down forever is never dug below the
-// bedrock floor 12 up from the world's bottom. Slivers thinner than 1.5 go too
+// bedrock floor 12 up from the world's bottom, nor (King of the Hill) into the bedrock under the hill. Slivers thinner than 1.5 go too
 const ROOF_MIN=16;
 function carve(cx,cy,R){
   cutGround(Math.floor(cx-R),Math.ceil(cx+R),x=>{ const dx=x-cx, d=Math.sqrt(Math.max(0,R*R-dx*dx)); return [cy-d,cy+d]; },Math.max(ROOF_MIN,R*0.5));
@@ -1834,8 +1853,8 @@ function cutGround(x0,x1,span,roofMin){
   lastDug=0;
   for(let x=x0;x<=x1;x++){ const S=span(x);
    for(let j=0;j<S.length;j+=2){
-    const lo=S[j], bot=S[j+1], c=cols[x], out=[];
-    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(bed,bot):bot;
+    const lo=S[j], bot=S[j+1], c=cols[x], out=[], core=Math.min(bed,kothCoreAt(x));
+    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(core,bot):bot;
       if(t>=hi||b<=lo||hi-Math.max(t,lo)<1.5){ out.push(t,b,p,t0); continue; } // (a graze at the circle's edge cuts nothing)
       const roof=lo-t>=roofMin; // otherwise nothing above the circle, or too little to hold
       if(roof) out.push(t,lo,p,t0);
@@ -1946,6 +1965,7 @@ function paintSoilTile(T,area){
         c.lineTo(s1,worldH); c.fill();
       });
       c.restore(); }
+    paintKothCore(c,lo,hi,P); // King of the Hill's bedrock (koth.js)
     // speckle clusters, as many as the soil area needs
     const nClusters=Math.round(area/2000);
     for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(b0(cx)-g0(cx)), show=on(cx,32);
@@ -2400,7 +2420,7 @@ function placeDiamonds(xs){
   diamonds=[]; const want=clamp(Math.round(WORLD_W/700*DIAMOND_PER),3,6), floor=terra.hazard?worldH-HAZ_D-4:worldH-14;
   for(let tries=0;diamonds.length<want&&tries<300;tries++){
     const r=DIAMOND_R*(DIAMOND_K[0]+Math.random()*(DIAMOND_K[1]-DIAMOND_K[0])), x=Math.round(r+60+Math.random()*(WORLD_W-2*r-120));
-    if(xs.some(s=>Math.abs(s-x)<DIAMOND_CLEAR+r)) continue;
+    if(xs.some(s=>Math.abs(s-x)<DIAMOND_CLEAR+r)||kothOn()&&Math.abs(x-koth.cx)<KOTH_LEDGE[1]+DIAMOND_CLEAR+r) continue; // (none on King of the Hill's hill, where one poking out could block the climb: koth.js)
     const c=cols[x]; if(!c.length) continue;
     const t=c[0], b=Math.min(c[1],floor), poke=Math.random()<0.3;
     let y;
@@ -2722,8 +2742,8 @@ function camTarget(){
     const sy=launchedY(), hh=viewH/(2*cam.z); ty=sy===null?cam.fy:clamp(cam.fy,sy-hh*0.6,sy+hh*0.6);
     tx=sx+clamp(vx*14,-vw*0.3,vw*0.3); r=6;
   } else if(phase==='settle'){ if(cam.hitX!==null) tx=cam.hitX; } // (and y stays where the shell's flight left it)
-  else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), low in the view (sky over it)
-    const vh=viewH/cam.zu; tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((o.y-p.y)/2,-vh*0.2,vh*0.2)-vh*CAM_LOW; r=3.5; }
+  else if(p){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), low in the view (sky over it)
+    const vh=viewH/cam.zu, e=o||p; tx=p.x+clamp((e.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((e.y-p.y)/2,-vh*0.2,vh*0.2)-vh*CAM_LOW; r=3.5; } // (no enemy up, King of the Hill's respawning: just it)
   return {x:tx,y:ty,z:tz,r};
 }
 // the mean height of the shells in flight that have left the gun (a salvo's later ones wait at it), or null while none has
@@ -3449,6 +3469,7 @@ function damage(q,amt,color,bx,tx,by){
 }
 function killVehicle(q){
   q.dead=true; q.deathT=0; q.deathSpin=(Math.random()<0.5?-1:1);
+  if(kothOn()) q.wait=KOTH_WAIT; // King of the Hill: it sits out its next KOTH_WAIT turns, then comes back at its base (koth.js)
   startKillCam(q); // slow motion in on the wreck (viewport.js)
   effects.push({kind:'flash',x:q.x,y:q.y-8,r:60,life:0.4,max:0.4});
   const V=VEH[q.type];
@@ -3587,7 +3608,7 @@ function stormsTurn(p){
 }
 // Sudden Death's lightning, at a turn change (match.js): a bolt comes down on every vehicle still in it
 function sdStrike(){
-  for(const q of players) if(q.hp>0&&!q.sunk) boltDown(q,SD_ZAP);
+  for(const q of players) if(q.hp>0&&!q.sunk&&!kothIn(q)) boltDown(q,SD_ZAP); // (in King of the Hill, only those outside the zone: koth.js)
   settle(); // (into the divots: combat.js)
   stormFlash=1; rainLit=1; shake=Math.max(shake,reduceMotion?0:5);
 }
@@ -3849,6 +3870,193 @@ function drawCyclone(c,t,top,bot){
   const H=bot-top; ctx.fillStyle=`rgba(${dk},.8)`;
   for(let i=0;i<18;i++){ const y=bot-((t*(30+sHash(i,1)*50)+sHash(i,2)*H)%H), th=t*sp*0.8+i*2.1, x=c.dx+sway(y)+Math.cos(th)*hw*(0.5+0.4*sHash(i,3)), s=1.5+sHash(i,4)*2;
     ctx.save(); ctx.translate(x,y); ctx.rotate(th); ctx.fillRect(-s,-s*0.6,s*2,s*1.2); ctx.restore(); }
+}
+</script>
+<script>/* js/koth.js */
+// King of the Hill: its map (one peak in the middle, a ledge on each shoulder for a team's base), the zone round the summit and the
+// points scored in it at every turn change, respawning at the base, Sudden Death shrinking the zone, the final whistle and the winner
+// on points, and the zone drawn on the battlefield and the minimap. Deathmatch (setup.mode 'dm') touches none of it
+'use strict';
+
+// (never during a shot film on the setup screen, which plays on a world of its own: demo.js)
+const kothOn=()=>setup.mode==='koth'&&!demoOn;
+// The clock: the final whistle comes at the first turn change after KOTH_T seconds (Sudden Death still comes at SD_T). Points at every
+// turn change, for each vehicle in the zone: KOTH_PTS[1] while only its team has any there, KOTH_PTS[0] while both do; KOTH_FINAL more
+// for each one in it at the final whistle. A vehicle destroyed sits out KOTH_WAIT of its own turns, then comes back at its base with
+// full health
+const KOTH_T=480, KOTH_PTS=[1,2], KOTH_FINAL=5, KOTH_WAIT=2;
+// The zone: everything within KOTH_ZW either side of the summit, from the ground up to KOTH_CEIL over the summit as made. At the first
+// turn change after each minute it closes in by KOTH_CLOSE of that width (over KOTH_SHRINK seconds, before the points are counted), down
+// to KOTH_CLOSES of them (at 8:00). Its colour is the team with more vehicles in it, else KOTH_GOLD
+const KOTH_ZW=325, KOTH_CLOSE=0.1, KOTH_CLOSES=8, KOTH_SHRINK=1, KOTH_CEIL=170, KOTH_GOLD='#ffd23f';
+// The map, always the medium size. Heights against the lowland at the foot of the hill: a summit KOTH_TOP either side of the middle,
+// the upper slopes falling KOTH_RISE to a ledge on each shoulder (KOTH_LEDGE from the middle, KOTH_SHELF of the world's height up),
+// then the lower slopes down to the lowland over KOTH_FOOT. Where that brings the summit within TOP_ROOM of the world's top (a short
+// screen), the world grows taller, as a tall layout's does (makeLayout in terrain.js), and the camera follows up and down. Each team's
+// base is on its ledge: its vehicles stand KOTH_BASE from the middle and KOTH_STEP apart, on outward. Small rolls over it all (the
+// flattest hills, mirrored so both sides are alike, and gentler on the summit and the ledges), and no slope steeper than KOTH_SLOPE, so
+// every vehicle can drive up it. Under the hill lies bedrock KOTH_CORE under the surface as made (out to KOTH_CORE_IN from the middle,
+// then curving down to the world's bottom by KOTH_CORE_OUT past the ledge's inner end) that no blast digs
+const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=294, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=960, KOTH_STEP=80, KOTH_SLOPE=0.75, KOTH_CORE=46, KOTH_CORE_IN=600, KOTH_CORE_OUT=60;
+// the match's: the summit's x and its height as made, the zone's ceiling, its half width now and where it's going, the bedrock's top in
+// each column (null on other maps), each team's points, and the turn change's steps (scored, the final whistle blown)
+const koth={cx:0, top:0, ceil:0, zw:KOTH_ZW, zwTo:KOTH_ZW, core:null, pts:[0,0], scored:false, final:false, tie:false};
+
+/* ---------- map ---------- */
+// the layout for a view H tall and W wide, from rnd (the setup screen's preview passes a seeded one), as makeLayout gives one: a
+// single grounded piece wall to wall, no caves, no hazard, and the world's height (H or more); plus the summit's x and height and the
+// bedrock's top
+function kothLayout(H,W,rnd){
+  const cx=Math.floor(W/2), low=Math.min(H*0.7,H-130), shelf=H*KOTH_SHELF, rise=KOTH_RISE;
+  const [L0,L1]=KOTH_LEDGE, fall=u=>0.5+0.5*Math.cos(Math.PI*clamp(u,0,1)), hump=u=>u>0&&u<1?Math.sin(Math.PI*u):0;
+  const hk=d=>d<=KOTH_TOP?shelf+rise:d<=L0?shelf+rise*fall((d-KOTH_TOP)/(L0-KOTH_TOP)):d<=L1?shelf:shelf*fall((d-L1)/KOTH_FOOT);
+  // the rolls: full on the slopes and the lowland, a quarter as much on the summit and the ledges
+  const roll=hillProfile(4,H,cx+2,rnd), base=hillBase(H);
+  const rk=d=>0.25+0.75*Math.max(hump((d-KOTH_TOP)/(L0-KOTH_TOP)),hump((d-L1)/KOTH_FOOT),clamp((d-L1-KOTH_FOOT)/150,0,1));
+  const g=new Float32Array(W);
+  for(let x=0;x<W;x++){ const d=Math.abs(x-cx); g[x]=low-hk(d)+(roll[d]-base)*rk(d); }
+  for(let x=1;x<W;x++) g[x]=Math.max(g[x],g[x-1]-KOTH_SLOPE); // never rising faster than KOTH_SLOPE either way (the tops cut back)
+  for(let x=W-2;x>=0;x--) g[x]=Math.max(g[x],g[x+1]-KOTH_SLOPE);
+  const core=new Float32Array(W).fill(Infinity);
+  const c0=KOTH_CORE_IN, c1=L0+KOTH_CORE_OUT; // (full depth out to c0, then curving down to the world's bottom by c1)
+  for(let x=0;x<W;x++){ const d=Math.abs(x-cx); if(d<c1){ const y=g[x]+KOTH_CORE, u=Math.max(0,d-c0)/(c1-c0); core[x]=y+u*u*(H-y); } }
+  let top=Infinity; for(const y of g) top=Math.min(top,y);
+  const grow=Math.max(0,Math.ceil(H*TOP_ROOM-top)); // (the summit too near the top: the world grows, everything moving down with it)
+  if(grow) for(let x=0;x<W;x++){ g[x]+=grow; core[x]+=grow; }
+  const piece={xa:0,xb:W-1,top:g,bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true};
+  return {pieces:[piece],hazard:false,nLow:1,caves:[],H:H+grow,cx,top:g[cx],core};
+}
+// where the vehicles start, team 0's then team 1's, each in slot order: on its own side's ledge, outward from the hill
+function kothSpawns(n){ const per=Math.max(1,Math.round(n/2)), xs=[];
+  for(let i=0;i<n;i++){ const t=Math.floor(i/per), s=i%per; xs.push(koth.cx+(t?1:-1)*(KOTH_BASE+s*KOTH_STEP)); }
+  return xs; }
+// the map just made (genTerrain): its summit, the zone's ceiling and the bedrock, or none for another mode's map
+function kothMap(L){ koth.core=L?L.core:null; if(!L) return; koth.cx=L.cx; koth.top=L.top; koth.ceil=L.top-KOTH_CEIL; }
+// the top of the bedrock in column x (Infinity: none), where cutGround stops digging
+function kothCoreAt(x){ return koth.core&&!demoOn?koth.core[x]:Infinity; }
+// the bedrock on a soil tile (paintSoilTile in terrain.js), from its top down: dark rock with a paler, cracked top edge, showing
+// wherever a crater opens down to it. Its blocks and cracks come from x itself, so every tile agrees at the seams
+function paintKothCore(c,lo,hi,P){
+  const C=koth.core; if(!C||demoOn) return;
+  const a=Math.max(0,Math.floor(lo)-4), b=Math.min(WORLD_W-1,Math.ceil(hi)+4); let any=false;
+  const body=new Path2D(); body.moveTo(a,worldH+10);
+  for(let x=a;x<=b;x+=4){ const y=C[x]; if(y<Infinity){ body.lineTo(x,y); any=true; } else body.lineTo(x,worldH+10); }
+  body.lineTo(b,worldH+10); body.closePath(); if(!any) return;
+  const rock=mixHex(P.deep,'#2c3044',0.55);
+  c.fillStyle=rock; c.fill(body);
+  c.save(); c.clip(body);
+  const hash=k=>{ const v=Math.sin(k*12.9898)*43758.5453; return v-Math.floor(v); };
+  c.strokeStyle=mixHex(rock,'#c8ccdc',0.32); c.lineWidth=3; c.beginPath(); // its top edge
+  for(let x=a;x<=b;x+=4){ const y=C[x]; if(y<Infinity) c.lineTo(x,y+1.5); else c.moveTo(x,worldH); } c.stroke();
+  c.strokeStyle=mixHex(rock,'#0c0e18',0.45); c.lineWidth=1.4; c.beginPath(); // cracks every 22 or so, down from the top edge
+  for(let x=Math.ceil(a/22)*22;x<=b;x+=22){ const y=C[x]; if(!(y<Infinity)) continue; const j=hash(x), L=10+j*22, dx=(hash(x+7)-0.5)*10;
+    c.moveTo(x,y+2); c.lineTo(x+dx*0.5,y+L*0.55); c.lineTo(x+dx,y+L); }
+  c.stroke();
+  c.fillStyle=mixHex(rock,'#c8ccdc',0.16); // pale flecks
+  for(let x=Math.ceil(a/9)*9;x<=b;x+=9){ const y=C[x]; if(!(y<Infinity)) continue; const j=hash(x+3); if(j<0.5) continue;
+    c.beginPath(); c.ellipse(x,y+8+hash(x+11)*60,1.2+j,0.8+j*0.6,j*3,0,7); c.fill(); }
+  c.restore();
+}
+
+/* ---------- the zone ---------- */
+const kothInX=x=>Math.abs(x-koth.cx)<=koth.zw;
+function kothIn(q){ return kothOn()&&q.hp>0&&!q.sunk&&kothInX(q.x)&&q.y>=koth.ceil; }
+// the team with more vehicles in the zone, or -1 (none in it, or as many each)
+function kothHolder(){ const n=[0,0]; for(const q of players) if(kothIn(q)) n[q.team]++; return n[0]>n[1]?0:n[1]>n[0]?1:-1; }
+function kothReset(){ Object.assign(koth,{zw:KOTH_ZW,zwTo:KOTH_ZW,pts:[0,0],scored:false,final:false,tie:false}); }
+function tickKoth(dt){ if(!kothOn()||koth.zw===koth.zwTo) return;
+  const v=Math.max(KOTH_ZW*KOTH_CLOSE,Math.abs(koth.zw-koth.zwTo))/KOTH_SHRINK*dt; koth.zw=koth.zw>koth.zwTo?Math.max(koth.zwTo,koth.zw-v):Math.min(koth.zwTo,koth.zw+v); }
+// the zone's half width for the minutes played so far (each takes KOTH_CLOSE of it, KOTH_CLOSES of them at most)
+const kothWidthAt=t=>KOTH_ZW*(1-KOTH_CLOSE*Math.min(KOTH_CLOSES,Math.floor(t/60)));
+// at a turn change (match.js): a minute has passed since the zone last closed in, so it does now, announced over the summit; true if so
+function kothClose(){
+  const w=kothWidthAt(matchT); if(w>=koth.zwTo-0.01) return false;
+  koth.zwTo=w; if(reduceMotion) koth.zw=w;
+  texts.push({x:koth.cx,y:gAt(koth.cx)-110,t:'The zone closes in',life:1.8,c:KOTH_GOLD});
+  return true;
+}
+// points for every vehicle in the zone (n each, or n(q) for vehicle q), each shown over it; true if any scored
+function kothAward(n){ let any=false;
+  for(const q of players) if(kothIn(q)){ const k=typeof n==='function'?n(q):n; koth.pts[q.team]+=k; q.pts=(q.pts||0)+k; tagText(q,'+'+k,COLORS[q.team],1.3,0); any=true; }
+  if(any){ updateHud(); kothPop(); }
+  return any; }
+// a turn change's points: more for each while the zone is one team's alone than while it's shared; at the final whistle, the bonus
+// too, announced with the score
+function kothScore(){ const both=[0,1].every(t=>players.some(q=>q.team===t&&kothIn(q))); return kothAward(KOTH_PTS[both?0:1]); }
+function kothFinal(){
+  koth.final=true; kothAward(KOTH_FINAL);
+  banner('Final whistle',teamName(0)+' '+koth.pts[0]+' · '+koth.pts[1]+' '+teamName(1),2400);
+}
+// the winning team on points; level, the one with more health left among its vehicles (koth.tie); level on that too, null (a draw)
+function kothWinner(){
+  const [a,b]=koth.pts; koth.tie=a===b; if(a!==b) return a>b?0:1;
+  const hp=t=>players.reduce((s,q)=>s+(q.team===t&&q.hp>0?q.hp:0),0), ha=hp(0), hb=hp(1);
+  return ha===hb?null:ha>hb?0:1;
+}
+// the turn passes (nextTurn): the next team's next vehicle in slot order. One destroyed sits out its turns (KOTH_WAIT of them), then
+// comes back at its base and takes the one after; a team with nobody to move this time round is passed over
+function kothNext(){
+  for(let pass=0;pass<=KOTH_WAIT;pass++) for(let k=1;k<=setup.teams;k++){ const t=(turnTeam+k)%setup.teams, T=players.filter(q=>q.team===t);
+    for(let j=0;j<T.length;j++){ const q=T[(teamAt[t]+j)%T.length];
+      if(q.hp<=0){ if(q.wait>0){ q.wait--; continue; } kothRespawn(q); }
+      turnTeam=t; teamAt[t]=(q.slot+1)%T.length; return q; } }
+  return players[cur];
+}
+// back at its base, as good as new: on the first free spot from where it started the match, on outward, facing the hill
+function kothRespawn(q){
+  Object.assign(q,{hp:VEH[q.type].hp, dead:false, deathT:0, deathSpin:0, sunk:false, sinkT:0, fall:null, shove:null, air:false, towed:false,
+    kick:0, kickT:0, quills:0, reek:0, reekBy:null, mud:false, mudNow:false, snared:false, snaredNow:false, shield:false, ward:0, bare:0,
+    recoil:0, windT:0, lavaHit:null, tgt:null, lastShot:null, lastLand:null, crateSkip:null, wait:0, backIn:true});
+  const out=q.team?1:-1; let x=q.home;
+  for(let k=0;k<8&&players.some(o=>o!==q&&o.hp>0&&Math.abs(o.x-x)<44);k++) x=clamp(q.home+out*(k+1)*50,60,WORLD_W-60);
+  q.x=x; q.y=undefined; q.y=restY(q); q.facing=Math.sign(koth.cx-q.x)||1;
+  effects.push({kind:'flash',x:q.x,y:q.y-10,r:54,life:0.45,max:0.45}); groundPuff(q.x,q.y+8,12);
+  tagText(q,'Back in','#ffffff',1.5,0); updateHud();
+}
+// the points on the HUD pop as they go up (hud.js)
+function kothPop(){ $$('#hud .pts').forEach(el=>{ el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }); }
+
+/* ---------- drawing ---------- */
+// On the battlefield, under the vehicles: a column of light over the zone in the holder's colour, from the ground up, fading out at
+// the ceiling; a dashed line along the ground across it; a post at each edge; and a flag on the summit, flying downwind
+function drawKoth(t,ink,v0,v1){
+  if(!kothOn()||!ground) return;
+  const a=Math.max(0,koth.cx-koth.zw), b=Math.min(WORLD_W-1,koth.cx+koth.zw); if(b<v0-60||a>v1+60) return;
+  const h=kothHolder(), col=h<0?KOTH_GOLD:COLORS[h], line=[];
+  let low=-Infinity; for(let x=a;x<=b+3;x+=4){ const xx=Math.min(x,b), y=gAt(xx); if(y<Infinity){ line.push([xx,y]); low=Math.max(low,y); } }
+  if(!line.length) return;
+  const cl=Math.min(koth.ceil,low-120);
+  ctx.save();
+  const col0=new Path2D(); col0.moveTo(a,cl); for(const [x,y] of line) col0.lineTo(x,y); col0.lineTo(b,cl); col0.closePath();
+  const gr=ctx.createLinearGradient(0,low,0,cl); gr.addColorStop(0,col+'5c'); gr.addColorStop(0.5,col+'24'); gr.addColorStop(1,col+'00');
+  ctx.fillStyle=gr; ctx.fill(col0);
+  // the edges: a dashed line from each post up toward the ceiling, fading as it goes, and the posts
+  for(const x of [a,b]){ const gy=gAt(x); if(!(gy<Infinity)) continue;
+    const eg=ctx.createLinearGradient(0,gy-40,0,cl); eg.addColorStop(0,col+'b0'); eg.addColorStop(1,col+'00');
+    ctx.strokeStyle=eg; ctx.lineWidth=2; ctx.setLineDash([8,8]); ctx.beginPath(); ctx.moveTo(x,gy-40); ctx.lineTo(x,cl); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineCap='round'; ctx.strokeStyle=ink; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(x,gy+2); ctx.lineTo(x,gy-38); ctx.stroke();
+    ctx.strokeStyle=col; ctx.lineWidth=2.6; ctx.stroke();
+    ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,gy-40,4.6,0,7); ctx.fill(); ctx.fillStyle=mixHex(col,'#ffffff',0.5); ctx.beginPath(); ctx.arc(x,gy-40,3,0,7); ctx.fill(); }
+  // along the ground
+  ctx.lineCap='round'; ctx.lineJoin='round'; ctx.setLineDash([10,8]); ctx.lineDashOffset=reduceMotion?0:-t*12;
+  ctx.beginPath(); line.forEach(([x,y],i)=>i?ctx.lineTo(x,y-2):ctx.moveTo(x,y-2)); ctx.strokeStyle=ink; ctx.lineWidth=4.4; ctx.stroke();
+  ctx.strokeStyle=mixHex(col,'#ffffff',0.25); ctx.lineWidth=2.4; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset=0;
+  // the summit's flag
+  const fx=koth.cx, fy=gAt(fx);
+  if(fy<Infinity){ const top=fy-72, dir=wind<0?-1:1, k=0.45+Math.abs(wind)/10*0.55, L=34*(0.75+0.25*k), wv=i=>reduceMotion?0:Math.sin(t*(4+Math.abs(wind)*0.5)-i*1.7)*3*k;
+    ctx.strokeStyle=ink; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(fx,fy+3); ctx.lineTo(fx,top-2); ctx.stroke();
+    ctx.strokeStyle=TONES.ivory.mid; ctx.lineWidth=2.6; ctx.stroke();
+    const P=new Path2D(); P.moveTo(fx,top); P.quadraticCurveTo(fx+dir*L*0.5,top+wv(1)-2,fx+dir*L,top+9+wv(2)); P.quadraticCurveTo(fx+dir*L*0.5,top+20+wv(1),fx,top+20); P.closePath();
+    ctx.lineWidth=OW*2; ctx.strokeStyle=ink; ctx.stroke(P); ctx.fillStyle=col; ctx.fill(P);
+    ctx.fillStyle=mixHex(col,'#ffffff',0.45); ctx.beginPath(); ctx.moveTo(fx+dir*2,top+2); ctx.quadraticCurveTo(fx+dir*L*0.45,top+wv(1),fx+dir*L*0.8,top+8+wv(2)); ctx.lineTo(fx+dir*2,top+9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(fx,top-3,4.2,0,7); ctx.fill(); ctx.fillStyle=TONES.brass.mid; ctx.beginPath(); ctx.arc(fx,top-3,2.6,0,7); ctx.fill(); }
+  ctx.restore();
+}
+// on the minimap: the zone as a band down the map in the holder's colour
+function drawKothMini(mx,R){
+  if(!kothOn()) return;
+  const h=kothHolder(), a=mx(koth.cx-koth.zw), b=mx(koth.cx+koth.zw);
+  ctx.globalAlpha=0.32; ctx.fillStyle=h<0?KOTH_GOLD:COLORS[h]; ctx.fillRect(a,R.iy,b-a,R.ih); ctx.globalAlpha=1;
 }
 </script>
 <script>/* js/stink.js */
@@ -5270,13 +5478,17 @@ function hurtsTeam(p,l,selfOk){
 }
 // may the computer drive on in dir: not over a drop or into the hazard, not into a stink cloud it's clear of, and not right up to
 // the enemy it's after (away: backing off from one too close to shoot at safely, until it's AI_CLOSE off; escape: getting out of a
-// stink cloud, wherever its target is)
-const AI_CLOSE=500, AI_STINK_PAD=30; // (AI_STINK_PAD: how far clear of a cloud's edge it keeps, or drives to get)
-function aiCanDrive(p,dir,away,escape){
-  const t=targetOf(p); if(t&&!escape){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
-  for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false;
-    if(!escape&&stinkAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!stinkAt(p,p.x,p.y,AI_STINK_PAD)) return false;
-    if(!escape&&lavaAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!lavaAt(p,p.x,p.y,AI_STINK_PAD)) return false; } // (nor into lava: dragon.js)
+// stink cloud, wherever its target is; hill: King of the Hill, making for the summit, wherever its target is). In King of the Hill it
+// never drives out of the zone after an enemy, or away from one (koth.js)
+const AI_CLOSE=500, AI_STINK_PAD=30, AI_BRAVE=0.35; // (AI_STINK_PAD: how far clear of a cloud's edge it keeps, or drives to get; AI_BRAVE: the share of its health it needs to drive for King of the Hill's zone through stink or lava)
+function aiCanDrive(p,dir,away,escape,hill){
+  const t=targetOf(p); if(t&&!escape&&!hill){ const d=Math.abs(t.x-p.x); if(away?d>=AI_CLOSE:d<AI_CLOSE) return false; }
+  if(!escape&&!hill&&kothIn(p)&&!kothInX(p.x+dir*48)) return false;
+  const drop=!(hill&&!hazardOn()); // (making for the hill over a map with no hazard, a drop into a crater is no harm: falls don't hurt)
+  const brave=!escape&&hill&&p.hp>=VEH[p.type].hp*AI_BRAVE; // (and it drives through stink and lava on its way while it has the health for it)
+  for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||drop&&g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false;
+    if(!escape&&!brave&&stinkAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!stinkAt(p,p.x,p.y,AI_STINK_PAD)) return false;
+    if(!escape&&!brave&&lavaAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!lavaAt(p,p.x,p.y,AI_STINK_PAD)) return false; } // (nor into lava: dragon.js)
   return true;
 }
 // which weapon to take this turn: the ultimate about half the time once it's ready (most turns in Sudden Death, when every turn
@@ -5321,7 +5533,7 @@ const AI_K=SHOT_K*SHOT_K;
 // it tries the nearest three with a coarse solve and takes the one it can hit best, leaning toward the weaker and the last, toward one
 // its element beats and away from one whose element beats it (AI_AFF: what a whole 1.0 of affinity is worth, in world units of miss).
 // AI_REACH: a best miss wider than this means that enemy is out of reach from here; AI_HIT: close enough for its blast to tell
-const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12, AI_AFF=300*AI_K; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
+const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12, AI_AFF=300*AI_K, AI_ZONE=900; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
   const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
   const a1=mx>90?mx:Math.min(mx,80); // the highest aim it tries: 80, or all of a range that reaches back over the top (the Drifter's)
@@ -5357,15 +5569,22 @@ function* planAI(p){
   // starting its turn in a stink cloud (or lava), it first drives out, the nearer way it can (then thinks again from there)
   if(!p.drove&&p.moves>0){ const c=stinkAt(p,p.x,p.y,AI_STINK_PAD)||lavaAt(p,p.x,p.y,AI_STINK_PAD);
     if(c){ const d0=Math.sign(p.x-c.x)||-p.facing; for(const d of [d0,-d0]) if(aiCanDrive(p,d,false,true)) return {drive:d,escape:true,t:0}; } }
-  // a supply crate it can drive to this turn, and would use: it goes for it first (crates.js)
-  if(!p.drove&&p.moves>0){ const g=crateFor(p); if(g) return {drive:g.dir,crate:g.c,t:0}; }
+  // King of the Hill: outside the zone, it makes for the summit first, stopping somewhere inside, short of the top (match.js)
+  if(kothOn()&&!p.drove&&p.moves>0&&Math.abs(p.x-koth.cx)>koth.zw*0.75){ const d=Math.sign(koth.cx-p.x)||1;
+    if(aiCanDrive(p,d,false,false,true)) return {drive:d,hill:true,stop:rnd(25,koth.zw*0.6),t:0}; }
+  // a supply crate it can drive to this turn, and would use: it goes for it first (crates.js), but never out of King of the Hill's zone
+  if(!p.drove&&p.moves>0&&!kothIn(p)){ const g=crateFor(p); if(g) return {drive:g.dir,crate:g.c,t:0}; }
+  if(!foes(p).length) return {pass:true,t:0}; // (King of the Hill: every enemy is down, waiting to come back: nothing to shoot at, so it passes)
   let tgt, reach=0, others=[];
-  if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
+  // (in King of the Hill, it keeps on at its last target only while that one's in the zone or nobody is: koth.js)
+  const zoneFoe=kothOn()&&foes(p).some(kothIn);
+  if(lt&&lt.hp>0&&land&&Math.abs(p.x-last.px)<=20&&Math.abs(land.x-lt.x)<=260*AI_K&&!(zoneFoe&&!kothIn(lt))){ tgt=lt; others=foes(p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,3); }
   else {
-    const hpF=q=>q.hp/VEH[q.type].hp, cand=foes(p).sort((a,b)=>Math.abs(a.x-p.x)+hpF(a)*400-Math.abs(b.x-p.x)-hpF(b)*400).slice(0,3);
+    // (King of the Hill: those in the zone first, as if they stood AI_ZONE nearer)
+    const hpF=q=>q.hp/VEH[q.type].hp, zk=q=>kothIn(q)?AI_ZONE:0, cand=foes(p).sort((a,b)=>Math.abs(a.x-p.x)+hpF(a)*400-zk(a)-Math.abs(b.x-p.x)-hpF(b)*400+zk(b)).slice(0,3);
     p.wpn=Math.max(0,ARMS[p.type].findIndex((A,i)=>!A.ult&&armOK(p,i))); // judged with its standard shot
     let best=null;
-    for(const t of cand){ face(t); const b=yield* solve(t,okLand,10), e=b?b.e:1e9, sc=e+hpF(t)*60*AI_K-(t===lt?30*AI_K:0)-(affinity(p.type,t.type)-1)*AI_AFF;
+    for(const t of cand){ face(t); const b=yield* solve(t,okLand,10), e=b?b.e:1e9, sc=e+hpF(t)*60*AI_K-(t===lt?30*AI_K:0)-(affinity(p.type,t.type)-1)*AI_AFF-(kothIn(t)?60*AI_K:0);
       if(!best||sc<best.sc) best={t,sc,e}; }
     tgt=best.t; reach=best.e; others=cand;
   }
@@ -5437,7 +5656,7 @@ function* planAI(p){
 // HUD: player bars, wind gauge, turn banner, control state, weapon chips and the per-frame readouts
 'use strict';
 
-const BANNER_TONE={"Time's up":'#e3e8f4','Sudden Death':TONES.red.mid}; // neutral / warning; turn banners take the team colour
+const BANNER_TONE={"Time's up":'#e3e8f4','Turn passed':'#e3e8f4','Sudden Death':TONES.red.mid,'Final whistle':'#ffd23f'}; // neutral / warning / King of the Hill's end; turn banners take the team colour
 function banner(t,s,ms){
   const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[players[cur].team];
   h.textContent=t; h.dataset.t=t; b.querySelector('span').textContent=s||'';
@@ -5491,7 +5710,8 @@ function updateHud(){
   for(let t=0;t<TEAMS_MAX;t++){
     const h=$('#hud'+t), T=players.filter(q=>q.team===t); h.classList.toggle('hidden',!T.length); if(!T.length) continue;
     setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]); setVar(h,'--tct',TEAM_TXT[t]);
-    h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
+    setText(h.querySelector('.pts'),kothOn()?String(koth.pts[t]):''); // King of the Hill: its points (koth.js)
+    h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!kothOn()&&!teamAlive(t)); // (in King of the Hill nobody is ever out)
     setHtml(h.querySelector('.roster'),T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0, nm=VEH[q.type].name, n=setup.teamSize>1?q.slot+1:t+1;
       const st=gone?'Destroyed':Math.ceil(q.hp)+' HP · '+Math.ceil(hp*100)+'%'; // (rounded up: a vehicle still in it never reads 0)
       return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${nm} ${n}: ${gone?'destroyed':st}"><span class="pic"><img src="${vehThumb(q.type,t%2?-1:1)}" alt=""><b>${n}</b></span><span class="t"><em>${nm}</em><u>${st}</u></span><s></s></i>`; }).join(''));
@@ -5546,8 +5766,12 @@ function tickHud(p){
 const clockText=t=>{ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; };
 // the chip under the clock: how far off Sudden Death is, by the clock and by turns (whichever comes first starts it: sdLeft in
 // match.js), on two lines, lit amber in its last minute or last turn; then, red, that it's on
+// King of the Hill counts down to Sudden Death by the clock alone, then (still red) to the final whistle
 function sdChip(){
-  const el=HUD_EL.sd; if(doubleOn){ setText(el,'Sudden Death'); return; }
+  const el=HUD_EL.sd;
+  if(kothOn()){ const s=Math.ceil((doubleOn?KOTH_T:SD_T)-matchT), what=doubleOn?'Final whistle':'Sudden Death';
+    setText(el,s<=0?what+'\nafter this turn':what+' in\n'+clockText(s)); const near=!doubleOn&&s<=60; if(el.classList.contains('near')!==near) el.classList.toggle('near',near); return; }
+  if(doubleOn){ setText(el,'Sudden Death'); return; }
   const L=sdLeft(), n=Math.ceil(L.n);
   setText(el,L.due?'Sudden Death\nafter this turn':'Sudden Death in\n'+clockText(Math.ceil(L.s))+' | '+n+(n===1?' turn':' turns'));
   const near=L.s<=60||n<=1; if(el.classList.contains('near')!==near) el.classList.toggle('near',near);
@@ -5579,11 +5803,11 @@ function newMatch(){
   players=R.map((r,i)=>{
     const V=VEH[r.type], x=xs[i];
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
-            isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team)};
+            isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team), home:x, pts:0, wait:0}; // (home, pts, wait: King of the Hill's base, points and turns to sit out: koth.js)
   });
   prepArtTops(players.map(q=>q.type)); // how high each one's art reaches at every aim, for its tag (vehicles.js)
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; sdZapped=false; charging=false; power=0; ai=null;
-  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetLava(); resetCrates(); caveCrates(); // no prop stands where a vehicle starts
+  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetLava(); resetCrates(); caveCrates(); kothReset(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
   turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; // (nextTurn hands the turn to the next team, so any may open)
   $('#dbl').classList.remove('on','near'); setControls(false); updateHud();
@@ -5598,11 +5822,15 @@ function vehLabel(p){
 }
 function nextTurn(){
   // the next team still in it moves (the match is over before fewer than two are left), with its next living vehicle in slot order
-  for(let k=1;k<=setup.teams;k++){ const t=(turnTeam+k)%setup.teams; if(teamAlive(t)){ turnTeam=t; break; } }
-  const T=players.filter(q=>q.team===turnTeam);
-  let p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
-  teamAt[turnTeam]=(p.slot+1)%T.length; cur=p.id;
-  wind=Math.round((Math.random()*2-1)*10); sdZapped=false;
+  // (King of the Hill: no team is ever out, and a vehicle destroyed sits out a turn, then comes back at its base: kothNext)
+  let p;
+  if(kothOn()) p=kothNext();
+  else { for(let k=1;k<=setup.teams;k++){ const t=(turnTeam+k)%setup.teams; if(teamAlive(t)){ turnTeam=t; break; } }
+    const T=players.filter(q=>q.team===turnTeam);
+    p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
+    teamAt[turnTeam]=(p.slot+1)%T.length; }
+  cur=p.id;
+  wind=Math.round((Math.random()*2-1)*10); sdZapped=false; koth.scored=false;
   for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
   p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
@@ -5616,11 +5844,12 @@ function nextTurn(){
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)
   phase='banner'; bannerT=1.1;
-  const sceneTag=matchT<0.5?SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
+  const sceneTag=matchT<0.5?(kothOn()?'King of the Hill · ':'')+SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
+  const back=p.backIn?'Back in from its base · ':''; p.backIn=false; // (respawned: koth.js)
   const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
   const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':p.mudNow?'Muddied: the aim swings by itself':(who?'':VEH[p.type].name+' · ')+'aim and fire');
   const mine=p.team===soloTeam(); // one player against the computer: your vehicle, or one of your team's the computer drives
-  banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
+  banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+back+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI); updateArms();
   startAI(p); // starts thinking during the banner
   lastShotTick(p); // its last shot's power, and the wind it was fired in, on the Fire gauge (hud.js)
@@ -5634,7 +5863,7 @@ function driveStep(p,dir,k){
   p.facing=dir; if(p.moves<=0) return false;
   const step=Math.min(MOVE_SPEED*k,p.moves), nx=clamp(p.x+dir*step,20,WORLD_W-20);
   const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
-  if(!(uphill<5||VEH[p.type].hover||p.climb)||nx===p.x) return false; // (a crate's boost climbs anything, like a balloon)
+  if(!(uphill<5||VEH[p.type].hover||p.climb||kothOn())||nx===p.x) return false; // (a crate's boost climbs anything, like a balloon; so does everything in King of the Hill, where a crater or a heap of soil on the way up would otherwise shut a vehicle out of the zone)
   p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step;
   if(lavas.length) lavaDrive(p); // driving into lava burns (dragon.js)
   return true;
@@ -5711,10 +5940,12 @@ function update(dt){
   } else if(phase==='aim'){
     if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
     else if(p.isAI){
-      if(ai&&ai.drive){ // out of reach (or too close, or in a stink cloud): it drives toward its target (or away, or out), then thinks again from there (planAI)
+      if(ai&&ai.pass){ ai.t+=dt; if(ai.t>0.8){ ai=null; setControls(false); banner('Turn passed',p.name+' has nobody to shoot at',1100); phase='settle'; endT=0.6; } } // (planAI)
+      else if(ai&&ai.drive){ // out of reach (or too close, or in a stink cloud): it drives toward its target (or away, or out), then thinks again from there (planAI)
         ai.t+=dt; if(ai.t>0.4){
-          const go=ai.crate?!ai.crate.gone&&aiCanDrive(p,ai.drive,false,true):(!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD)||lavaAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape);
-          if(go&&driveStep(p,ai.drive,dt*60)) stormVehicle(p);
+          const go=ai.crate?!ai.crate.gone&&aiCanDrive(p,ai.drive,false,true):ai.hill?Math.abs(p.x-koth.cx)>ai.stop&&aiCanDrive(p,ai.drive,false,false,true):(!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD)||lavaAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape);
+          if(go&&ai.hill&&(p.fall||p.shove)){} // (dropped into a crater on the way up the hill: it drives on once it lands)
+          else if(go&&driveStep(p,ai.drive,dt*60)) stormVehicle(p);
           else { if(ai.crate) p.crateSkip=ai.crate; if(!ai.crate||!ai.crate.gone) p.drove=true; ai=null; startAI(p); } } // (with the crate claimed, it may still drive on)
       } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
@@ -5743,21 +5974,30 @@ function update(dt){
     endT-=dt;
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
-      noteFalls(); if(aliveTeams().length<2) gameOver(); // all but one team wiped out (or every one: a draw)
+      noteFalls(); const kh=kothOn();
+      // King of the Hill: no team is ever out; the zone closing in if a minute has passed, points for it at every turn change (a moment
+      // to read them, if any), then the final whistle once KOTH_T has passed, its bonus, and the result (koth.js)
+      if(kh&&koth.final) gameOver();
+      else if(kh&&!koth.scored&&kothClose()) endT=KOTH_SHRINK+0.3; // (a minute gone: the zone closes in, then the points: koth.js)
+      else if(kh&&!koth.scored){ koth.scored=true; const any=kothScore(); if(matchT>=KOTH_T){ kothFinal(); endT=2.4; } else endT=any?0.6:0; }
+      else if(!kh&&aliveTeams().length<2) gameOver(); // all but one team wiped out (or every one: a draw)
       else if(!doubleOn && sdLeft().due){ // every vehicle still in it has had its DOUBLE_TURNS turns, or the clock has passed SD_T: Sudden Death
         doubleOn=true; $('#dbl').classList.add('on'); updateStormHud(); // (rain sweeps in: storms.js)
-        banner('Sudden Death','Every hit counts twice · an ultimate charge every turn · lightning strikes everyone at every turn',2600); endT=2.6; } // (then its first lightning, once it's read)
+        if(kh) banner('Sudden Death','Lightning strikes everyone outside the zone at every turn · every hit counts twice · an ultimate charge every turn',2600);
+        else banner('Sudden Death','Every hit counts twice · an ultimate charge every turn · lightning strikes everyone at every turn',2600);
+        endT=2.6; } // (then its first lightning, once it's read)
       else if(doubleOn && !sdZapped){ sdZapped=true; sdStrike(); endT=0.9; } // Sudden Death's lightning hits every vehicle, then the turn passes (or the match ends) once it's done
       else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
-  tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickCrates(dt);
+  tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickCrates(dt); tickKoth(dt);
   tickHud(p); artTick(); // (one step of the tags' art measured a frame: vehicles.js)
 }
-// how far off Sudden Death is: seconds left on the clock, and the most turns any vehicle still in it has to start (due: either has run out)
+// how far off Sudden Death is: seconds left on the clock, and the most turns any vehicle still in it has to start (due: either has run out;
+// in King of the Hill only the clock, as vehicles come back)
 function sdLeft(){
   const s=Math.max(0,SD_T-matchT), n=Math.max(0,...players.map(q=>q.hp>0?DOUBLE_TURNS-q.turns:0));
-  return {s,n,due:s<=0||n<=0};
+  return {s,n,due:s<=0||n<=0&&!kothOn()};
 }
 // the order the teams fell in: teamFell[t] counts up as teams are found wiped out at the end of a turn (null while still in it), so
 // teams gone in the same turn share a place. overPlace[t]: the team's place, 1 for the winners (or those sharing a draw), counting the
@@ -5767,25 +6007,29 @@ function noteFalls(){ let any=false; for(const t of teamIds()) if(teamFell[t]===
 const fellRank=t=>teamFell[t]===null?Infinity:teamFell[t]; // higher lasted longer
 function gameOver(){
   phase='over'; overT=0; noteFalls();
-  const alive=aliveTeams(), wt=alive.length===1?alive[0]:null; // the winning team, or null for a draw
-  overPlace=teamIds().map(t=>1+teamIds().filter(u=>fellRank(u)>fellRank(t)).length);
-  const w=overWin=wt===null?null:players.filter(q=>q.team===wt&&q.hp>0), mine=wt===null?[]:players.filter(q=>q.team===wt);
+  // the winning team, or null for a draw: the last one standing, or in King of the Hill the one with more points (kothWinner)
+  const kh=kothOn(), alive=aliveTeams(), wt=kh?kothWinner():alive.length===1?alive[0]:null;
+  overPlace=kh?teamIds().map(t=>wt===null||t===wt?1:2):teamIds().map(t=>1+teamIds().filter(u=>fellRank(u)>fellRank(t)).length);
+  const mine=wt===null?[]:players.filter(q=>q.team===wt), up=mine.filter(q=>q.hp>0), w=overWin=wt===null?null:up.length?up:mine; // (a winner on points may have nobody up at the whistle)
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
   const title=wt===null?(setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):teamName(wt)==='You'?'You win':teamName(wt)+' wins';
   $('#winner').textContent=$('#winner').dataset.t=title;
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
-  $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
-  $('#overStats').innerHTML=`<span><b>${m}:${s<10?'0':''}${s}</b>Match time</span>`; // (the table has the rest)
+  if(kh){ const P=koth.pts, lead=wt===null?P[0]:P[wt], other=wt===null?P[1]:P[1-wt];
+    $('#overSub').textContent=(wt===null?'Level on points and on health. Call it a draw.':koth.tie?'Level on points at '+lead+', won on health left':lead+' points to '+other)+' · '+scene;
+    $('#overStats').innerHTML=`<span><b>${P[0]} · ${P[1]}</b>Points</span><span><b>${m}:${s<10?'0':''}${s}</b>Match time</span>`; }
+  else { $('#overSub').textContent=!w?'Nobody left standing. Call it a draw.':(mine.length>1?w.length+' of '+mine.length+' still standing':VEH[w[0].type].name)+' · '+scene;
+    $('#overStats').innerHTML=`<span><b>${m}:${s<10?'0':''}${s}</b>Match time</span>`; } // (the table has the rest)
   // a column per team: with two, team 0's on the left as in the picture; with more, in the order they placed, each with its place. Its
   // name (and the winners' badge), then a line per vehicle: its number (as on its tag) and kind, HP left, shots, damage it dealt to
   // the enemy, KOs
   const order=setup.teams>2?teamIds().sort((a,b)=>overPlace[a]-overPlace[b]):teamIds(), PLACE=['1st','2nd','3rd','4th'];
   $('#overRoll').innerHTML=order.map(t=>{ const T=players.filter(q=>q.team===t);
     const badge=t===wt?(T.length>1?'Winners':'Winner'):setup.teams<3?'':wt===null&&overPlace[t]===1?'Draw':PLACE[overPlace[t]-1];
-    return `<div class="side" style="--tc:${COLORS[t]};--tct:${TEAM_TXT[t]}"><h3><b></b>${escHtml(teamName(t))}${badge?'<em>'+badge+'</em>':''}</h3>`+
-      '<table><thead><tr><th>Vehicle</th><th>HP</th><th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!setup.cpu[t];
+    return `<div class="side" style="--tc:${COLORS[t]};--tct:${TEAM_TXT[t]}"><h3><b></b>${escHtml(teamName(t))}${kh?'<i class="pts">'+koth.pts[t]+'</i>':''}${badge?'<em>'+badge+'</em>':''}</h3>`+
+      '<table><thead><tr><th>Vehicle</th><th>HP</th>'+(kh?'<th>Points</th>':'')+'<th>Shots</th><th>Damage</th><th>KOs</th></tr></thead><tbody>'+T.map(q=>{ const cpu=q.isAI&&!setup.cpu[t];
       return `<tr class="${q.hp>0?'':'gone'}"><td><b>${setup.teamSize>1?q.slot+1:t+1}</b>${VEH[q.type].name}${cpu?'<small>AI</small>':''}</td>`+
-        `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td><td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');
+        `<td>${q.hp>0?Math.ceil(q.hp):'–'}</td>${kh?'<td>'+q.pts+'</td>':''}<td>${q.shots}</td><td>${Math.round(q.dealt)}</td><td>${q.kos}</td></tr>`; }).join('')+'</tbody></table></div>'; }).join('');
   // the results take the match's time-of-day HUD colours and the winner's team colour (the title gets the floating-text two-tone)
   [['--hud1',SCENE.time.hud[0]],['--hud2',SCENE.time.hud[1]],['--team',c],['--t1',mixHex(c,'#ffffff',0.7)],['--t2',c],['--ink',inkColor()]].forEach(([k,v])=>o.style.setProperty(k,v));
   o.classList.toggle('draw',!w);
@@ -6908,6 +7152,7 @@ function render(){
   }
   drawProps(t,ink); // ground props (props.js)
   drawDiamonds(t,ink,v0,v1); // diamonds, buried ones too (diamonds.js)
+  drawKoth(t,ink,v0,v1); // King of the Hill's zone and the summit's flag (koth.js)
   // dust motes: one strip MOTE_W wide, repeated along the world. Falling ones (snow) repeat upward too, into the sky a drag looks at
   ctx.fillStyle=`rgb(${SCENE.biome.mote.c})`;
   const mTop=SCENE.biome.mote.fall?cam.y-viewH/(2*cam.z)-20:-Infinity, mH=worldH+5; // mH: the height a falling mote wraps over (effects.js)
@@ -7054,6 +7299,7 @@ function drawMinimap(){
   const [v0,v1]=viewSpan(), a=mx(v0), b=mx(v1);
   ctx.beginPath(); ctx.roundRect(a,R.iy-1,Math.max(4,b-a),R.ih+2,3);
   ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+  drawKothMini(mx,R); // King of the Hill's zone (koth.js)
   // weather events: a bar down the map where each stands
   for(const c of storms){ ctx.globalAlpha=c.a*0.75; ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]);
     const w=Math.max(2,c.w/WORLD_W*R.iw); ctx.fillRect(mx(c.dx)-w/2,R.iy,w,R.ih); }
@@ -8918,12 +9164,15 @@ function paintFrames(){
   $$('.team:not(.hidden) .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
     if(S.veh) paintVeh(cv,S.veh,t%2?-1:1); else cv.width=cv.width; }); // (the right-hand teams' face left, into the arena; an empty frame is cleared)
 }
-// the setup row: the presets (all players on one device, or you against the rest; lit while the teams' switches match one), the
-// number of teams, and vehicles per team (sizes over this many teams' cap greyed)
+// the setup row: the game mode, the presets (all players on one device, or you against the rest; lit while the teams' switches match
+// one), the number of teams (King of the Hill is two: the rest greyed), and vehicles per team (sizes over this many teams' cap greyed)
 function showSetupRow(){
-  const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]);
+  const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]), kh=setup.mode==='koth';
+  $$('#gameSeg button').forEach(b=>{ const on=b.dataset.game===setup.mode; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $('#mapOpts').classList.toggle('koth',kh);
   $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
-  $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
+    b.disabled=kh&&+b.dataset.n>2; b.title=b.disabled?'King of the Hill is two teams':''; });
   $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
 }
@@ -9062,9 +9311,21 @@ $('#menu').addEventListener('scroll',hideInfo);
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.cpu=setup.cpu.map((_,t)=>b.dataset.mode==='ai'&&t>0); showPicks();
 }));
+// The game mode: Deathmatch or King of the Hill (koth.js), remembered in this browser. King of the Hill is two teams, so it drops
+// to two, and Deathmatch goes back to however many there were
+const GAME_KEY='craterDerby.gameMode'; let dmTeams=setup.teams;
+function setGame(m){
+  if(m===setup.mode) return;
+  if(m==='koth'){ dmTeams=setup.teams; setup.teams=2; } else setup.teams=dmTeams;
+  setup.mode=m; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams));
+  try{ localStorage.setItem(GAME_KEY,m); } catch(e){}
+  showPicks(); showMapView();
+}
+$$('#gameSeg button').forEach(b=>b.addEventListener('click',()=>setGame(b.dataset.game)));
+try{ if(localStorage.getItem(GAME_KEY)==='koth'){ setup.mode='koth'; setup.teams=2; } } catch(e){}
 // more teams cap the team size (TEAM_CAP), so a bigger one drops to it; either can grow the map (MAP_CROWD vehicles in all)
 $$('#teamsSeg button').forEach(b=>b.addEventListener('click',()=>{
-  setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
+  if(b.disabled) return; setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
 }));
 $$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
   if(b.disabled) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView();
@@ -9104,15 +9365,18 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const nv=fieldSize(), names=[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(nv>=MAP_CROWD?' ('+mapGrownName(mapShown.size)+' for '+nv+' vehicles)':''),HILL_NAMES[mapShown.hills]].join(' · ');
-  $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
+  // (King of the Hill's map has only its ground to pick: the rest is its own)
+  const nv=fieldSize(), kh=setup.mode==='koth', rnd=kh?setup.map.biome==='random':mapShown.rnd.length>0;
+  const names=kh?BIOMES[mapShown.biome].label+' · King of the Hill':[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(nv>=MAP_CROWD?' ('+mapGrownName(mapShown.size)+' for '+nv+' vehicles)':''),HILL_NAMES[mapShown.hills]].join(' · ');
+  $('#mapTag').textContent=(rnd?'Random, e.g. ':'')+names;
   $('#mapSum').textContent=mapSummary();
-  $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
+  $('#mapView').setAttribute('aria-label','Map preview: '+(rnd?'random, for example ':'')+names);
   drawMapView();
 }
 // the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
 function mapSummary(){
   const m=setup.map, big=fieldSize()>=MAP_CROWD, set=v=>v!=='random';
+  if(setup.mode==='koth') return 'King of the Hill · '+(set(m.biome)?BIOMES[m.biome].label:'random ground');
   const parts=[set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
     set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
   return !parts.length?'Everything random':parts.join(' · ')+(parts.length<5?' · the rest random':'');
@@ -9123,7 +9387,9 @@ function drawMapView(){
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   // the layout made for a view MAPV_H tall, shown as tall as it grew (L.H) and as wide as the canvas makes that; past the whole
   // map's width, the top is cropped instead
-  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,fieldSize())), L=makeLayout(mapShown.hills,MAPV_H,WW,seeded(mapSeed+1),mapShown.base==='float',mapShown.layout);
+  // (King of the Hill: its own map, always the small size: koth.js)
+  const kh=setup.mode==='koth', wk=kh?MAP_SIZES[KOTH_SIZE]:mapWidthK(mapShown.size,fieldSize()), WW=Math.round(TILE_W*4*wk);
+  const L=kh?kothLayout(MAPV_H,WW,seeded(mapSeed+1)):makeLayout(mapShown.hills,MAPV_H,WW,seeded(mapSeed+1),mapShown.base==='float',mapShown.layout);
   const H=L.H, s=Math.max(r.height/H,r.width/WW), W=r.width/s, y0=H-r.height/s, c=cv.getContext('2d');
   c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
   const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
@@ -9152,8 +9418,10 @@ function drawMapView(){
     const P=B.soil, cap=B.cap, Ps=L.pieces;
     for(const v of L.caves){ const p=Ps[v.p]; for(let x=v.xa;x<=v.xb;x++){ const gs=v.g[x-v.xa]; if(gs[0]===-Infinity) p.top[x-p.xa]=gs[1]; } } // the caves' openings cut down
     // islands and tiers: the view slides along the map to the first channel, or to the highest island, so it shows what the layout is
+    // King of the Hill: centred on the hill
     let ox=0;
-    if(mapShown.layout!=='one'&&WW>W){ let cx=W/2;
+    if(kh){ if(WW>W) ox=clamp(Math.round(L.cx-W/2),0,WW-Math.ceil(W)); }
+    else if(mapShown.layout!=='one'&&WW>W){ let cx=W/2;
       if(mapShown.layout==='tiers'){ let best=H; for(const p of Ps){ const t=p.top[(p.xb-p.xa)>>1]; if(p.bot[0]<Infinity&&t<best){ best=t; cx=(p.xa+p.xb)/2; } } }
       else { const i=Ps.findIndex((p,i)=>i<Ps.length-1&&Ps[i+1].xa>p.xb+1); if(i>=0) cx=(Ps[i].xb+Ps[i+1].xa)/2; }
       ox=clamp(Math.round(cx-W/2),0,WW-Math.ceil(W)); }
@@ -9184,6 +9452,11 @@ function drawMapView(){
           if(ns&&ns.length===gs.length&&ns[j]!==-Infinity){ rim.moveTo(x,r); rim.lineTo(x+2,ns[j]); rim.moveTo(x,f); rim.lineTo(x+2,ns[j+1]); } } } }
     c.fillStyle=fgColor(mixHex(P.deep,'#10121e',0.5)); c.fill(cave);
     c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(body); c.stroke(rim);
+    if(kh){ const zw=KOTH_ZW, zt=L.top-KOTH_CEIL*0.8, zg=c.createLinearGradient(0,L.top+50,0,zt); zg.addColorStop(0,KOTH_GOLD+'55'); zg.addColorStop(1,KOTH_GOLD+'00'); // the zone, and the summit's flag
+      const g0=Ps[0].top, zp=new Path2D(); zp.moveTo(L.cx-zw,zt); for(let x=L.cx-zw;x<=L.cx+zw;x+=8) zp.lineTo(x,g0[x]); zp.lineTo(L.cx+zw,zt); zp.closePath();
+      c.fillStyle=zg; c.fill(zp);
+      c.lineCap='round'; c.strokeStyle=inkColor(); c.lineWidth=5; c.beginPath(); c.moveTo(L.cx,L.top); c.lineTo(L.cx,L.top-60); c.stroke();
+      c.strokeStyle='#fff'; c.lineWidth=2.4; c.stroke(); c.fillStyle=KOTH_GOLD; c.beginPath(); c.moveTo(L.cx,L.top-60); c.lineTo(L.cx+30,L.top-51); c.lineTo(L.cx,L.top-42); c.closePath(); c.fill(); c.lineWidth=2; c.strokeStyle=inkColor(); c.stroke(); }
     if(L.hazard){ const Z=HAZARDS[mapShown.biome], hy=H-HAZ_D, sea=new Path2D(); sea.moveTo(ox-4,hy); for(let x=ox;x<=ox+W+8;x+=8) sea.lineTo(x,hy+Math.sin(x*0.021)*2.4+Math.sin(x*0.047)*1.3); // the hazard below
       const hg=c.createLinearGradient(0,hy,0,H); hg.addColorStop(0,fgColor(Z.top)); hg.addColorStop(0.4,fgColor(Z.mid)); hg.addColorStop(1,fgColor(Z.deep));
       const hb=new Path2D(sea); hb.lineTo(ox+W+8,H+4); hb.lineTo(ox-4,H+4); hb.closePath(); c.fillStyle=hg; c.fill(hb); c.stroke(sea); }
@@ -9192,7 +9465,7 @@ function drawMapView(){
     const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
     // the size: a minimap like the game's, as wide against the preview as this map is against a large one (wider when big teams grow it), with the part shown above boxed
     c.setTransform(d,0,0,d,0,0);
-    const mw=r.width*0.4*mapWidthK(mapShown.size,fieldSize())/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
+    const mw=r.width*0.4*wk/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
     c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
     const m=Math.ceil(mw), gi=i=>Math.min(WW-1,Math.round(i/m*(WW-1)));
     c.beginPath(); for(const p of Ps) for(let i=Math.ceil(p.xa/(WW-1)*m);i<=Math.floor(p.xb/(WW-1)*m);i++){ const k=gi(i)-p.xa; if(k<0||k>p.xb-p.xa) continue; c.rect(mx+i/m*mw,my+p.top[k]/H*mh,mw/m+0.4,(Math.min(p.bot[k],H)-p.top[k])/H*mh); }

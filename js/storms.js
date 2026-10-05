@@ -67,7 +67,7 @@ function stormsTurn(p){
 }
 // Sudden Death's lightning, at a turn change (match.js): a bolt comes down on every vehicle still in it
 function sdStrike(){
-  for(const q of players) if(q.hp>0&&!q.sunk) boltDown(q,SD_ZAP);
+  for(const q of players) if(q.hp>0&&!q.sunk&&!kothIn(q)) boltDown(q,SD_ZAP); // (in King of the Hill, only those outside the zone: koth.js)
   settle(); // (into the divots: combat.js)
   stormFlash=1; rainLit=1; shake=Math.max(shake,reduceMotion?0:5);
 }

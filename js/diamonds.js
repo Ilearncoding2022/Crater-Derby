@@ -72,7 +72,7 @@ function placeDiamonds(xs){
   diamonds=[]; const want=clamp(Math.round(WORLD_W/700*DIAMOND_PER),3,6), floor=terra.hazard?worldH-HAZ_D-4:worldH-14;
   for(let tries=0;diamonds.length<want&&tries<300;tries++){
     const r=DIAMOND_R*(DIAMOND_K[0]+Math.random()*(DIAMOND_K[1]-DIAMOND_K[0])), x=Math.round(r+60+Math.random()*(WORLD_W-2*r-120));
-    if(xs.some(s=>Math.abs(s-x)<DIAMOND_CLEAR+r)) continue;
+    if(xs.some(s=>Math.abs(s-x)<DIAMOND_CLEAR+r)||kothOn()&&Math.abs(x-koth.cx)<KOTH_LEDGE[1]+DIAMOND_CLEAR+r) continue; // (none on King of the Hill's hill, where one poking out could block the climb: koth.js)
     const c=cols[x]; if(!c.length) continue;
     const t=c[0], b=Math.min(c[1],floor), poke=Math.random()<0.3;
     let y;
