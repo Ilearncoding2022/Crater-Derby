@@ -1,7 +1,7 @@
 // HUD: player bars, wind gauge, turn banner, control state, weapon chips and the per-frame readouts
 'use strict';
 
-const BANNER_TONE={"Time's up":'#e3e8f4','Sudden Death':TONES.red.mid}; // neutral / warning; turn banners take the team colour
+const BANNER_TONE={"Time's up":'#e3e8f4','Turn passed':'#e3e8f4','Sudden Death':TONES.red.mid,'Final whistle':'#ffd23f'}; // neutral / warning / King of the Hill's end; turn banners take the team colour
 function banner(t,s,ms){
   const b=$('#banner'), h=b.querySelector('b'), c=BANNER_TONE[t]||COLORS[players[cur].team];
   h.textContent=t; h.dataset.t=t; b.querySelector('span').textContent=s||'';
@@ -55,7 +55,8 @@ function updateHud(){
   for(let t=0;t<TEAMS_MAX;t++){
     const h=$('#hud'+t), T=players.filter(q=>q.team===t); h.classList.toggle('hidden',!T.length); if(!T.length) continue;
     setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]); setVar(h,'--tct',TEAM_TXT[t]);
-    h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
+    setText(h.querySelector('.pts'),kothOn()?String(koth.pts[t]):''); // King of the Hill: its points (koth.js)
+    h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!kothOn()&&!teamAlive(t)); // (in King of the Hill nobody is ever out)
     setHtml(h.querySelector('.roster'),T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0, nm=VEH[q.type].name, n=setup.teamSize>1?q.slot+1:t+1;
       const st=gone?'Destroyed':Math.ceil(q.hp)+' HP · '+Math.ceil(hp*100)+'%'; // (rounded up: a vehicle still in it never reads 0)
       return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${nm} ${n}: ${gone?'destroyed':st}"><span class="pic"><img src="${vehThumb(q.type,t%2?-1:1)}" alt=""><b>${n}</b></span><span class="t"><em>${nm}</em><u>${st}</u></span><s></s></i>`; }).join(''));
@@ -110,8 +111,12 @@ function tickHud(p){
 const clockText=t=>{ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; };
 // the chip under the clock: how far off Sudden Death is, by the clock and by turns (whichever comes first starts it: sdLeft in
 // match.js), on two lines, lit amber in its last minute or last turn; then, red, that it's on
+// King of the Hill counts down to Sudden Death by the clock alone, then (still red) to the final whistle
 function sdChip(){
-  const el=HUD_EL.sd; if(doubleOn){ setText(el,'Sudden Death'); return; }
+  const el=HUD_EL.sd;
+  if(kothOn()){ const s=Math.ceil((doubleOn?KOTH_T:SD_T)-matchT), what=doubleOn?'Final whistle':'Sudden Death';
+    setText(el,s<=0?what+'\nafter this turn':what+' in\n'+clockText(s)); const near=!doubleOn&&s<=60; if(el.classList.contains('near')!==near) el.classList.toggle('near',near); return; }
+  if(doubleOn){ setText(el,'Sudden Death'); return; }
   const L=sdLeft(), n=Math.ceil(L.n);
   setText(el,L.due?'Sudden Death\nafter this turn':'Sudden Death in\n'+clockText(Math.ceil(L.s))+' | '+n+(n===1?' turn':' turns'));
   const near=L.s<=60||n<=1; if(el.classList.contains('near')!==near) el.classList.toggle('near',near);

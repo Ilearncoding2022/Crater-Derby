@@ -46,6 +46,7 @@ function drawMinimap(){
   const [v0,v1]=viewSpan(), a=mx(v0), b=mx(v1);
   ctx.beginPath(); ctx.roundRect(a,R.iy-1,Math.max(4,b-a),R.ih+2,3);
   ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+  drawKothMini(mx,R); // King of the Hill's zone (koth.js)
   // weather events: a bar down the map where each stands
   for(const c of storms){ ctx.globalAlpha=c.a*0.75; ctx.fillStyle=c.kind==='bolt'?'#b9ccff':fgColor(SCENE.biome.chunks[0]);
     const w=Math.max(2,c.w/WORLD_W*R.iw); ctx.fillRect(mx(c.dx)-w/2,R.iy,w,R.ih); }

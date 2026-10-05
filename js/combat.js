@@ -558,6 +558,7 @@ function damage(q,amt,color,bx,tx,by){
 }
 function killVehicle(q){
   q.dead=true; q.deathT=0; q.deathSpin=(Math.random()<0.5?-1:1);
+  if(kothOn()) q.wait=KOTH_WAIT; // King of the Hill: it sits out its next KOTH_WAIT turns, then comes back at its base (koth.js)
   startKillCam(q); // slow motion in on the wreck (viewport.js)
   effects.push({kind:'flash',x:q.x,y:q.y-8,r:60,life:0.4,max:0.4});
   const V=VEH[q.type];

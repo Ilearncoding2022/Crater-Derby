@@ -21,8 +21,9 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.34.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.35.0</span></h1>
   <div class="setupRow">
+  <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true">Deathmatch<small>Last team standing</small></button><button data-game="koth" aria-pressed="false">King of the Hill<small>Hold the summit for points</small></button></div>
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
     <button data-mode="hotseat"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icHuman"/></svg></span>Human versus Human</button>
@@ -67,19 +68,20 @@
     <div class="dropBody">
     <div class="mapView"><canvas id="mapView" role="img" aria-label="Map preview"></canvas><span class="tag" id="mapTag"></span></div>
     <div class="opts">
+    <p class="kothNote">King of the Hill has its own battlefield: one hill in the middle, with a base for each team on a ledge on either shoulder.</p>
     <div class="opt"><h2>Ground</h2>
       <div class="seg" data-key="biome"><button data-v="random" class="on">Random</button><button data-v="grass">Grass</button><button data-v="desert">Desert</button><button data-v="snow">Snow</button><button data-v="slate">Slate</button></div>
     </div>
-    <div class="opt"><h2>Terrain</h2>
+    <div class="opt dmOnly"><h2>Terrain</h2>
       <div class="seg" data-key="base"><button data-v="random" class="on">Random</button><button data-v="ground">Grounded</button><button data-v="float">Floating</button></div>
     </div>
-    <div class="opt"><h2>Layout</h2>
+    <div class="opt dmOnly"><h2>Layout</h2>
       <div class="seg" data-key="layout"><button data-v="random" class="on">Random</button><button data-v="one">One piece</button><button data-v="islands">Islands</button><button data-v="tiers">Tiers</button></div>
     </div>
-    <div class="opt"><h2>Map size</h2>
+    <div class="opt dmOnly"><h2>Map size</h2>
       <div class="seg" data-key="size"><button data-v="random" class="on">Random</button><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
     </div>
-    <div class="opt"><h2>Hills <small id="hillsName">Random</small></h2>
+    <div class="opt dmOnly"><h2>Hills <small id="hillsName">Random</small></h2>
       <div class="hills">
         <div class="seg"><button id="hillsRnd" class="on">Random</button></div>
         <span class="end">Mountainous</span>
@@ -93,15 +95,15 @@
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. Each match is set at a random time of day: dawn, noon, dusk or night. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. Each match is set at a random time of day: dawn, noon, dusk or night. Last team standing wins. In <b>King of the Hill</b>, two teams fight over the hill in the middle of the map: every vehicle inside the zone round its summit scores at every turn change, 2 points while only its team is in the zone and 1 while both are, and each one still in it at the final whistle (8:00) scores 5 more. A vehicle destroyed sits out its next two turns, then comes back at its base. The zone closes in a little every minute, and from 5:00 Sudden Death's lightning strikes only those outside it. Most points wins; level on points, the team with more health left.</p></details>
   </div>
 </section>
 
 <section id="play" class="screen hidden">
   <header id="hud">
-    <div class="hs"><div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud2"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
+    <div class="hs"><div class="pl" id="hud0"><div class="nm"><span class="who"></span><span class="pts"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud2"><div class="nm"><span class="who"></span><span class="pts"></span></div><div class="roster"></div></div></div>
     <div class="mid"><div id="wind" role="img"></div><div class="mt"><div id="clock">0:00</div><div id="dbl"></div></div></div>
-    <div class="hs r"><div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud3"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
+    <div class="hs r"><div class="pl" id="hud1"><div class="nm"><span class="who"></span><span class="pts"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud3"><div class="nm"><span class="who"></span><span class="pts"></span></div><div class="roster"></div></div></div>
   </header>
   <div id="stage">
     <canvas id="game"></canvas>
@@ -164,6 +166,7 @@
 <script src="js/effects.js"></script>
 <script src="js/combat.js"></script>
 <script src="js/storms.js"></script>
+<script src="js/koth.js"></script>
 <script src="js/stink.js"></script>
 <script src="js/crates.js"></script>
 <script src="js/thunder.js"></script>

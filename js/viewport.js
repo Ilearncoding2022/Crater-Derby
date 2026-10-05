@@ -127,8 +127,8 @@ function camTarget(){
     const sy=launchedY(), hh=viewH/(2*cam.z); ty=sy===null?cam.fy:clamp(cam.fy,sy-hh*0.6,sy+hh*0.6);
     tx=sx+clamp(vx*14,-vw*0.3,vw*0.3); r=6;
   } else if(phase==='settle'){ if(cam.hitX!==null) tx=cam.hitX; } // (and y stays where the shell's flight left it)
-  else if(p&&o){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), low in the view (sky over it)
-    const vh=viewH/cam.zu; tx=p.x+clamp((o.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((o.y-p.y)/2,-vh*0.2,vh*0.2)-vh*CAM_LOW; r=3.5; }
+  else if(p){ // banner and aim: the active vehicle, shifted toward its enemy (both in view when they're close), low in the view (sky over it)
+    const vh=viewH/cam.zu, e=o||p; tx=p.x+clamp((e.x-p.x)/2,-vw*0.25,vw*0.25); ty=p.y+clamp((e.y-p.y)/2,-vh*0.2,vh*0.2)-vh*CAM_LOW; r=3.5; } // (no enemy up, King of the Hill's respawning: just it)
   return {x:tx,y:ty,z:tz,r};
 }
 // the mean height of the shells in flight that have left the gun (a salvo's later ones wait at it), or null while none has

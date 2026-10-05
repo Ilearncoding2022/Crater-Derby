@@ -10,6 +10,12 @@
 .hs.r .nm{text-align:right}
 .pl{min-width:0;position:relative;padding:4px 8px 7px;margin:-4px -8px -7px;border-radius:10px}
 .pl.dead{opacity:.4;filter:grayscale(1)}
+/* King of the Hill: the team's points beside its name, popping as they go up (kothPop) */
+.pl .pts{display:inline-block;margin-left:7px;padding:0 7px;border-radius:8px;background:var(--tc);color:var(--tct,#fff);font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1.5px rgba(10,8,24,.55)}
+.pl .pts:empty{display:none}
+.pl .pts.pop{animation:ptsPop .5s ease-out}
+@keyframes ptsPop{0%{transform:scale(1)}30%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){ .pl .pts.pop{animation:none} }
 /* active player: team-coloured name and dot (--tc set by updateHud) */
 .pl.hot .who{color:color-mix(in srgb,var(--tc) 55%,#fff)}
 .pl.hot .who::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 1.5px rgba(10,8,24,.6),0 0 6px var(--tc);vertical-align:1px}

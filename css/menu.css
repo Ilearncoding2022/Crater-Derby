@@ -17,6 +17,13 @@
 .countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
 .countRow .sizeRow{flex:1 1 260px} .countRow .teamsRow{flex:1 1 170px}
 .seg button:disabled{opacity:.35;cursor:default}
+/* the game mode: Deathmatch or King of the Hill, each with a line on what wins */
+#gameSeg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;font-weight:700}
+#gameSeg small{font-size:12px;font-weight:500;color:var(--muted)}
+/* King of the Hill's map has only its ground to pick */
+#mapOpts.koth .dmOnly{display:none}
+.kothNote{display:none;margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
+#mapOpts.koth .kothNote{display:block}
 /* the play modes: who's on each side, in the first two teams' colours, over the name */
 #modeSeg button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;font-weight:600}
 #modeSeg .vs{display:flex;align-items:center;gap:6px;opacity:.55}

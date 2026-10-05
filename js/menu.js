@@ -215,12 +215,15 @@ function paintFrames(){
   $$('.team:not(.hidden) .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
     if(S.veh) paintVeh(cv,S.veh,t%2?-1:1); else cv.width=cv.width; }); // (the right-hand teams' face left, into the arena; an empty frame is cleared)
 }
-// the setup row: the presets (all players on one device, or you against the rest; lit while the teams' switches match one), the
-// number of teams, and vehicles per team (sizes over this many teams' cap greyed)
+// the setup row: the game mode, the presets (all players on one device, or you against the rest; lit while the teams' switches match
+// one), the number of teams (King of the Hill is two: the rest greyed), and vehicles per team (sizes over this many teams' cap greyed)
 function showSetupRow(){
-  const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]);
+  const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]), kh=setup.mode==='koth';
+  $$('#gameSeg button').forEach(b=>{ const on=b.dataset.game===setup.mode; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $('#mapOpts').classList.toggle('koth',kh);
   $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
-  $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
+    b.disabled=kh&&+b.dataset.n>2; b.title=b.disabled?'King of the Hill is two teams':''; });
   $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
 }
@@ -359,9 +362,21 @@ $('#menu').addEventListener('scroll',hideInfo);
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   setup.cpu=setup.cpu.map((_,t)=>b.dataset.mode==='ai'&&t>0); showPicks();
 }));
+// The game mode: Deathmatch or King of the Hill (koth.js), remembered in this browser. King of the Hill is two teams, so it drops
+// to two, and Deathmatch goes back to however many there were
+const GAME_KEY='craterDerby.gameMode'; let dmTeams=setup.teams;
+function setGame(m){
+  if(m===setup.mode) return;
+  if(m==='koth'){ dmTeams=setup.teams; setup.teams=2; } else setup.teams=dmTeams;
+  setup.mode=m; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams));
+  try{ localStorage.setItem(GAME_KEY,m); } catch(e){}
+  showPicks(); showMapView();
+}
+$$('#gameSeg button').forEach(b=>b.addEventListener('click',()=>setGame(b.dataset.game)));
+try{ if(localStorage.getItem(GAME_KEY)==='koth'){ setup.mode='koth'; setup.teams=2; } } catch(e){}
 // more teams cap the team size (TEAM_CAP), so a bigger one drops to it; either can grow the map (MAP_CROWD vehicles in all)
 $$('#teamsSeg button').forEach(b=>b.addEventListener('click',()=>{
-  setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
+  if(b.disabled) return; setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
 }));
 $$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
   if(b.disabled) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView();
@@ -401,15 +416,18 @@ function showMapView(shuffle){
     mapShown.rnd.push(k);
     if(shuffle||!was.includes(k)){ const o=MAP_OPTS[k].filter(x=>x!==mapShown[k]); mapShown[k]=o[Math.floor(Math.random()*o.length)]; } // a new example, never the same twice running
   }
-  const nv=fieldSize(), names=[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(nv>=MAP_CROWD?' ('+mapGrownName(mapShown.size)+' for '+nv+' vehicles)':''),HILL_NAMES[mapShown.hills]].join(' · ');
-  $('#mapTag').textContent=(mapShown.rnd.length?'Random, e.g. ':'')+names;
+  // (King of the Hill's map has only its ground to pick: the rest is its own)
+  const nv=fieldSize(), kh=setup.mode==='koth', rnd=kh?setup.map.biome==='random':mapShown.rnd.length>0;
+  const names=kh?BIOMES[mapShown.biome].label+' · King of the Hill':[BIOMES[mapShown.biome].label,BASE_NAMES[mapShown.base],LAYOUT_NAMES[mapShown.layout],MAP_SIZE_NAMES[mapShown.size]+(nv>=MAP_CROWD?' ('+mapGrownName(mapShown.size)+' for '+nv+' vehicles)':''),HILL_NAMES[mapShown.hills]].join(' · ');
+  $('#mapTag').textContent=(rnd?'Random, e.g. ':'')+names;
   $('#mapSum').textContent=mapSummary();
-  $('#mapView').setAttribute('aria-label','Map preview: '+(mapShown.rnd.length?'random, for example ':'')+names);
+  $('#mapView').setAttribute('aria-label','Map preview: '+(rnd?'random, for example ':'')+names);
   drawMapView();
 }
 // the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
 function mapSummary(){
   const m=setup.map, big=fieldSize()>=MAP_CROWD, set=v=>v!=='random';
+  if(setup.mode==='koth') return 'King of the Hill · '+(set(m.biome)?BIOMES[m.biome].label:'random ground');
   const parts=[set(m.biome)&&BIOMES[m.biome].label, set(m.base)&&BASE_NAMES[m.base], set(m.layout)&&LAYOUT_NAMES[m.layout],
     set(m.size)&&(big?MAP_SIZE_NAMES[m.size]+' → '+mapGrownName(m.size):MAP_SIZE_NAMES[m.size]), set(m.hills)&&HILL_NAMES[m.hills]].filter(Boolean);
   return !parts.length?'Everything random':parts.join(' · ')+(parts.length<5?' · the rest random':'');
@@ -420,7 +438,9 @@ function drawMapView(){
   const d=window.devicePixelRatio||1; cv.width=Math.round(r.width*d); cv.height=Math.round(r.height*d);
   // the layout made for a view MAPV_H tall, shown as tall as it grew (L.H) and as wide as the canvas makes that; past the whole
   // map's width, the top is cropped instead
-  const WW=Math.round(TILE_W*4*mapWidthK(mapShown.size,fieldSize())), L=makeLayout(mapShown.hills,MAPV_H,WW,seeded(mapSeed+1),mapShown.base==='float',mapShown.layout);
+  // (King of the Hill: its own map, always the small size: koth.js)
+  const kh=setup.mode==='koth', wk=kh?MAP_SIZES[KOTH_SIZE]:mapWidthK(mapShown.size,fieldSize()), WW=Math.round(TILE_W*4*wk);
+  const L=kh?kothLayout(MAPV_H,WW,seeded(mapSeed+1)):makeLayout(mapShown.hills,MAPV_H,WW,seeded(mapSeed+1),mapShown.base==='float',mapShown.layout);
   const H=L.H, s=Math.max(r.height/H,r.width/WW), W=r.width/s, y0=H-r.height/s, c=cv.getContext('2d');
   c.setTransform(d*s,0,0,d*s,0,-y0*d*s);
   const T=TIMES[mapShown.time], B=BIOMES[mapShown.biome], rnd=seeded(mapSeed);
@@ -449,8 +469,10 @@ function drawMapView(){
     const P=B.soil, cap=B.cap, Ps=L.pieces;
     for(const v of L.caves){ const p=Ps[v.p]; for(let x=v.xa;x<=v.xb;x++){ const gs=v.g[x-v.xa]; if(gs[0]===-Infinity) p.top[x-p.xa]=gs[1]; } } // the caves' openings cut down
     // islands and tiers: the view slides along the map to the first channel, or to the highest island, so it shows what the layout is
+    // King of the Hill: centred on the hill
     let ox=0;
-    if(mapShown.layout!=='one'&&WW>W){ let cx=W/2;
+    if(kh){ if(WW>W) ox=clamp(Math.round(L.cx-W/2),0,WW-Math.ceil(W)); }
+    else if(mapShown.layout!=='one'&&WW>W){ let cx=W/2;
       if(mapShown.layout==='tiers'){ let best=H; for(const p of Ps){ const t=p.top[(p.xb-p.xa)>>1]; if(p.bot[0]<Infinity&&t<best){ best=t; cx=(p.xa+p.xb)/2; } } }
       else { const i=Ps.findIndex((p,i)=>i<Ps.length-1&&Ps[i+1].xa>p.xb+1); if(i>=0) cx=(Ps[i].xb+Ps[i+1].xa)/2; }
       ox=clamp(Math.round(cx-W/2),0,WW-Math.ceil(W)); }
@@ -481,6 +503,11 @@ function drawMapView(){
           if(ns&&ns.length===gs.length&&ns[j]!==-Infinity){ rim.moveTo(x,r); rim.lineTo(x+2,ns[j]); rim.moveTo(x,f); rim.lineTo(x+2,ns[j+1]); } } } }
     c.fillStyle=fgColor(mixHex(P.deep,'#10121e',0.5)); c.fill(cave);
     c.strokeStyle=inkColor(); c.lineWidth=2/s; c.stroke(body); c.stroke(rim);
+    if(kh){ const zw=KOTH_ZW, zt=L.top-KOTH_CEIL*0.8, zg=c.createLinearGradient(0,L.top+50,0,zt); zg.addColorStop(0,KOTH_GOLD+'55'); zg.addColorStop(1,KOTH_GOLD+'00'); // the zone, and the summit's flag
+      const g0=Ps[0].top, zp=new Path2D(); zp.moveTo(L.cx-zw,zt); for(let x=L.cx-zw;x<=L.cx+zw;x+=8) zp.lineTo(x,g0[x]); zp.lineTo(L.cx+zw,zt); zp.closePath();
+      c.fillStyle=zg; c.fill(zp);
+      c.lineCap='round'; c.strokeStyle=inkColor(); c.lineWidth=5; c.beginPath(); c.moveTo(L.cx,L.top); c.lineTo(L.cx,L.top-60); c.stroke();
+      c.strokeStyle='#fff'; c.lineWidth=2.4; c.stroke(); c.fillStyle=KOTH_GOLD; c.beginPath(); c.moveTo(L.cx,L.top-60); c.lineTo(L.cx+30,L.top-51); c.lineTo(L.cx,L.top-42); c.closePath(); c.fill(); c.lineWidth=2; c.strokeStyle=inkColor(); c.stroke(); }
     if(L.hazard){ const Z=HAZARDS[mapShown.biome], hy=H-HAZ_D, sea=new Path2D(); sea.moveTo(ox-4,hy); for(let x=ox;x<=ox+W+8;x+=8) sea.lineTo(x,hy+Math.sin(x*0.021)*2.4+Math.sin(x*0.047)*1.3); // the hazard below
       const hg=c.createLinearGradient(0,hy,0,H); hg.addColorStop(0,fgColor(Z.top)); hg.addColorStop(0.4,fgColor(Z.mid)); hg.addColorStop(1,fgColor(Z.deep));
       const hb=new Path2D(sea); hb.lineTo(ox+W+8,H+4); hb.lineTo(ox-4,H+4); hb.closePath(); c.fillStyle=hg; c.fill(hb); c.stroke(sea); }
@@ -489,7 +516,7 @@ function drawMapView(){
     const gr=c.createLinearGradient(0,0,0,H); T.grade.forEach((col,i)=>gr.addColorStop(i/2,col)); c.fillStyle=gr; c.fillRect(0,y0,W,H-y0);
     // the size: a minimap like the game's, as wide against the preview as this map is against a large one (wider when big teams grow it), with the part shown above boxed
     c.setTransform(d,0,0,d,0,0);
-    const mw=r.width*0.4*mapWidthK(mapShown.size,fieldSize())/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
+    const mw=r.width*0.4*wk/MAP_SIZES.large, mh=Math.min(26,r.height*0.14), mx=(r.width-mw)/2, my=8;
     c.fillStyle='rgba(10,14,30,.55)'; c.beginPath(); c.roundRect(mx-3,my-3,mw+6,mh+6,6); c.fill();
     const m=Math.ceil(mw), gi=i=>Math.min(WW-1,Math.round(i/m*(WW-1)));
     c.beginPath(); for(const p of Ps) for(let i=Math.ceil(p.xa/(WW-1)*m);i<=Math.floor(p.xb/(WW-1)*m);i++){ const k=gi(i)-p.xa; if(k<0||k>p.xb-p.xa) continue; c.rect(mx+i/m*mw,my+p.top[k]/H*mh,mw/m+0.4,(Math.min(p.bot[k],H)-p.top[k])/H*mh); }
