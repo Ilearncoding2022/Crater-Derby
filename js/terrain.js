@@ -6,10 +6,6 @@ let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (
 let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0, geoDirty=true, geoA=-Infinity, geoB=Infinity; // terrainVer counts changes (the minimap resamples on it); geoDirty: the outline needs rebuilding, over columns geoA..geoB (buildGeo redoes only those)
 function markGeo(a=-Infinity,b=Infinity){ geoA=Math.min(geoA,a); geoB=Math.max(geoB,b); geoDirty=true; }
 function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; markGeo(a,b); terrainVer++; }
-// The stage of the day the tiles are kept at moved on (terrainTime, scene.js): the ground's colours changed, not its shape (and its
-// sunlit slopes, with the sun). Every tile is out of date, but paintTerrain repaints one a frame, those in view first (meanwhile
-// drawTerrain tints them to the step the blend is on): all of them at once was a stall at every step of a blend
-function recolorTerrain(){ for(const T of terrainTiles) if(T) T.stale=true; markGeo(); terrainDirty=true; }
 let ground0=null, base0=null, craters=[]; // the top of the ground as generated and the bottom of its lowest run (the top layer survives where ground still matches it), and hits so far
 let pile=null, lastDug=0; // loose debris heaped on each column's top surface, and the area the latest crater dug out (its chunks share part of it)
 // The ground is two-dimensional: cols[x] lists column x's solid runs from the top down, RS numbers each: top, bottom, the loose
@@ -617,23 +613,17 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
-// Repaints the tiles the dirty range touches, then clears the range. Three kinds of tile are out of date and repainted whole one a
+// Repaints the tiles the dirty range touches, then clears the range. Two kinds of tile are out of date and repainted whole one a
 // frame, the one in view (STALE_PAD round it, for shake) nearest the middle first, then the nearest out of view:
 // - never painted for this map (or world height): those in view are painted at once, with their soil, and nothing is drawn for
 //   the rest until their turn (all of them at once was most of a match's first frame, 1.5 s on a big screen)
-// - stale (recolorTerrain): the stage of the day the ground is painted at moved on. It is still drawn, tinted to the step the blend
-//   is on (drawTerrain); one in view the dirty range touches is repainted at once, so a hit never waits
 // - at an older resolution (only the canvas's density changed: a resize that keeps the world's height, or the quality steps in
 //   main.js): it is drawn scaled until it is redone, with its soil, on new canvases (repainting all of them at once took up to
 //   0.6 s at 2x, just when the device was struggling). A hit still lands on it at its old resolution meanwhile
 // terrainDirty stays set until none is left
 const STALE_PAD=64;
 let soilCKey='', terrainCKey=''; // the map and world height the soil was painted for (soilKey: and the resolution); the map the tiles drawn are for
-// The tiles are painted for the stage of the day they are kept at (terrainTime, scene.js), with the sun at that stage's height, not
-// for the blend step SCENE.time is on in between (drawTerrain tints the difference)
-function asTerrainTime(f){ const T=terrainTime||SCENE.time, keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=sunY(T); try{ return f(); } finally{ SCENE.time=keepT; SUN.y=keepY; } }
-function paintTerrain(){ asTerrainTime(paintTerrainNow); }
-function paintTerrainNow(){
+function paintTerrain(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
   const ckey=terrainSeed+':'+worldH.toFixed(1), key=ckey+':'+cw+'x'+ch;
   let a=dirtyA, b=dirtyB;
@@ -643,23 +633,21 @@ function paintTerrainNow(){
   if(geoDirty){ buildGeo(geoA,geoB); geoDirty=false; geoA=Infinity; geoB=-Infinity; }
   const [v0,v1]=viewSpan(); let painted=false, next=-1, nextD=Infinity;
   const fresh=i=>{ const S=terrainTile(soilTiles,i,cw,ch,px), T=terrainTile(terrainTiles,i,cw,ch,px); paintSoilTile(S,soilArea());
-    T.key=key; T.ckey=ckey; T.stale=false; paintTile(T,S); };
+    T.key=key; T.ckey=ckey; paintTile(T,S); };
   for(let i=0;i<MAP_K;i++){ const T=terrainTiles[i], c0=i*TILE_W, seen=c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD;
     const near=()=>{ const d=Math.abs(c0+TILE_W/2-cam.x)+(seen?0:WORLD_W); if(d<nextD){ nextD=d; next=i; } };
     if(!T||T.ckey!==ckey){ if(seen){ fresh(i); painted=true; } else near(); continue; }
     const hit=T.x0<=b&&T.x0+T.w>=a, old=T.key!==key;
-    if(T.stale&&!old&&seen&&hit){ T.stale=false; paintTile(T,soilTiles[i]); painted=true; continue; }
     if(hit) paintTile(T,soilTiles[i],a,b);
-    if(T.stale||old) near(); }
+    if(old) near(); }
   if(next>=0&&!painted){ const T=terrainTiles[next];
     if(!T||T.ckey!==ckey) fresh(next);
     else if(T.key!==key){ const S=terrainTile([],next,cw,ch,px), N=terrainTile([],next,cw,ch,px); paintSoilTile(S,soilArea());
-      N.key=key; N.ckey=ckey; N.stale=false; paintTile(N,S);
+      N.key=key; N.ckey=ckey; paintTile(N,S);
       T.cv.width=T.cv.height=0; if(soilTiles[next]) soilTiles[next].cv.width=soilTiles[next].cv.height=0; // the old ones given up now, not when collected (GPU memory: loading.js)
-      soilTiles[next]=S; terrainTiles[next]=N; }
-    else { T.stale=false; paintTile(T,soilTiles[next]); } }
+      soilTiles[next]=S; terrainTiles[next]=N; } }
   dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
-  for(let i=0;i<MAP_K;i++){ const T=terrainTiles[i]; if(!T||T.ckey!==ckey||T.stale||T.key!==key){ terrainDirty=true; break; } }
+  for(let i=0;i<MAP_K;i++){ const T=terrainTiles[i]; if(!T||T.ckey!==ckey||T.key!==key){ terrainDirty=true; break; } }
 }
 
 /* ---------- outline ---------- */
@@ -779,7 +767,6 @@ function toothTones(B){ return B===BIOMES.snow?{hi:'#ffffff',mid:'#d7eaf8',lo:'#
 // drawn; what is drawn is everything that reaches into them (TILE_M covers the widest stroke and taper), on the same even-x
 // lattice as a whole repaint, so the new strip meets the pixels either side of it seamlessly.
 function paintTile(T,S,da=-Infinity,db=Infinity){
-  if(da===-Infinity&&db===Infinity) T.time=SCENE.time; // (the stage it is painted at: asTerrainTime has it in SCENE.time)
   const c=T.cv.getContext('2d'), px=T.px, L0=Math.max(0,Math.ceil(T.x0/2)*2), H0=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
   const p0=Math.max(0,Math.floor((da-T.x0)*px)), p1=Math.min(T.cv.width,Math.ceil((db-T.x0)*px)); if(p1<=p0) return;
   const lo=Math.max(L0,Math.floor((T.x0+p0/px-TILE_M)/2)*2), hi=Math.min(H0,Math.ceil((T.x0+p1/px+TILE_M)/2)*2);
@@ -871,27 +858,13 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
 // draws the cached terrain for world x xa..xb onto c (already in world space). Each tile gives only its own core, clipped
 // at seams snapped to whole device pixels so no background shows through a half-covered column. (A clip, not a source
 // rect: some browsers copy the source rect out of the tile every frame.)
-// A tile painted at one stage of the day (T.time) while the blend is on another step: the step's wash is laid on here instead of
-// repainting, a multiply by the step's share of the stage's (which is what the tile holds), over the ground's own shape as the
-// repaint would, so a blend repaints the tiles once, not at every step. The blend's stage is picked so the share never passes 1
-// (tickDay, scene.js); on a tile from the other stage it would, so it is held at 1: that tile shows its own stage for the frame
-// or two until its repaint
-let tintVer=-1; const tintBy={};
-function terrainTint(T){
-  if(tintVer!==dayVer){ tintVer=dayVer; for(const k in tintBy) delete tintBy[k]; }
-  const L=T.time?T.time.label:''; if(L in tintBy) return tintBy[L];
-  const f=SCENE.time.fg, g=T.time&&T.time.fg, ch=(h,i)=>h?parseInt(h.slice(i,i+2),16):255; let white=true;
-  const v=[1,3,5].map(i=>{ const m=Math.min(255,Math.round(255*ch(f,i)/Math.max(1,ch(g,i)))); if(m<255) white=false; return m; });
-  return tintBy[L]=white?null:`rgb(${v.join(',')})`;
-}
 // the bytes the terrain's canvases take, tiles and soil (for the memory budget, loading.js)
 function terrainBytes(){ let b=0; for(const L of [terrainTiles,soilTiles]) for(const T of L) if(T) b+=T.cv.width*T.cv.height*4; return b; }
 function drawTerrain(c,xa=0,xb=WORLD_W){
   const M=c.getTransform(), snap=x=>(Math.round(M.a*x+M.e)-M.e)/M.a, n=terrainTiles.length;
   terrainTiles.forEach((T,i)=>{ if(T.ckey!==terrainCKey) return; const c0=i*TILE_W, c1=c0+TILE_W; if(c1<xa||c0>xb) return; // (another map's: nothing yet)
-    const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w, tint=terrainTint(T); c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
+    const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w; c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
     c.drawImage(T.cv,T.x0,0,T.w,T.h);
-    if(tint){ c.clip(fillPath(clamp(Math.floor(Math.max(a,xa))-1,0,WORLD_W-1),clamp(Math.ceil(Math.min(b,xb))+1,0,WORLD_W-1))); c.globalCompositeOperation='multiply'; c.fillStyle=tint; c.fillRect(a,-1,b-a,T.h+2); }
     c.restore(); });
 }
 // the x ranges (even x) along surface C of one kind of surface: 0 as generated, 1 dug below it (or opened up by a blast), 2 covered in loose debris

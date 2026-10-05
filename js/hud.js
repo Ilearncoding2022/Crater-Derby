@@ -42,12 +42,13 @@ function selectMode(m){
 }
 $$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the team panels (teams 0 and 2 on the left, 1 and 3 on the right, the ones not playing hidden): names, and with teams a chip per
-// vehicle (its number, its health as a bar, a ring round the one to move, greyed once it's gone); with one vehicle a team its health,
-// kind and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
+// the team panels (teams 0 and 2 on the left, 1 and 3 on the right, the ones not playing hidden): names, and a chip per
+// vehicle (its number as its tag shows it, a picture of it facing into the arena, its kind, HP and share of its full health, that
+// as a bar too, a ring round the one to move, greyed once it's gone). Then the wind gauge.
 // Called on every hit (several in one frame, or a grind's every few frames), so the markup is rebuilt as text and only what
 // changed goes into the page (each element keeps what it was last given)
 const setText=(el,v)=>{ if(el._t!==v){ el._t=v; el.textContent=v; } }, setHtml=(el,v)=>{ if(el._h!==v){ el._h=v; el.innerHTML=v; } };
+const hudMid=$('.mid'); // (the HUD's middle: its wr class puts the wind gauge right of the clock)
 const setVar=(el,k,v)=>{ const c=el._v||(el._v={}); if(c[k]!==v){ c[k]=v; el.style.setProperty(k,v); } };
 function updateHud(){
   if(!players.length) return;
@@ -55,19 +56,20 @@ function updateHud(){
     const h=$('#hud'+t), T=players.filter(q=>q.team===t); h.classList.toggle('hidden',!T.length); if(!T.length) continue;
     setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]); setVar(h,'--tct',TEAM_TXT[t]);
     h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
-    const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
-    if(T.length>1) setHtml(R,T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
-      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join(''));
+    setHtml(h.querySelector('.roster'),T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0, nm=VEH[q.type].name, n=setup.teamSize>1?q.slot+1:t+1;
+      const st=gone?'Destroyed':Math.ceil(q.hp)+' HP · '+Math.ceil(hp*100)+'%'; // (rounded up: a vehicle still in it never reads 0)
+      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${nm} ${n}: ${gone?'destroyed':st}"><span class="pic"><img src="${vehThumb(q.type,t%2?-1:1)}" alt=""><b>${n}</b></span><span class="t"><em>${nm}</em><u>${st}</u></span><s></s></i>`; }).join(''));
   }
-  // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
-  // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
+  // wind: the number over an arrow as long as the wind is strong, both going from calm
+  // white to gale red, on the side of the clock the wind blows to (calm: where it was). A turn of direction, or a change of
+  // WIND_ALERT or more, pops the gauge up big and blinks it.
+  if(wind) hudMid.classList.toggle('wr',wind>0);
   const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), col=windColor(a);
   const dir=wind<0?-1:1, len=10+a*4.4, x0=40-dir*len/2, x1=40+dir*len/2, hx=x1-dir*9;
   const arrow=a===0?`<circle cx="40" cy="16" r="5" fill="#fff" stroke="${ink}" stroke-width="2.4"/>`
     :`<line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${ink}" stroke-width="9" stroke-linecap="round"/><polygon points="${x1+dir*2},16 ${hx},7 ${hx},25" fill="${col}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${col}" stroke-width="4.6" stroke-linecap="round"/>`;
-  let pips=''; for(let i=0;i<10;i++){ const x=dir>0?13+i*6:67-i*6; pips+=`<rect x="${x-2}" y="30" width="4" height="5" rx="1.2" fill="${i<a?col:'rgba(255,255,255,.18)'}"/>`; }
   setVar(w,'--wc',col);
-  setHtml(w,`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`);
+  setHtml(w,`<span style="color:${col}">${a}</span><svg viewBox="0 4 80 24">${arrow}</svg>`); w.setAttribute('aria-label',a?'Wind '+a+(wind<0?' to the left':' to the right'):'Calm');
   const prev=w._wind, same=w._m===players[0]; // (a new match starts quietly)
   if(same&&prev!==undefined&&prev!==wind&&(Math.sign(prev)*Math.sign(wind)<0||Math.abs(wind-prev)>=WIND_ALERT)){
     w.classList.remove('alert'); void w.offsetWidth; w.classList.add('alert'); } // reflow restarts the animation
@@ -107,10 +109,10 @@ function tickHud(p){
 }
 const clockText=t=>{ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; };
 // the chip under the clock: how far off Sudden Death is, by the clock and by turns (whichever comes first starts it: sdLeft in
-// match.js), lit amber in its last minute or last turn; then, red, that it's on
+// match.js), on two lines, lit amber in its last minute or last turn; then, red, that it's on
 function sdChip(){
   const el=HUD_EL.sd; if(doubleOn){ setText(el,'Sudden Death'); return; }
   const L=sdLeft(), n=Math.ceil(L.n);
-  setText(el,L.due?'Sudden Death after this turn':'Sudden Death in '+clockText(Math.ceil(L.s))+' or '+n+(n===1?' turn':' turns'));
+  setText(el,L.due?'Sudden Death\nafter this turn':'Sudden Death in\n'+clockText(Math.ceil(L.s))+' | '+n+(n===1?' turn':' turns'));
   const near=L.s<=60||n<=1; if(el.classList.contains('near')!==near) el.classList.toggle('near',near);
 }

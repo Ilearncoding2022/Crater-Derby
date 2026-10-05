@@ -4,10 +4,9 @@
 // Depths for the parallax (see camTransform): 1 moves with the ground, smaller moves and zooms less.
 const SKY_D=0.08, CLOUD_D=0.18;
 function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6; } // farthest 0.3 .. nearest 0.6
-// What holds still for a whole stage of the day is painted once into offscreen layers: the sky gradient, the sun or moon with its
-// halo, each hill layer (the horizon haze baked into the nearest) and the cloud sprites. A set of them per time of day (backSets),
-// so while the next stage blends in both sets are drawn, the new one fading in over the old. Rebuilt when the scene, canvas size or
-// world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
+// What holds still for the whole match is painted once into offscreen layers: the sky gradient, the sun or moon with its halo,
+// each hill layer (the horizon haze baked into the nearest) and the cloud sprites. A set of them for the match's time of day
+// (backSets, keyed by it). Rebuilt when the scene, canvas size or world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
 const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, the kill cam or the victory close-up (viewport.js)
 let backScene=null, backCSize='', backCKey='', backKey='', backSets={}, cloudTmp=null; // backCKey: what every set must show (the scene, the world's height, the layer count and a count of rebuilds); backKey: that at this resolution
 // L: {cv,x,y,w,h}, reused. Sizes it to world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom, cleared
@@ -31,11 +30,10 @@ function backPaint(L,paint,p0=0,p1=L.cv.width){
   c.save(); c.setTransform(1,0,0,1,0,0); if(p0>0||p1<cw){ c.beginPath(); c.rect(p0,0,p1-p0,ch); c.clip(); }
   c.setTransform(cw/L.w,0,0,ch/L.h,-L.x*cw/L.w,-L.y*ch/L.h); paint(c); c.restore();
 }
-// A set is built a step at a time (buildBackdrop): the next stage's while this one still shows, a few milliseconds a frame (at
-// 2x a hill layer alone took up to 200 ms, a stall the moment it was built). One that's needed before it's done (a new map's,
-// or a blend that starts first) is drawn as far as it has got, the sky first and each hill as it is finished (fading in over
+// A set is built a step at a time (buildBackdrop), a few milliseconds a frame (at 2x a hill layer alone took up to 200 ms, a
+// stall the moment it was built). One that's needed before it's done (a new map's, where loading didn't finish it) is drawn as far as it has got, the sky first and each hill as it is finished (fading in over
 // BACK_FADE_MS), and built on at BACK_NOW_MS a frame: finishing it at once was most of a match's first frame
-const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4, BACK_NOW_MS=8, BACK_FADE_MS=300; // the pixels a hill layer paints in one step; the time a frame gives the next set, and one on show
+const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4, BACK_NOW_MS=8, BACK_FADE_MS=300; // the pixels a hill layer paints in one step; the time a frame gives a replacement set, and one on show
 // The layer set for time of day k (a TIMES key) as it can be drawn now: built on first use, or when what it shows changed
 // (reusing an outdated set's canvases). One that only needs a new resolution (a resize keeping the world's height, or the quality
 // steps in main.js) goes on being drawn, scaled, while its replacement (S.next) is built on new canvases a little a frame, and is
@@ -121,11 +119,7 @@ function extendEdges(c,P){
   if(bot>0&&bot<cv.height-1) c.drawImage(cv,0,bot,cv.width,1,0,bot+1,cv.width,cv.height-bot-1);
   c.restore();
 }
-// The sky stack at depth: sky, stars, sun or moon, distant lightning, clouds, hills. While the next stage of the day
-// blends in (dayAt: k of the way), its set is drawn over the current one, k opaque: the sky and hills (opaque, and the same shapes)
-// crossfade exactly; the sun and clouds fade one out as the other comes in. A sun turning into the moon (or back) sinks below
-// the hills as the other rises; otherwise one disc glides between the two heights.
-const SUN_DIP=0.45; // how far below its own height (in world heights) a setting sun or moon sinks by the end of a blend
+// The sky stack at depth: sky, stars, sun or moon, distant lightning, clouds, hills
 // what every set must show now (backCKey) and at this resolution (backKey): before any set is looked up
 function backKeys(){
   const ckey=worldH+','+SKYLINE_COUNT+','+backLayerPx;
@@ -133,39 +127,30 @@ function backKeys(){
   backKey=backCKey+'|'+canvas.width+'x'+canvas.height+'@'+dpr*scale;
 }
 function drawBackdrop(t,glows){
-  const W=canvas.width, H=canvas.height, d=dayAt(matchT);
+  const W=canvas.width, H=canvas.height;
   backKeys();
-  const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
-  // the next set is built ahead of its blend, a little a frame over the last stretch of the stage (once this one is whole)
-  if(!B&&!A.job&&dayLeft()<DAY_BLEND+25) backPrep(d.b,BACK_PREP_MS);
-  const now=performance.now(), done=(S,i)=>!S.job||i<S.hillsDone, fade=L=>L.at?Math.min(1,(now-L.at)/BACK_FADE_MS):1; // a hill layer on show, and its fade-in
-  if(!skyAll) for(const s in backSets) if(s!==d.a&&s!==d.b){ backFree(backSets[s]); delete backSets[s]; } // only two at once (all four where the match loaded them: loading.js)
-  const sets=B?[[A,1-k],[B,k]]:[[A,1]];
-  // where each disc stands: one gliding, or one setting and one rising
-  const swap=B&&A.T.moon!==B.T.moon, glide=B?A.sy+(B.sy-A.sy)*k:A.sy;
-  const discY=S=>!B?S.sy:!swap?glide:S===A?A.sy+k*worldH*SUN_DIP:B.sy+(1-k)*worldH*SUN_DIP;
+  const S=backSet(dayKey), T=S.T;
+  const now=performance.now(), fade=L=>L.at?Math.min(1,(now-L.at)/BACK_FADE_MS):1; // a hill layer's fade-in
+  for(const s in backSets) if(s!==dayKey){ backFree(backSets[s]); delete backSets[s]; } // a last match's, at another time of day
   // backstop: the layers below already cover the view; this is the colour anything unexpected falls through to
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=A.T.sky[0]; ctx.fillRect(0,0,W,H); ctx.restore();
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=T.sky[0]; ctx.fillRect(0,0,W,H); ctx.restore();
   // sky, stars (twinkling, so live, and hidden behind a moon's dark side), then the sun or moon over them
   camTransform(ctx,1,SKY_D);
-  ctx.drawImage(A.sky.cv,A.sky.x,A.sky.y,A.sky.w,A.sky.h);
-  if(B){ ctx.globalAlpha=k; ctx.drawImage(B.sky.cv,B.sky.x,B.sky.y,B.sky.w,B.sky.h); ctx.globalAlpha=1; }
-  const sx=SUN.x, [s0,s1]=viewSpan(SKY_D), sa=STAR_A[d.a]+(STAR_A[d.b]-STAR_A[d.a])*k, moons=sets.filter(([S])=>S.T.moon).map(([S])=>discY(S));
-  if(sa>0.01) for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||moons.some(my=>Math.hypot(st.x-sx,st.y-my)<21)) continue;
+  ctx.drawImage(S.sky.cv,S.sky.x,S.sky.y,S.sky.w,S.sky.h);
+  const sx=SUN.x, [s0,s1]=viewSpan(SKY_D), sa=STAR_A[dayKey];
+  if(sa>0.01) for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||T.moon&&Math.hypot(st.x-sx,st.y-S.sy)<21) continue;
     ctx.globalAlpha=(0.5+Math.sin(t*1.5+st.ph)*0.4)*sa; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
-  for(const [S,a] of sets){ if(a<=0.003) continue; const dy=discY(S)-S.sy, T=S.T;
-    ctx.globalAlpha=a; ctx.drawImage(S.sun.cv,S.sun.x,S.sun.y+dy,S.sun.w,S.sun.h); ctx.globalAlpha=1;
-    glows.push({x:sx,y:S.sy+dy,r:T.moon?45:70,c:T.sunGlow,a:(T.moon?0.6:0.9)*a,d:SKY_D}); }
+  ctx.drawImage(S.sun.cv,S.sun.x,S.sun.y,S.sun.w,S.sun.h);
+  glows.push({x:sx,y:S.sy,r:T.moon?45:70,c:T.sunGlow,a:T.moon?0.6:0.9,d:SKY_D});
   drawWeatherBack(t,glows); // distant lightning, behind the clouds and hills (weather.js)
-  // clouds (drift with wind)
+  // clouds (drift with wind), each a cached sprite (buildCloudSprite)
   camTransform(ctx,1,CLOUD_D);
   const [q0,q1]=viewSpan(CLOUD_D);
-  for(const [S,a] of sets){ if(a<=0.003) continue; ctx.globalAlpha=(S.T.moon?0.85:0.95)*a; // each a cached sprite (buildCloudSprite)
-    clouds.forEach((cl,i)=>{ const C=S.clouds[i]; if(C&&(!S.job||i<S.cloudsDone)&&cl.x+(C.x+C.w)*cl.s>q0&&cl.x+C.x*cl.s<q1) ctx.drawImage(C.cv,cl.x+C.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(C.y+16)*cl.s,C.w*cl.s,C.h*cl.s); }); }
+  ctx.globalAlpha=T.moon?0.85:0.95;
+  clouds.forEach((cl,i)=>{ const C=S.clouds[i]; if(C&&(!S.job||i<S.cloudsDone)&&cl.x+(C.x+C.w)*cl.s>q0&&cl.x+C.x*cl.s<q1) ctx.drawImage(C.cv,cl.x+C.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(C.y+16)*cl.s,C.w*cl.s,C.h*cl.s); });
   ctx.globalAlpha=1;
-  // parallax hills, horizon haze baked into the nearest: the next stage's over the current one's, layer by layer
-  A.hills.forEach((L,i)=>{ if(!done(A,i)) return; camTransform(ctx,1,skylineDepth(i)); ctx.globalAlpha=fade(L); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h);
-    const M=B&&done(B,i)&&B.hills[i]; if(M){ ctx.globalAlpha=k*fade(M); ctx.drawImage(M.cv,M.x,M.y,M.w,M.h); } ctx.globalAlpha=1; });
+  // parallax hills, horizon haze baked into the nearest
+  S.hills.forEach((L,i)=>{ if(S.job&&i>=S.hillsDone) return; camTransform(ctx,1,skylineDepth(i)); ctx.globalAlpha=fade(L); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h); ctx.globalAlpha=1; });
 }
 let backGen=0; // bumped on each rebuild, so every set knows it is out of date
 // about the bytes one set's canvases take with the hill layers capped at cap pixels (before it is built: for the memory budget, loading.js)
@@ -174,7 +159,6 @@ function backSetBytes(cap){
     const px=Math.min(dpr*scale*(1+(CAM_ZMAX-1)*d),Math.sqrt(cap/(w*h)),8192/w); b+=w*h*px*px*4; }
   const sp=dpr*scale*(1+(CAM_ZMAX-1)*SKY_D), cp=dpr*scale*(1+(CAM_ZMAX-1)*CLOUD_D)*1.5; return b+344*344*sp*sp*4+clouds.length*170*100*cp*cp*4;
 }
-const dayLeft=()=>DAY_STAGE-matchT%DAY_STAGE; // seconds to the end of this stage of the day
 // stable 0..1 from an integer (cloud shapes must not draw on Math.random, which lays out the match)
 function hash01(n){ n=Math.imul(n^n>>>16,0x45d9f3b); n=Math.imul(n^n>>>16,0x45d9f3b); return ((n^n>>>16)>>>0)/4294967296; }
 // Clouds: a flat-bottomed cumulus of overlapping lobes, in cloud units (x centred, base at y 0; the cloud's s scales it)

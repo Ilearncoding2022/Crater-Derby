@@ -288,32 +288,38 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 /* active player: team-coloured name and dot (--tc set by updateHud) */
 .pl.hot .who{color:color-mix(in srgb,var(--tc) 55%,#fff)}
 .pl.hot .who::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 1.5px rgba(10,8,24,.6),0 0 6px var(--tc);vertical-align:1px}
-/* with teams, a chip per vehicle under the name (updateHud): its number on a team-coloured disc, its health as a bar, a ring
-   round the one to move, faded once it's gone */
+/* a chip per vehicle under the team's name (updateHud): its picture with its number on a team-coloured disc in the corner, its
+   kind over its HP and health share over its health as a bar, a ring round the one to move, faded once it's gone */
 .roster{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .hs.r .roster{justify-content:flex-end}
-.roster .c{--hp:1;display:flex;align-items:center;gap:4px;padding:2px 6px 2px 2px;border-radius:9px;background:rgba(8,10,26,.35);font-style:normal}
-.roster .c b{width:15px;height:15px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:10px;font-weight:700;color:var(--tct,#fff);box-shadow:0 0 0 1.5px rgba(10,8,24,.55)}
-.roster .c s{position:relative;display:block;width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+.roster .c{--hp:1;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 5px;padding:3px 6px 4px 2px;border-radius:11px;background:rgba(8,10,26,.35);font-style:normal}
+.roster .c .pic{grid-row:1/3;position:relative;display:block;padding:4px 0 0 5px}
+.roster .c img{display:block;width:40px;height:24px}
+.roster .c b{position:absolute;left:0;top:0;width:15px;height:15px;font-size:9.5px;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-weight:700;color:var(--tct,#fff);box-shadow:0 0 0 1.5px rgba(10,8,24,.55)}
+.roster .c .t{grid-column:2;display:flex;flex-direction:column;gap:1px;font-size:11px;line-height:1.1;white-space:nowrap}
+.roster .c em{font-style:normal;font-weight:600}
+.roster .c u{text-decoration:none;font-size:10px;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums}
+.roster .c s{grid-column:2;position:relative;display:block;min-width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
 .roster .c s::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--hp)*100%);background:color-mix(in srgb,var(--tc) 70%,#fff);border-radius:3px}
 .roster .c.hot{box-shadow:0 0 0 2px #fff}
 .roster .c.dead{opacity:.35}
 .roster .c.dead s{background:rgba(255,255,255,.12)}
-.mid{text-align:center;min-width:88px}
-/* wind: a pill ringed in the wind's colour (--wc, set by updateHud); .alert pops it up over the battlefield and blinks it */
-#wind{--wc:#fff;position:relative;z-index:2;font-weight:700;font-size:28px;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  padding:3px 12px 3px 8px;border-radius:999px;background:rgba(8,10,26,.5);box-shadow:0 0 0 2px color-mix(in srgb,var(--wc) 70%,transparent),0 2px 8px rgba(0,0,0,.35);
+/* the middle: the match clock over the Sudden Death countdown in the bar's centre, and the wind gauge beside it on the side the
+   wind blows to (.wr: right), room kept for it on both sides so the clock never shifts; all centred in the bar's height */
+.mid{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:12px;text-align:center;min-width:88px}
+.mt{grid-area:1/2;display:flex;flex-direction:column;align-items:center}
+#hud #wind{grid-area:1/1;justify-self:end;transform-origin:100% 0} /* (its alert grows away from the clock) */
+#hud .mid.wr #wind{grid-area:1/3;justify-self:start;transform-origin:0 0}
+/* wind: its number over its arrow, in the wind's colour (--wc, set by updateHud); .alert pops it up over the battlefield and blinks it */
+#wind{--wc:#fff;position:relative;z-index:2;font-weight:700;font-size:26px;line-height:1;display:inline-flex;flex-direction:column;align-items:center;gap:1px;
   text-shadow:0 2px 0 rgba(10,8,24,.8);transform-origin:50% 0;font-variant-numeric:tabular-nums}
-#wind svg{width:80px;height:36px;overflow:visible}
-#wind span{min-width:1.1em}
-#wind small{display:block;font-weight:600;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.75);text-shadow:none;margin-top:1px}
+#wind svg{width:80px;height:24px;overflow:visible}
 #wind.alert{animation:windZoom 1.6s cubic-bezier(.3,.7,.4,1),windBlink .32s step-end 5}
-@keyframes windZoom{0%{transform:scale(1)}14%{transform:translateY(4px) scale(1.54)}70%{transform:translateY(4px) scale(1.45)}100%{transform:scale(1)}}
-/* the blink swaps between a lit pill glowing in the wind's colour and a dark one, staying opaque over the battlefield */
-@keyframes windBlink{0%{background:color-mix(in srgb,var(--wc) 55%,#141028);box-shadow:0 0 0 3px var(--wc),0 0 24px 8px var(--wc)}
-  50%{background:#141028;box-shadow:0 0 0 2px color-mix(in srgb,var(--wc) 60%,transparent),0 4px 14px rgba(0,0,0,.5)}}
-#clock{font-size:12px;color:rgba(255,255,255,.75);margin-top:2px;font-variant-numeric:tabular-nums}
-#dbl{margin-top:3px;font-size:11px;font-weight:600;background:rgba(10,12,30,.55);color:rgba(255,255,255,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);border-radius:8px;padding:2px 6px;display:inline-block;white-space:nowrap;font-variant-numeric:tabular-nums}
+@keyframes windZoom{0%{transform:scale(1)}14%{transform:translateY(4px) scale(1.27)}70%{transform:translateY(4px) scale(1.225)}100%{transform:scale(1)}}
+/* the blink: the number and arrow glow in the wind's colour, then don't */
+@keyframes windBlink{0%{filter:drop-shadow(0 0 4px var(--wc)) drop-shadow(0 0 10px var(--wc))}50%{filter:none}}
+#clock{font-size:18px;line-height:1.15;color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
+#dbl{margin-top:6px;font-size:11px;font-weight:600;background:rgba(10,12,30,.55);color:rgba(255,255,255,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);border-radius:8px;padding:2px 8px;display:inline-block;white-space:pre;line-height:1.25;font-variant-numeric:tabular-nums}
 #dbl.near{color:#ffd27a;box-shadow:inset 0 0 0 1px rgba(255,210,122,.55)}
 #dbl.on{background:var(--danger);color:#fff;box-shadow:none}
 #stage{flex:1;position:relative;min-height:0;background:#1b2340}
@@ -441,11 +447,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 /* phones held upright: a slimmer HUD and controls, so the battlefield gets the height */
 @media (max-width:759px){
   #hud{padding:6px 10px 5px;gap:8px}
+  #clock{font-size:12px} #dbl{margin-top:3px} /* (the slim HUD keeps the small clock) */
   .roster{flex-wrap:nowrap;gap:3px;margin-top:3px}
-  .roster .c{flex-direction:column;gap:2px;padding:2px 2px 3px} /* the bar under the number, so four fit a narrow panel */
-  .roster .c s{width:15px;height:3px}
-  #wind{font-size:22px;padding:2px 10px 2px 6px;gap:4px}
-  #wind svg{width:60px;height:27px}
+  .roster .c{display:flex;flex-direction:column;gap:2px;padding:2px 2px 3px} /* the bar under the picture, so four fit a narrow panel */
+  .roster .c .pic{padding:3px 0 0 4px} .roster .c img{width:26px;height:16px} .roster .c b{width:12px;height:12px;font-size:8px}
+  .roster .c .t{display:none} /* (no room: the kind and HP are in the chip's tooltip and over the vehicle) */
+  .roster .c s{width:100%;min-width:0;height:3px}
+  #wind{font-size:20px}
+  #wind svg{width:60px;height:18px}
   #controls{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;row-gap:5px;padding:5px 10px 6px}
   #timer,#arms,#controls .row{grid-column:1/-1}
   #modes{gap:5px}
@@ -465,6 +474,10 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #lastTick .lw{top:3px;flex-direction:row;gap:8px;padding:0 8px 0 6px;font-size:14px;border-radius:999px}
   #lastTick .lw svg{width:16px;height:10px}
 }
+/* phones held upright: the clock and countdown under the gauge (beside it, the middle took room the team panels needed) */
+@media (max-width:759px){
+  .mid{display:flex;flex-direction:column} #clock{margin-top:2px} #hud .mid #wind{transform-origin:50% 0}
+}
 /* phones on their side: a one-line HUD and every control in one thin row under the battlefield (weapons, move and aim, Fire) */
 @media (max-height:500px) and (orientation:landscape){
   #hud{padding:4px 12px 3px;gap:10px}
@@ -472,12 +485,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .pl .nm{font-size:12px}
   .pl{display:flex;align-items:center;gap:8px} .hs.r .pl{flex-direction:row-reverse} .hs{flex-wrap:nowrap;align-items:center;gap:14px}
   .roster{margin-top:0;flex-wrap:nowrap}
-  .roster .c s{width:18px}
-  .mid{display:flex;align-items:center;gap:8px}
-  #wind{font-size:18px;gap:4px;padding:1px 9px 1px 5px}
-  #wind svg{width:48px;height:22px}
-  #wind small{display:none}
-  #clock,#dbl{margin:0}
+  .roster{gap:3px} .roster .c{display:flex;flex-direction:column;gap:1px;padding:1px 2px 2px} .roster .c .t{display:none} /* (as upright: the bar under the picture) */
+  .roster .c .pic{padding:3px 0 0 4px} .roster .c img{width:26px;height:16px} .roster .c b{width:12px;height:12px;font-size:8px}
+  .roster .c s{width:100%;min-width:0;height:3px}
+  .mid{flex-direction:row;gap:8px} .mt{flex-direction:row;gap:8px} #hud .mid #wind{transform-origin:100% 0} #hud .mid.wr #wind{order:1;transform-origin:0 0}
+  #wind{font-size:13px;gap:0}
+  #wind svg{width:40px;height:12px}
+  #clock,#dbl{margin:0} #clock{font-size:12px}
   #dbl{font-size:10px;padding:1px 5px}
   #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr) auto;column-gap:8px;row-gap:3px;padding:3px 10px 4px}
   #modes{grid-column:4;grid-row:2;gap:3px}
@@ -596,7 +610,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.32.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.33.0</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
@@ -668,14 +682,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div class="foot">
   <button id="start">Start match</button>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
-  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. The day turns from dawn to noon, dusk and night, a minute each. Last team standing wins.</p></details>
+  <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. Each match is set at a random time of day: dawn, noon, dusk or night. Last team standing wins.</p></details>
   </div>
 </section>
 
 <section id="play" class="screen hidden">
   <header id="hud">
     <div class="hs"><div class="pl" id="hud0"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud2"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
-    <div class="mid"><div id="wind"></div><div id="clock">0:00</div><div id="dbl"></div></div>
+    <div class="mid"><div id="wind" role="img"></div><div class="mt"><div id="clock">0:00</div><div id="dbl"></div></div></div>
     <div class="hs r"><div class="pl" id="hud1"><div class="nm"><span class="who"></span></div><div class="roster"></div></div><div class="pl hidden" id="hud3"><div class="nm"><span class="who"></span></div><div class="roster"></div></div></div>
   </header>
   <div id="stage">
@@ -1074,7 +1088,7 @@ function drawElemIcon(c,e,x,y,r,lw){
 }
 </script>
 <script>/* js/scene.js */
-// The time-of-day cycle and random biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun), each spread over the span its layer can show
+// The random time of day and biome looks, plus the backdrop they generate (clouds, stars, tufts, motes, sun), each spread over the span its layer can show
 'use strict';
 
 let clouds=[];
@@ -1109,59 +1123,19 @@ const BIOMES={
 };
 let SCENE={time:TIMES.dawn, biome:BIOMES.grass, stars:[]};
 
-/* ---------- the day ---------- */
-// Every match starts at dawn and runs dawn, noon, dusk, night and round again, DAY_STAGE seconds of game time each (the clock
-// stops while paused). Over the last DAY_BLEND seconds of a stage the next one blends in: the backdrop crossfades smoothly
-// (backdrop.js), while the tufts, props, HUD and light step through DAY_STEPS in-between palettes. Between blends SCENE.time is
-// one of TIMES; during one, a mix of two (lerpTime). The cached terrain is painted at one stage of the day only (terrainTime):
-// through a blend it is tinted to each step instead (drawTerrain, terrain.js), and repainted once, when the stage it is kept at
-// moves on, since repainting it at every step was a stall at each
-const DAY=['dawn','noon','dusk','night'], DAY_STAGE=60, DAY_BLEND=10, DAY_STEPS=10;
-let terrainTime=null; // the stage the terrain is painted at (a TIMES entry)
-const fgBright=T=>T.fg?[1,3,5].reduce((s,i)=>s+parseInt(T.fg.slice(i,i+2),16),0):765; // how light a stage's wash is (none: white)
+/* ---------- the time of day ---------- */
+// Each match is set at one time of day, picked at random (DAY) and held for the whole match: SCENE.time is always one of TIMES
+const DAY=['dawn','noon','dusk','night'];
 const STAR_A={dawn:1, noon:0, dusk:0, night:1}; // how strongly the stars show
 const sunY=T=>worldH*(T===TIMES.noon?0.16:T.moon?0.24:0.36); // the sun's (or moon's) height; the moon clears the far skyline
-// the day at game time t: stage a, the next stage b, and how far b has blended in (0..1)
-function dayAt(t){ const s=t/DAY_STAGE, n=Math.floor(s), u=(s-n)*DAY_STAGE; return {a:DAY[n%4], b:DAY[(n+1)%4], k:clamp((u-(DAY_STAGE-DAY_BLEND))/DAY_BLEND,0,1)}; }
-// one palette value part way to another: numbers, #hex, rgba(), bare "r,g,b" and arrays of them; anything else switches halfway
-function lerpVal(a,b,k){
-  if(typeof a==='number'&&typeof b==='number') return a+(b-a)*k;
-  if(Array.isArray(a)&&Array.isArray(b)) return a.map((v,i)=>lerpVal(v,b[i],k));
-  if(typeof a==='string'&&typeof b==='string'){
-    if(a[0]==='#'&&b[0]==='#') return mixHex(a,b,k);
-    const na=a.match(/[\d.]+/g), nb=b.match(/[\d.]+/g), rgba=/^rgba?\(/.test(a)&&/^rgba?\(/.test(b), bare=/^[\d.,]+$/.test(a)&&/^[\d.,]+$/.test(b);
-    if((rgba||bare)&&na.length===nb.length){ const v=na.map((x,i)=>{ const m=+x+(nb[i]-x)*k; return i<3?Math.round(m):+m.toFixed(3); }); return rgba?`rgba(${v.join(',')}${v.length<4?',1':''})`:v.join(','); }
-  }
-  return k<0.5?a:b;
-}
-// a time of day k of the way from A to B. fg null is no wash (white, under multiply); nt is how strongly the sun shades the ground
-function lerpTime(A,B,k){
-  const o={}; for(const key in A) o[key]=lerpVal(A[key],B[key],k);
-  o.fg=A.fg||B.fg?mixHex(A.fg||'#ffffff',B.fg||'#ffffff',k):null;
-  o.nt=(A.moon?0.4:1)+((B.moon?0.4:1)-(A.moon?0.4:1))*k;
-  return o;
-}
-let dayKey='', dayVer=0; // the palette step SCENE.time shows, and a count of changes (caches keyed on the scene check it)
-// once a frame (update): move SCENE.time on to the palette step the game clock has reached, and recolour what was painted with the last one
-function tickDay(){
-  const d=dayAt(matchT); let k=Math.round(d.k*DAY_STEPS)/DAY_STEPS, a=d.a, b=d.b; if(k>=1){ a=b; k=0; }
-  const key=a+':'+k; if(key===dayKey) return; dayKey=key;
-  setTime(k?lerpTime(TIMES[a],TIMES[b],k):TIMES[a]);
-  // through a blend the terrain is kept at whichever of its two stages has the lighter wash, since the tint it gets between
-  // can only darken it (terrain.js): going lighter it moves to the next stage at the first step, going darker at the last
-  const TT=TIMES[k&&fgBright(TIMES[b])>fgBright(TIMES[a])?b:a]; if(TT!==terrainTime){ terrainTime=TT; recolorTerrain(); }
-}
-function setTime(T){
-  SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
-  for(const tf of tufts) tf.c=fgColor(tf.c0);
-  recolorProps(); recolorWeather(); applyHudTheme();
-}
-const k2time=T=>TIMES[DAY.find(k=>TIMES[k].label===T.label)]||TIMES.dawn; // the stage a (possibly blended) time is nearest
+let dayKey='dawn', dayVer=0; // the TIMES key SCENE.time is, and a count of scenes built (caches keyed on the scene check it)
 
-function buildScene(){
-  // the biome is the menu's pick, or 'random'; the time of day always starts at dawn (tickDay moves it on)
-  const ks=Object.keys(BIOMES), bk=setup.map.biome in BIOMES?setup.map.biome:ks[Math.floor(Math.random()*ks.length)], tk='dawn';
-  SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]}; dayKey=tk+':0'; dayVer++; terrainTime=TIMES[tk];
+// tk: a TIMES key (the menu's films ask for noon), or a random one
+function buildScene(tk){
+  // the biome is the menu's pick, or 'random'; the time of day is random (there is no pick for it)
+  const ks=Object.keys(BIOMES), bk=setup.map.biome in BIOMES?setup.map.biome:ks[Math.floor(Math.random()*ks.length)];
+  tk=tk in TIMES?tk:DAY[Math.floor(Math.random()*DAY.length)];
+  SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]}; dayKey=tk; dayVer++;
   // the sky and the clouds pan less than the ground (backdrop.js), so each only needs its own span, at the old density per view
   const [s0,s1]=layerSpan(SKY_D), [c0,c1]=layerSpan(CLOUD_D);
   // stars fill the upper half of the sky, and on up as high as a drag can look (LOOK_UP, slid by the sky's depth)
@@ -1398,10 +1372,6 @@ let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (
 let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0, geoDirty=true, geoA=-Infinity, geoB=Infinity; // terrainVer counts changes (the minimap resamples on it); geoDirty: the outline needs rebuilding, over columns geoA..geoB (buildGeo redoes only those)
 function markGeo(a=-Infinity,b=Infinity){ geoA=Math.min(geoA,a); geoB=Math.max(geoB,b); geoDirty=true; }
 function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; markGeo(a,b); terrainVer++; }
-// The stage of the day the tiles are kept at moved on (terrainTime, scene.js): the ground's colours changed, not its shape (and its
-// sunlit slopes, with the sun). Every tile is out of date, but paintTerrain repaints one a frame, those in view first (meanwhile
-// drawTerrain tints them to the step the blend is on): all of them at once was a stall at every step of a blend
-function recolorTerrain(){ for(const T of terrainTiles) if(T) T.stale=true; markGeo(); terrainDirty=true; }
 let ground0=null, base0=null, craters=[]; // the top of the ground as generated and the bottom of its lowest run (the top layer survives where ground still matches it), and hits so far
 let pile=null, lastDug=0; // loose debris heaped on each column's top surface, and the area the latest crater dug out (its chunks share part of it)
 // The ground is two-dimensional: cols[x] lists column x's solid runs from the top down, RS numbers each: top, bottom, the loose
@@ -2009,23 +1979,17 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
-// Repaints the tiles the dirty range touches, then clears the range. Three kinds of tile are out of date and repainted whole one a
+// Repaints the tiles the dirty range touches, then clears the range. Two kinds of tile are out of date and repainted whole one a
 // frame, the one in view (STALE_PAD round it, for shake) nearest the middle first, then the nearest out of view:
 // - never painted for this map (or world height): those in view are painted at once, with their soil, and nothing is drawn for
 //   the rest until their turn (all of them at once was most of a match's first frame, 1.5 s on a big screen)
-// - stale (recolorTerrain): the stage of the day the ground is painted at moved on. It is still drawn, tinted to the step the blend
-//   is on (drawTerrain); one in view the dirty range touches is repainted at once, so a hit never waits
 // - at an older resolution (only the canvas's density changed: a resize that keeps the world's height, or the quality steps in
 //   main.js): it is drawn scaled until it is redone, with its soil, on new canvases (repainting all of them at once took up to
 //   0.6 s at 2x, just when the device was struggling). A hit still lands on it at its old resolution meanwhile
 // terrainDirty stays set until none is left
 const STALE_PAD=64;
 let soilCKey='', terrainCKey=''; // the map and world height the soil was painted for (soilKey: and the resolution); the map the tiles drawn are for
-// The tiles are painted for the stage of the day they are kept at (terrainTime, scene.js), with the sun at that stage's height, not
-// for the blend step SCENE.time is on in between (drawTerrain tints the difference)
-function asTerrainTime(f){ const T=terrainTime||SCENE.time, keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=sunY(T); try{ return f(); } finally{ SCENE.time=keepT; SUN.y=keepY; } }
-function paintTerrain(){ asTerrainTime(paintTerrainNow); }
-function paintTerrainNow(){
+function paintTerrain(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
   const ckey=terrainSeed+':'+worldH.toFixed(1), key=ckey+':'+cw+'x'+ch;
   let a=dirtyA, b=dirtyB;
@@ -2035,23 +1999,21 @@ function paintTerrainNow(){
   if(geoDirty){ buildGeo(geoA,geoB); geoDirty=false; geoA=Infinity; geoB=-Infinity; }
   const [v0,v1]=viewSpan(); let painted=false, next=-1, nextD=Infinity;
   const fresh=i=>{ const S=terrainTile(soilTiles,i,cw,ch,px), T=terrainTile(terrainTiles,i,cw,ch,px); paintSoilTile(S,soilArea());
-    T.key=key; T.ckey=ckey; T.stale=false; paintTile(T,S); };
+    T.key=key; T.ckey=ckey; paintTile(T,S); };
   for(let i=0;i<MAP_K;i++){ const T=terrainTiles[i], c0=i*TILE_W, seen=c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD;
     const near=()=>{ const d=Math.abs(c0+TILE_W/2-cam.x)+(seen?0:WORLD_W); if(d<nextD){ nextD=d; next=i; } };
     if(!T||T.ckey!==ckey){ if(seen){ fresh(i); painted=true; } else near(); continue; }
     const hit=T.x0<=b&&T.x0+T.w>=a, old=T.key!==key;
-    if(T.stale&&!old&&seen&&hit){ T.stale=false; paintTile(T,soilTiles[i]); painted=true; continue; }
     if(hit) paintTile(T,soilTiles[i],a,b);
-    if(T.stale||old) near(); }
+    if(old) near(); }
   if(next>=0&&!painted){ const T=terrainTiles[next];
     if(!T||T.ckey!==ckey) fresh(next);
     else if(T.key!==key){ const S=terrainTile([],next,cw,ch,px), N=terrainTile([],next,cw,ch,px); paintSoilTile(S,soilArea());
-      N.key=key; N.ckey=ckey; N.stale=false; paintTile(N,S);
+      N.key=key; N.ckey=ckey; paintTile(N,S);
       T.cv.width=T.cv.height=0; if(soilTiles[next]) soilTiles[next].cv.width=soilTiles[next].cv.height=0; // the old ones given up now, not when collected (GPU memory: loading.js)
-      soilTiles[next]=S; terrainTiles[next]=N; }
-    else { T.stale=false; paintTile(T,soilTiles[next]); } }
+      soilTiles[next]=S; terrainTiles[next]=N; } }
   dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
-  for(let i=0;i<MAP_K;i++){ const T=terrainTiles[i]; if(!T||T.ckey!==ckey||T.stale||T.key!==key){ terrainDirty=true; break; } }
+  for(let i=0;i<MAP_K;i++){ const T=terrainTiles[i]; if(!T||T.ckey!==ckey||T.key!==key){ terrainDirty=true; break; } }
 }
 
 /* ---------- outline ---------- */
@@ -2171,7 +2133,6 @@ function toothTones(B){ return B===BIOMES.snow?{hi:'#ffffff',mid:'#d7eaf8',lo:'#
 // drawn; what is drawn is everything that reaches into them (TILE_M covers the widest stroke and taper), on the same even-x
 // lattice as a whole repaint, so the new strip meets the pixels either side of it seamlessly.
 function paintTile(T,S,da=-Infinity,db=Infinity){
-  if(da===-Infinity&&db===Infinity) T.time=SCENE.time; // (the stage it is painted at: asTerrainTime has it in SCENE.time)
   const c=T.cv.getContext('2d'), px=T.px, L0=Math.max(0,Math.ceil(T.x0/2)*2), H0=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
   const p0=Math.max(0,Math.floor((da-T.x0)*px)), p1=Math.min(T.cv.width,Math.ceil((db-T.x0)*px)); if(p1<=p0) return;
   const lo=Math.max(L0,Math.floor((T.x0+p0/px-TILE_M)/2)*2), hi=Math.min(H0,Math.ceil((T.x0+p1/px+TILE_M)/2)*2);
@@ -2263,27 +2224,13 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
 // draws the cached terrain for world x xa..xb onto c (already in world space). Each tile gives only its own core, clipped
 // at seams snapped to whole device pixels so no background shows through a half-covered column. (A clip, not a source
 // rect: some browsers copy the source rect out of the tile every frame.)
-// A tile painted at one stage of the day (T.time) while the blend is on another step: the step's wash is laid on here instead of
-// repainting, a multiply by the step's share of the stage's (which is what the tile holds), over the ground's own shape as the
-// repaint would, so a blend repaints the tiles once, not at every step. The blend's stage is picked so the share never passes 1
-// (tickDay, scene.js); on a tile from the other stage it would, so it is held at 1: that tile shows its own stage for the frame
-// or two until its repaint
-let tintVer=-1; const tintBy={};
-function terrainTint(T){
-  if(tintVer!==dayVer){ tintVer=dayVer; for(const k in tintBy) delete tintBy[k]; }
-  const L=T.time?T.time.label:''; if(L in tintBy) return tintBy[L];
-  const f=SCENE.time.fg, g=T.time&&T.time.fg, ch=(h,i)=>h?parseInt(h.slice(i,i+2),16):255; let white=true;
-  const v=[1,3,5].map(i=>{ const m=Math.min(255,Math.round(255*ch(f,i)/Math.max(1,ch(g,i)))); if(m<255) white=false; return m; });
-  return tintBy[L]=white?null:`rgb(${v.join(',')})`;
-}
 // the bytes the terrain's canvases take, tiles and soil (for the memory budget, loading.js)
 function terrainBytes(){ let b=0; for(const L of [terrainTiles,soilTiles]) for(const T of L) if(T) b+=T.cv.width*T.cv.height*4; return b; }
 function drawTerrain(c,xa=0,xb=WORLD_W){
   const M=c.getTransform(), snap=x=>(Math.round(M.a*x+M.e)-M.e)/M.a, n=terrainTiles.length;
   terrainTiles.forEach((T,i)=>{ if(T.ckey!==terrainCKey) return; const c0=i*TILE_W, c1=c0+TILE_W; if(c1<xa||c0>xb) return; // (another map's: nothing yet)
-    const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w, tint=terrainTint(T); c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
+    const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w; c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
     c.drawImage(T.cv,T.x0,0,T.w,T.h);
-    if(tint){ c.clip(fillPath(clamp(Math.floor(Math.max(a,xa))-1,0,WORLD_W-1),clamp(Math.ceil(Math.min(b,xb))+1,0,WORLD_W-1))); c.globalCompositeOperation='multiply'; c.fillStyle=tint; c.fillRect(a,-1,b-a,T.h+2); }
     c.restore(); });
 }
 // the x ranges (even x) along surface C of one kind of surface: 0 as generated, 1 dug below it (or opened up by a blast), 2 covered in loose debris
@@ -2538,9 +2485,9 @@ const PROP_KINDS={grass:[['flowers',3],['bush',1,2]], desert:[['saguaro',1.1,2],
 // 6-11 props per view width, spaced out and off steep slopes (clearProps then moves them off the start spots). Seeded
 // from the map, so the match's own random sequence (spawns, wind) is untouched.
 function buildProps(){
-  props=[]; propTones=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
+  props=[]; const bk=Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome), kinds=PROP_KINDS[bk]||[], B=SCENE.biome;
   let r=(terrainSeed*48271)%2147483647||1; const rnd=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
-  const W=o=>{ const T=washTone({src:o}); propTones.push(T); return T; }, used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
+  const W=o=>washTone({src:o}), used={}, tot=kinds.reduce((a,k)=>a+k[1],0);
   const tiles=WORLD_W/TILE_W, n=(6+Math.floor(rnd()*6))*tiles;
   for(let tries=0;props.length<n&&tries<200*tiles;tries++){
     const x=40+rnd()*(WORLD_W-80);
@@ -2551,10 +2498,8 @@ function buildProps(){
     PROP_MAKE[k[0]](p,rnd,W,B); props.push(p);
   }
 }
-// a prop tone under the time of day's wash, from its own colours (src); recolorProps washes them again as the day moves on
+// a prop tone under the time of day's wash, from its own colours (src)
 function washTone(T){ const o=T.src; T.hi=fgColor(o.hi); T.mid=fgColor(o.mid); T.lo=fgColor(o.lo); return T; }
-let propTones=[]; // every tone the props were given, to wash again
-function recolorProps(){ propTones.forEach(washTone); }
 // each maker fills p.parts (outlined together: {p:Path2D,T} fills and {line,w,T} strokes, base at 0,0, up is -y),
 // p.w (footprint, for scrubbing), p.sway (how much wind bends it), p.tilt (sits along the slope) and p.c (colour of its bits)
 const PROP_MAKE={
@@ -3592,7 +3537,7 @@ const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=8;
 // Sudden Death (doubleOn): rain over the whole map, and at every turn change a bolt comes down on every vehicle still in it for SD_ZAP,
 // flat (double damage doesn't apply to it; a shield takes it instead, and breaks). The rain is for looks: shells fly through it as before
-const SD_ZAP=5;
+const SD_ZAP=10;
 // a bolt onto a vehicle (the storm's, and a column's: boltDown) flashes on the ground under it, if that is within twice this, and digs nothing
 const BOLT_MARK=8;
 // cyclone: width range; frames a caught shell spins; the forward speed the fling adds to the shell's own; the fling's least climb
@@ -5533,12 +5478,13 @@ function selectMode(m){
 }
 $$('#modes button').forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));
 function applyHudTheme(){ const pl=$('#play'); pl.style.setProperty('--hud1',SCENE.time.hud[0]); pl.style.setProperty('--hud2',SCENE.time.hud[1]); }
-// the team panels (teams 0 and 2 on the left, 1 and 3 on the right, the ones not playing hidden): names, and with teams a chip per
-// vehicle (its number, its health as a bar, a ring round the one to move, greyed once it's gone); with one vehicle a team its health,
-// kind and HP float over the vehicles only (drawTag in vehicles.js). Then the wind gauge.
+// the team panels (teams 0 and 2 on the left, 1 and 3 on the right, the ones not playing hidden): names, and a chip per
+// vehicle (its number as its tag shows it, a picture of it facing into the arena, its kind, HP and share of its full health, that
+// as a bar too, a ring round the one to move, greyed once it's gone). Then the wind gauge.
 // Called on every hit (several in one frame, or a grind's every few frames), so the markup is rebuilt as text and only what
 // changed goes into the page (each element keeps what it was last given)
 const setText=(el,v)=>{ if(el._t!==v){ el._t=v; el.textContent=v; } }, setHtml=(el,v)=>{ if(el._h!==v){ el._h=v; el.innerHTML=v; } };
+const hudMid=$('.mid'); // (the HUD's middle: its wr class puts the wind gauge right of the clock)
 const setVar=(el,k,v)=>{ const c=el._v||(el._v={}); if(c[k]!==v){ c[k]=v; el.style.setProperty(k,v); } };
 function updateHud(){
   if(!players.length) return;
@@ -5546,19 +5492,20 @@ function updateHud(){
     const h=$('#hud'+t), T=players.filter(q=>q.team===t); h.classList.toggle('hidden',!T.length); if(!T.length) continue;
     setText(h.querySelector('.who'),teamName(t)); setVar(h,'--tc',COLORS[t]); setVar(h,'--tct',TEAM_TXT[t]);
     h.classList.toggle('hot',players[cur].team===t); h.classList.toggle('dead',!teamAlive(t));
-    const R=h.querySelector('.roster'); R.classList.toggle('hidden',T.length<2);
-    if(T.length>1) setHtml(R,T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0;
-      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${VEH[q.type].name} ${q.slot+1}: ${gone?'destroyed':Math.ceil(q.hp)+' HP'}"><b>${q.slot+1}</b><s></s></i>`; }).join(''));
+    setHtml(h.querySelector('.roster'),T.map(q=>{ const hp=clamp(q.hp/VEH[q.type].hp,0,1), gone=q.hp<=0, nm=VEH[q.type].name, n=setup.teamSize>1?q.slot+1:t+1;
+      const st=gone?'Destroyed':Math.ceil(q.hp)+' HP · '+Math.ceil(hp*100)+'%'; // (rounded up: a vehicle still in it never reads 0)
+      return `<i class="c${q===players[cur]&&!gone?' hot':''}${gone?' dead':''}" style="--hp:${hp.toFixed(3)}" title="${nm} ${n}: ${gone?'destroyed':st}"><span class="pic"><img src="${vehThumb(q.type,t%2?-1:1)}" alt=""><b>${n}</b></span><span class="t"><em>${nm}</em><u>${st}</u></span><s></s></i>`; }).join(''));
   }
-  // wind: an arrow as long as the wind is strong, a pip per unit of strength under it, and the number, all going from calm
-  // white to gale red. A turn of direction, or a change of WIND_ALERT or more, pops the gauge up big and blinks it.
+  // wind: the number over an arrow as long as the wind is strong, both going from calm
+  // white to gale red, on the side of the clock the wind blows to (calm: where it was). A turn of direction, or a change of
+  // WIND_ALERT or more, pops the gauge up big and blinks it.
+  if(wind) hudMid.classList.toggle('wr',wind>0);
   const w=$('#wind'), a=Math.abs(wind), ink=inkColor(), col=windColor(a);
   const dir=wind<0?-1:1, len=10+a*4.4, x0=40-dir*len/2, x1=40+dir*len/2, hx=x1-dir*9;
   const arrow=a===0?`<circle cx="40" cy="16" r="5" fill="#fff" stroke="${ink}" stroke-width="2.4"/>`
     :`<line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${ink}" stroke-width="9" stroke-linecap="round"/><polygon points="${x1+dir*2},16 ${hx},7 ${hx},25" fill="${col}" stroke="${ink}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><line x1="${x0}" y1="16" x2="${hx}" y2="16" stroke="${col}" stroke-width="4.6" stroke-linecap="round"/>`;
-  let pips=''; for(let i=0;i<10;i++){ const x=dir>0?13+i*6:67-i*6; pips+=`<rect x="${x-2}" y="30" width="4" height="5" rx="1.2" fill="${i<a?col:'rgba(255,255,255,.18)'}"/>`; }
   setVar(w,'--wc',col);
-  setHtml(w,`<svg viewBox="0 0 80 36">${arrow}${pips}</svg><span style="color:${col}">${a}<small>${a===0?'calm':'wind'}</small></span>`);
+  setHtml(w,`<span style="color:${col}">${a}</span><svg viewBox="0 4 80 24">${arrow}</svg>`); w.setAttribute('aria-label',a?'Wind '+a+(wind<0?' to the left':' to the right'):'Calm');
   const prev=w._wind, same=w._m===players[0]; // (a new match starts quietly)
   if(same&&prev!==undefined&&prev!==wind&&(Math.sign(prev)*Math.sign(wind)<0||Math.abs(wind-prev)>=WIND_ALERT)){
     w.classList.remove('alert'); void w.offsetWidth; w.classList.add('alert'); } // reflow restarts the animation
@@ -5598,11 +5545,11 @@ function tickHud(p){
 }
 const clockText=t=>{ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; };
 // the chip under the clock: how far off Sudden Death is, by the clock and by turns (whichever comes first starts it: sdLeft in
-// match.js), lit amber in its last minute or last turn; then, red, that it's on
+// match.js), on two lines, lit amber in its last minute or last turn; then, red, that it's on
 function sdChip(){
   const el=HUD_EL.sd; if(doubleOn){ setText(el,'Sudden Death'); return; }
   const L=sdLeft(), n=Math.ceil(L.n);
-  setText(el,L.due?'Sudden Death after this turn':'Sudden Death in '+clockText(Math.ceil(L.s))+' or '+n+(n===1?' turn':' turns'));
+  setText(el,L.due?'Sudden Death\nafter this turn':'Sudden Death in\n'+clockText(Math.ceil(L.s))+' | '+n+(n===1?' turn':' turns'));
   const near=L.s<=60||n<=1; if(el.classList.contains('near')!==near) el.classList.toggle('near',near);
 }
 </script>
@@ -5623,9 +5570,10 @@ function roster(){
 function newMatch(){
   unpause(); showScreen('play');
   // the HUD filled in (as it will be in a moment) before the stage is measured: empty on the first match, it was shorter, and that
-  // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized
+  // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized. The last map is
+  // dropped first (ground null), so a HUD taller or shorter than last match's never stretches it, with these unplaced vehicles on it
   const R=roster(); players=R.map((r,i)=>({id:i, team:r.team, slot:r.slot, type:r.type, hp:VEH[r.type].hp, wpn:0, turns:0, ults:0})); cur=0;
-  updateArms(); updateHud(); resize();
+  updateArms(); updateHud(); ground=null; resize();
   genTerrain(R.length);
   const xs=terra.spawns; // one start point per vehicle (pickSpawns in terrain.js); with one each, team 0 starts on the left
   players=R.map((r,i)=>{
@@ -5754,7 +5702,7 @@ function fire(p,pw){
 function update(dt){
   if(phase==='loading'){ if(loadStep()){ nextTurn(); snapCamera(); resetPerfWatch(); } tickHud(players[cur]); return; } // loaded: the first turn (loading.js; the slow loading frames never count as slow: main.js)
   const p=players[cur];
-  if(phase!=='over'){ matchT+=dt; tickDay(); } // the time of day moves on with the game clock (scene.js)
+  if(phase!=='over') matchT+=dt;
   stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
   if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
@@ -5872,10 +5820,9 @@ window.addEventListener('pointerdown',skipEnding); window.addEventListener('keyd
 // Depths for the parallax (see camTransform): 1 moves with the ground, smaller moves and zooms less.
 const SKY_D=0.08, CLOUD_D=0.18;
 function skylineDepth(i){ return SKYLINE_COUNT>1?0.3+0.3*i/(SKYLINE_COUNT-1):0.6; } // farthest 0.3 .. nearest 0.6
-// What holds still for a whole stage of the day is painted once into offscreen layers: the sky gradient, the sun or moon with its
-// halo, each hill layer (the horizon haze baked into the nearest) and the cloud sprites. A set of them per time of day (backSets),
-// so while the next stage blends in both sets are drawn, the new one fading in over the old. Rebuilt when the scene, canvas size or
-// world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
+// What holds still for the whole match is painted once into offscreen layers: the sky gradient, the sun or moon with its halo,
+// each hill layer (the horizon haze baked into the nearest) and the cloud sprites. A set of them for the match's time of day
+// (backSets, keyed by it). Rebuilt when the scene, canvas size or world height changes. Each covers only its depth's span (layerSpan in viewport.js), padded by BACK_PAD: a far layer needs little more than a view.
 const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, the kill cam or the victory close-up (viewport.js)
 let backScene=null, backCSize='', backCKey='', backKey='', backSets={}, cloudTmp=null; // backCKey: what every set must show (the scene, the world's height, the layer count and a count of rebuilds); backKey: that at this resolution
 // L: {cv,x,y,w,h}, reused. Sizes it to world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom, cleared
@@ -5899,11 +5846,10 @@ function backPaint(L,paint,p0=0,p1=L.cv.width){
   c.save(); c.setTransform(1,0,0,1,0,0); if(p0>0||p1<cw){ c.beginPath(); c.rect(p0,0,p1-p0,ch); c.clip(); }
   c.setTransform(cw/L.w,0,0,ch/L.h,-L.x*cw/L.w,-L.y*ch/L.h); paint(c); c.restore();
 }
-// A set is built a step at a time (buildBackdrop): the next stage's while this one still shows, a few milliseconds a frame (at
-// 2x a hill layer alone took up to 200 ms, a stall the moment it was built). One that's needed before it's done (a new map's,
-// or a blend that starts first) is drawn as far as it has got, the sky first and each hill as it is finished (fading in over
+// A set is built a step at a time (buildBackdrop), a few milliseconds a frame (at 2x a hill layer alone took up to 200 ms, a
+// stall the moment it was built). One that's needed before it's done (a new map's, where loading didn't finish it) is drawn as far as it has got, the sky first and each hill as it is finished (fading in over
 // BACK_FADE_MS), and built on at BACK_NOW_MS a frame: finishing it at once was most of a match's first frame
-const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4, BACK_NOW_MS=8, BACK_FADE_MS=300; // the pixels a hill layer paints in one step; the time a frame gives the next set, and one on show
+const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4, BACK_NOW_MS=8, BACK_FADE_MS=300; // the pixels a hill layer paints in one step; the time a frame gives a replacement set, and one on show
 // The layer set for time of day k (a TIMES key) as it can be drawn now: built on first use, or when what it shows changed
 // (reusing an outdated set's canvases). One that only needs a new resolution (a resize keeping the world's height, or the quality
 // steps in main.js) goes on being drawn, scaled, while its replacement (S.next) is built on new canvases a little a frame, and is
@@ -5989,11 +5935,7 @@ function extendEdges(c,P){
   if(bot>0&&bot<cv.height-1) c.drawImage(cv,0,bot,cv.width,1,0,bot+1,cv.width,cv.height-bot-1);
   c.restore();
 }
-// The sky stack at depth: sky, stars, sun or moon, distant lightning, clouds, hills. While the next stage of the day
-// blends in (dayAt: k of the way), its set is drawn over the current one, k opaque: the sky and hills (opaque, and the same shapes)
-// crossfade exactly; the sun and clouds fade one out as the other comes in. A sun turning into the moon (or back) sinks below
-// the hills as the other rises; otherwise one disc glides between the two heights.
-const SUN_DIP=0.45; // how far below its own height (in world heights) a setting sun or moon sinks by the end of a blend
+// The sky stack at depth: sky, stars, sun or moon, distant lightning, clouds, hills
 // what every set must show now (backCKey) and at this resolution (backKey): before any set is looked up
 function backKeys(){
   const ckey=worldH+','+SKYLINE_COUNT+','+backLayerPx;
@@ -6001,39 +5943,30 @@ function backKeys(){
   backKey=backCKey+'|'+canvas.width+'x'+canvas.height+'@'+dpr*scale;
 }
 function drawBackdrop(t,glows){
-  const W=canvas.width, H=canvas.height, d=dayAt(matchT);
+  const W=canvas.width, H=canvas.height;
   backKeys();
-  const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
-  // the next set is built ahead of its blend, a little a frame over the last stretch of the stage (once this one is whole)
-  if(!B&&!A.job&&dayLeft()<DAY_BLEND+25) backPrep(d.b,BACK_PREP_MS);
-  const now=performance.now(), done=(S,i)=>!S.job||i<S.hillsDone, fade=L=>L.at?Math.min(1,(now-L.at)/BACK_FADE_MS):1; // a hill layer on show, and its fade-in
-  if(!skyAll) for(const s in backSets) if(s!==d.a&&s!==d.b){ backFree(backSets[s]); delete backSets[s]; } // only two at once (all four where the match loaded them: loading.js)
-  const sets=B?[[A,1-k],[B,k]]:[[A,1]];
-  // where each disc stands: one gliding, or one setting and one rising
-  const swap=B&&A.T.moon!==B.T.moon, glide=B?A.sy+(B.sy-A.sy)*k:A.sy;
-  const discY=S=>!B?S.sy:!swap?glide:S===A?A.sy+k*worldH*SUN_DIP:B.sy+(1-k)*worldH*SUN_DIP;
+  const S=backSet(dayKey), T=S.T;
+  const now=performance.now(), fade=L=>L.at?Math.min(1,(now-L.at)/BACK_FADE_MS):1; // a hill layer's fade-in
+  for(const s in backSets) if(s!==dayKey){ backFree(backSets[s]); delete backSets[s]; } // a last match's, at another time of day
   // backstop: the layers below already cover the view; this is the colour anything unexpected falls through to
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=A.T.sky[0]; ctx.fillRect(0,0,W,H); ctx.restore();
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=T.sky[0]; ctx.fillRect(0,0,W,H); ctx.restore();
   // sky, stars (twinkling, so live, and hidden behind a moon's dark side), then the sun or moon over them
   camTransform(ctx,1,SKY_D);
-  ctx.drawImage(A.sky.cv,A.sky.x,A.sky.y,A.sky.w,A.sky.h);
-  if(B){ ctx.globalAlpha=k; ctx.drawImage(B.sky.cv,B.sky.x,B.sky.y,B.sky.w,B.sky.h); ctx.globalAlpha=1; }
-  const sx=SUN.x, [s0,s1]=viewSpan(SKY_D), sa=STAR_A[d.a]+(STAR_A[d.b]-STAR_A[d.a])*k, moons=sets.filter(([S])=>S.T.moon).map(([S])=>discY(S));
-  if(sa>0.01) for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||moons.some(my=>Math.hypot(st.x-sx,st.y-my)<21)) continue;
+  ctx.drawImage(S.sky.cv,S.sky.x,S.sky.y,S.sky.w,S.sky.h);
+  const sx=SUN.x, [s0,s1]=viewSpan(SKY_D), sa=STAR_A[dayKey];
+  if(sa>0.01) for(const st of SCENE.stars){ if(st.x<s0-3||st.x>s1+3||T.moon&&Math.hypot(st.x-sx,st.y-S.sy)<21) continue;
     ctx.globalAlpha=(0.5+Math.sin(t*1.5+st.ph)*0.4)*sa; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(st.x,st.y,st.s,0,7); ctx.fill(); } ctx.globalAlpha=1;
-  for(const [S,a] of sets){ if(a<=0.003) continue; const dy=discY(S)-S.sy, T=S.T;
-    ctx.globalAlpha=a; ctx.drawImage(S.sun.cv,S.sun.x,S.sun.y+dy,S.sun.w,S.sun.h); ctx.globalAlpha=1;
-    glows.push({x:sx,y:S.sy+dy,r:T.moon?45:70,c:T.sunGlow,a:(T.moon?0.6:0.9)*a,d:SKY_D}); }
+  ctx.drawImage(S.sun.cv,S.sun.x,S.sun.y,S.sun.w,S.sun.h);
+  glows.push({x:sx,y:S.sy,r:T.moon?45:70,c:T.sunGlow,a:T.moon?0.6:0.9,d:SKY_D});
   drawWeatherBack(t,glows); // distant lightning, behind the clouds and hills (weather.js)
-  // clouds (drift with wind)
+  // clouds (drift with wind), each a cached sprite (buildCloudSprite)
   camTransform(ctx,1,CLOUD_D);
   const [q0,q1]=viewSpan(CLOUD_D);
-  for(const [S,a] of sets){ if(a<=0.003) continue; ctx.globalAlpha=(S.T.moon?0.85:0.95)*a; // each a cached sprite (buildCloudSprite)
-    clouds.forEach((cl,i)=>{ const C=S.clouds[i]; if(C&&(!S.job||i<S.cloudsDone)&&cl.x+(C.x+C.w)*cl.s>q0&&cl.x+C.x*cl.s<q1) ctx.drawImage(C.cv,cl.x+C.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(C.y+16)*cl.s,C.w*cl.s,C.h*cl.s); }); }
+  ctx.globalAlpha=T.moon?0.85:0.95;
+  clouds.forEach((cl,i)=>{ const C=S.clouds[i]; if(C&&(!S.job||i<S.cloudsDone)&&cl.x+(C.x+C.w)*cl.s>q0&&cl.x+C.x*cl.s<q1) ctx.drawImage(C.cv,cl.x+C.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(C.y+16)*cl.s,C.w*cl.s,C.h*cl.s); });
   ctx.globalAlpha=1;
-  // parallax hills, horizon haze baked into the nearest: the next stage's over the current one's, layer by layer
-  A.hills.forEach((L,i)=>{ if(!done(A,i)) return; camTransform(ctx,1,skylineDepth(i)); ctx.globalAlpha=fade(L); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h);
-    const M=B&&done(B,i)&&B.hills[i]; if(M){ ctx.globalAlpha=k*fade(M); ctx.drawImage(M.cv,M.x,M.y,M.w,M.h); } ctx.globalAlpha=1; });
+  // parallax hills, horizon haze baked into the nearest
+  S.hills.forEach((L,i)=>{ if(S.job&&i>=S.hillsDone) return; camTransform(ctx,1,skylineDepth(i)); ctx.globalAlpha=fade(L); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h); ctx.globalAlpha=1; });
 }
 let backGen=0; // bumped on each rebuild, so every set knows it is out of date
 // about the bytes one set's canvases take with the hill layers capped at cap pixels (before it is built: for the memory budget, loading.js)
@@ -6042,7 +5975,6 @@ function backSetBytes(cap){
     const px=Math.min(dpr*scale*(1+(CAM_ZMAX-1)*d),Math.sqrt(cap/(w*h)),8192/w); b+=w*h*px*px*4; }
   const sp=dpr*scale*(1+(CAM_ZMAX-1)*SKY_D), cp=dpr*scale*(1+(CAM_ZMAX-1)*CLOUD_D)*1.5; return b+344*344*sp*sp*4+clouds.length*170*100*cp*cp*4;
 }
-const dayLeft=()=>DAY_STAGE-matchT%DAY_STAGE; // seconds to the end of this stage of the day
 // stable 0..1 from an integer (cloud shapes must not draw on Math.random, which lays out the match)
 function hash01(n){ n=Math.imul(n^n>>>16,0x45d9f3b); n=Math.imul(n^n>>>16,0x45d9f3b); return ((n^n>>>16)>>>0)/4294967296; }
 // Clouds: a flat-bottomed cumulus of overlapping lobes, in cloud units (x centred, base at y 0; the cloud's s scales it)
@@ -6097,10 +6029,10 @@ let bolt=null, boltT=0; // the live strike, seconds to the next one
 
 function resetWeather(){
   sandK=0; sandW=0; sandX=0; bolt=null;
-  boltT=8+Math.random()*12; // counts down only at night, so the first strike comes a while into it
+  boltT=8+Math.random()*12; // counts down only at night, the first strike a while into the match
   recolorWeather();
 }
-// the sand's colours under the time of day's wash (again as the day moves on: setTime in scene.js)
+// the sand's colours under the time of day's wash
 function recolorWeather(){ const B=BIOMES.desert, rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(); sandCol=[B.cap.hi,B.soil.speckLight,B.cap.mid].map(h=>rgb(fgColor(h))); }
 // test hook for screenshot scripts: the next tick starts a strike
 function weatherForce(){ boltT=0; bolt=null; }
@@ -8525,12 +8457,11 @@ function demoGround(top){
   terra.pieces=[{xa:0,xb:W-1,top:Float32Array.from(top),bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true}];
   terrainSeed=Math.floor(Math.random()*2e9)+1; markTerrain(); // (a new seed repaints the soil, scorch marks and all)
 }
-// grassland at noon, whatever the menu's picks: the game clock starts DEMO_NOON in (the day and the sky both run on it)
-const DEMO_NOON=DAY_STAGE*1.2;
+// grassland at noon, whatever the menu's picks
 function demoScene(){
   const keep=setup.map.biome; setup.map.biome='grass';
-  try{ buildScene(); } finally{ setup.map.biome=keep; }
-  matchT=DEMO_NOON; tickDay();
+  try{ buildScene('noon'); } finally{ setup.map.biome=keep; }
+  matchT=0;
 }
 function demoVeh(type,team,x,facing){
   const V=VEH[type];
@@ -8538,7 +8469,7 @@ function demoVeh(type,team,x,facing){
 }
 // a clean turn, as newMatch leaves one
 function demoReset(){
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; acc=0; matchT=DEMO_NOON; doubleOn=false;
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; acc=0; matchT=0; doubleOn=false;
   charging=false; power=0; ai=null; planner=null; resetStorms(); resetStinks(); resetLava(); resetCrates(); clearHolds(); clearProps(players);
   phase='aim'; endT=0; turnT=TURN_S; cur=0; turnTeam=0;
 }
@@ -8814,6 +8745,18 @@ function paintVeh(cv,veh,facing=1,floor=true,move=null,t=0){
   c.save(); c.setTransform(1,0,0,1,0,0); c.globalAlpha=0.4; c.drawImage(shadowCv,0,0); c.restore();
   c.font='700 58px Fredoka, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round'; c.lineWidth=7; c.strokeStyle=VEH_INK; c.fillStyle='#fff';
   c.strokeText('?',q.x,q.y-30); c.fillText('?',q.x,q.y-30);
+}
+// a small still picture of a vehicle, THUMB_W by THUMB_H css px, as an image URL (the HUD's roster chips: updateHud), made once
+// per kind, facing and screen density
+const THUMB_W=40, THUMB_H=24, thumbs={};
+function vehThumb(type,facing){
+  const d=Math.max(2,window.devicePixelRatio||1), key=type+facing+'@'+d; if(thumbs[key]) return thumbs[key];
+  const E=vehExtent(type), down=12, s=Math.min(THUMB_W/(E.r-E.l+4),THUMB_H/(E.up+down+2)), w=THUMB_W/s, h=THUMB_H/s;
+  const cv=document.createElement('canvas'); cv.width=Math.round(THUMB_W*d); cv.height=Math.round(THUMB_H*d);
+  const c=cv.getContext('2d'), q={preview:true,id:0,type,hp:VEH[type].hp,x:w/2-facing*(E.l+E.r)/2,y:h-down-1,facing,angle:startAim(type)}, main=ctx;
+  c.setTransform(d*s,0,0,d*s,0,0); c.translate(q.x,q.y+VEH_A); c.scale(1/VEH_SIZE,1/VEH_SIZE); c.translate(-q.x,-q.y-VEH_A);
+  ctx=c; try{ drawVehicle(q,0); } finally{ ctx=main; }
+  const url=cv.toDataURL(); cv.width=cv.height=0; return thumbs[key]=url;
 }
 // every menu canvas: the gallery's cards, and the frames that have a vehicle
 function drawPreviews(){
@@ -9110,7 +9053,7 @@ $$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
 buildTeams(); showPicks();
 
 /* ---------- map options ---------- */
-// a time of day and a ground (or Random), and the hills slider, whose own Random button it switches off when moved
+// a ground (or Random) and the rest, and the hills slider, whose own Random button it switches off when moved
 $$('#mapOpts .seg[data-key]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
   setup.map[s.dataset.key]=b.dataset.v; s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); showMapView();
 })));
@@ -9126,15 +9069,17 @@ $('#hillsRnd').addEventListener('click',()=>setHills('random'));
 // A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
 // colours, shaped by the game's own recipe (makeLayout: the hills, grounded or floating, one piece, islands or tiers, over its
 // hazard) on a seeded sequence, so only those settings reshape it.
-// Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion).
+// Options left on Random shuffle through examples every MAPV_SHUFFLE seconds (held still under reduced motion). The time of day
+// isn't an option (every match picks its own), so the preview shows a random one, picked again with each shuffle.
 const MAPV_H=600, MAPV_SHUFFLE=1.8, mapSeed=Math.floor(Math.random()*2e9)+1;
 const MAP_OPTS={biome:Object.keys(BIOMES), size:Object.keys(MAP_SIZES), hills:HILLS.map((_,i)=>i), base:['ground','float'], layout:Object.keys(LAYOUT_NAMES)};
 const BASE_NAMES={ground:'Grounded', float:'Floating'};
-const mapShown={time:'dawn', biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
+const mapShown={time:DAY[Math.floor(Math.random()*DAY.length)], biome:'grass', size:'medium', hills:2, base:'ground', layout:'one', rnd:[]}; // what the preview paints: the picks, with an example for each Random (listed in rnd)
 const seeded=seed=>{ let r=seed%2147483647||1; return ()=>(r=r*16807%2147483647)/2147483647; };
 const fieldSize=()=>setup.teams*setup.teamSize; // vehicles on the field: MAP_CROWD or more grow the map
 function showMapView(shuffle){
   const was=mapShown.rnd; mapShown.rnd=[];
+  if(shuffle){ const o=DAY.filter(x=>x!==mapShown.time); mapShown.time=o[Math.floor(Math.random()*o.length)]; } // (no option: always random)
   for(const k in MAP_OPTS){
     if(setup.map[k]!=='random'){ mapShown[k]=setup.map[k]; continue; }
     mapShown.rnd.push(k);
@@ -9387,14 +9332,14 @@ updateZoomBtns();
 'use strict';
 
 // BIG_MS: a hitch this long is a visible stutter (under 30 fps for a moment), whatever the screen's rate
-// REC_RECENT: a hitch lists the events of this many ms before it (a time-of-day step's repaints land a few frames after it)
+// REC_RECENT: a hitch lists the events of this many ms before it (a repaint can land a few frames after what caused it)
 const HITCH_K=1.7, BIG_MS=33, REC_MAX=150000, REC_SHOW_MS=250, WORK_MIN=0.5, REC_RECENT=500; // frames kept (20 minutes at 120 fps); readout refresh; see REC_WORK
 // hooks: game functions timed while recording, by the name a report gives them. Work is noted in a frame when it took WORK_MIN ms
 // or more there; an event, every time it happens
 const REC_WORK={paintTile:'terrain repaint', paintSoil:'soil repaint', buildGeo:'terrain outline', backSet:'sky', backPrep:'sky build (spread)',
   thinkAI:'AI thinking', artTopsAt:'tag art measure', drawSprite:'vehicle pictures'};
 const REC_EVENT={newMatch:'match start', nextTurn:'turn change', fire:'shot fired', impact:'impact', explode:'blast', carve:'crater',
-  hitStop:'hit-stop', startKillCam:'kill cam', gameOver:'match over', setTime:'time-of-day step', resize:'resize'};
+  hitStop:'hit-stop', startKillCam:'kill cam', gameOver:'match over', resize:'resize'};
 const recNow=performance.now.bind(performance); // the wall clock (the menu's films swap performance.now for their own: demo.js)
 // frames: [t, ms since the last (null after a gap), update ms, render ms, phase, matchT, hooks [[name, ms, calls]] or 0], t from t0
 const rec={on:false, hooked:false, t0:0, lastTs:-1, gap:true, frames:[], hitches:[], events:[], heap:[], loaf:[], cur:{}, q:'',
@@ -9538,22 +9483,18 @@ if(/[?&]perf\b/.test(location.search)) document.addEventListener('DOMContentLoad
 </script>
 <script>/* js/loading.js */
 // Match loading: what a match would otherwise build in its first frames, or later at the moment it is first needed, is built
-// before the first turn, behind a progress bar: the whole map's ground, the sky for every stage of the day (where there is the
-// memory to keep all four: SKY_ALL), the tags' art at every aim, and two warm-up frames, one with the whole map in view and one
-// with a blast, smoke and the post pass, so every scratch canvas is made at its full size and the GPU has rasterised every tile and
-// met every blend mode, with nothing left to stall on once play starts. A generator stepped by update (loadStep) for LOAD_SLICE_MS
+// before the first turn, behind a progress bar: the whole map's ground, the sky for the match's time of day, the tags' art at
+// every aim, and two warm-up frames, one with the whole map in view and one with a blast, smoke and the post pass, so every
+// scratch canvas is made at its full size and the GPU has rasterised every tile and met every blend mode, with nothing left to
+// stall on once play starts. A generator stepped by update (loadStep) for LOAD_SLICE_MS
 // a frame: the bar moves between slices, and the frames themselves don't matter (the quality watch is reset after: main.js)
 'use strict';
 const LOAD_SLICE_MS=100;
 // The browser keeps its canvases on the GPU only up to a point: past it, each new one is drawn by the CPU and copied up every
 // frame, and the whole match stalls (a 6-tile map with two full-size skies, some 500 MB, did on an RTX laptop; a 4-tile one at
-// 420 MB did not). So the canvases a match keeps are held under CANVAS_BUDGET: the ground's (measured once painted), the skies'
-// (backSetBytes) and SCRATCH_BYTES for the rest. Where two full-size skies won't fit, the hill layers get half their pixels;
-// all four skies are kept at once only where they fit at that, and on a machine with 8 GB or more (Chrome reports no more
-// than 8; a browser that doesn't say is taken to have it) that isn't a phone or tablet (SKY_ALL). Otherwise only the stage the
-// match starts at is built ahead, and the rest a little a frame before each blend as before (backdrop.js)
+// 420 MB did not). So the canvases a match keeps are held under CANVAS_BUDGET: the ground's (measured once painted), the sky's
+// (backSetBytes) and SCRATCH_BYTES for the rest. Where a full-size sky won't fit, the hill layers get half their pixels
 const CANVAS_BUDGET=448e6, SCRATCH_BYTES=80e6;
-let SKY_ALL=(navigator.deviceMemory??8)>=8&&!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent), skyAll=false; // this machine; this match
 let loadJob=null, loadMs=0; // the match being loaded; how long the last one took
 function startLoading(){ loadJob=loadMatch(); loadMs=-performance.now(); $('#loading').hidden=false; loadShow(0,'Laying the ground'); if(document.fonts) document.fonts.load('700 18px Fredoka').catch(()=>{}); }
 function loadShow(k,what){ const L=$('#loading'); L.querySelector('i').style.width=Math.round(k*100)+'%'; L.querySelector('span').textContent=what; }
@@ -9576,11 +9517,10 @@ function gpuDone(){ try{ return createImageBitmap(canvas).then(b=>{ if(b.close) 
 function* loadMatch(){
   // the ground: every tile, with its soil, a tile a step (paintTerrain does the nearest unpainted one each call)
   let n=0; while(terrainDirty){ paintTerrain(); yield [0.3*Math.min(1,++n/MAP_K),'Laying the ground']; }
-  // the skies: the match starts at dawn; the other three stages too where they can all be kept under the budget
-  const tb=terrainBytes(), fits=(sets,cap)=>tb+sets*backSetBytes(cap)+SCRATCH_BYTES<=CANVAS_BUDGET;
-  backLayerPx=fits(2,BACK_LAYER_PX)?BACK_LAYER_PX:BACK_LAYER_PX/2; skyAll=SKY_ALL&&fits(4,backLayerPx);
-  backKeys(); const ks=skyAll?DAY:[dayAt(0).a];
-  for(let i=0;i<ks.length;i++){ const J=backJob(ks[i]); while(J.job){ backStep(J); yield [0.3+0.45*(i+Math.min(1,J.hillsDone/SKYLINE_COUNT))/ks.length,'Painting the '+TIMES[ks[i]].label.toLowerCase()+' sky']; } }
+  // the sky, at the match's time of day
+  backLayerPx=terrainBytes()+backSetBytes(BACK_LAYER_PX)+SCRATCH_BYTES<=CANVAS_BUDGET?BACK_LAYER_PX:BACK_LAYER_PX/2;
+  backKeys(); const J=backJob(dayKey);
+  while(J.job){ backStep(J); yield [0.3+0.45*Math.min(1,J.hillsDone/SKYLINE_COUNT),'Painting the '+SCENE.time.label.toLowerCase()+' sky']; }
   // the tags' art at every aim each kind can take (vehicles.js), a step a call
   const todo=()=>artNeed.length+(artWant?[...artWant].reduce((s,t)=>s+artTodo(t,!reduceMotion).length,0):0), all=Math.max(1,todo());
   while(artWant||artNeed.length){ artTick(); yield [0.75+0.15*(1-todo()/all),'Measuring the vehicles']; }

@@ -65,12 +65,11 @@ function demoGround(top){
   terra.pieces=[{xa:0,xb:W-1,top:Float32Array.from(top),bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true}];
   terrainSeed=Math.floor(Math.random()*2e9)+1; markTerrain(); // (a new seed repaints the soil, scorch marks and all)
 }
-// grassland at noon, whatever the menu's picks: the game clock starts DEMO_NOON in (the day and the sky both run on it)
-const DEMO_NOON=DAY_STAGE*1.2;
+// grassland at noon, whatever the menu's picks
 function demoScene(){
   const keep=setup.map.biome; setup.map.biome='grass';
-  try{ buildScene(); } finally{ setup.map.biome=keep; }
-  matchT=DEMO_NOON; tickDay();
+  try{ buildScene('noon'); } finally{ setup.map.biome=keep; }
+  matchT=0;
 }
 function demoVeh(type,team,x,facing){
   const V=VEH[type];
@@ -78,7 +77,7 @@ function demoVeh(type,team,x,facing){
 }
 // a clean turn, as newMatch leaves one
 function demoReset(){
-  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; acc=0; matchT=DEMO_NOON; doubleOn=false;
+  projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; acc=0; matchT=0; doubleOn=false;
   charging=false; power=0; ai=null; planner=null; resetStorms(); resetStinks(); resetLava(); resetCrates(); clearHolds(); clearProps(players);
   phase='aim'; endT=0; turnT=TURN_S; cur=0; turnTeam=0;
 }
