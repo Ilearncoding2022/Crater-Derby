@@ -177,7 +177,7 @@ Defaults I chose (the user didn't decide these):
 
 ### Porcupine (built): the quill volley, like the Rocket
 
-A round, bristly porcupine in a leather saddle with brass buckles. The quills on its back thin out as it fires and grow back while it waits (`q.bare`). Its stubby quilled tail arches over its back and is the launcher.
+Since 2026-10-05 drawn as the Ironhog: a porcupine in riveted gunmetal armour set with chrome spikes, with a spiked mace of a tail. The spikes fall away as it fires and grow back while it waits (`q.bare`). A quill pod on a yoke on its back is the launcher.
 
 - **Quill Volley:** three quills, flat and fast but short. They fly on a shortened path (`reach: 0.16`, about 1,500 units at most, against the Booster's 2,200).
 - **Burr Bomb:** lobbed. Its burst cashes in stuck quills, then throws a ring of 8 quills (`burrOf()`) that stick.
