@@ -3,12 +3,13 @@
 
 let terrainDirty=true, terrainSeed=12345, gTop=0; // gTop: no ground is higher (smaller y) than this
 // Changed ground only repaints the cache tiles it touches: markTerrain(a,b) adds world x a..b to the dirty range, no arguments = all
-let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0, geoDirty=true; // terrainVer counts changes (the minimap resamples on it); geoDirty: the outline needs rebuilding
-function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; geoDirty=true; terrainVer++; }
-// The time of day stepped on: the ground's colours changed, not its shape (its sunlit slopes too, if the sun moved). Every tile is
-// out of date, but paintTerrain repaints only those in view at once, and the rest one a frame after (or as they come into view):
-// all of them at once was a stall at every step of a blend
-function recolorTerrain(sunMoved){ for(const T of terrainTiles) T.stale=true; if(sunMoved) geoDirty=true; terrainDirty=true; }
+let dirtyA=Infinity, dirtyB=-Infinity, terrainVer=0, geoDirty=true, geoA=-Infinity, geoB=Infinity; // terrainVer counts changes (the minimap resamples on it); geoDirty: the outline needs rebuilding, over columns geoA..geoB (buildGeo redoes only those)
+function markGeo(a=-Infinity,b=Infinity){ geoA=Math.min(geoA,a); geoB=Math.max(geoB,b); geoDirty=true; }
+function markTerrain(a=-Infinity,b=Infinity){ dirtyA=Math.min(dirtyA,a); dirtyB=Math.max(dirtyB,b); terrainDirty=true; markGeo(a,b); terrainVer++; }
+// The stage of the day the tiles are kept at moved on (terrainTime, scene.js): the ground's colours changed, not its shape (and its
+// sunlit slopes, with the sun). Every tile is out of date, but paintTerrain repaints one a frame, those in view first (meanwhile
+// drawTerrain tints them to the step the blend is on): all of them at once was a stall at every step of a blend
+function recolorTerrain(){ for(const T of terrainTiles) if(T) T.stale=true; markGeo(); terrainDirty=true; }
 let ground0=null, base0=null, craters=[]; // the top of the ground as generated and the bottom of its lowest run (the top layer survives where ground still matches it), and hits so far
 let pile=null, lastDug=0; // loose debris heaped on each column's top surface, and the area the latest crater dug out (its chunks share part of it)
 // The ground is two-dimensional: cols[x] lists column x's solid runs from the top down, RS numbers each: top, bottom, the loose
@@ -303,7 +304,7 @@ function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x
 const ROOF_MIN=16;
 function carve(cx,cy,R){
   cutGround(Math.floor(cx-R),Math.ceil(cx+R),x=>{ const dx=x-cx, d=Math.sqrt(Math.max(0,R*R-dx*dx)); return [cy-d,cy+d]; },Math.max(ROOF_MIN,R*0.5));
-  craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
+  craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(T&&cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
   markTerrain(cx-R-TILE_M,cx+R+TILE_M);
 }
 // A shaft: a ragged blasted tunnel about SHAFT_W wide bored D on from (cx,cy) the way the shot was going (a: its heading, radians)
@@ -327,7 +328,7 @@ function carveShaft(cx,cy,D,a,burnt){
     for(let k=0;k<out.length;k+=2){ out[k]-=rough(x,k+1); out[k+1]+=rough(x,k+2); }
     return out; },SHAFT_ROOF);
   const mx=cx+c*L/2, my=cy+s*L/2;
-  if(burnt){ craters.push({x:mx,y:my,r:h}); if(soilKey) for(const T of soilTiles) if(xb+20>T.x0&&xa-20<T.x0+T.w) scorch(T.cv.getContext('2d'),mx,my,h); }
+  if(burnt){ craters.push({x:mx,y:my,r:h}); if(soilKey) for(const T of soilTiles) if(T&&xb+20>T.x0&&xa-20<T.x0+T.w) scorch(T.cv.getContext('2d'),mx,my,h); }
   markTerrain(xa-TILE_M,xb+TILE_M);
 }
 // takes span(x) = [top, bottom, top, bottom, ...] (top down) out of each column x0..x1, each under the roof rule above (roofMin: the
@@ -403,9 +404,11 @@ function deposit(x,y,a,s){
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
 function debrisAirborne(){ return particles.some(q=>q.dep); }
-// heaps repaint the terrain at most every 4th frame while chunks rain down (the heightmap itself is always current), and at once after the last lands
+// heaps repaint the terrain at most every PILE_HOLD frames while chunks rain down (the heightmap itself is always current), and at
+// once after the last lands: each repaint is a strip of a tile redrawn, and every 4th frame it was most of a blast's cost
+const PILE_HOLD=8;
 let pileDirty=false, pileHold=0, pileA=Infinity, pileB=-Infinity; // pileA..pileB: where heaps grew since the last repaint
-function flushPile(){ if(pileHold>0) pileHold--; if(pileDirty&&(!pileHold||!debrisAirborne())){ pileDirty=false; pileHold=4; markTerrain(pileA-TILE_M,pileB+TILE_M); pileA=Infinity; pileB=-Infinity; } }
+function flushPile(){ if(pileHold>0) pileHold--; if(pileDirty&&(!pileHold||!debrisAirborne())){ pileDirty=false; pileHold=PILE_HOLD; markTerrain(pileA-TILE_M,pileB+TILE_M); pileA=Infinity; pileB=-Infinity; } }
 // The cache is MAP_K tiles, TILE_W wide each (the last may run past the world's end): a single canvas the width of the world would pass the 16.7 Mpx a canvas
 // may have on iOS, and every hit would repaint all of it. Each tile paints TILE_M past its own edges so strokes, bands
 // and their ends are whole where they cross a seam, then only its own core is drawn (drawTerrain).
@@ -424,7 +427,6 @@ let soilKey='';
 // the top and bottom as generated, open air counting as bare ground at the world's bottom (nothing there shows anyway)
 const soilG0=x=>{ const v=ground0[clamp(x|0,0,WORLD_W-1)]; return v<Infinity?v:worldH; }, soilB0=x=>Math.min(worldH,base0[clamp(x|0,0,WORLD_W-1)]||worldH);
 function soilArea(){ let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(soilB0(x)-soilG0(x))*8; return area; }
-function paintSoil(cw,ch,px){ const area=soilArea(); for(let t=0;t<MAP_K;t++) paintSoilTile(terrainTile(soilTiles,t,cw,ch,px),area); }
 // one soil tile (area: soilArea's)
 function paintSoilTile(T,area){
   const B=SCENE.biome, P=B.soil, ink=inkColor(), g0=soilG0, b0=soilB0, px=T.px;
@@ -478,37 +480,49 @@ function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides t
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
-// Repaints the tiles the dirty range touches, then clears the range. A new map or world height repaints everything at once.
-// Two kinds of tile are out of date but still drawn, and repainted whole one a frame, the one in view (STALE_PAD round it, for
-// shake) nearest the middle first, then the nearest out of view:
-// - stale (recolorTerrain): the time of day stepped on. For a frame a seam in view may show two steps of the blend side by side, a
-//   few levels apart; one in view the dirty range touches is repainted at once, so a hit never waits
+// Repaints the tiles the dirty range touches, then clears the range. Three kinds of tile are out of date and repainted whole one a
+// frame, the one in view (STALE_PAD round it, for shake) nearest the middle first, then the nearest out of view:
+// - never painted for this map (or world height): those in view are painted at once, with their soil, and nothing is drawn for
+//   the rest until their turn (all of them at once was most of a match's first frame, 1.5 s on a big screen)
+// - stale (recolorTerrain): the stage of the day the ground is painted at moved on. It is still drawn, tinted to the step the blend
+//   is on (drawTerrain); one in view the dirty range touches is repainted at once, so a hit never waits
 // - at an older resolution (only the canvas's density changed: a resize that keeps the world's height, or the quality steps in
 //   main.js): it is drawn scaled until it is redone, with its soil, on new canvases (repainting all of them at once took up to
 //   0.6 s at 2x, just when the device was struggling). A hit still lands on it at its old resolution meanwhile
 // terrainDirty stays set until none is left
 const STALE_PAD=64;
-let soilCKey=''; // the map and world height the soil was painted for (soilKey: and the resolution)
-function paintTerrain(){
+let soilCKey='', terrainCKey=''; // the map and world height the soil was painted for (soilKey: and the resolution); the map the tiles drawn are for
+// The tiles are painted for the stage of the day they are kept at (terrainTime, scene.js), with the sun at that stage's height, not
+// for the blend step SCENE.time is on in between (drawTerrain tints the difference)
+function asTerrainTime(f){ const T=terrainTime||SCENE.time, keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=sunY(T); try{ return f(); } finally{ SCENE.time=keepT; SUN.y=keepY; } }
+function paintTerrain(){ asTerrainTime(paintTerrainNow); }
+function paintTerrainNow(){
   const px=dpr*scale, cw=Math.round((TILE_W+2*TILE_M)*px), ch=Math.round(worldH*px);
   const ckey=terrainSeed+':'+worldH.toFixed(1), key=ckey+':'+cw+'x'+ch;
   let a=dirtyA, b=dirtyB;
   terrainTiles.length=Math.min(terrainTiles.length,MAP_K); soilTiles.length=Math.min(soilTiles.length,MAP_K); // a smaller map than the last
-  if(ckey!==soilCKey){ paintSoil(cw,ch,px); soilCKey=ckey; a=-Infinity; b=Infinity; }
-  soilKey=key;
-  if(geoDirty){ buildGeo(); geoDirty=false; }
+  if(ckey!==soilCKey){ soilCKey=ckey; a=-Infinity; b=Infinity; } // a new map: every tile is painted afresh below, its soil with it
+  soilKey=key; terrainCKey=ckey;
+  if(geoDirty){ buildGeo(geoA,geoB); geoDirty=false; geoA=Infinity; geoB=-Infinity; }
   const [v0,v1]=viewSpan(); let painted=false, next=-1, nextD=Infinity;
-  for(let i=0;i<MAP_K;i++){ let T=terrainTiles[i]; const c0=i*TILE_W;
-    if(!T||T.ckey!==ckey){ T=terrainTile(terrainTiles,i,cw,ch,px); T.key=key; T.ckey=ckey; T.stale=false; paintTile(T,soilTiles[i]); continue; } // never painted for this map: all of it
-    const seen=c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD, hit=T.x0<=b&&T.x0+T.w>=a, old=T.key!==key;
+  const fresh=i=>{ const S=terrainTile(soilTiles,i,cw,ch,px), T=terrainTile(terrainTiles,i,cw,ch,px); paintSoilTile(S,soilArea());
+    T.key=key; T.ckey=ckey; T.stale=false; paintTile(T,S); };
+  for(let i=0;i<MAP_K;i++){ const T=terrainTiles[i], c0=i*TILE_W, seen=c0<=v1+STALE_PAD&&c0+TILE_W>=v0-STALE_PAD;
+    const near=()=>{ const d=Math.abs(c0+TILE_W/2-cam.x)+(seen?0:WORLD_W); if(d<nextD){ nextD=d; next=i; } };
+    if(!T||T.ckey!==ckey){ if(seen){ fresh(i); painted=true; } else near(); continue; }
+    const hit=T.x0<=b&&T.x0+T.w>=a, old=T.key!==key;
     if(T.stale&&!old&&seen&&hit){ T.stale=false; paintTile(T,soilTiles[i]); painted=true; continue; }
     if(hit) paintTile(T,soilTiles[i],a,b);
-    if(T.stale||old){ const d=Math.abs(c0+TILE_W/2-cam.x)+(seen?0:WORLD_W); if(d<nextD){ nextD=d; next=i; } } }
+    if(T.stale||old) near(); }
   if(next>=0&&!painted){ const T=terrainTiles[next];
-    if(T.key!==key){ const S=terrainTile([],next,cw,ch,px), N=terrainTile([],next,cw,ch,px); paintSoilTile(S,soilArea());
-      N.key=key; N.ckey=ckey; N.stale=false; paintTile(N,S); soilTiles[next]=S; terrainTiles[next]=N; }
+    if(!T||T.ckey!==ckey) fresh(next);
+    else if(T.key!==key){ const S=terrainTile([],next,cw,ch,px), N=terrainTile([],next,cw,ch,px); paintSoilTile(S,soilArea());
+      N.key=key; N.ckey=ckey; N.stale=false; paintTile(N,S);
+      T.cv.width=T.cv.height=0; if(soilTiles[next]) soilTiles[next].cv.width=soilTiles[next].cv.height=0; // the old ones given up now, not when collected (GPU memory: loading.js)
+      soilTiles[next]=S; terrainTiles[next]=N; }
     else { T.stale=false; paintTile(T,soilTiles[next]); } }
-  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=terrainTiles.some(T=>T.stale||T.key!==key);
+  dirtyA=Infinity; dirtyB=-Infinity; terrainDirty=false;
+  for(let i=0;i<MAP_K;i++){ const T=terrainTiles[i]; if(!T||T.ckey!==ckey||T.stale||T.key!==key){ terrainDirty=true; break; } }
 }
 
 /* ---------- outline ---------- */
@@ -517,14 +531,52 @@ function paintTerrain(){
 // neighbours gives the undersides (geo.bots, of runs with a bottom). Where a surface stops short of the world's edge, a side
 // closes the outline (geo.sides, x, y0, y1 flat): down the run's whole height at a tip, or across to the run above where a
 // cave or a hole starts or ends. Each chain: a..b (its first and last x), y[x-a], and for surfaces the debris p, the top as
-// generated t0, the sun steps L and the stretches of each kind of surface (runs, as surfaceRuns gave them)
-let geo={tops:[],bots:[],sides:[]};
+// generated t0, the sun steps L and the stretches of each kind of surface (runs, as surfaceRuns gave them). w: the world it is for
+let geo={tops:[],bots:[],sides:[],w:0};
 function overUp(c,t,b){ for(let k=0;k<c.length;k+=RS) if(c[k]<b&&t<c[k+1]) return k; return -1; } // highest run in c overlapping t..b
 function overDn(c,t,b){ for(let k=c.length-RS;k>=0;k-=RS) if(c[k]<b&&t<c[k+1]) return k; return -1; } // lowest
-function buildGeo(){
-  const tops=[], bots=[], sides=[], deep=worldH+10;
-  let pT=[], pB=[];
-  for(let x=0;x<WORLD_W;x++){
+// Whether run k of column x carries on the top (or bottom) chain of a run in the column before it depends on those two columns
+// alone, and the sides at x on x and its neighbours, so the outline over columns a..b (a blast's) can be redone on its own: every
+// chain clear of them is kept, one crossing into them is cut at their edges, the columns between are walked as a whole build
+// walks them, continuing the cut-off left parts, and the right parts are joined back on where their runs still meet. The
+// outcome is the whole build's, chain for chain. The whole world (no range, or a new one) is walked from the start
+function buildGeo(a=-Infinity,b=Infinity){
+  const W=WORLD_W, ra=Math.max(0,Math.floor(a)), rb=Math.min(W-1,Math.ceil(b)), part=geo.w===W&&(ra>0||rb<W-1)&&ra<=rb;
+  const finT=C=>{ C.b=C.a+C.y.length-1; C.y=Float32Array.from(C.y); C.p=Float32Array.from(C.p); C.t0=Float32Array.from(C.t0); C.L=chainSun(C); C.runs=[0,1,2].map(k=>surfaceRuns(C,k)); };
+  const finB=C=>{ C.b=C.a+C.y.length-1; C.y=Float32Array.from(C.y); };
+  if(!part){ const tops=[], bots=[], sides=[]; geoRun(0,W-1,[],[],tops,bots); tops.forEach(finT); bots.forEach(finB);
+    for(let x=0;x<W;x++) sidesAt(x,sides); geo={tops,bots,sides,w:W}; return; }
+  // the chains clear of ra..rb, and the parts outside it of those reaching in: lt, lb end at ra-1 (by their last height, a column's
+  // runs each having their own), rt, rb end at rb+1 (by their first). All as plain arrays again, to grow
+  const keepT=[], keepB=[], lt=new Map(), lb=new Map(), rt=new Map(), rbm=new Map(), newT=[], newB=[];
+  const slice=(C,s,e,top)=>{ const o={a:C.a+s, y:Array.from(C.y.subarray(s,e+1))}; if(top){ o.p=Array.from(C.p.subarray(s,e+1)); o.t0=Array.from(C.t0.subarray(s,e+1)); } return o; };
+  const cut=(list,keep,L,R,top)=>{ for(const C of list){
+    if(C.b<ra-1||C.a>rb+1){ keep.push(C); continue; }
+    if(C.a<=ra-1){ const P=slice(C,0,ra-1-C.a,top); L.set(P.y[P.y.length-1],P); }
+    if(C.b>=rb+1){ const P=slice(C,rb+1-C.a,C.b-C.a,top); R.set(P.y[0],P); } } };
+  cut(geo.tops,keepT,lt,rt,true); cut(geo.bots,keepB,lb,rbm,false);
+  // the chains column ra-1's runs are on, to carry on from
+  const pT=[], pB=[]; if(ra>0){ const c=cols[ra-1]; for(let k=0;k<c.length;k+=RS){ pT[k/RS]=lt.get(c[k]); if(!pT[k/RS]) return buildGeo(); if(c[k+1]<Infinity){ pB[k/RS]=lb.get(c[k+1]); if(!pB[k/RS]) return buildGeo(); } } }
+  const [cT,cB]=geoRun(ra,rb,pT,pB,newT,newB);
+  // column rb+1's runs join back onto column rb's chains where the two still meet, as the walk would have joined them
+  if(rb<W-1){ const c=cols[rb+1], p=cols[rb], grow=(T,P,top)=>{ for(let i=0;i<P.y.length;i++){ T.y.push(P.y[i]); if(top){ T.p.push(P.p[i]); T.t0.push(P.t0[i]); } } };
+    for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], R=rt.get(t); if(!R) return buildGeo();
+      let it=overUp(p,t,b); if(it>=0&&overUp(c,p[it],p[it+1])!==k) it=-1;
+      if(it>=0){ grow(cT[it/RS],R,true); rt.delete(t); }
+      if(b<Infinity){ const RB=rbm.get(b); if(!RB) return buildGeo(); let ib=overDn(p,t,b); if(ib>=0&&overDn(c,p[ib],p[ib+1])!==k) ib=-1;
+        const B=ib>=0?cB[ib/RS]:null; if(B){ grow(B,RB,false); rbm.delete(b); } } } }
+  const tops=keepT.concat([...lt.values()],[...rt.values()],newT), bots=keepB.concat([...lb.values()],[...rbm.values()],newB), byA=(u,v)=>u.a-v.a||u.y[0]-v.y[0];
+  for(const C of lt.values()) finT(C); for(const C of rt.values()) finT(C); newT.forEach(finT);
+  for(const C of lb.values()) finB(C); for(const C of rbm.values()) finB(C); newB.forEach(finB);
+  tops.sort(byA); bots.sort(byA); // the order a whole build gives: by first column, then top down
+  const sides=[]; for(let i=0;i<geo.sides.length;i+=3){ const x=geo.sides[i]; if(x<ra-1||x>rb+1) sides.push(x,geo.sides[i+1],geo.sides[i+2]); }
+  for(let x=Math.max(0,ra-1);x<=Math.min(W-1,rb+1);x++) sidesAt(x,sides);
+  geo={tops,bots,sides,w:W};
+}
+// walks columns x0..x1 joining each run onto the chain of the run before it that it carries on (pT, pB: the chains column x0-1's
+// runs are on, by run), starting new chains into tops and bots; gives back column x1's
+function geoRun(x0,x1,pT,pB,tops,bots){
+  for(let x=x0;x<=x1;x++){
     const c=cols[x], p=x?cols[x-1]:null, cT=[], cB=[];
     for(let k=0;k<c.length;k+=RS){
       const t=c[k], b=c[k+1];
@@ -532,19 +584,23 @@ function buildGeo(){
       if(p){ it=overUp(p,t,b); if(it>=0&&overUp(c,p[it],p[it+1])!==k) it=-1;
         ib=overDn(p,t,b); if(ib>=0&&overDn(c,p[ib],p[ib+1])!==k) ib=-1; }
       let T=it>=0?pT[it/RS]:null;
-      if(!T){ T={a:x,y:[],p:[],t0:[]}; tops.push(T);
-        if(p){ if(overUp(p,t,b)<0) sides.push(x,t,Math.min(b,deep)); else if(k) sides.push(x,c[k-RS+1],t); } }
+      if(!T){ T={a:x,y:[],p:[],t0:[]}; tops.push(T); }
       T.y.push(t); T.p.push(c[k+2]); T.t0.push(c[k+3]); cT[k/RS]=T;
       if(b<Infinity){ let B=ib>=0?pB[ib/RS]:null; if(!B){ B={a:x,y:[]}; bots.push(B); } B.y.push(b); cB[k/RS]=B; }
     }
-    // surfaces in the last column that went no further end there
-    if(p) for(let i=0;i<p.length;i+=RS){ const T=pT[i/RS]; if(T.a+T.y.length-1===x) continue;
-      if(overUp(c,p[i],p[i+1])<0) sides.push(x-1,p[i],Math.min(p[i+1],deep)); else if(i) sides.push(x-1,p[i-RS+1],p[i]); }
     pT=cT; pB=cB;
   }
-  for(const C of tops){ C.b=C.a+C.y.length-1; C.y=Float32Array.from(C.y); C.p=Float32Array.from(C.p); C.t0=Float32Array.from(C.t0); C.L=chainSun(C); C.runs=[0,1,2].map(k=>surfaceRuns(C,k)); }
-  for(const C of bots){ C.b=C.a+C.y.length-1; C.y=Float32Array.from(C.y); }
-  geo={tops,bots,sides};
+  return [pT,pB];
+}
+// the sides at column x: where one of its runs starts a surface (nothing it carries on in the column before), down the run's
+// whole height at a tip, or across to the run above where a cave or a hole starts; and the same where a run ends one (nothing
+// carries it on in the column after)
+function sidesAt(x,out){
+  const c=cols[x], deep=worldH+10, p=x?cols[x-1]:null, d=x<WORLD_W-1?cols[x+1]:null;
+  if(p) for(let k=0;k<c.length;k+=RS){ const it=overUp(p,c[k],c[k+1]); if(it>=0&&overUp(c,p[it],p[it+1])===k) continue;
+    if(it<0) out.push(x,c[k],Math.min(c[k+1],deep)); else if(k) out.push(x,c[k-RS+1],c[k]); }
+  if(d) for(let i=0;i<c.length;i+=RS){ const k=overUp(d,c[i],c[i+1]); if(k>=0&&overUp(c,d[k],d[k+1])===i) continue;
+    if(k<0) out.push(x,c[i],Math.min(c[i+1],deep)); else if(i) out.push(x,c[i-RS+1],c[i]); }
 }
 // the ground's solid shape over columns a..b, for filling or clipping. Where neighbouring columns each hold one run and the two
 // overlap (nearly everywhere), one strip follows the top along and the bottom back; elsewhere a quad joins each pair of
@@ -586,6 +642,7 @@ function toothTones(B){ return B===BIOMES.snow?{hi:'#ffffff',mid:'#d7eaf8',lo:'#
 // drawn; what is drawn is everything that reaches into them (TILE_M covers the widest stroke and taper), on the same even-x
 // lattice as a whole repaint, so the new strip meets the pixels either side of it seamlessly.
 function paintTile(T,S,da=-Infinity,db=Infinity){
+  if(da===-Infinity&&db===Infinity) T.time=SCENE.time; // (the stage it is painted at: asTerrainTime has it in SCENE.time)
   const c=T.cv.getContext('2d'), px=T.px, L0=Math.max(0,Math.ceil(T.x0/2)*2), H0=Math.min(WORLD_W-2,Math.floor((T.x0+T.w)/2)*2);
   const p0=Math.max(0,Math.floor((da-T.x0)*px)), p1=Math.min(T.cv.width,Math.ceil((db-T.x0)*px)); if(p1<=p0) return;
   const lo=Math.max(L0,Math.floor((T.x0+p0/px-TILE_M)/2)*2), hi=Math.min(H0,Math.ceil((T.x0+p1/px+TILE_M)/2)*2);
@@ -677,11 +734,28 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
 // draws the cached terrain for world x xa..xb onto c (already in world space). Each tile gives only its own core, clipped
 // at seams snapped to whole device pixels so no background shows through a half-covered column. (A clip, not a source
 // rect: some browsers copy the source rect out of the tile every frame.)
+// A tile painted at one stage of the day (T.time) while the blend is on another step: the step's wash is laid on here instead of
+// repainting, a multiply by the step's share of the stage's (which is what the tile holds), over the ground's own shape as the
+// repaint would, so a blend repaints the tiles once, not at every step. The blend's stage is picked so the share never passes 1
+// (tickDay, scene.js); on a tile from the other stage it would, so it is held at 1: that tile shows its own stage for the frame
+// or two until its repaint
+let tintVer=-1; const tintBy={};
+function terrainTint(T){
+  if(tintVer!==dayVer){ tintVer=dayVer; for(const k in tintBy) delete tintBy[k]; }
+  const L=T.time?T.time.label:''; if(L in tintBy) return tintBy[L];
+  const f=SCENE.time.fg, g=T.time&&T.time.fg, ch=(h,i)=>h?parseInt(h.slice(i,i+2),16):255; let white=true;
+  const v=[1,3,5].map(i=>{ const m=Math.min(255,Math.round(255*ch(f,i)/Math.max(1,ch(g,i)))); if(m<255) white=false; return m; });
+  return tintBy[L]=white?null:`rgb(${v.join(',')})`;
+}
+// the bytes the terrain's canvases take, tiles and soil (for the memory budget, loading.js)
+function terrainBytes(){ let b=0; for(const L of [terrainTiles,soilTiles]) for(const T of L) if(T) b+=T.cv.width*T.cv.height*4; return b; }
 function drawTerrain(c,xa=0,xb=WORLD_W){
   const M=c.getTransform(), snap=x=>(Math.round(M.a*x+M.e)-M.e)/M.a, n=terrainTiles.length;
-  terrainTiles.forEach((T,i)=>{ const c0=i*TILE_W, c1=c0+TILE_W; if(c1<xa||c0>xb) return;
-    const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w; c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
-    c.drawImage(T.cv,T.x0,0,T.w,T.h); c.restore(); });
+  terrainTiles.forEach((T,i)=>{ if(T.ckey!==terrainCKey) return; const c0=i*TILE_W, c1=c0+TILE_W; if(c1<xa||c0>xb) return; // (another map's: nothing yet)
+    const a=i?snap(c0):T.x0, b=i<n-1?snap(c1):T.x0+T.w, tint=terrainTint(T); c.save(); c.beginPath(); c.rect(a,-1,b-a,T.h+2); c.clip();
+    c.drawImage(T.cv,T.x0,0,T.w,T.h);
+    if(tint){ c.clip(fillPath(clamp(Math.floor(Math.max(a,xa))-1,0,WORLD_W-1),clamp(Math.ceil(Math.min(b,xb))+1,0,WORLD_W-1))); c.globalCompositeOperation='multiply'; c.fillStyle=tint; c.fillRect(a,-1,b-a,T.h+2); }
+    c.restore(); });
 }
 // the x ranges (even x) along surface C of one kind of surface: 0 as generated, 1 dug below it (or opened up by a blast), 2 covered in loose debris
 function surfaceRuns(C,kind){

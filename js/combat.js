@@ -90,7 +90,7 @@ function muzzleBlast(p){
   const M=MUZ[p.type], m=muzzleTip(p);
   p.muzT=M.t;
   // the glow sits just ahead of the starburst and dies fast, so the cel flash still reads through it
-  if(!reduceMotion&&M.glow) effects.push({kind:'flash',x:m.x+m.dx*7,y:m.y+m.dy*7,r:M.glow,life:0.06,max:0.06});
+  if(!reduceMotion&&M.glow) effects.push({kind:'flash',x:m.x+m.dx*7,y:m.y+m.dy*7,r:M.glow,life:0.06,max:0.06,lit:true}); // (lit: too small and brief to light the ground, which costs a pass a frame: fx.js)
   // backblast smoke skims back along the ground instead of burrowing into it
   const dx=m.dx, dy=M.back?-Math.abs(m.dy)*0.3:m.dy;
   for(let i=0;i<M.smoke;i++){ const j=Math.sin(i*2.4+p.id), sp=0.5+i*0.9/M.smoke, ox=-dy*j*0.35, oy=dx*j*0.35;

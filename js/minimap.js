@@ -1,7 +1,8 @@
 // Minimap across the top of the stage (the whole battlefield: ground, weather, stink clouds, lava, crates, vehicles, shells and the view) and the edge arrow toward an enemy out of view
 'use strict';
 
-let miniCv=null, miniKey='';
+let miniCv=null, miniKey='', miniPaintedAt=0;
+const MINI_HOLD=200; // ms between repaints for a change to the ground alone: a barrage changes it every few frames, each a repaint
 // the panel in css px on the canvas: a strip in the top middle, wide enough to read on a phone, never wider than 320
 function miniRect(){
   const W=canvas.width/dpr, w=Math.round(clamp(W*0.42,150,320)), h=Math.round(clamp(w*worldH/WORLD_W*1.4,30,50));
@@ -13,12 +14,14 @@ function miniAt(x,y){
   if(y!==null&&(x<R.x||x>R.x+R.w||y<R.y||y>R.y+R.h)) return null;
   return clamp((x-R.ix)/R.iw,0,1)*WORLD_W;
 }
-// the panel with the ground's silhouette on it, painted into its own canvas and only again when the terrain, the size or the scene changes
+// the panel with the ground's silhouette on it, painted into its own canvas and only again when the terrain (at most every
+// MINI_HOLD ms), the size or the scene changes
 function miniBase(R,ink){
-  const key=[terrainVer,R.w,R.h,dpr,worldH.toFixed(1),ink,dayVer,SCENE.biome.label].join(), P=3;
-  if(miniKey!==key){ miniKey=key; miniCv=miniCv||document.createElement('canvas');
-    miniCv.width=Math.ceil((R.w+2*P)*dpr); miniCv.height=Math.ceil((R.h+2*P)*dpr);
-    const c=miniCv.getContext('2d'), B=SCENE.biome; c.setTransform(dpr,0,0,dpr,(P-R.x)*dpr,(P-R.y)*dpr); c.lineJoin='round';
+  const base=[R.w,R.h,dpr,worldH.toFixed(1),ink,dayVer,SCENE.biome.label].join()+',', key=base+terrainVer, P=3, now=performance.now();
+  if(miniKey!==key&&(!miniKey.startsWith(base)||now-miniPaintedAt>=MINI_HOLD)){ miniKey=key; miniPaintedAt=now; miniCv=miniCv||document.createElement('canvas');
+    const cw=Math.ceil((R.w+2*P)*dpr), ch=Math.ceil((R.h+2*P)*dpr), c=miniCv.getContext('2d'), B=SCENE.biome;
+    if(miniCv.width!==cw||miniCv.height!==ch){ miniCv.width=cw; miniCv.height=ch; } else { c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cw,ch); } // (the same size again would be new pixels)
+    c.save(); c.setTransform(dpr,0,0,dpr,(P-R.x)*dpr,(P-R.y)*dpr); c.lineJoin='round';
     // panel: the HUD's night-sky tone, see-through, dark ink rim and a faint inner highlight
     c.beginPath(); c.roundRect(R.x,R.y,R.w,R.h,8);
     c.globalAlpha=0.62; c.fillStyle=SCENE.time.hud[1]; c.fill(); c.globalAlpha=1;
@@ -30,7 +33,8 @@ function miniBase(R,ink){
     c.beginPath(); const sy=v=>Math.min(v,worldH)/worldH*R.ih, w=R.iw/n+0.4;
     for(let i=0;i<n;i++){ const cl=cols[Math.round((i+0.5)/n*(WORLD_W-1))]; for(let k=0;k<cl.length;k+=RS) c.rect(i/n*R.iw,sy(cl[k]),w,Math.max(0.6,sy(cl[k+1])-sy(cl[k]))); }
     c.globalAlpha=0.9; c.fillStyle=g; c.fill();
-    if(hazardOn()){ const Z=hazardKind(); c.fillStyle=fgColor(Z.mid); c.fillRect(0,sy(hazardY()),R.iw,R.ih); } }
+    if(hazardOn()){ const Z=hazardKind(); c.fillStyle=fgColor(Z.mid); c.fillRect(0,sy(hazardY()),R.iw,R.ih); }
+    c.restore(); }
   return {cv:miniCv,P};
 }
 function drawMinimap(){

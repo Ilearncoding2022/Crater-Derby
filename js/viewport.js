@@ -11,11 +11,12 @@ function resize(){
   const r=$('#stage').getBoundingClientRect();
   if(r.width<1||r.height<1) return; // stage hidden (menu/results): keep the last good size
   dpr=Math.min(window.devicePixelRatio||1, Math.sqrt(maxCanvasPx/(r.width*r.height)));
-  canvas.width=Math.round(r.width*dpr); canvas.height=Math.round(r.height*dpr);
+  const w=Math.round(r.width*dpr), h0=Math.round(r.height*dpr); // (set only when changed: setting a size, even the same, is new pixels)
+  if(canvas.width!==w) canvas.width=w; if(canvas.height!==h0) canvas.height=h0;
   scale=r.width/VIEW_W; // css px per world unit: the stage shows VIEW_W units across, and the camera scrolls the rest
   const h=r.height/scale;
   if(!ground) worldH=viewH=h; else if(Math.abs(h-viewH)>0.5){ const k=h/viewH; viewH=h; remapHeight(worldH*k); } // a world grown taller than the view keeps its share
-  terrainDirty=geoDirty=true; terrainVer++; // paintTerrain sees what changed: the world's height (all of it, now) or only the density (a tile a frame)
+  terrainDirty=true; markGeo(); terrainVer++; // paintTerrain sees what changed: the world's height (all of it, now) or only the density (a tile a frame)
 }
 // the stage changed shape mid-match (rotation, address bar): stretch the world vertically to h, as much as the view changed
 function remapHeight(h){

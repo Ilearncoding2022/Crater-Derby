@@ -73,7 +73,7 @@ function touchesCrate(q,c,x=q.x,y=q.y){
 }
 function claimCrate(c,q){
   c.gone=true; const K=CRATE_KINDS[c.kind], y=c.y-CRATE_S;
-  effects.push({kind:'flash',x:c.x,y,r:44,life:0.3,max:0.3});
+  effects.push({kind:'flash',x:c.x,y,r:44,life:0.3,max:0.3,lit:true}); // (lit: no light on the ground from it, a pass a frame: fx.js)
   for(let i=0;i<16;i++){ const a=Math.random()*6.283, sp=2+Math.random()*4; particles.push({x:c.x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,life:0.5+Math.random()*0.5,s:2+Math.random()*2.5,kind:'spark',c:i%2?K.c:K.hi}); }
   for(let i=0;i<8;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.2, sp=2+Math.random()*3; particles.push({x:c.x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.8+Math.random()*0.5,s:2.5+Math.random()*3,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.4,c:TONES.wood.mid}); }
   if(c.kind==='repair'){ if(q.hp<VEH[q.type].hp) heal(q,CRATE_HEAL); else tagText(q,'Full health','#c9f7d6',1.2,0); }
@@ -93,7 +93,7 @@ function shieldBlocks(q){
   if(!q.shield) return false;
   q.shield=false; q.ward=matchT+SHIELD_GRACE;
   const y=q.y-VEH_BOX[q.type].cy; tagText(q,'Blocked','#c8ecff',1.2,0);
-  effects.push({kind:'flash',x:q.x,y,r:shieldR(q)+12,life:0.3,max:0.3});
+  effects.push({kind:'flash',x:q.x,y,r:shieldR(q)+12,life:0.3,max:0.3,lit:true});
   for(let i=0;i<18;i++){ const a=i/18*6.283, r=shieldR(q); particles.push({x:q.x+Math.cos(a)*r,y:y+Math.sin(a)*r,vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,life:0.4+Math.random()*0.3,s:2+Math.random()*2,kind:'spark',c:i%2?'#c8ecff':'#45b8f5'}); }
   shake=Math.max(shake,reduceMotion?0:4);
   return true;

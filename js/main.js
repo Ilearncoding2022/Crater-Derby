@@ -5,29 +5,40 @@
 // When the browser can't keep up (typically when it has fallen back to drawing without the GPU, or a crowded late game),
 // every frame blocks the page and the whole browser stutters. Step quality down until it keeps up: first the grain, then the bloom
 // (FX.tier, fx.js), then the rest of the post pass, then fewer canvas pixels. Judged on the median frame so one-off hitches don't count.
-// A long run of quick frames steps back up the same way in reverse, but never back to (0.85 of) a budget that was too slow.
-const SLOW_FRAME_MS=22, FAST_WORK_MS=11, PERF_WINDOW=90, MIN_CANVAS_PX=0.3e6;
+// A long run of quick frames steps back up the same way in reverse, but never back to (0.85 of) a budget that was too slow,
+// until SLOW_FORGET_MS pass without a slow window: then a passing slow spell (another program, a video in another tab) is forgotten.
+// Fewer pixels is the step that shows most (a blurry picture), so each one is on trial: if the next window isn't PX_HELP quicker,
+// the time is going somewhere the canvas can't help (the GPU or browser busy with something else), so the old size comes back
+// and the canvas isn't shrunk again for PX_HOLD_MS.
+const SLOW_FRAME_MS=22, FAST_WORK_MS=11, PERF_WINDOW=90, MIN_CANVAS_PX=0.3e6, PX_HELP=0.85, PX_HOLD_MS=60000, SLOW_FORGET_MS=30000;
 let perfWin=[], workWin=[], perfWarm=1, postAutoOff=false, postSlowPx=Infinity, slowPx=Infinity;
+let pxTry=null, pxHoldT=-Infinity, lastSlowT=-Infinity; // the canvas step on trial {max, slowPx, med}; when one failed; the last slow window
 const tierSlowPx=[0,Infinity,Infinity,Infinity]; // the canvas pixels each post tier was too slow at
 function resetPerfWatch(){ perfWin=[]; workWin=[]; perfWarm=1; } // ignore the first second after a start or change
+// a new size clears the canvas, and the frame drawn just before (loop) would show empty for a moment: a dark flash. Redraw now
+function resizeNow(){ resize(); render(); }
 // ms: time since the last frame (vsync-bound, so it only shows slowness); work: time spent in update+render (shows headroom)
 function watchPerf(ms,work){
   if(ms>100) return; // tab switch or breakpoint, not rendering cost
   if(perfWarm>0){ perfWarm-=ms/1000; return; }
   perfWin.push(ms); workWin.push(work); if(perfWin.length<PERF_WINDOW) return;
   const med=perfWin.sort((a,b)=>a-b)[PERF_WINDOW>>1], wmed=workWin.sort((a,b)=>a-b)[PERF_WINDOW>>1]; perfWin=[]; workWin=[];
+  const now=performance.now();
+  if(pxTry){ const T=pxTry; pxTry=null; // the smaller canvas didn't help: put it back
+    if(med>T.med*PX_HELP){ maxCanvasPx=T.max; slowPx=T.slowPx; pxHoldT=now; resizeNow(); resetPerfWatch(); return; } }
   // judge the pixels the canvas really has: once it is at the screen's own resolution, more budget buys nothing
   const cpx=canvas.width*canvas.height, px=Math.min(maxCanvasPx,cpx), capped=cpx>maxCanvasPx*0.95;
   if(med>=SLOW_FRAME_MS){
-    slowPx=Math.min(slowPx,px);
+    lastSlowT=now; const was=slowPx; slowPx=Math.min(slowPx,px);
     if(FX.post&&FX.tier>1){ tierSlowPx[FX.tier]=Math.min(tierSlowPx[FX.tier],px); FX.tier--; }
     else if(FX.post){ FX.post=false; $('#fxToggle').checked=false; postAutoOff=true; postSlowPx=px; }
-    else if(px>MIN_CANVAS_PX){ maxCanvasPx=Math.max(MIN_CANVAS_PX,px*0.6); resize(); }
+    else if(px>MIN_CANVAS_PX&&now-pxHoldT>PX_HOLD_MS){ pxTry={max:maxCanvasPx,slowPx:was,med}; maxCanvasPx=Math.max(MIN_CANVAS_PX,px*0.6); resizeNow(); }
     else return;
   } else if(wmed<FAST_WORK_MS){
+    if(now-lastSlowT>SLOW_FORGET_MS){ slowPx=postSlowPx=Infinity; tierSlowPx.fill(Infinity,1); }
     if(postAutoOff&&px<=postSlowPx*0.85){ FX.post=true; $('#fxToggle').checked=true; postAutoOff=false; }
     else if(FX.post&&FX.tier<3&&px<=tierSlowPx[FX.tier+1]*0.85) FX.tier++;
-    else if(capped&&maxCanvasPx<Math.min(MAX_CANVAS_PX,slowPx*0.85)){ maxCanvasPx=Math.min(MAX_CANVAS_PX,slowPx*0.85,maxCanvasPx*1.25); resize(); }
+    else if(capped&&maxCanvasPx<Math.min(MAX_CANVAS_PX,slowPx*0.85)){ maxCanvasPx=Math.min(MAX_CANVAS_PX,slowPx*0.85,maxCanvasPx*1.25); resizeNow(); }
     else return;
   } else return;
   resetPerfWatch();
