@@ -507,32 +507,57 @@ function vehicleParts(q,phi,t){
     // the whole bird hovers BIRD_LIFT (less its HOVER_DROP) clear of the ground; a settling wreck sinks nearer it
     moveParts(P,new DOMMatrix().translate(0,-BIRD_LIFT+HOVER_DROP.thunderbird+ed*3));
   } else if(q.type==='porcupine'){
-    // a round, bristly porcupine in a leather saddle with brass buckles, trotting on short legs. A crest of cream, dark-tipped quills stands
-    // out of its back; they thin out as it fires (q.bare) and grow back while it waits (driveTick). Its stubby quilled tail arches up over
-    // its back and is the launcher: it swings with the aim, the next quills loaded at its tip
-    const trot=ph=>Math.sin(roll*0.3+ph)*1.4;
-    const leg=(x,ph,tone)=>{ const s=trot(ph); part(rrP(x-2.4+s*0.4,0,4.8,8,2),tone,0,8,{gnd:true}); part(ellP(x+0.8+s,8.2,3.3,1.3),tone,6.9,9.5,{gnd:true}); };
-    leg(-9,Math.PI,'pfurdk'); leg(6,0,'pfurdk'); leg(-12,0,'pfur'); leg(3,Math.PI,'pfur');
-    // the tail's root, curling up from the rump to the launcher over the back
-    const C=[-8+sway(1.3,0.5,0.4),-19];
-    line([[-15,-3],[-19.5,-10],[-15,-17],C],5,'pfur');
-    // the crest: quills out of the upper back, from the rump round to the shoulders, each a cream spine with a dark tip
-    const bx0=-2, by0=-4.5, ba=15.6, bb=10.4, bare=clamp(q.bare||0,0,1);
-    // (under them, a dark ruff that gives the crest its outline; it shrinks as the quills go)
-    { const k=1-bare*0.55, pts=[]; for(let i=0;i<=12;i++){ const th=-Math.PI*0.99+i/12*Math.PI*0.86, R=(i%2?1.28:1.42)*k+(1-k);
-        pts.push([bx0+Math.cos(th)*ba*R,by0+Math.sin(th)*bb*R*(i%2?1.12:1.3)]); }
-      pts.push([bx0+ba*0.5,by0]); pts.push([bx0-ba*0.8,by0+2]); shape(pts,'pfurdk'); }
-    for(let i=0;i<18;i++){ if(sHash(i,9)<bare*0.9) continue; // fired off, not grown back yet
-      const th=-Math.PI*0.98+i/17*Math.PI*0.84+(sHash(i,2)-0.5)*0.08, x=bx0+Math.cos(th)*ba*0.84, y=by0+Math.sin(th)*bb*0.84;
-      const a=th-0.18+(sHash(i,4)-0.5)*0.3+sway(1.7,i,0.03), L=9+sHash(i,3)*5, c=Math.cos(a), s=Math.sin(a), w=1.25, tx=x+c*L, ty=y+s*L, m=0.62;
-      shape([[x-s*w,y+c*w],[tx,ty],[x+s*w,y-c*w]],'quill',{det:true});
-      shape([[x+c*L*m-s*w*(1-m),y+s*L*m+c*w*(1-m)],[tx,ty],[x+c*L*m+s*w*(1-m),y+s*L*m-c*w*(1-m)]],'qtip',{det:true}); }
-    // the round body, a paler belly, the saddle on its back and the girth strap with its buckle
-    const B=ellP(bx0,by0,ba,bb); part(B,'pfur',by0-bb,by0+bb,{side:true,gl:[-12,-11.4]});
-    part(ellP(2,1.6,11,4.6),'pfurdk',-3,6,{det:true,clip:B});
-    shape([[-9.4,-13.4],[-4,-15.6],[3,-15],[6.4,-12.2],[4,-9.6],[-8.4,-10]],'leather'); seam([-8.4,-11],[4.6,-10.6]); bolts([[-7.6,-12],[-2,-13.4],[3.4,-12.6]]);
-    part(polyP([[-1.4,-10.2],[1.8,-10.2],[2.6,6],[-0.6,6]]),'leather',-10.2,6,{det:true,clip:B});
-    part(rrP(-0.8,-3.4,3.6,3.2,0.7),'brass',-3.4,-0.2,{det:true}); part(rrP(0.2,-2.4,1.6,1.2,0.3),'leather',-2.4,-1.2,{det:true});
+    // the Ironhog: a low, stubborn porcupine in armour, trotting on stubby legs in steel greaves. Riveted gunmetal bands cover its back
+    // over a bristly skirt of fur, each set with chrome spikes on brass collars; they fall away as it fires (q.bare) and grow back while
+    // it waits (driveTick). A spiked mace of a tail swings behind it. Its launcher is a quill pod on a yoke on its crown, raised on a
+    // ram as it aims, three quills showing at its mouth. Its face is the porcupine's own: a crest of short quills, a round ear, a tan
+    // snout and a bright eye
+    const smooth=(pts,tone,o,sharp)=>{ const [a,b]=yb(pts); part(smoothP(pts,sharp),tone,a,b,o); };
+    const taper=(pts,w0,tone,o)=>{ const k=taperOf(pts,w0); smooth(k.out,tone,o,[k.tip]); };
+    const circ=(x,y,r,tone,o)=>part(circP(x,y,r),tone,y-r,y+r,o);
+    const dir=a=>[Math.cos(a),Math.sin(a)], add=(p,v,s)=>[p[0]+v[0]*s,p[1]+v[1]*s], bare=clamp(q.bare||0,0,1);
+    // a stubby leg: fur, a steel greave, a foot with three dark claws, lifting a little as it steps
+    const leg=(x,ph,tone)=>{ const s=Math.sin(roll*0.3+ph)*1.3, lift=Math.max(0,-Math.cos(roll*0.3+ph))*0.8;
+      part(rrP(x-2.8+s*0.3,-1,5.6,9.2-lift,2.2),tone,-1,8,{gnd:true});
+      part(rrP(x-3.1+s*0.3,1.4,6.2,3,1.1),'gun',1.4,4.4,{gnd:true,det:true});
+      part(ellP(x+0.9+s,8.3-lift,3.8,1.4),tone,6.9,9.7,{gnd:true});
+      for(const c of [-0.4,1.4,3.2]) taper([[x+c+s,8.5-lift],[x+c+s+1.7,9.3-lift]],1.1,'ink',{gnd:true,det:true}); };
+    leg(-13,Math.PI,'pfurdk'); leg(2.5,0,'pfurdk');
+    // the tail: an armoured stub ending in a spiked mace, swinging a little
+    const mx=-24.5+sway(1.1,0.3,0.5), my=-4.6+sway(1.1,1.2,0.4);
+    smooth(tubeOf([[-15,-1.6],[-20,-3],[mx,my]],u=>4-1.4*u,6).out,'pfurdk');
+    for(let k=0;k<6;k++){ const d=dir(k/6*2*Math.PI+0.4); taper([add([mx,my],d,2.1),add([mx,my],d,4.8)],1.6,'steel',{det:true}); }
+    circ(mx,my,2.7,'iron');
+    leg(-9,0,'pfur'); leg(6.5,Math.PI,'pfur');
+    // the underbody, and a bristly skirt of fur showing under the armour
+    smooth(Array.from({length:16},(_,i)=>{ const th=i/16*2*Math.PI; return [-3+Math.cos(th)*17.6,-0.6+Math.sin(th)*8]; }),'pfur');
+    for(let x=-18.5;x<=9;x+=2.6) taper([[x,0.4],[x-1.4,3.8+((x*7)%2+2)%2*0.6]],1.7,'pfurdk',{det:true});
+    // the armour: bands across a dome from tail to shoulders, drawn tail first so each one's rear lip shades the band behind it
+    const cx=-3.5, cy=1.4, rx=16.8, ry=17.2, yT=x=>cy-ry*Math.sqrt(Math.max(0,1-((x-cx)/rx)**2));
+    const xs=[-20.3,-15,-9.4,-3.6,2.2,7.6,13.3], lip=1.3;
+    for(let i=0;i<6;i++){ const x0=xs[i]-(i?lip:0), x1=xs[i+1], top=[];
+      for(let k=0;k<=6;k++){ const x=x0+(x1-x0)*k/6; top.push([x,yT(x)-0.7]); }
+      shape([...top,[x1,1.8],[x0,1.8]],'iron',{side:i===3});
+      if(i) bolts([0.25,0.55,0.85].map(f=>[x0+0.7,yT(x0+0.6)*(1-f)+1.4*f])); }
+    // the spikes: a row out of the dome's rim and a shorter row out of the band faces, on brass collars, swept a little back (none
+    // under the yoke); each fired off stays gone till it grows back
+    const spike=(th,s,L,w,i)=>{ if(sHash(i,9)<bare*0.92) return;
+      const r=[cx+rx*Math.cos(th)*s,cy-ry*Math.sin(th)*s], nx=Math.cos(th)/rx, ny=-Math.sin(th)/ry, l=Math.hypot(nx,ny), a=Math.atan2(ny/l,nx/l)-0.22;
+      circ(r[0],r[1],w*0.5,'brass',{det:true}); taper([r,add(r,dir(a),L)],w,'steel'); };
+    [2.84,2.58,2.32,2.06,1.28,1.02,0.78].forEach((th,i)=>spike(th,0.98,[5.6,6.4,6.8,6.6,6.6,6.2,5.4][i],2.9,i));
+    [2.62,2.3,1.98,1.66,1.36,1.06,0.82].forEach((th,i)=>spike(th,0.66,4,2.3,20+i));
+    // the launcher: a yoke on the crown, the ram that raises it, and the quill pod in its own frame along the aim, three quills
+    // showing at its mouth till it fires
+    const C=[-3.5,-19.8], M=at(C[0],C[1],phi), pod=(p,tone)=>P.push({p:moved(p,M),tone,flat:true,ang:phi}), tf=pts=>turn(C[0],C[1],phi,pts);
+    shape([[-9.6,-15.2],[2.6,-15.2],[0.4,-19.4],[-7.4,-19.4]],'gun'); bolts([[-7.6,-16.6],[0.6,-16.6]]);
+    line([[1.6,-16],tf([[7,4]])[0]],1.2,'steel');
+    if((q.recoil||0)<1.5) for(const v of [-2.5,0,2.5]) pod(polyP([[12,v-0.95],[18,v],[12,v+0.95]]),'steel');
+    pod(rrP(-3.6,-4.4,16.4,8.8,2.6),'iron');
+    pod(rrP(11.6,-4.8,2.4,9.6,1),'gun');
+    pod(rrP(2.6,-4.6,1.9,9.2,0.5),'brass');
+    seam(...tf([[5.4,0],[11.2,0]])); bolts(tf([[-1.4,-2.6],[-1.4,2.6],[9.8,-2.6],[9.8,2.6]]));
+    circ(C[0],C[1],2.2,'brass');
+    P.gun={x:C[0],y:C[1],tx:C[0]+Math.cos(phi)*16,ty:C[1]+Math.sin(phi)*16,phi};
     // the head: a little crest of short quills, a round ear, a tan snout with a dark nose, a bright eye
     for(let i=0;i<4;i++){ const x=7+i*1.8, a=-Math.PI/2-0.7+i*0.22; shape([[x-1,-6.4],[x+Math.cos(a)*5.5,-6.4+Math.sin(a)*5.5],[x+1,-6.6]],'quill'); }
     const H=ellR(11,-1,7.4,6.2,0.15); part(H,'pfur',-7.2,5.2,{side:true,gl:[7.4,-5.2]});
@@ -540,13 +565,6 @@ function vehicleParts(q,phi,t){
     part(ellR(17,1.4,4.8,3.3,0.12),'snout',-1.9,4.7); part(circP(21.4,0.8,1.25),'ink',-0.5,2.1);
     part(circP(14.4,-2.4,1.05),'ink',-3.5,-1.3,{det:true}); part(circP(14.1,-2.8,0.38),'ivory',-3.2,-2.4,{det:true});
     line([[16,3.6],[18.6,4.2]],0.5,'ink',{det:true}); // its mouth
-    // the tail launcher, in its own frame along the aim: a stubby club bristling with short quills, a brass band, quills loaded at its tip
-    const M=at(C[0],C[1],phi), tl=(p,tone)=>P.push({p:moved(p,M),tone,flat:true,ang:phi});
-    for(const [u,v,s] of [[2,-3.4,-1],[5,-3.6,-1],[8,-3.4,-1],[3.4,3.4,1],[6.6,3.6,1]]) tl(polyP([[u-1.2,v*0.8],[u-4.6,v+s*4.2],[u+1,v*0.8]]),'quill');
-    tl(rrP(-2.6,-3.4,13.4,6.8,3.2),'pfur');
-    tl(rrP(1.2,-3.7,2,7.4,0.6),'brass');
-    if((q.recoil||0)<1.5) for(const v of [-1.5,0,1.5]){ tl(polyP([[9.4,v-0.7],[17,v],[9.4,v+0.7]]),'quill'); tl(polyP([[14.4,v-0.3],[17,v],[14.4,v+0.3]]),'qtip'); }
-    P.gun={x:C[0],y:C[1],tx:C[0]+Math.cos(phi)*12,ty:C[1]+Math.sin(phi)*12,phi};
   } else if(q.type==='beetle'){
     // a rhinoceros beetle, side on: a long glossy dome of wing cases, a stepped shield over the thorax with a scooped front, a low head with a
     // tall curved horn, rusty fuzz at the joints, and six spiny legs that scuttle as it drives. It flings its dung balls with its hind legs:

@@ -195,9 +195,9 @@ const TONES={
   spark:{hi:'#fffbe8',mid:'#ffe066',lo:'#f0a828'},
   // the Phoenix's gold in shade (the far wing and leg, and its lantern feathers)
   tbfar:{hi:'#e0aa48',mid:'#a8701e',lo:'#6e4412'},
-  // the Porcupine's brown fur, a tan snout, and its quills (cream shafts, dark tips)
+  // the Porcupine's brown fur, a tan snout, its quills (cream shafts, dark tips) and the gunmetal of its armour
   pfur:{hi:'#9a7458',mid:'#6b4d39',lo:'#43301f'}, pfurdk:{hi:'#6e523f',mid:'#4a3527',lo:'#2e2018'}, snout:{hi:'#f2d3b0',mid:'#cfa47c',lo:'#94704f'},
-  quill:{hi:'#ffffff',mid:'#f1ead8',lo:'#bdb29a'}, qtip:{hi:'#5a4a40',mid:'#2e2522',lo:'#1a1412'},
+  quill:{hi:'#ffffff',mid:'#f1ead8',lo:'#bdb29a'}, qtip:{hi:'#5a4a40',mid:'#2e2522',lo:'#1a1412'}, iron:{hi:'#b4bccb',mid:'#646e84',lo:'#363c4e'},
   // the Dung Beetle's glossy black-maroon shell (and its far side, in shade), the rusty fuzz at its joints, and dung
   rhino:{hi:'#7d6377',mid:'#3e2a39',lo:'#1b1118'}, rhinodk:{hi:'#4a3846',mid:'#271b25',lo:'#120b11'}, rfuzz:{hi:'#f0a868',mid:'#b2602c',lo:'#713818'},
   dung:{hi:'#b99a6c',mid:'#7d5d3c',lo:'#4e3824'},

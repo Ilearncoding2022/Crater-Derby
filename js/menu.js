@@ -286,7 +286,8 @@ const RATE_LEAST=[
   ['mob',A=>A.leap,4],         // a leap carries the vehicle along with its shot
   ['aim',A=>A.arc||A.chain,3], // lightning arcs or jumps to vehicles it only passes near
   ['aim',A=>A.stink,4],        // a stink cloud spreads and drifts over whoever's near
-  ['dmg',A=>A.stink,3]];       // and goes on hurting, turn after turn
+  ['dmg',A=>A.stink,3],        // and goes on hurting, turn after turn
+  ['dmg',A=>A.quills,3]];      // quills stick, and each adds to the next blast that hits
 let rates=null;
 function vehRates(){
   if(rates) return rates;
