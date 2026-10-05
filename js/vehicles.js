@@ -1069,8 +1069,7 @@ function drawSprite(q,t,M){
   const f=q.hp/VEH[q.type].hp;
   const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.dead?1:0,q.deathSpin,q.odo,Math.round((q.recoil||0)*20),Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),Math.round(shadowAt(q).y*4),
     Math.sign(SUN.x-q.x),f<0.3?2:f<0.6?1:0,tick,Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
-  if(S.key!==key){ S.key=key; const cv=S.cv;
-    if(cv.width<w||cv.height<h){ cv.width=Math.max(w,cv.width); cv.height=Math.max(h,cv.height); } // grows only: a resize reallocates it
+  if(S.key!==key){ S.key=key; const cv=scratchCv(S.cv,w,h); // grows only, and in SCRATCH_STEP px steps: a resize is new GPU memory, and its box grows a pixel at a time as it turns and recoils (fx.js)
     const c=cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
     const keep=ctx; ctx=c; try{ drawVehicleNow(q,t); } finally{ ctx=keep; } }
   ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(S.cv,0,0,w,h,dx,dy,w,h); ctx.restore();
@@ -1200,26 +1199,37 @@ const TAG_SH=8.8, TAG_BR=9.6, TAG_BOT=Math.max(TAG_BR,TAG_SH/2+2+TAG_LF*0.55+TAG
 // ART_STEP degrees of aim, and eased between steps; world units above q.y. Sparks that flicker don't count; a still picture's steady one does
 const ART_STEP=5, artTops={}; let artCv=null;
 const artKey=(type,bare)=>type+(bare?'':'/still'), artSet=(type,bare)=>artTops[artKey(type,bare)]||(artTops[artKey(type,bare)]={});
-// how high type's art reaches at each aim step in ks: each drawn in its own 400 px square of one canvas (room for 150 units up,
-// 50 down and 100 either side), then all read back at once
+// how high type's art reaches at each aim step in ks: each drawn at ART_PX px a unit in its own ART_SQ px square of one canvas (room
+// for 150 units up, 50 down and 100 either side), then all read back at once. A unit's precision: a tag's height needs no finer,
+// and at 2 px a unit a step took twice as long to draw and four times as long to read back
+const ART_PX=1, ART_SQ=200*ART_PX;
 function artTopsAt(type,ks,bare){
   if(!artCv) artCv=document.createElement('canvas');
-  artCv.width=400; artCv.height=400*ks.length; // (clears it)
-  const c=artCv.getContext('2d',{willReadFrequently:true}), K=2, up=150, S=400*400*4, main=ctx;
-  ctx=c; try{ ks.forEach((k,j)=>{ c.save(); c.beginPath(); c.rect(0,j*400,400,400); c.clip(); c.setTransform(K,0,0,K,200,j*400+up*K);
+  const c=artCv.getContext('2d',{willReadFrequently:true}), K=ART_PX, Q=ART_SQ, up=150, S=Q*Q*4, main=ctx;
+  if(artCv.width!==Q||artCv.height!==Q*ks.length){ artCv.width=Q; artCv.height=Q*ks.length; } else { c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,Q,Q*ks.length); }
+  ctx=c; try{ ks.forEach((k,j)=>{ c.save(); c.beginPath(); c.rect(0,j*Q,Q,Q); c.clip(); c.setTransform(K,0,0,K,Q/2,j*Q+up*K);
     drawVehicle({preview:true,bare,id:0,team:0,slot:0,type,facing:1,hp:VEH[type].hp,angle:k*ART_STEP,x:0,y:0},0); c.restore(); }); } finally{ ctx=main; }
-  let d; try{ d=c.getImageData(0,0,400,400*ks.length).data; } catch(e){ return ks.map(()=>0); } // (a canvas it can't read: the roof alone)
-  return ks.map((k,j)=>{ for(let i=j*S+3;i<(j+1)*S;i+=4) if(d[i]>40) return up-Math.floor((i-j*S)/1600)/K; return 0; });
+  let d; try{ d=c.getImageData(0,0,Q,Q*ks.length).data; } catch(e){ return ks.map(()=>0); } // (a canvas it can't read: the roof alone)
+  return ks.map((k,j)=>{ for(let i=j*S+3;i<(j+1)*S;i+=4) if(d[i]>40) return up-Math.floor((i-j*S)/(Q*4))/K; return 0; });
 }
 // the steps of aim type can take that aren't measured yet, and measuring them
 function artTodo(type,bare){ const T=artSet(type,bare), [mn,mx]=aimRange(type), ks=[];
   for(let k=Math.floor(mn/ART_STEP);k<=Math.floor(mx/ART_STEP)+1;k++) if(T[k]===undefined) ks.push(k);
   return ks; }
 function artFill(type,ks,bare){ const T=artSet(type,bare); if(ks.length) artTopsAt(type,ks,bare).forEach((v,j)=>T[ks[j]]=v); }
-// Every step of aim each of types can take, measured as the match starts (newMatch). Measured when first needed instead, mid-match,
-// each new step stalled its frame on the read back (5 to 80 ms), a turn's sweep of the dial met several, and a match of eight
-// kinds of vehicle kept meeting new ones
-function prepArtTops(types){ const bare=!reduceMotion; for(const type of new Set(types)) artFill(type,artTodo(type,bare),bare); }
+// Every step of aim each of the match's kinds can take is measured over its first frames, one step a frame (artTick, from update):
+// the steps a tag asks for first (artNeed; the tag waits for them, a frame or two: drawTag), then the rest, so a turn's sweep of
+// the dial never meets one unmeasured. Measured when first needed instead, each new step stalled its frame on the read back
+// (5 to 80 ms), and all of them as the match started were most of its first frame
+let artWant=null; const artNeed=[]; // the match's kinds with steps left to measure; steps tags are waiting on, [type, k, bare]
+function prepArtTops(types){ artWant=new Set(types); artNeed.length=0; }
+function artTick(){
+  if(artNeed.length){ const [type,k,bare]=artNeed.shift(); artFill(type,[k],bare); return; }
+  if(!artWant) return;
+  const bare=!reduceMotion;
+  for(const type of artWant){ const ks=artTodo(type,bare); if(ks.length){ artFill(type,ks.slice(0,1),bare); return; } artWant.delete(type); }
+  artWant=null;
+}
 // From boot, every kind is measured while the menu is up, ART_CHUNK steps (about 10 ms) every ART_GAP ms, so a match seldom starts
 // with any left to do (all of them take a few seconds). Never during a match: its frames are what this keeps smooth
 const ART_CHUNK=4, ART_GAP=30;
@@ -1228,14 +1238,21 @@ function idleArtTops(){
   const bare=!reduceMotion, type=Object.keys(VEH).find(t=>artTodo(t,bare).length); if(!type) return;
   artFill(type,artTodo(type,bare).slice(0,ART_CHUNK),bare); setTimeout(idleArtTops,ART_GAP);
 }
+// how high the art reaches over q at its aim, or null while a step it needs isn't measured yet (then asked for: artTick measures it next frame)
 function tagFloor(q){
   const bare=!(q.preview||reduceMotion), T=artSet(q.type,bare);
-  const f=(q.angle??45)/ART_STEP, i=Math.floor(f), m=k=>T[k]??(T[k]=artTopsAt(q.type,[k],bare)[0]);
+  const f=(q.angle??45)/ART_STEP, i=Math.floor(f), m=k=>{ if(T[k]===undefined&&!artNeed.some(n=>n[0]===q.type&&n[1]===k&&n[2]===bare)) artNeed.push([q.type,k,bare]); return T[k]; };
+  const a=m(i), b=m(i+1); if(a===undefined||b===undefined) return null;
+  return Math.max(VEH_BOX[q.type].top,a+(b-a)*(f-i));
+}
+// the same, measured on the spot where it isn't yet: for pictures outside a match (the results, the gallery), which have no frames to wait
+function tagFloorNow(q){
+  const bare=!(q.preview||reduceMotion), T=artSet(q.type,bare), f=(q.angle??45)/ART_STEP, i=Math.floor(f), m=k=>T[k]??(T[k]=artTopsAt(q.type,[k],bare)[0]);
   return Math.max(VEH_BOX[q.type].top,m(i)+(m(i+1)-m(i))*(f-i));
 }
 // Floating text over q stacks above its tag, clear of it, a line per slot: damage and heal numbers start in slot 0, words (a
 // blast's multiplier, Snared, Reeking...) in slot 1, each taking the first slot up from there that no live text over q holds
-const tagTextY=(q,k)=>q.y-tagFloor(q)-TAG_UP-(TAG_BOT+TAG_BR)*TAG_S-13-k*22;
+const tagTextY=(q,k)=>q.y-(tagFloor(q)??VEH_BOX[q.type].top)-TAG_UP-(TAG_BOT+TAG_BR)*TAG_S-13-k*22;
 function tagSlot(q,k){ while(texts.some(x=>x.over===q&&x.slot===k)) k++; return k; }
 function tagText(q,t,c,life,k0=1){ const k=tagSlot(q,k0), tx={x:q.x,y:tagTextY(q,k),t,c,life,over:q,slot:k}; texts.push(tx); return tx; }
 function drawTag(q,t){
@@ -1251,7 +1268,8 @@ function drawTag(q,t){
   const sw=6, gap=1.2, sh=TAG_SH, br=TAG_BR, bw=TAG_N*sw+(TAG_N-1)*gap, W=br*2+2+bw, x0=-W/2, bx=x0+br*2+2, cx=x0+br;
   const lab=!q.preview, ly=sh/2+2+TAG_LF*0.55+TAG_LDROP, bot=lab?TAG_BOT:br; // label's middle; the tag's lowest reach
   // while it aims, the tag rises clear of the aim dial and the angle riding on it (render.js), easing up and back down
-  let y=q.y-tagFloor(q)-TAG_UP-bot*TAG_S, lift=0;
+  const floor=q.preview?tagFloorNow(q):tagFloor(q); if(floor===null) return; // (its art not measured at this aim yet: next frame)
+  let y=q.y-floor-TAG_UP-bot*TAG_S, lift=0;
   if(hot&&phase==='aim'){ const D=aimDial(q), top=D.y-(D.R+D.knob+D.font*1.5)-(bot+2)*TAG_S; lift=Math.max(0,y-top); }
   q.tagLift=reduceMotion?lift:(q.tagLift||0)+(lift-(q.tagLift||0))*Math.min(1,dt*10); y-=q.tagLift;
   ctx.save(); ctx.translate(q.x,y+(still?0:Math.sin(t*2+q.id*1.7)*1.2)); ctx.scale(TAG_S,TAG_S);

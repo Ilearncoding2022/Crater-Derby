@@ -21,7 +21,7 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.30.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.31.0</span></h1>
   <div class="setupRow">
   <div class="seg" id="modeSeg">
     <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
@@ -107,6 +107,7 @@
     <canvas id="game"></canvas>
     <div id="storms" aria-live="polite"></div>
     <div id="banner" class="hidden"><b></b><span></span></div>
+    <div id="loading" hidden><b>Loading</b><div class="bar"><i></i></div><span></span></div>
     <button id="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)"></button>
     <button id="fsBtn" class="hidden" aria-label="Full screen" title="Full screen"><svg class="enter" viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><svg class="exit" viewBox="0 0 20 20"><path d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg></button>
     <div id="zoomBtns"><button id="zoomIn" aria-label="Zoom in (+)" title="Zoom in (+)">+</button><button id="zoomOut" aria-label="Zoom out (−)" title="Zoom out (−)">−</button></div>
@@ -186,6 +187,7 @@
 <script src="js/menu.js"></script>
 <script src="js/input.js"></script>
 <script src="js/perf.js"></script>
+<script src="js/loading.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -244,3 +244,10 @@
 #perf .btns{display:flex;gap:6px}
 #perf button{padding:4px 10px;font-size:12px;font-weight:600;border-radius:8px;background:rgba(255,255,255,.16);color:#fff}
 #perf button[data-a=off]{margin-left:auto;padding:4px 9px}
+/* the match loading screen (loading.js): over the stage while the map, skies and art are built, in the banner's colours */
+#loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(10,12,30,.78);color:#fff;z-index:5}
+#loading[hidden]{display:none}
+#loading b{font-size:clamp(26px,4vw,40px);font-weight:700;letter-spacing:.02em;color:#ffe9b3;text-shadow:0 2px 0 #1a1430,0 4px 10px rgba(0,0,0,.35)}
+#loading .bar{width:min(280px,60%);height:12px;border-radius:999px;background:rgba(255,255,255,.18);border:2px solid #1a1430;overflow:hidden}
+#loading .bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(180deg,#ffe9b3 0 52%,#ffb703 52% 100%);transition:width .12s linear}
+#loading span{font-size:15px;font-weight:500;opacity:.85}

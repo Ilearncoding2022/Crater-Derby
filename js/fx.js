@@ -219,13 +219,17 @@ const SCRATCH_STEP=128;
 function scratchCv(cv,w,h){ cv=cv||document.createElement('canvas'); const up=n=>Math.ceil(n/SCRATCH_STEP)*SCRATCH_STEP;
   if(cv.width<w||cv.height<h){ cv.width=Math.max(up(w),cv.width); cv.height=Math.max(up(h),cv.height); } return cv; }
 const lightK=()=>(0.45+SCENE.time.inkNight*4.3)*(reduceMotion?0.6:1); // weak at noon, strong at night
+// The light goes with the post pass: none with it off, and its quality steps (main.js) thin it. It is added on in passes, one a
+// unit of strength (nearly 5 at night), each a copy of the lit region: tier 3 has them all, tier 2 at most two, tier 1 one and
+// no light on the vehicles
+const lightPasses=()=>!FX.post?0:FX.tier>=3?Infinity:FX.tier;
 function warmOnBlack(c,w,h){ // tints what's drawn on c toward the light's colour, so blue surfaces still read warm-lit, then backs it with black
   c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-atop'; c.fillStyle='rgba(255,130,40,.4)'; c.fillRect(0,0,w,h);
   c.globalCompositeOperation='destination-over'; c.fillStyle='#000'; c.fillRect(0,0,w,h); c.globalCompositeOperation='source-over';
 }
 function addOn(cv,dx,dy,dw,dh,k){ // additive, k may exceed 1
   ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalCompositeOperation='lighter';
-  for(;k>0.01;k--){ ctx.globalAlpha=Math.min(1,k); ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); }
+  for(k=Math.min(k,lightPasses());k>0.01;k--){ ctx.globalAlpha=Math.min(1,k); ctx.drawImage(cv,0,0,dw,dh,dx,dy,dw,dh); }
   ctx.restore();
 }
 const LIGHT_MAX=4; // the most lights painted at once
@@ -238,6 +242,7 @@ function lightBody(x0,x1){
 }
 // lights the ground (call right after the terrain is drawn); returns the live lights for vehicleLight, or null
 function groundLight(){
+  if(!lightPasses()) return null;
   let L=null;
   for(const e of effects){ if(e.delay>0) continue; const f=clamp(e.life/e.max,0,1); let r,a,veh=true;
     if(e.kind==='light'){ r=e.r*(0.8+0.2*f); a=f*(2-f); }
@@ -281,6 +286,7 @@ function groundLight(){
 // each one redraws its vehicle and adds it on, every frame, and a blast in a crowd of eight (team battles) dropped frames
 const RIM_MAX=3;
 function vehicleLight(L,t){
+  if(lightPasses()<2) return;
   const k=lightK()*0.75, lit=[];
   for(const q of players){ let best=0,bx=0,by=0;
     for(const l of L){ if(!l.veh) continue; const s=l.a*(1-Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)/l.r); if(s>best){ best=s; bx=l.x; by=l.y; } }

@@ -12,9 +12,12 @@ const CAM_ZMAX=Math.max(1.08,END_Z,KILL_Z); // the biggest hit bump at zoom 1, t
 let backScene=null, backCSize='', backCKey='', backKey='', backSets={}, cloudTmp=null; // backCKey: what every set must show (the scene, the world's height, the layer count and a count of rebuilds); backKey: that at this resolution
 // L: {cv,x,y,w,h}, reused. Sizes it to world rect x,y,w,h at a density that is never upscaled at depth d's deepest zoom, cleared
 // (cw: a fixed pixel width), then backPaint paints it
+// the most pixels a hill layer gets: BACK_LAYER_PX, or half that where the match's canvases would otherwise pass the memory
+// budget (loading.js). The hills are soft and painterly, so the smaller cap costs little to look at
+const BACK_LAYER_PX=8e6; let backLayerPx=BACK_LAYER_PX;
 function backLayer(L,x,y,w,h,d,cw){
-  // pixels per world unit, capped at 8 Mpx a layer and 8192 px across (wider than a GPU texture, it would be drawn without the GPU)
-  let px=dpr*scale*(1+(CAM_ZMAX-1)*d); px=Math.min(px,Math.sqrt(8e6/(w*h)),8192/w);
+  // pixels per world unit, capped at backLayerPx a layer and 8192 px across (wider than a GPU texture, it would be drawn without the GPU)
+  let px=dpr*scale*(1+(CAM_ZMAX-1)*d); px=Math.min(px,Math.sqrt(backLayerPx/(w*h)),8192/w);
   L=L||{cv:document.createElement('canvas')}; Object.assign(L,{x,y,w,h});
   cw=cw||Math.max(1,Math.ceil(w*px)); const ch=Math.max(1,Math.ceil(h*px));
   if(L.cv.width!==cw||L.cv.height!==ch){ L.cv.width=cw; L.cv.height=ch; }
@@ -29,20 +32,25 @@ function backPaint(L,paint,p0=0,p1=L.cv.width){
   c.setTransform(cw/L.w,0,0,ch/L.h,-L.x*cw/L.w,-L.y*ch/L.h); paint(c); c.restore();
 }
 // A set is built a step at a time (buildBackdrop): the next stage's while this one still shows, a few milliseconds a frame (at
-// 2x a hill layer alone took up to 200 ms, a stall the moment it was built). One that's needed before it's done finishes at once.
-const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4; // the pixels a hill layer paints in one step; the time a frame gives the next set
-// The layer set for time of day k (a TIMES key) as it can be drawn now: built whole on first use, or when what it shows changed
+// 2x a hill layer alone took up to 200 ms, a stall the moment it was built). One that's needed before it's done (a new map's,
+// or a blend that starts first) is drawn as far as it has got, the sky first and each hill as it is finished (fading in over
+// BACK_FADE_MS), and built on at BACK_NOW_MS a frame: finishing it at once was most of a match's first frame
+const BACK_STRIP_PX=0.25e6, BACK_PREP_MS=4, BACK_NOW_MS=8, BACK_FADE_MS=300; // the pixels a hill layer paints in one step; the time a frame gives the next set, and one on show
+// The layer set for time of day k (a TIMES key) as it can be drawn now: built on first use, or when what it shows changed
 // (reusing an outdated set's canvases). One that only needs a new resolution (a resize keeping the world's height, or the quality
 // steps in main.js) goes on being drawn, scaled, while its replacement (S.next) is built on new canvases a little a frame, and is
 // swapped in once done: rebuilding it at once took up to half a second at 2x, just when the device was struggling
 function backSet(k){
   const S=backSets[k];
   if(S&&S.ckey===backCKey&&!S.job){ if(S.key!==backKey) backPrep(k,BACK_PREP_MS); return backSets[k]; }
-  const J=backJob(k); while(J.job) backStep(J); return backSets[k];
+  backPrep(k,BACK_NOW_MS); return backSets[k];
 }
 // builds more of set k, for about ms (at least one step), swapping in a finished replacement
 function backPrep(k,ms){ const J=backJob(k), end=performance.now()+ms; do backStep(J); while(J.job&&performance.now()<end);
-  const S=backSets[k]; if(S.next&&!S.next.job&&S.next.key===backKey) backSets[k]=S.next; }
+  const S=backSets[k]; if(S.next&&!S.next.job&&S.next.key===backKey){ backSets[k]=S.next; S.next=null; backFree(S); } }
+// a set no longer drawn: its canvases given up now (sized to nothing), not when the collector gets round to them. Dropped
+// sets left to it, several at once, held hundreds of MB on the GPU and the whole match stalled (loading.js has the budget)
+function backFree(S){ if(!S) return; for(const L of [S.sky,S.sun,...S.hills,...S.clouds]) if(L&&L.cv) L.cv.width=L.cv.height=0; S.hills.length=S.clouds.length=0; S.sky=S.sun=null; backFree(S.next); S.next=null; S.job=null; }
 const backStep=S=>{ if(S.job&&S.job.next().done) S.job=null; };
 // the set being built for k at the current key: k's own, or beside a finished one at an older resolution, its replacement
 function backJob(k){
@@ -51,11 +59,12 @@ function backJob(k){
   if(S.ckey===backCKey&&!S.job) return S.next&&S.next.key===backKey?S.next:(S.next=backStart({hills:[],clouds:[]},k));
   S.next=null; return backStart(S,k);
 }
-function backStart(S,k){ S.key=backKey; S.ckey=backCKey; S.job=buildBackdrop(S,TIMES[k]); return S; }
+function backStart(S,k){ S.key=backKey; S.ckey=backCKey; S.hillsDone=S.cloudsDone=0; S.job=buildBackdrop(S,TIMES[k]); return S; }
 // paints set S for time of day T, yielding between steps. The sky helpers (skyline, clouds) read SCENE.time and SUN, so both are
-// swapped to T's for each step (never across a yield: the frame goes on drawing in between)
+// swapped to T's for each step (never across a yield: the frame goes on drawing in between). hillsDone, cloudsDone: how many of
+// each are finished, the only ones drawn while the set is still being built
 function* buildBackdrop(S,T){
-  S.T=T; S.sy=sunY(T);
+  S.T=T; S.sy=sunY(T); S.hillsDone=S.cloudsDone=0;
   const as=f=>{ const keepT=SCENE.time, keepY=SUN.y; SCENE.time=T; SUN.y=S.sy; try{ return f(); } finally{ SCENE.time=keepT; SUN.y=keepY; } };
   const P=BACK_PAD, sx=SUN.x, sy=S.sy, [k0,k1]=layerSpan(SKY_D);
   // sky gradient: it only varies with height, so a thin strip stretched across. It reaches up as far as a drag can look
@@ -87,9 +96,10 @@ function* buildBackdrop(S,T){
     const L=S.hills[i]=backLayer(S.hills[i],x0-P,top,x1-x0+2*P,worldH+P-top,skylineDepth(i)), cw=L.cv.width, sw=Math.max(64,Math.floor(BACK_STRIP_PX/L.cv.height));
     for(let p0=0;p0<cw;p0+=sw){ as(()=>backPaint(L,paint,p0,Math.min(cw,p0+sw))); yield; }
     as(()=>{ const c=L.cv.getContext('2d'); c.save(); c.setTransform(cw/L.w,0,0,L.cv.height/L.h,-L.x*cw/L.w,-L.y*L.cv.height/L.h); extendEdges(c,P); c.restore(); });
+    L.at=performance.now(); S.hillsDone=i+1; // (at: when it was finished, for its fade-in on a set already on show)
   }
   S.clouds.length=Math.min(S.clouds.length,clouds.length);
-  for(let i=0;i<clouds.length;i++){ as(()=>{ S.clouds[i]=buildCloudSprite(S.clouds[i],i,clouds[i]); }); yield; }
+  for(let i=0;i<clouds.length;i++){ as(()=>{ S.clouds[i]=buildCloudSprite(S.clouds[i],i,clouds[i]); }); S.cloudsDone=i+1; yield; }
 }
 // topmost world y a layer paints at within world x x0..x1, found on a coarse probe (8 world units a pixel)
 let probeCv=null;
@@ -116,15 +126,20 @@ function extendEdges(c,P){
 // crossfade exactly; the sun and clouds fade one out as the other comes in. A sun turning into the moon (or back) sinks below
 // the hills as the other rises; otherwise one disc glides between the two heights.
 const SUN_DIP=0.45; // how far below its own height (in world heights) a setting sun or moon sinks by the end of a blend
-function drawBackdrop(t,glows){
-  const W=canvas.width, H=canvas.height, d=dayAt(matchT);
-  const ckey=worldH+','+SKYLINE_COUNT;
+// what every set must show now (backCKey) and at this resolution (backKey): before any set is looked up
+function backKeys(){
+  const ckey=worldH+','+SKYLINE_COUNT+','+backLayerPx;
   if(SCENE!==backScene||ckey!==backCSize){ backScene=SCENE; backCSize=ckey; backCKey=ckey+':'+(++backGen); }
   backKey=backCKey+'|'+canvas.width+'x'+canvas.height+'@'+dpr*scale;
+}
+function drawBackdrop(t,glows){
+  const W=canvas.width, H=canvas.height, d=dayAt(matchT);
+  backKeys();
   const A=backSet(d.a), k=d.k, B=k>0?backSet(d.b):null;
-  // the next set is built ahead of its blend, a little a frame over the last stretch of the stage (finished at once if the blend starts first)
-  if(!B&&dayLeft()<DAY_BLEND+25) backPrep(d.b,BACK_PREP_MS);
-  for(const s in backSets) if(s!==d.a&&s!==d.b) delete backSets[s]; // only two at once
+  // the next set is built ahead of its blend, a little a frame over the last stretch of the stage (once this one is whole)
+  if(!B&&!A.job&&dayLeft()<DAY_BLEND+25) backPrep(d.b,BACK_PREP_MS);
+  const now=performance.now(), done=(S,i)=>!S.job||i<S.hillsDone, fade=L=>L.at?Math.min(1,(now-L.at)/BACK_FADE_MS):1; // a hill layer on show, and its fade-in
+  if(!skyAll) for(const s in backSets) if(s!==d.a&&s!==d.b){ backFree(backSets[s]); delete backSets[s]; } // only two at once (all four where the match loaded them: loading.js)
   const sets=B?[[A,1-k],[B,k]]:[[A,1]];
   // where each disc stands: one gliding, or one setting and one rising
   const swap=B&&A.T.moon!==B.T.moon, glide=B?A.sy+(B.sy-A.sy)*k:A.sy;
@@ -146,13 +161,19 @@ function drawBackdrop(t,glows){
   camTransform(ctx,1,CLOUD_D);
   const [q0,q1]=viewSpan(CLOUD_D);
   for(const [S,a] of sets){ if(a<=0.003) continue; ctx.globalAlpha=(S.T.moon?0.85:0.95)*a; // each a cached sprite (buildCloudSprite)
-    clouds.forEach((cl,i)=>{ const C=S.clouds[i]; if(C&&cl.x+(C.x+C.w)*cl.s>q0&&cl.x+C.x*cl.s<q1) ctx.drawImage(C.cv,cl.x+C.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(C.y+16)*cl.s,C.w*cl.s,C.h*cl.s); }); }
+    clouds.forEach((cl,i)=>{ const C=S.clouds[i]; if(C&&(!S.job||i<S.cloudsDone)&&cl.x+(C.x+C.w)*cl.s>q0&&cl.x+C.x*cl.s<q1) ctx.drawImage(C.cv,cl.x+C.x*cl.s,cl.y+Math.sin(t*0.4+cl.x)*2+(C.y+16)*cl.s,C.w*cl.s,C.h*cl.s); }); }
   ctx.globalAlpha=1;
   // parallax hills, horizon haze baked into the nearest: the next stage's over the current one's, layer by layer
-  A.hills.forEach((L,i)=>{ camTransform(ctx,1,skylineDepth(i)); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h);
-    const M=B&&B.hills[i]; if(M){ ctx.globalAlpha=k; ctx.drawImage(M.cv,M.x,M.y,M.w,M.h); ctx.globalAlpha=1; } });
+  A.hills.forEach((L,i)=>{ if(!done(A,i)) return; camTransform(ctx,1,skylineDepth(i)); ctx.globalAlpha=fade(L); ctx.drawImage(L.cv,L.x,L.y,L.w,L.h);
+    const M=B&&done(B,i)&&B.hills[i]; if(M){ ctx.globalAlpha=k*fade(M); ctx.drawImage(M.cv,M.x,M.y,M.w,M.h); } ctx.globalAlpha=1; });
 }
 let backGen=0; // bumped on each rebuild, so every set knows it is out of date
+// about the bytes one set's canvases take with the hill layers capped at cap pixels (before it is built: for the memory budget, loading.js)
+function backSetBytes(cap){
+  let b=0; for(let i=0;i<SKYLINE_COUNT;i++){ const d=skylineDepth(i), [x0,x1]=layerSpan(d), w=x1-x0+2*BACK_PAD, h=worldH+2*BACK_PAD;
+    const px=Math.min(dpr*scale*(1+(CAM_ZMAX-1)*d),Math.sqrt(cap/(w*h)),8192/w); b+=w*h*px*px*4; }
+  const sp=dpr*scale*(1+(CAM_ZMAX-1)*SKY_D), cp=dpr*scale*(1+(CAM_ZMAX-1)*CLOUD_D)*1.5; return b+344*344*sp*sp*4+clouds.length*170*100*cp*cp*4;
+}
 const dayLeft=()=>DAY_STAGE-matchT%DAY_STAGE; // seconds to the end of this stage of the day
 // stable 0..1 from an integer (cloud shapes must not draw on Math.random, which lays out the match)
 function hash01(n){ n=Math.imul(n^n>>>16,0x45d9f3b); n=Math.imul(n^n>>>16,0x45d9f3b); return ((n^n>>>16)>>>0)/4294967296; }

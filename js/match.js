@@ -28,10 +28,11 @@ function newMatch(){
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; sdZapped=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetLava(); resetCrates(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
-  turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; nextTurn(); // nextTurn hands the turn to the next team, so any may open
-  snapCamera(); // open on whoever moves first
-  $('#dbl').classList.remove('on','near');
-  updateHud();
+  turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; // (nextTurn hands the turn to the next team, so any may open)
+  $('#dbl').classList.remove('on','near'); setControls(false); updateHud();
+  // the map's ground, its skies and the tags' art are built behind a progress bar first (loading.js); the first turn starts once
+  // they are (update), opening on whoever moves first
+  phase='loading'; snapCamera(); startLoading();
 }
 // a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (AI) when the computer drives it for a player
 function vehLabel(p){
@@ -142,6 +143,7 @@ function fire(p,pw){
 }
 
 function update(dt){
+  if(phase==='loading'){ if(loadStep()){ nextTurn(); snapCamera(); resetPerfWatch(); } tickHud(players[cur]); return; } // loaded: the first turn (loading.js; the slow loading frames never count as slow: main.js)
   const p=players[cur];
   if(phase!=='over'){ matchT+=dt; tickDay(); } // the time of day moves on with the game clock (scene.js)
   stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
@@ -193,7 +195,7 @@ function update(dt){
     }
   } else if(phase==='over') tickEnding(dt);
   tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickCrates(dt);
-  tickHud(p);
+  tickHud(p); artTick(); // (one step of the tags' art measured a frame: vehicles.js)
 }
 // how far off Sudden Death is: seconds left on the clock, and the most turns any vehicle still in it has to start (due: either has run out)
 function sdLeft(){

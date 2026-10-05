@@ -36,9 +36,13 @@ let SCENE={time:TIMES.dawn, biome:BIOMES.grass, stars:[]};
 /* ---------- the day ---------- */
 // Every match starts at dawn and runs dawn, noon, dusk, night and round again, DAY_STAGE seconds of game time each (the clock
 // stops while paused). Over the last DAY_BLEND seconds of a stage the next one blends in: the backdrop crossfades smoothly
-// (backdrop.js), while the ground, tufts, props, HUD and light step through DAY_STEPS in-between palettes, since each step
-// repaints the cached terrain. Between blends SCENE.time is one of TIMES; during one, a mix of two (lerpTime).
+// (backdrop.js), while the tufts, props, HUD and light step through DAY_STEPS in-between palettes. Between blends SCENE.time is
+// one of TIMES; during one, a mix of two (lerpTime). The cached terrain is painted at one stage of the day only (terrainTime):
+// through a blend it is tinted to each step instead (drawTerrain, terrain.js), and repainted once, when the stage it is kept at
+// moves on, since repainting it at every step was a stall at each
 const DAY=['dawn','noon','dusk','night'], DAY_STAGE=60, DAY_BLEND=10, DAY_STEPS=10;
+let terrainTime=null; // the stage the terrain is painted at (a TIMES entry)
+const fgBright=T=>T.fg?[1,3,5].reduce((s,i)=>s+parseInt(T.fg.slice(i,i+2),16),0):765; // how light a stage's wash is (none: white)
 const STAR_A={dawn:1, noon:0, dusk:0, night:1}; // how strongly the stars show
 const sunY=T=>worldH*(T===TIMES.noon?0.16:T.moon?0.24:0.36); // the sun's (or moon's) height; the moon clears the far skyline
 // the day at game time t: stage a, the next stage b, and how far b has blended in (0..1)
@@ -67,18 +71,21 @@ function tickDay(){
   const d=dayAt(matchT); let k=Math.round(d.k*DAY_STEPS)/DAY_STEPS, a=d.a, b=d.b; if(k>=1){ a=b; k=0; }
   const key=a+':'+k; if(key===dayKey) return; dayKey=key;
   setTime(k?lerpTime(TIMES[a],TIMES[b],k):TIMES[a]);
+  // through a blend the terrain is kept at whichever of its two stages has the lighter wash, since the tint it gets between
+  // can only darken it (terrain.js): going lighter it moves to the next stage at the first step, going darker at the last
+  const TT=TIMES[k&&fgBright(TIMES[b])>fgBright(TIMES[a])?b:a]; if(TT!==terrainTime){ terrainTime=TT; recolorTerrain(); }
 }
 function setTime(T){
-  const sy=SUN.y; SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
+  SCENE.time=T; SUN.y=sunY(k2time(T)); dayVer++;
   for(const tf of tufts) tf.c=fgColor(tf.c0);
-  recolorProps(); recolorWeather(); applyHudTheme(); recolorTerrain(SUN.y!==sy);
+  recolorProps(); recolorWeather(); applyHudTheme();
 }
 const k2time=T=>TIMES[DAY.find(k=>TIMES[k].label===T.label)]||TIMES.dawn; // the stage a (possibly blended) time is nearest
 
 function buildScene(){
   // the biome is the menu's pick, or 'random'; the time of day always starts at dawn (tickDay moves it on)
   const ks=Object.keys(BIOMES), bk=setup.map.biome in BIOMES?setup.map.biome:ks[Math.floor(Math.random()*ks.length)], tk='dawn';
-  SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]}; dayKey=tk+':0'; dayVer++;
+  SCENE={time:TIMES[tk], biome:BIOMES[bk], stars:[]}; dayKey=tk+':0'; dayVer++; terrainTime=TIMES[tk];
   // the sky and the clouds pan less than the ground (backdrop.js), so each only needs its own span, at the old density per view
   const [s0,s1]=layerSpan(SKY_D), [c0,c1]=layerSpan(CLOUD_D);
   // stars fill the upper half of the sky, and on up as high as a drag can look (LOOK_UP, slid by the sky's depth)
