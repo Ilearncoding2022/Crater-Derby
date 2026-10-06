@@ -17,12 +17,14 @@ let lavas=[], lavaN=0; // live pools: {id,x,y,w,left,owner,flow,a,dying}
 
 function resetLava(){ lavas=[]; }
 // a pool w wide where (x, y) meets the ground under it
-function addLava(x,y,w,owner){
+// (fire: a Fire Salamander's burning patch instead: it doesn't run, and burns with flames: salamander.js)
+function addLava(x,y,w,owner,fire){
   const g=surfAt(x,y-12); if(!(g<Infinity)||hazardOn()&&g>=hazardY()-4) return;
-  lavas.push({id:++lavaN,x,y:g,w,left:LAVA_TURNS,owner,flow:LAVA_FLOW,a:0,dying:false,ph:Math.random()*6});
+  lavas.push({id:++lavaN,x,y:g,w,left:LAVA_TURNS,owner,flow:fire?0:LAVA_FLOW,fire:!!fire,a:0,dying:false,ph:Math.random()*6});
 }
 // the pool q stands in (at x, y), if any, never its own owner's. pad widens every pool (the computer steers clear by it)
 function lavaAt(q,x=q.x,y=q.y,pad=0){
+  if(lavaK(q)===0) return null; // (no lava or fire hurts the Fire Salamander)
   const g=surfAt(x,y); if(!(g<Infinity)) return null;
   for(const c of lavas){ if(c.dying||c.owner===q) continue;
     if(Math.abs(x-c.x)>=c.w/2+VEH_BOX[q.type].rx*0.4+pad) continue;
@@ -35,7 +37,7 @@ const lavaDmg=(c,q,n)=>Math.round(n*lavaK(q)*(doubleOn?2:1)*affK(c.owner,q));
 function lavaTurn(p){
   if(stormTick()) for(const c of lavas){ if(!c.dying&&--c.left<=0) c.dying=true; }
   p.lavaHit=new Set(); // (the pools it has driven into this turn)
-  if(p.hp>0){ const c=lavaAt(p); if(c){ p.lavaHit.add(c.id); damage(p,lavaDmg(c,p,LAVA_DMG),LAVA_TXT,undefined,undefined,c.owner); lavaHiss(p.x,c.y); return 'In the lava'; } }
+  if(p.hp>0){ const c=lavaAt(p); if(c){ p.lavaHit.add(c.id); damage(p,lavaDmg(c,p,LAVA_DMG),LAVA_TXT,undefined,undefined,c.owner); lavaHiss(p.x,c.y); return c.fire?'In the fire':'In the lava'; } }
   return '';
 }
 // p has driven a step (driveStep): into a pool it wasn't in this turn, it burns
@@ -53,7 +55,7 @@ function tickLava(dt){
     c.a=clamp(c.a+(c.dying?-dt:dt)*1.5,0,1); if(c.dying) continue;
     const g=surfAt(c.x,c.y-6);
     if(!(g<Infinity)||hazardOn()&&g>=hazardY()-4){ c.dying=true; lavaHiss(c.x,c.y); continue; } // nothing under it any more
-    if(g>c.y+2){ c.y=g; c.flow=Math.max(c.flow,80); } // its ground blasted away: it drops, and may run on
+    if(g>c.y+2){ c.y=g; if(!c.fire) c.flow=Math.max(c.flow,80); } // its ground blasted away: it drops, and lava may run on
     else c.y=g;
     if(c.flow<=0) continue;
     const yl=surfAt(c.x-4,c.y-6), yr=surfAt(c.x+4,c.y-6), lo=Math.max(yl<Infinity?yl:-1,yr<Infinity?yr:-1);
@@ -64,7 +66,7 @@ function tickLava(dt){
   }
   // pools that have settled next to each other run together into one
   for(let i=0;i<lavas.length;i++){ const a=lavas[i]; if(a.dying||a.flow>0) continue;
-    for(let j=i+1;j<lavas.length;j++){ const b=lavas[j]; if(b.dying||b.flow>0||Math.abs(a.y-b.y)>16||Math.abs(a.x-b.x)>(a.w+b.w)*0.35) continue;
+    for(let j=i+1;j<lavas.length;j++){ const b=lavas[j]; if(b.dying||b.flow>0||a.fire!==b.fire||Math.abs(a.y-b.y)>16||Math.abs(a.x-b.x)>(a.w+b.w)*0.35) continue;
       const w=a.w+b.w; a.x=(a.x*a.w+b.x*b.w)/w; a.w=Math.min(LAVA_WMAX,w*0.85); a.left=Math.max(a.left,b.left); if(a.owner!==b.owner) a.owner=a.left>=b.left?a.owner:b.owner;
       a.y=surfAt(a.x,a.y-12); if(!(a.y<Infinity)) a.dying=true; b.dying=true; b.a=0; } }
   if(lavas.some(c=>c.dying&&c.a<=0)) lavas=lavas.filter(c=>!(c.dying&&c.a<=0));
@@ -121,6 +123,7 @@ function drawLava(t,glows,ink){
   if(!lavas.length) return;
   const [v0,v1]=viewSpan();
   for(const c of lavas){ if(c.a<=0.01||c.x+c.w/2<v0-20||c.x-c.w/2>v1+20) continue;
+    if(c.fire){ drawFirePatch(c,t,glows,ink); continue; } // (salamander.js)
     const x0=c.x-c.w/2, n=Math.max(4,Math.round(c.w/4)), lvl=c.y-Math.min(14,c.w*0.1), top=[];
     for(let i=0;i<=n;i++){ const x=x0+c.w*i/n, s=surfAt(x,c.y-24); if(!(s<Infinity)||Math.abs(s-c.y)>34){ top.push(null); continue; }
       const e=Math.sin(Math.PI*i/n); top.push([x,Math.min(s,lvl+(s-lvl)*(1-e))-2.8*e,s]); }

@@ -38,10 +38,11 @@ const hitBubbles=(x,y,n,s=[1.4,3.6])=>hitBits('bubble',x,y,n,{cs:['#e6f8ff'],sp:
 // splash: its blast's reach), false for the ordinary fire blast
 function signatureHit(pr,R,splash){
   const A=pr.arm, x=pr.x, y=pr.y;
-  if(A.cloud) stormHit(x,y,R,splash);
+  if(pr.block) glacierHit(x,y,splash); // Glacier Drop's block of ice (snowmobile.js)
+  else if(A.cloud) stormHit(x,y,R,splash);
   else if(pr.froglet) frogletHit(x,y,R);
   else if(A.leap) bellyFlop(x,y,R,splash);
-  else if(A.snap) (A.bore?boilHit:bubbleHit)(x,y,R);
+  else if(A.snap) (A.boreR?sandHit:A.bore?boilHit:bubbleHit)(x,y,R); // (a Sandblaster's grit: yacht.js)
   else if(A.id==='acorn') acornHit(x,y,R);
   else if(A.tunnel||A.uproot) rootHit(x,y,R,splash,!!A.uproot);
   else if(A.boulder) boulderHit(x,y,R);
@@ -58,6 +59,15 @@ function signatureHit(pr,R,splash){
   else if(A.id==='buster') busterHit(x,y,R);
   else if(A.id==='splitter'||A.id==='cluster') junkHit(x,y,R);
   else if(A.id==='scatter') pelletHit(x,y,R,Math.atan2(pr.vy||0,pr.vx||pr.owner.facing),!!pr.direct);
+  else if(A.shards||pr.shard) icicleHit(x,y,R,Math.atan2(pr.vy||0,pr.vx||pr.owner.facing)); // the fifth wave's: ice (snowmobile.js)
+  else if(A.fire) spitHit(x,y,R); // fire (salamander.js)
+  else if(A.sticky) emberHit(x,y,R);
+  else if(A.id==='ricochet') sabotHit(x,y,R,Math.atan2(pr.vy||0,pr.vx||pr.owner.facing)); // the Half-track's: a dart, bullets, rockets
+  else if(A.mg) pelletHit(x,y,R,Math.atan2(pr.vy||0,pr.vx||pr.owner.facing),!!pr.direct);
+  else if(A.rack) rocketHit(x,y,R);
+  else if(A.id==='rock') rockHit(x,y,R); // stone, earth and a cave blown open (dozer.js)
+  else if(A.berm) bermHit(x,y,R);
+  else if(A.dive) caveBlast(x,y,R);
   else return false;
   return true;
 }

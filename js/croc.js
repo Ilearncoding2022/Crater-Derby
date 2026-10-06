@@ -38,7 +38,7 @@ function muddy(q){
 }
 // the muddied aim at time t (seconds into the turn): back and forth across the whole range, MUD_SWEEP a way
 function mudAim(p,t){
-  const [mn,mx]=aimRange(p.type), u=(t/MUD_SWEEP)%2;
+  const [mn,mx]=aimRange(p.type,armOf(p)), u=(t/MUD_SWEEP)%2;
   return mn+(mx-mn)*(u<1?u:2-u);
 }
 
@@ -66,7 +66,7 @@ function lungeHits(pr){
     damage(q,Math.round(pr.dmg*(doubleOn?2:1)*affK(o,q)),'#ffe08a',pr.x,undefined,o);
     rollHit((q.x+pr.x)/2,q.y-b.cy*0.6); shake=Math.max(shake,reduceMotion?0:6); cam.hitX=q.x;
     if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); L.left=0; }
-    else if(!q.air) q.shove={left:LUNGE_SHOVE,dir:L.dir}; }
+    else if(!q.air) q.shove={left:LUNGE_SHOVE*(VEH[q.type].slide??1),dir:L.dir}; }
 }
 // the roll is over: the crocodile settles where it stopped
 function lungeEnd(pr){

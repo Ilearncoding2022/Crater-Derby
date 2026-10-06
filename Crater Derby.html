@@ -21,7 +21,7 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.35.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.36.0</span></h1>
   <div class="setupRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true">Deathmatch<small>Last team standing</small></button><button data-game="koth" aria-pressed="false">King of the Hill<small>Hold the summit for points</small></button></div>
   <div class="seg" id="modeSeg">
@@ -42,12 +42,16 @@
       <div class="galBar"><div class="seg" id="sortSeg" role="group" aria-label="Arrange the vehicles"><button data-sort="az" class="on" aria-pressed="true">A–Z</button><button data-sort="el" aria-pressed="false">Elements</button></div><button id="rndBoth">Random all for both teams</button></div>
       <div class="cards">
         <div class="card" tabindex="0" data-veh="buggy"><strong>Buggy</strong><small>Fast shot that splits into three at the top of its arc. Barely notices wind.</small></div>
+        <div class="card" tabindex="0" data-veh="dozer"><strong>Bulldozer</strong><small>Plows through heaps, lobs heavy rocks and heaps up earth berms. Deep Dig takes it underground.</small></div>
         <div class="card" tabindex="0" data-veh="croc"><strong>Crocodile</strong><small>Water bombs that hop on and burst, mud that sets the aim swinging, and a death roll.</small></div>
         <div class="card" tabindex="0" data-veh="dragon"><strong>Dragon</strong><small>A serpent that swims on its own heat. Fireballs fill craters with lava; breathes fire up close.</small></div>
         <div class="card" tabindex="0" data-veh="drifter"><strong>Drifter</strong><small>Floating airship that drives up any hill. Its parachute mine sails with the wind.</small></div>
         <div class="card" tabindex="0" data-veh="mole"><strong>Drill Mole</strong><small>Its charges drill a U under the ground and burst up behind cover. Slow and tough.</small></div>
         <div class="card" tabindex="0" data-veh="beetle"><strong>Dung Beetle</strong><small>Flings dung balls that roll on, carving a groove and growing into a bigger burst.</small></div>
+        <div class="card" tabindex="0" data-veh="salamander"><strong>Fire Salamander</strong><small>A newt of living lava that clings to any slope. Its spit sets the ground burning; its embers stick.</small></div>
         <div class="card" tabindex="0" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></div>
+        <div class="card" tabindex="0" data-veh="halftrack"><strong>Half-track</strong><small>Its gun swings right over to fire behind. Ricochet rounds, an MG burst and a rack of rockets.</small></div>
+        <div class="card" tabindex="0" data-veh="yacht"><strong>Land Yacht</strong><small>Floats on a wing sail: drives further with the wind behind it, less against it. Its kites dive.</small></div>
         <div class="card" tabindex="0" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></div>
         <div class="card" tabindex="0" data-veh="oak"><strong>Oak</strong><small>Old oak on a cart. Regrows 5 HP a turn, can't be dragged and lobs heavy acorns.</small></div>
         <div class="card" tabindex="0" data-veh="thunderbird"><strong>Phoenix</strong><small>A gold phoenix trailing lantern streamers, lightning crackling off it. Its shots and lightning ride the wind hard.</small></div>
@@ -55,8 +59,9 @@
         <div class="card" tabindex="0" data-veh="porcupine"><strong>Porcupine</strong><small>Fires flat, short fans of quills that stick in; the next blast drives them home.</small></div>
         <div class="card" tabindex="0" data-veh="rocket"><strong>Rocket</strong><small>Engine burns after launch for a flat, fast flight. Power sets the burn.</small></div>
         <div class="card" tabindex="0" data-veh="skunk"><strong>Skunk</strong><small>Lobs stink bombs: green clouds that drift and hurt anyone who starts a turn inside.</small></div>
+        <div class="card" tabindex="0" data-veh="snowmobile"><strong>Snowmobile</strong><small>Glides on its skis and over narrow dips. Icicle lances, frost mines that freeze, a wall of ice.</small></div>
         <div class="card" tabindex="0" data-veh="tank"><strong>Tank</strong><small>One heavy shell: big crater, hard hit, drifts a lot in wind. Slow to move.</small></div>
-        <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the fifteen, picked when the match starts.</small></div>
+        <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the twenty, picked when the match starts.</small></div>
       </div>
       <div class="elRing" id="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>
     </div>
@@ -175,6 +180,10 @@
 <script src="js/croc.js"></script>
 <script src="js/mole.js"></script>
 <script src="js/dragon.js"></script>
+<script src="js/snowmobile.js"></script>
+<script src="js/salamander.js"></script>
+<script src="js/yacht.js"></script>
+<script src="js/dozer.js"></script>
 <script src="js/hits.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/hud.js"></script>
@@ -186,6 +195,7 @@
 <script src="js/render.js"></script>
 <script src="js/minimap.js"></script>
 <script src="js/vehicles.js"></script>
+<script src="js/vehicles5.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/input.js"></script>

@@ -27,7 +27,7 @@ function newMatch(){
   });
   prepArtTops(players.map(q=>q.type)); // how high each one's art reaches at every aim, for its tag (vehicles.js)
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; sdZapped=false; charging=false; power=0; ai=null;
-  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetLava(); resetCrates(); caveCrates(); kothReset(); // no prop stands where a vehicle starts
+  clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetLava(); resetSnow(); resetCrates(); caveCrates(); kothReset(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
   turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; // (nextTurn hands the turn to the next team, so any may open)
   $('#dbl').classList.remove('on','near'); setControls(false); updateHud();
@@ -54,20 +54,22 @@ function nextTurn(){
   for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
   p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
+  p.frozeNow=!!p.frozen; p.frozen=false; // (a Frost Mine's snare: snowmobile.js)
   p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   p.mudNow=!!p.mud; p.mud=false; p.mudT=0; // Mud Flick: its aim swings by itself this turn (croc.js)
   if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
   const earned=(doubleOn||p.turns%ULT_EVERY===0)&&p.ults<ULT_MAX; if(earned) p.ults++; // every ULT_EVERY-th turn, or every turn in Sudden Death
-  if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((_,i)=>armOK(p,i)); // it keeps last turn's shot, the ultimate too while a charge is left; else the first it can use
+  if(!armOK(p,p.wpn)) switchArm(p,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); // it keeps last turn's shot, the ultimate too while a charge is left; else the first it can use (hud.js)
   charging=false; power=0; ai=null; clearHolds();
-  const stink=[stinkTurn(p),lavaTurn(p)].filter(Boolean).join(' · '); // stink clouds age and drift, and they and the reek act on p (stink.js); lava ages and burns (dragon.js)
+  const stink=[stinkTurn(p),lavaTurn(p),emberTurn(p)].filter(Boolean).join(' · '); // stink clouds age and drift, and they and the reek act on p (stink.js); lava ages and burns (dragon.js); an ember stuck in it burns (salamander.js)
+  mineTurn(); // Frost Mines wait out their time (snowmobile.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)
   phase='banner'; bannerT=1.1;
   const sceneTag=matchT<0.5?(kothOn()?'King of the Hill · ':'')+SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
   const back=p.backIn?'Back in from its base · ':''; p.backIn=false; // (respawned: koth.js)
   const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
-  const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?'Snared: no driving this turn':p.mudNow?'Muddied: the aim swings by itself':(who?'':VEH[p.type].name+' · ')+'aim and fire');
+  const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?(p.frozeNow?'Frozen: no driving this turn':'Snared: no driving this turn'):p.mudNow?'Muddied: the aim swings by itself':(who?'':VEH[p.type].name+' · ')+'aim and fire');
   const mine=p.team===soloTeam(); // one player against the computer: your vehicle, or one of your team's the computer drives
   banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+back+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI); updateArms();
@@ -78,13 +80,17 @@ function nextTurn(){
 // one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
 // world's end, or it's falling or being knocked back). Going over a drop starts a fall. It turns to face dir first, even where it
 // can't move, so a vehicle can aim either way (it keeps that facing into its next turn; only the match's start faces the nearest enemy: newMatch)
+// A Snowmobile ends a glide by driving again (snowmobile.js); a Land Yacht's moves cost less with the wind and more against it
+// (sailCost: yacht.js); a Bulldozer plows through a step too steep to climb, if it's low enough, at a higher cost (plow: dozer.js)
 function driveStep(p,dir,k){
-  if(p.fall||p.shove) return false;
+  if(p.fall||p.shove&&!p.shove.glide) return false;
+  p.shove=null;
   p.facing=dir; if(p.moves<=0) return false;
-  const step=Math.min(MOVE_SPEED*k,p.moves), nx=clamp(p.x+dir*step,20,WORLD_W-20);
-  const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); // too steep to drive up, unless it floats
-  if(!(uphill<5||VEH[p.type].hover||p.climb||kothOn())||nx===p.x) return false; // (a crate's boost climbs anything, like a balloon; so does everything in King of the Hill, where a crater or a heap of soil on the way up would otherwise shut a vehicle out of the zone)
-  p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step); p.odo=(p.odo||0)+dir*step;
+  const V=VEH[p.type], cost=V.sail?sailCost(dir):1;
+  const step=Math.min(MOVE_SPEED*k,p.moves/cost), nx=clamp(p.x+dir*step,20,WORLD_W-20);
+  const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); let plowed=false; // too steep to drive up, unless it floats or clings
+  if(!(uphill<5*(V.climb||1)||V.hover||V.cling||p.climb||kothOn())&&!(V.plow&&(plowed=plow(p,dir,uphill)))||nx===p.x) return false; // (a crate's boost climbs anything, like a balloon; so does everything in King of the Hill, where a crater or a heap of soil on the way up would otherwise shut a vehicle out of the zone)
+  p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step*cost*(plowed?DOZE_COST:1)); p.odo=(p.odo||0)+dir*step; p.droveNow=true;
   if(lavas.length) lavaDrive(p); // driving into lava burns (dragon.js)
   return true;
 }
@@ -141,9 +147,9 @@ function fire(p,pw){
   // the frame the arm lets go (stepProjectiles; oakArm in vehicles.js counts the same frames down in windT)
   if(W){ for(const pr of vol){ pr.wait+=W; pr.gun=true; } p.windT=p.windN=W; p.throwS=undefined; }
   projectiles.push(...vol);
-  if(armOf(p).lunge) p.towed=true; // the crocodile rolls itself: nothing else moves it meanwhile (croc.js)
+  if(armOf(p).lunge||armOf(p).dive) p.towed=true; // the crocodile rolls itself, the bulldozer dives: nothing else moves it meanwhile (croc.js, dozer.js)
   if(armOf(p).ult) p.ults--; // (it stays picked: nextTurn keeps it if a charge is left)
-  if(!W){ muzzleBlast(p); p.recoil=6; }
+  if(!W&&!armOf(p).dive){ muzzleBlast(p); p.recoil=6; }
   charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds(); updateArms();
 }
@@ -179,8 +185,8 @@ function update(dt){
       const ad=p.mudNow||armOf(p).lunge?0:(holds.up?1:0)-(holds.down?1:0); // a tap turns the gun one whole degree; held, it turns on smoothly after AIM_WAIT, speeding up
       if(p.mudNow){ p.mudT+=dt; p.angle=mudAim(p,p.mudT); } // muddied: the aim swings by itself (croc.js)
       if(!ad) aimHeld=-1;
-      else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad); }
-      else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt); }
+      else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad,armOf(p)); }
+      else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt,armOf(p)); }
       if((holds.left||holds.right) && !charging) driveStep(p,holds.left?-1:1,k);
       if(charging&&dragPtr===null) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100; // (a drag sets it: input.js)
       stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
@@ -210,7 +216,9 @@ function update(dt){
       else nextTurn();
     }
   } else if(phase==='over') tickEnding(dt);
-  tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickCrates(dt); tickKoth(dt);
+  // a Snowmobile that stops driving glides on (snowmobile.js)
+  if(VEH[p.type].skis){ if(p.droveNow) p.skiDir=p.facing; else if(p.skiDir){ startGlide(p,p.skiDir); p.skiDir=0; } p.droveNow=false; }
+  tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickMines(dt); tickCrates(dt); tickKoth(dt);
   tickHud(p); artTick(); // (one step of the tags' art measured a frame: vehicles.js)
 }
 // how far off Sudden Death is: seconds left on the clock, and the most turns any vehicle still in it has to start (due: either has run out;

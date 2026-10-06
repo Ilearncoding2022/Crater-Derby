@@ -7,13 +7,13 @@ Every vehicle has an element, and some elements hit others harder (water douses 
 - **Read at a glance.** Up to eight vehicles of any mix can share a field, so the rule has to fit on one small diagram and on a health tag.
 - **Nudge, not decide.** Picks are made openly on one shared screen, and Random is popular. A counter should make a matchup better, never make it hopeless, or the side that picks second wins.
 - **Fit the creature.** Like the weapons, a vehicle's element should be guessable from its picture.
-- **Grow to 15.** Fifteen vehicles now (Wave 4 filled the last three slots), every element the same size.
+- **Grow evenly.** Twenty vehicles now (Wave 4 filled the last three slots of 15, and Wave 5 added one to each element), every element the same size.
 
 ## Three options
 
 ### Option A (recommended): five elements in one ring
 
-Five elements, three vehicles each at 15. Each element **beats one** and **is beaten by one**; the other three matchups (its own element included) are even.
+Five elements, three vehicles each at 15, four at 20. Each element **beats one** and **is beaten by one**; the other three matchups (its own element included) are even.
 
 ```
         Water
@@ -33,13 +33,13 @@ Five elements, three vehicles each at 15. Each element **beats one** and **is be
 
 | Element | Vehicles now | Why | HP | Open slots |
 | --- | --- | --- | --- | --- |
-| Water | Frog, Pistol Shrimp, Crocodile | amphibian; water jets and bubbles; a river animal with water bombs and mud | 220, 170, 230 | full |
-| Fire | Rocket, Buggy, Dragon | both fire rockets off a burning engine; it breathes fire and leaves lava | 200, 180, 190 | full |
-| Steel | Tank, Porcupine, Drill Mole | armour and points: the Sabot bores through, quills pierce and stick, a steel drill bores tunnels | 240, 210, 230 | full |
-| Sky | Drifter, Phoenix, Skunk | they fly, or their shots ride the wind (the Skunk's clouds drift with it) | 160, 200, 200 | full |
-| Earth | Mortar, Oak, Dung Beetle | pits, roots and grooves: they all work the ground | 220, 250, 220 | full |
+| Water | Frog, Pistol Shrimp, Crocodile, Snowmobile | amphibian; water jets and bubbles; a river animal with water bombs and mud; frozen water: ice lances, frost mines and a wall of ice | 220, 170, 230, 210 | full |
+| Fire | Rocket, Buggy, Dragon, Fire Salamander | both fire rockets off a burning engine; it breathes fire and leaves lava; a newt of living lava that sets the ground burning | 200, 180, 190, 180 | full |
+| Steel | Tank, Porcupine, Drill Mole, Half-track | armour and points: the Sabot bores through, quills pierce and stick, a steel drill bores tunnels; an armoured carrier's guns and rockets | 240, 210, 230, 220 | full |
+| Sky | Drifter, Phoenix, Skunk, Land Yacht | they fly, or their shots ride the wind (the Skunk's clouds drift with it); a yacht sailing on the wind, its kites and twisters riding it | 160, 200, 200, 210 | full |
+| Earth | Mortar, Oak, Dung Beetle, Bulldozer | pits, roots and grooves: they all work the ground; a blade that moves it, mounds of it and a dive through it | 220, 250, 220, 245 | full |
 
-The ring is ordered so the frailest element (Sky, 187 HP on average) beats the toughest (Earth, 230 and the Oak's Regrowth), rather than the other way round, which would pile one weakness on another.
+The ring is ordered so the frailest element (Sky, 193 HP on average) beats the toughest (Earth, 234 and the Oak's Regrowth), rather than the other way round, which would pile one weakness on another.
 
 **The next three vehicles** then go to Water, Fire and Steel, one each (built as Wave 4: the Crocodile, the Dragon and the Drill Mole; the options first weighed were):
 

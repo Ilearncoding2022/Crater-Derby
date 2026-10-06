@@ -1,6 +1,6 @@
 # New vehicles
 
-Where the roster is heading: what has been built, the rules a new vehicle follows, the options for the last Wave 2 slot, Wave 3, and Wave 4.
+Where the roster is heading: what has been built, the rules a new vehicle follows, the options for the last Wave 2 slot, Wave 3, Wave 4 and Wave 5.
 
 ## Where things stand
 
@@ -8,6 +8,7 @@ Where the roster is heading: what has been built, the rules a new vehicle follow
 - **Wave 2 (in progress):** three animals, one for each role below. The **Skunk** (slot 2) and the **Pistol Shrimp** (slot 3) are built, and their rules are in the README. Slot 1, the trapper, is still open: the Spider or the Octopus below.
 - **Wave 3 (in progress):** three animals that each take on an existing play style, with a twist. All three are built: the **Thunderbird** (like the Drifter: the wind), the **Porcupine** (like the Rocket: cluster shots) and the **Dung Beetle** (like the Mortar: rolling shots). See Wave 3 below.
 - **Wave 4 (built):** the last three, bringing the roster to 15 with three vehicles per element: the **Crocodile** (Water), the **Drill Mole** (Steel, a machine) and the **Dragon** (Fire). Their rules are in the README; the design and the code notes are in Wave 4 below.
+- **Wave 5 (built):** one more per element, bringing the roster to 20: the **Snowmobile** (Water), the **Fire Salamander** (Fire), the **Half-track** (Steel), the **Land Yacht** (Sky) and the **Bulldozer** (Earth). One animal and four machines, each with a new way of moving. See Wave 5 below.
 
 ## What a new vehicle has to do
 
@@ -302,6 +303,94 @@ From computer-against-computer matches, two against every other vehicle (28 each
 
 - **Pros:** three new systems that don't overlap (mud, U tunnels, lava); the roster reaches 15 with three vehicles per element; lava pouring into tunnels gives the Dragon and the Drill Mole team combos.
 - **Cons:** the Dragon is a third hovering vehicle, and it's Fire, not Sky, so Steel's "flak brings fliers down" doesn't touch it; lava that flows downhill and into tunnels is the biggest new piece of engine work; lava stacking with stink clouds (a Fireball can do 32, plus 5 to drive in, plus 10 a turn) could make a Skunk and Dragon team very strong; old tunnels can make a later Drill Charge burst early; the computer plays mud by a different rule than people do.
+
+## Wave 5: one more per element (built)
+
+Wave 5 adds one vehicle to each element: one animal and four machines (weapon platforms). The user picked each one, its movement, its shots (two standard from four options, one ultimate from two) and its look (one of three designs a wave, drawn by the game's renderer on a comparison sheet; the mockup tool that built the sheets was removed once the picks were in the game). The animal went to Fire, which had two machines to one animal, and Water, all animals until now, got a machine.
+
+| Vehicle | Element | Kind | Its way of moving | New systems |
+| --- | --- | --- | --- | --- |
+| Snowmobile | Water | Machine | Skis: rests across narrow dips, glides on after it stops, slides further when shoved | Frost Mines and freezing; a wall of ice |
+| Fire Salamander | Fire | Animal | Clings: drives up any slope, on the ground; no lava or fire hurts it | Burning ground; stuck embers |
+| Half-track | Steel | Machine | Climbs half again as steep as wheels; its gun swings through 0° to 180° | (its shots use existing systems) |
+| Land Yacht | Sky | Machine | Floats, tilting with the ground; its moves cost less with the wind and more against it | A kite that hangs and dives; a tornado that travels |
+| Bulldozer | Earth | Machine | Plows through heaps up to 30 high; heavy, so shoves carry it half as far | Mounds of earth; diving through the ground |
+
+Looks chosen: the Snowmobile's Rescue Sled (A), the Fire Salamander's Magma Newt (B, the Dragon's cel finish), the Half-track's Steel Viper (B), the Land Yacht's Wing Runner (B) and the Bulldozer's Site Dozer (A). Their parts are in `js/vehicles5.js`, which `vehicleParts` hands them to (`art5Parts`), built with `partKit()`: vehicleParts' own helpers as one object, plus track belts and bogies, and shapes in the gun's frame.
+
+### Snowmobile (Water)
+
+- **Stats:** 210 HP, moves 290, aims 40° ± 30°, `skis`, `slide` 1.5.
+- **Skis:** `restY()` (terrain.js) rests it on the rims either side of a dip narrower than its skis reach (`SKI_D`), but never on ground lower than under it, so a slope or a hilltop is as before. When it stops driving (`droveNow` in `update()`), `startGlide()` gives it a gentle shove its own way (`glide` set), about 34 units on the flat, stretched or shortened by the slope; `stepShoves` runs it, easing out (`glideV`), and driving again ends it (`driveStep`). The computer waits for a glide to end before planning (`thinkAI`).
+- **Icicle Lance:** an ordinary flat shot; where it goes off, `shardsOf()` throws three shards on ahead, climbing a little, clear of the hull it struck (`safe`).
+- **Frost Mine:** no blast: `impact()` plants it (`plantMine`). `tickMines()` checks every frame for a vehicle on the ground over one (not its own Snowmobile), which takes `MINE_DMG` and `freeze()`: `snared` (no driving next turn, through the Oak's snare) and `frozen` (the banner says Frozen, `drawFrost` instead of the roots), and no more moves this turn if it's the one moving. Mines age with the weather's ticks (`mineTurn`, `MINE_TICKS`). The computer won't drive onto one (`aiCanDrive`).
+- **Glacier Drop:** a flare (`flare: 1`, lobbed like a shell, not a rocket); when it burns down, `glacierOf()` drops one block from above the view (`missile` set, so it never plants as a flare). Where it lands, `iceWall()` heaps the ground up into a block (`heapUp(...,'block')`) and keeps each column's old surface; `drawIceWalls()` paints ice over whatever of the heap still stands above it, never above the wall's own top (`cap`: where the heap met an overhang it joins the rock over it).
+
+### Fire Salamander (Fire)
+
+- **Stats:** 180 HP, moves 260, aims 45° ± 30°, `cling`, `lavaK` 0.
+- **Clinging:** `driveStep` lets it drive up any slope, like a floater, but it stays on the ground and tilts with it. With `lavaK` 0, `lavaAt()` never finds a pool or a fire for it, so nothing burns it, and the computer drives through them.
+- **Fire Spit and Ember Rain:** `addLava(..., fire)` makes a patch that doesn't run (`flow` 0), doesn't merge with lava, and is drawn as flames (`drawFirePatch`); otherwise it's lava: same damage, same ageing, the banner says In the fire. Ember Rain is a split (`split: 1`) whose pieces are `rainOf()`: ten embers fanned out along the shell's way, each with its own small fire.
+- **Sticky Ember:** in `impact()`, a vehicle struck or within half the blast gets `stickEmber()` (`ember`, `emberBy`); `emberTurn()` (from `nextTurn`) burns it `EMBER_DMG` at the start of its next `EMBER_TURNS` turns. Drawn as glowing coals on its hull (`drawStuckEmbers`).
+- **Its head:** nods `SAL_NOD` (0.55) of the aim, so a high aim never rears it up; the shot leaves the mouth along the full aim. Its body sits `SAL_LOW` lower than drawn, onto sprawled legs (`salLeg`, `salLower`).
+
+### Half-track (Steel)
+
+- **Stats:** 220 HP, moves 200, aims 90° ± 90° (0° to 180°), `climb` 1.5 (`driveStep`: a step up to 7.5 instead of 5).
+- **Ricochet Round:** `bounce: 1` with `bounceK` 0.75 (`reflect()` keeps that share of its speed). Landing with a vehicle within `RICO_NEAR` of its blast's reach (`nearFoe()`, free of effects), it goes off there instead: glancing away from a near miss made it the weakest main shot in testing.
+- **MG Burst:** `mg: 8` in `volleyOf()`: eight bullets four frames apart from wherever the gun is then, a hair apart in angle; `reach` 0.16.
+- **Rocket Rack:** `rack: 8`: eight thrust rockets six frames apart, a little spread in angle and power, wandering like the Swarm Pods.
+- The computer may now fire a gun that swings back over the top behind it (`fit` in `planAI` keeps aims past 90°), the Drifter's too.
+
+### Land Yacht (Sky)
+
+- **Stats:** 210 HP, moves 300, aims 45° ± 40°, `hover`, `sail`, `wind` 2.2 (its kite's, so the computer reads the wind as carefully as with the Phoenix).
+- **Sailing:** `sailCost(dir)` in `driveStep`: a unit driven costs `1 - 0.05 × |wind|` of its moves with the wind behind it and `1 + 0.05 × |wind|` against it.
+- **Box Kite Bomb:** `kiteFlight()` (from `advance()`): at the top of its arc it hangs `KITE_HANG` frames, drifting on the wind, then dives straight down at `KITE_DIVE`, with no gravity or wind. It leaves the tube 1.4 times as fast as a shell, so the top of its arc is about as far out as a shell lands: at a shell's speed it reached only half as far, and on a wide map it often couldn't reach its target at all.
+- **Sandblaster:** a snap with `bore` 220 and `boreR` 6: the Boiling Bubble's trench, narrower, cut in dust instead of steam (`sandHit`).
+- **Twister:** where it touches down, on the ground or a vehicle, `startTwister()`; `twisterStep()` runs it along the ground downwind (the yacht's way in a calm), up and down slopes but not up a wall (`TWIST_CLIMB`), for `TWIST_F` frames, free of effects so the computer's simulation runs it and aims at the first vehicle it would reach (`twisterCatches` in `flySim`). `twisterHits()` hits each vehicle once and throws it on `TWIST_FLING` units (times its `slide`), through `q.shove`.
+
+### Bulldozer (Earth)
+
+- **Stats:** 245 HP, moves 150, aims 50° ± 25°, `plow`, `slide` 0.5.
+- **Plowing:** where `driveStep` finds a step too steep, `plow()` clears everything ahead of its middle (out to `DOZE_REACH`) standing above the ground it drives on, up to `DOZE_H` plus a little, and drives on at `DOZE_COST` times the moves. A step taller than `DOZE_H` stops it as before.
+- **Shove resistance:** `slide` scales knockback (`shove()`), a grapple's drag (`hook()`), Uproot's throw (`heave()`), the Death Roll's shove, the Boulder's push and the Twister's throw.
+- **Berm Shot:** `heapUp()` (terrain.js) raises the ground in a rounded mound, as loose ground, joining any run it reaches and lifting vehicles onto it.
+- **Deep Dig:** aimed off the hull, not the world (the user's rule), so on a slope the same aim dives steeper or shallower. It's an ultimate with its own aim range (`aimC` −35, `aimS` 25 in `ARMS`: `aimRange(type, A)`, `aimClamp(type, a, A)`; `switchArm()` keeps the aim each range had, and `aimSpan()` covers every range for the tags). `startDive()` sets it off from the bulldozer's middle along the aim; `diveStep()` runs it, free of effects, stopping at its reach, the bedrock (or King of the Hill's core), a diamond or the world's edge, or where the ground ahead of its blade runs out once it's clear of its start (a shallow aim on an uphill slope would otherwise have it fly out over a gap); `drawDiveReach()` shows its path and its cave in place of the aim line; `diveWork()` bores the tunnel (`DIVE_R`) and carries the bulldozer nose first (`diveA`, which `hullSlope` returns). Its cave is the blast (`crater`), and `impact()` passes over the bulldozer. While it's aimed down, its art holds the cannon at its lowest aim and rings the dial round its middle. The computer takes it only with the target within 420, its best solve near enough, and the dive ending over ground (`diveSafe`: never out the bottom of floating ground into the hazard). A snared or frozen bulldozer can't dive, as a snared Frog can't leap (`armOK`).
+
+### Defaults I chose
+
+The user didn't decide these:
+- **Frost Mines:** they go off for teammates too (never the Snowmobile that laid one), and for anything pushed onto one, but not for a vehicle mid-leap, mid-throw, falling or being dragged. A shield soaks the 14 and keeps the frost off. They wait for 4 of the other side's turns.
+- **Freezing** reuses the snare: no driving for the rest of that turn and the next; aiming and firing as usual.
+- **Burning ground and embers** follow lava's rules (damage, ageing, double in Sudden Death). A Fire Salamander takes nothing from any lava, fire or ember, another Salamander's included, so a Salamander mirror is fought with blasts.
+- **The Twister** hits teammates too, once each, and stops at a wall, a cliff or the world's edge.
+- **Deep Dig** never hurts the bulldozer or earns the long-flight bonus; its tunnel and cave stay as real ground.
+- **The glide** costs no moves, and burns like driving if it carries the Snowmobile into lava or fire.
+
+### Wave 5 balance so far
+
+From computer-against-computer one-on-ones against the fifteen older vehicles, one round of 15 at a time, the numbers retuned between rounds (so early rounds and late ones aren't the same vehicles); 90 more matches covered team battles, King of the Hill, floating maps and the five against each other, with no errors. With 15 matches a round, one match more or less moves a rate by 7 points.
+
+| Vehicle | First round | At the final settings | Where its damage comes from (a match, final rounds) |
+| --- | --- | --- | --- |
+| Snowmobile | 2 of 15 | 16 of 30 (53%) | Icicle Lance about 40, Glacier Drop about 50; the Frost Mine's 14 seldom lands, its worth is the freeze |
+| Fire Salamander | 10 of 15 | 17 of 30 (57%) | Ember Rain about 70 (it fires most turns in Sudden Death), Fire Spit and Sticky Ember about 20 between them |
+| Half-track | 9 of 15 | 19 of 30 (63%), before the rack's last trim | Rocket Rack about 65, Ricochet Round about 30; the MG seldom (its reach is short) |
+| Land Yacht | 5 of 15 | 16 of 30 (53%) | Twister about 55, Box Kite Bomb about 40; the Sandblaster seldom (it needs a clear line) |
+| Bulldozer | 5 of 15 | 7 of 15 (47%) | Rock Lob about 40 to 100; Berm Shot and Deep Dig little |
+
+What changed along the way, and why:
+- **Snowmobile:** its lance was first 1.25 times a shell's speed: so touchy to power that the computer's usual scatter (±14) threw it hundreds of units off. Now a shell's speed, 34 to hit, shards 10, Glacier Drop's flare lobbed instead of rocket-driven and its blast wider, 180 to 210 HP, and the computer lays a mine less often and only near its target.
+- **Fire Salamander:** the strongest at first: smaller fire patches (90 and 36 wide), Ember Rain's embers 10 to 8, 185 to 180 HP.
+- **Half-track:** the MG was picked from too far (fixed in `pickArm`), the rack's fan tightened; the Ricochet Round goes off beside a vehicle instead of glancing away (`nearFoe`); the rack 16 to 14 a rocket.
+- **Land Yacht:** the kite's dive from the top of its arc reached only half as far as a lob, so on wide maps it couldn't reach (fixed: it leaves 1.4 times as fast); the yacht's `wind` is its kite's 2.2, so the computer misreads it less; the kite's blast 46 to 60, 36 to 38 to hit; the Twister 22 to 30; 175 to 210 HP.
+- **Bulldozer:** weak at first, then the strongest (10 and 11 of 15): settled at 38 for the Rock Lob, 245 HP and a slightly smaller hit area.
+
+To watch:
+- **Sudden Death decides many matches:** an ultimate every turn makes Ember Rain, the Rocket Rack and the Twister most of their vehicles' damage.
+- **The Frost Mine and Deep Dig** are about control and position; the computer barely uses Deep Dig (only with the target within 420), so its value with people playing is untested.
+- **The Bulldozer's plowing** lets it cut notches into steep ground a step at a time; it can't tunnel into a cliff taller than 30, but a long run of short steps can be flattened.
 
 ## Wave 1 balance to watch
 
