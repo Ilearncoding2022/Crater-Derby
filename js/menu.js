@@ -216,7 +216,8 @@ function paintFrames(){
     if(S.veh) paintVeh(cv,S.veh,t%2?-1:1); else cv.width=cv.width; }); // (the right-hand teams' face left, into the arena; an empty frame is cleared)
 }
 // the setup row: the game mode, the presets (all players on one device, or you against the rest; lit while the teams' switches match
-// one), the number of teams (King of the Hill is two: the rest greyed), and vehicles per team (sizes over this many teams' cap greyed)
+// one), the number of teams (King of the Hill is two: the rest greyed), and vehicles per team (sizes over this many teams' cap greyed);
+// under them, the game's name and what wins it, then the preset's name (from their titles), if one is lit
 function showSetupRow(){
   const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]), kh=setup.mode==='koth';
   $$('#gameSeg button').forEach(b=>{ const on=b.dataset.game===setup.mode; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
@@ -226,6 +227,8 @@ function showSetupRow(){
     b.disabled=kh&&+b.dataset.n>2; b.title=b.disabled?'King of the Hill is two teams':''; });
   $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
+  const g=$('#gameSeg button.on'), p=$('#modeSeg button.on');
+  $('#setupCap').textContent=g.textContent+': '+g.title.toLowerCase()+'.'+(p?' '+p.title+'.':'');
 }
 // A team's name: tap it to type a new one. Enter or tapping away keeps it, Esc drops it, and left empty (or as the default) it goes
 // back to the default. Kept for the kind of driver it was given under, players or the computer (setup.names), and remembered in this

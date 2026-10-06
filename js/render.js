@@ -58,6 +58,7 @@ function render(){
   }
   drawWeatherFront(t); // blowing sand (weather.js)
   drawShells(glows,ink);
+  drawRockShots(glows,ink); // shots going through King of the Hill's ground (koth.js)
   drawEffects(glows,ink);
   ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
   for(const tx of texts){

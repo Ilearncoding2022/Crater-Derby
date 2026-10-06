@@ -20,17 +20,23 @@ const KOTH_ZW=325, KOTH_CLOSE=0.1, KOTH_CLOSES=8, KOTH_SHRINK=1, KOTH_CEIL=170, 
 // screen), the world grows taller, as a tall layout's does (makeLayout in terrain.js), and the camera follows up and down. Each team's
 // base is on its ledge: its vehicles stand KOTH_BASE from the middle and KOTH_STEP apart, on outward. Small rolls over it all (the
 // flattest hills, mirrored so both sides are alike, and gentler on the summit and the ledges), and no slope steeper than KOTH_SLOPE, so
-// every vehicle can drive up it. Under the hill lies bedrock KOTH_CORE under the surface as made (out to KOTH_CORE_IN from the middle,
-// then curving down to the world's bottom by KOTH_CORE_OUT past the ledge's inner end) that no blast digs
-const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=294, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=960, KOTH_STEP=80, KOTH_SLOPE=0.75, KOTH_CORE=46, KOTH_CORE_IN=600, KOTH_CORE_OUT=60;
-// the match's: the summit's x and its height as made, the zone's ceiling, its half width now and where it's going, the bedrock's top in
-// each column (null on other maps), each team's points, and the turn change's steps (scored, the final whistle blown)
-const koth={cx:0, top:0, ceil:0, zw:KOTH_ZW, zwTo:KOTH_ZW, core:null, pts:[0,0], scored:false, final:false, tie:false};
+// every vehicle can drive up it (in King of the Hill any vehicle climbs any slope: driveStep in match.js). Under the hill lies bedrock
+// KOTH_CORE under the surface as made (out to KOTH_CORE_IN from the middle, then curving down to the world's bottom by KOTH_CORE_OUT past
+// the ledge's inner end), seen in the hill's cross-section. No ground the map was made with can be dug at all (kothFloorAt): a blast
+// leaves no crater, a shot no tunnel; only ground heaped up on it since (a Berm Shot's mound, a Glacier Drop's ice) can be blasted away
+const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=588, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=960, KOTH_STEP=80, KOTH_SLOPE=1.25, KOTH_CORE=120, KOTH_CORE_IN=600, KOTH_CORE_OUT=60;
+// a shot going through the ground (a Drill Charge, or anything else that tunnels) digs no tunnel to show where it is, so its path
+// glows behind it, KOTH_ROCK_TRAIL steps of it, and the shot itself is drawn over the ground (drawRockShots)
+const KOTH_ROCK_TRAIL=8;
+// the match's: the summit's x and its height as made, the zone's ceiling, its half width now and where it's going, the bedrock's top and
+// the ground's surface as made in each column (null on other maps), each team's points, and the turn change's steps (scored, the final
+// whistle blown)
+const koth={cx:0, top:0, ceil:0, zw:KOTH_ZW, zwTo:KOTH_ZW, core:null, floor:null, pts:[0,0], scored:false, final:false, tie:false};
 
 /* ---------- map ---------- */
 // the layout for a view H tall and W wide, from rnd (the setup screen's preview passes a seeded one), as makeLayout gives one: a
-// single grounded piece wall to wall, no caves, no hazard, and the world's height (H or more); plus the summit's x and height and the
-// bedrock's top
+// single grounded piece wall to wall, no caves, no hazard, and the world's height (H or more); plus the summit's x and height, the
+// bedrock's top and the surface as made (floor)
 function kothLayout(H,W,rnd){
   const cx=Math.floor(W/2), low=Math.min(H*0.7,H-130), shelf=H*KOTH_SHELF, rise=KOTH_RISE;
   const [L0,L1]=KOTH_LEDGE, fall=u=>0.5+0.5*Math.cos(Math.PI*clamp(u,0,1)), hump=u=>u>0&&u<1?Math.sin(Math.PI*u):0;
@@ -49,16 +55,21 @@ function kothLayout(H,W,rnd){
   const grow=Math.max(0,Math.ceil(H*TOP_ROOM-top)); // (the summit too near the top: the world grows, everything moving down with it)
   if(grow) for(let x=0;x<W;x++){ g[x]+=grow; core[x]+=grow; }
   const piece={xa:0,xb:W-1,top:g,bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true};
-  return {pieces:[piece],hazard:false,nLow:1,caves:[],H:H+grow,cx,top:g[cx],core};
+  return {pieces:[piece],hazard:false,nLow:1,caves:[],H:H+grow,cx,top:g[cx],core,floor:Float32Array.from(g)};
 }
 // where the vehicles start, team 0's then team 1's, each in slot order: on its own side's ledge, outward from the hill
 function kothSpawns(n){ const per=Math.max(1,Math.round(n/2)), xs=[];
   for(let i=0;i<n;i++){ const t=Math.floor(i/per), s=i%per; xs.push(koth.cx+(t?1:-1)*(KOTH_BASE+s*KOTH_STEP)); }
   return xs; }
-// the map just made (genTerrain): its summit, the zone's ceiling and the bedrock, or none for another mode's map
-function kothMap(L){ koth.core=L?L.core:null; if(!L) return; koth.cx=L.cx; koth.top=L.top; koth.ceil=L.top-KOTH_CEIL; }
-// the top of the bedrock in column x (Infinity: none), where cutGround stops digging
+// the map just made (genTerrain): its summit, the zone's ceiling, the bedrock and the surface as made, or none for another mode's map
+function kothMap(L){ koth.core=L?L.core:null; koth.floor=L?L.floor:null; if(!L) return; koth.cx=L.cx; koth.top=L.top; koth.ceil=L.top-KOTH_CEIL; }
+// the top of the bedrock in column x (Infinity: none), as painted
 function kothCoreAt(x){ return koth.core&&!demoOn?koth.core[x]:Infinity; }
+// the world stretched k times as tall (remapHeight in viewport.js): the summit, the zone's ceiling, the bedrock and the surface as made
+function kothRemap(k){ koth.top*=k; koth.ceil*=k; for(const a of [koth.core,koth.floor]) if(a) for(let x=0;x<a.length;x++) a[x]*=k; }
+// the deepest anything may dig in column x (Infinity: no limit): the surface as made, so nothing digs into the map's own ground
+// (cutGround in terrain.js; Deep Dig: dozer.js)
+function kothFloorAt(x){ return koth.floor&&!demoOn?koth.floor[x]:Infinity; }
 // the bedrock on a soil tile (paintSoilTile in terrain.js), from its top down: dark rock with a paler, cracked top edge, showing
 // wherever a crater opens down to it. Its blocks and cracks come from x itself, so every tile agrees at the seams
 function paintKothCore(c,lo,hi,P){
@@ -81,6 +92,34 @@ function paintKothCore(c,lo,hi,P){
   for(let x=Math.ceil(a/9)*9;x<=b;x+=9){ const y=C[x]; if(!(y<Infinity)) continue; const j=hash(x+3); if(j<0.5) continue;
     c.beginPath(); c.ellipse(x,y+8+hash(x+11)*60,1.2+j,0.8+j*0.6,j*3,0,7); c.fill(); }
   c.restore();
+}
+
+// a shot underground (its own look hidden there: drawShells), and whether (x, y) is in the ground that can't be dug
+const kothUnder=pr=>pr.dig||pr.cave||pr.burrow>0||pr.tun;
+const kothInGround=(x,y)=>y>=kothFloorAt(clamp(Math.round(x),0,WORLD_W-1));
+// each step (stepProjectiles): its glowing path through the ground grows while it's in it, and fades out once it's through
+function kothRockTrail(pr){
+  if(!koth.core||demoOn||!kothUnder(pr)&&!pr.rock) return; const T=pr.rock||(pr.rock=[]);
+  if(kothUnder(pr)&&kothInGround(pr.x,pr.y)) T.push([pr.x,pr.y]); else T.shift();
+  if(T.length>KOTH_ROCK_TRAIL) T.shift();
+}
+// the shots in the ground, over it: the glowing path, faint at its old end, then the shot (the Drill Charge's bit, anything else an
+// ember) in a halo
+function drawRockShots(glows,ink){
+  if(!koth.core||demoOn) return;
+  ctx.lineCap='round';
+  for(const pr of projectiles){
+    const T=pr.rock; if(T&&T.length>1) for(let i=1;i<T.length;i++){ const f=i/T.length;
+      ctx.globalAlpha=f*0.9; ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=2+f*4; ctx.beginPath(); ctx.moveTo(T[i-1][0],T[i-1][1]); ctx.lineTo(T[i][0],T[i][1]); ctx.stroke();
+      ctx.globalAlpha=f; ctx.strokeStyle='#ffe2a8'; ctx.lineWidth=1+f*1.5; ctx.stroke(); }
+    ctx.globalAlpha=1;
+    if(!kothUnder(pr)||!kothInGround(pr.x,pr.y)) continue;
+    const halo=ctx.createRadialGradient(pr.x,pr.y,0,pr.x,pr.y,20); halo.addColorStop(0,'rgba(255,190,100,0.75)'); halo.addColorStop(1,'rgba(255,140,60,0)');
+    ctx.fillStyle=halo; ctx.beginPath(); ctx.arc(pr.x,pr.y,20,0,7); ctx.fill();
+    glows.push({x:pr.x,y:pr.y,r:18,c:'255,180,90',a:0.8});
+    if(pr.look==='bit') drawDrillBit(pr,ink,0.6,-0.8);
+    else { ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(pr.x,pr.y,4.5+OW,0,7); ctx.fill(); ctx.fillStyle='#ffd27a'; ctx.beginPath(); ctx.arc(pr.x,pr.y,4.5,0,7); ctx.fill(); }
+  }
 }
 
 /* ---------- the zone ---------- */

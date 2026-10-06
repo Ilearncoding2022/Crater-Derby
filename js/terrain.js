@@ -437,10 +437,11 @@ function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8, V=VEH[q.type];
 // A blast takes its circle out of the ground. Ground left above the circle in a column stays only if it's at least roofMin
 // thick; a thinner roof falls in with it, so a hit from above opens its crater to the sky as it always has, while a hit into a
 // cliff face or the underside of floating ground leaves an overhang. Ground reaching down forever is never dug below the
-// bedrock floor 12 up from the world's bottom, nor (King of the Hill) into the bedrock under the hill. Slivers thinner than 1.5 go too
+// bedrock floor 12 up from the world's bottom, nor (King of the Hill) under the ground's surface as made. Slivers thinner than 1.5 go too
 const ROOF_MIN=16;
 function carve(cx,cy,R){
   cutGround(Math.floor(cx-R),Math.ceil(cx+R),x=>{ const dx=x-cx, d=Math.sqrt(Math.max(0,R*R-dx*dx)); return [cy-d,cy+d]; },Math.max(ROOF_MIN,R*0.5));
+  if(kothOn()&&!lastDug) return; // (King of the Hill's ground it couldn't dig: no scorch either, as if it were a crater)
   craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(T&&cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
   markTerrain(cx-R-TILE_M,cx+R+TILE_M);
 }
@@ -465,7 +466,7 @@ function carveShaft(cx,cy,D,a,burnt){
     for(let k=0;k<out.length;k+=2){ out[k]-=rough(x,k+1); out[k+1]+=rough(x,k+2); }
     return out; },SHAFT_ROOF);
   const mx=cx+c*L/2, my=cy+s*L/2;
-  if(burnt){ craters.push({x:mx,y:my,r:h}); if(soilKey) for(const T of soilTiles) if(T&&xb+20>T.x0&&xa-20<T.x0+T.w) scorch(T.cv.getContext('2d'),mx,my,h); }
+  if(burnt&&!(kothOn()&&!lastDug)){ craters.push({x:mx,y:my,r:h}); if(soilKey) for(const T of soilTiles) if(T&&xb+20>T.x0&&xa-20<T.x0+T.w) scorch(T.cv.getContext('2d'),mx,my,h); }
   markTerrain(xa-TILE_M,xb+TILE_M);
 }
 // takes span(x) = [top, bottom, top, bottom, ...] (top down) out of each column x0..x1, each under the roof rule above (roofMin: the
@@ -475,7 +476,7 @@ function cutGround(x0,x1,span,roofMin){
   lastDug=0;
   for(let x=x0;x<=x1;x++){ const S=span(x);
    for(let j=0;j<S.length;j+=2){
-    const lo=S[j], bot=S[j+1], c=cols[x], out=[], core=Math.min(bed,kothCoreAt(x));
+    const lo=S[j], bot=S[j+1], c=cols[x], out=[], core=Math.min(bed,kothFloorAt(x));
     for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(core,bot):bot;
       if(t>=hi||b<=lo||hi-Math.max(t,lo)<1.5){ out.push(t,b,p,t0); continue; } // (a graze at the circle's edge cuts nothing)
       const roof=lo-t>=roofMin; // otherwise nothing above the circle, or too little to hold

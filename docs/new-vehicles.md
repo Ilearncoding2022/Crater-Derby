@@ -253,7 +253,7 @@ In the code (`js/croc.js`):
 
 A riveted steam boiler on short treads with a huge spiralled drill cone on the front. The drill head is the gun: it tilts with the aim and spins when it fires. It drives on its treads like the Tank.
 
-- **Stats:** 230 HP, moves 170, aims 35° ± 35° (0° to 70°).
+- **Stats:** 230 HP, moves 170, aims 20° ± 50° (−30° to 70°).
 - **Drill Charge:** flies like an ordinary shell. On a vehicle, it bursts there with a smaller blast. On the ground, it drills a **U**: it bores in at the angle it landed at, curves round the bottom and comes back up at that same angle, a faster landing making the U wider and deeper. It bursts as it breaks out of the ground for 28; a vehicle standing over the exit is hit from below and thrown up a little. Breaking into any open space underground (a cave, an earlier tunnel, the air under floating ground) counts as coming out, so it bursts there. The wind and the long-flight bonus count only in the air.
 - **Rivet Burst:** a quick, low shot that bursts at the top of its arc into 5 rivets fanning forward, 8 each (40 if all five hit one vehicle).
 - **Cave-In (ultimate):** lands like a Drill Charge, then drills a wide, shallow U (about 300 units) just under the surface. The thin roof over it always crumbles, even on floating maps where cut-off ground normally stays put, so everything standing on it drops into the trench: 20, plus the fall damage.
