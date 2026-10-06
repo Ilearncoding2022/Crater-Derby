@@ -7,7 +7,7 @@ const AI_BUDGET_MS=3;
 let planner=null;
 function startAI(p){ planner=p.isAI?planAI(p):null; }
 function thinkAI(){
-  if(!planner) return;
+  if(!planner||players[cur].shove) return; // (it plans from where it stops: a Snowmobile's glide, or a knock, carries it on first)
   const end=performance.now()+AI_BUDGET_MS;
   for(;;){
     const r=planner.next();
@@ -40,7 +40,8 @@ function flySim(p,pr,w,vs){
     if(r==='split') return at({x:pr.x,y:pr.y,kind:'split'});
     if(r==='hit'||r==='call'||r==='hatch') return at({x:pr.x,y:pr.y,kind:r});
     if(r==='zap') return at({x:pr.x,y:gSky(pr.x)});
-    if(pr.cloud||pr.tun||pr.dig||pr.cave) continue;
+    if(pr.tw){ for(const q of vs) if(q!==p&&twisterCatches(pr,q)) return at({x:q.x,y:q.y-VEH_BOX[q.type].cy,hit:q}); continue; } // a Twister: the first vehicle it reaches (yacht.js)
+    if(pr.cloud||pr.tun||pr.dig||pr.cave||pr.dive) continue;
     if(pr.skipT>0) pr.skipT--;
     for(const q of vs){ if(q===p&&(pr.age<=OWN_AGE||pr.arm.leap||pr.arm.lunge)||q===pr.skipQ&&pr.skipT>0) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(!vehHit(q,c.x,c.y)) continue;
@@ -61,6 +62,8 @@ function simulateAll(p,ang,pw,w){
     out.push(l);
     if(pr.arm.burst&&!pr.small) q.push(...burstOf(pr));
     if(pr.arm.burr&&!pr.quill) q.push(...burrOf(pr)); // a Burr Bomb's ring of quills
+    if(pr.arm.shards&&!pr.shard) q.push(...shardsOf(pr)); // an Icicle Lance's shards
+    if(l.kind==='call'&&pr.arm.glacier){ out.push({x:pr.x,y:gSky(pr.x),splash:pr.splash,spread:GLACIER_W/2}); continue; } // Glacier Drop's block, and its wall
     if(l.kind==='call') for(let i=0;i<pr.arm.flare;i++){ const x=pr.x+(i-(pr.arm.flare-1)/2)*60; out.push({x,y:gSky(x),splash:pr.splash,spread:12}); } }
   return out;
 }
@@ -70,7 +73,7 @@ function simulateAll(p,ang,pw,w){
 function hurtsTeam(p,l,selfOk){
   if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
   if(l.arcs&&l.arcs.some(q=>q.team===p.team)) return true; // Ball Lightning arcing to a teammate (never its own Phoenix)
-  const R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!ARMS[p.type][p.wpn].leap;
+  const A=ARMS[p.type][p.wpn], R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!(A.leap||A.dive); // (Deep Dig's cave never hurts the bulldozer)
   return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
 }
 // may the computer drive on in dir: not over a drop or into the hazard, not into a stink cloud it's clear of, and not right up to
@@ -85,7 +88,8 @@ function aiCanDrive(p,dir,away,escape,hill){
   const brave=!escape&&hill&&p.hp>=VEH[p.type].hp*AI_BRAVE; // (and it drives through stink and lava on its way while it has the health for it)
   for(const d of [16,32,48]){ const g=restY(p,p.x+dir*d); if(!(g<Infinity)||drop&&g-p.y>d*0.9+6||hazardOn()&&g>hazardY()-30) return false;
     if(!escape&&!brave&&stinkAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!stinkAt(p,p.x,p.y,AI_STINK_PAD)) return false;
-    if(!escape&&!brave&&lavaAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!lavaAt(p,p.x,p.y,AI_STINK_PAD)) return false; } // (nor into lava: dragon.js)
+    if(!escape&&!brave&&lavaAt(p,p.x+dir*d,g,AI_STINK_PAD)&&!lavaAt(p,p.x,p.y,AI_STINK_PAD)) return false; // (nor into lava: dragon.js)
+    if(!escape&&mines.length&&mineAt(p,p.x+dir*d,g,AI_STINK_PAD)) return false; } // (nor onto a Frost Mine: snowmobile.js)
   return true;
 }
 // which weapon to take this turn: the ultimate about half the time once it's ready (most turns in Sudden Death, when every turn
@@ -94,6 +98,7 @@ const AI_ULT=0.55, AI_ULT_SD=0.85;
 function pickArm(p){
   const tgt=targetOf(p), R=Math.random, uk=doubleOn?AI_ULT_SD:AI_ULT;
   if(p.type==='croc'){ if(ultReady(p)&&lungeFor(p,tgt)!==null&&R()<Math.max(0.8,uk)) return 2; return !tgt.mud&&R()<0.3?1:0; } // the roll only when it can reach; mud now and then
+  if(p.type==='dozer'&&ultReady(p)) return Math.abs(tgt.x-p.x)<420&&R()<Math.max(0.8,uk)?2:R()<0.2?1:0; // Deep Dig only with the target near (planAI checks it reaches)
   if(ultReady(p)&&R()<uk) return 2;
   if(p.type==='buggy') return Math.abs(tgt.x-p.x)<750&&R()<0.7?1:0; // the scattergun, when it can reach
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
@@ -106,6 +111,11 @@ function pickArm(p){
   if(p.type==='thunderbird') return Math.abs(wind)>=4&&R()<0.6||R()<0.2?1:0; // ball lightning mostly in a good wind, whose arcs reach far
   if(p.type==='mole') return Math.abs(tgt.x-p.x)<1400&&R()<0.35?1:0; // rivets now and then, within their reach
   if(p.type==='dragon') return Math.hypot(tgt.x-p.x,tgt.y-p.y)<520&&R()<0.65?1:0; // its breath when the target is close
+  if(p.type==='snowmobile') return Math.abs(tgt.x-p.x)<900&&R()<0.15?1:0; // a Frost Mine now and then, near enough to land it on the target
+  if(p.type==='salamander') return !(tgt.ember>0)&&R()<0.4?1:0; // a Sticky Ember on one not burning already
+  if(p.type==='halftrack') return Math.abs(tgt.x-p.x)<950&&R()<0.6?1:0; // the MG within its reach
+  if(p.type==='yacht') return R()<0.3?1:0; // the Sandblaster now and then (with no clear line, its solve turns to the kite)
+  if(p.type==='dozer') return R()<0.2?1:0; // a berm now and then
   if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;
 }
@@ -118,6 +128,8 @@ function ledgeBeyond(p,tgt){
     if(g<y-TOW_V*1.5) return false; y=g; }
   return false;
 }
+// would a Deep Dig ending at l leave the bulldozer on ground, clear of the hazard (not out the bottom of floating ground)?
+function diveSafe(l){ const g=surfAt(l.x,l.y-4); return g<Infinity&&!(hazardOn()&&g>hazardY()-30); }
 // would the frog be safe landing at l: ground under it, clear of the hazard, and no drop of more than 70 within 40 either side
 function safeLand(l){
   const g=surfAt(l.x,l.y-6); if(!(g<Infinity)||hazardOn()&&g>hazardY()-30) return false;
@@ -132,12 +144,14 @@ const AI_K=SHOT_K*SHOT_K;
 // AI_REACH: a best miss wider than this means that enemy is out of reach from here; AI_HIT: close enough for its blast to tell
 const AI_REACH=100*AI_K, AI_HIT=40*AI_K, AI_KEEP=12, AI_AFF=300*AI_K, AI_ZONE=900; // (AI_KEEP: the best shots it keeps from a solve, to fall back on when one isn't safe)
 function* planAI(p){
-  const [mn,mx]=aimRange(p.type), rnd=(a,b)=>a+Math.random()*(b-a); // aims from the hull, like the player's
-  const a1=mx>90?mx:Math.min(mx,80); // the highest aim it tries: 80, or all of a range that reaches back over the top (the Drifter's)
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  // its aim range, from the hull like the player's, for the weapon it holds (Deep Dig aims down); a1: the highest aim it tries: 80, or
+  // all of a range that reaches back over the top (the Drifter's, the Half-track's)
+  let mn, mx, a1; const rng=()=>{ [mn,mx]=aimRange(p.type,ARMS[p.type][p.wpn]); a1=mx>90?mx:Math.min(mx,80); }; rng();
   // the computer misreads the wind, sometimes badly; less so with a vehicle whose shots ride it hard (the Phoenix), so its misreading
   // costs it about what it costs a tank
   const wr=4*Math.min(1,1.5/VEH[p.type].wind); let perceived=wind+rnd(-wr,wr); if(Math.random()<0.1) perceived=-wind;
-  const leap=()=>!!ARMS[p.type][p.wpn].leap, okLand=l=>!leap()||safeLand(l); // a leap only where it can land safely
+  const leap=()=>!!ARMS[p.type][p.wpn].leap, okLand=l=>leap()?safeLand(l):ARMS[p.type][p.wpn].dive?diveSafe(l):true; // a leap only where it can land safely, a dive only where it ends over ground
   const face=t=>{ p.facing=Math.sign(t.x-p.x)||p.facing; }; // it shoots its target's way (spawn fires along facing)
   // A shot's flight depends only on the weapon, the way it faces, its aim, power and wind (simulate is free of effects and
   // randomness), and one plan asks for the same ones again and again: for each enemy it weighs, the close look, the fine solve over
@@ -150,13 +164,13 @@ function* planAI(p){
   // A straight snap, or the frog's tongue, goes where its angle points whatever the power, which only sets how far it can get: so
   // every degree, each flown at full reach, with the power it needs to just get there (a Snap Shot hits hardest at the end of its
   // reach). A tongue does nothing but strike: one that misses its target is never near enough, however close it lands
-  function* solve(tg,ok,st=5,all,selfOk){ const top=[], A=ARMS[p.type][p.wpn], S=A.snap||A.tongue;
+  function* solve(tg,ok,st=5,all,selfOk){ rng(); const top=[], A=ARMS[p.type][p.wpn], S=A.snap||A.tongue, a0=A.dive?mn:Math.max(mn,-35);
     const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
       if(A.tongue&&l.hit!==tg) e+=AI_HIT;
       if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
-    if(S) for(let a=Math.max(mn,-35);a<=a1;a++){ const l=sim(a,100,perceived); if(flown) yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
-    else for(let a=Math.max(mn,-35);a<=a1;a+=st) for(let w=15;w<=100;w+=st){ const l=sim(a,w,perceived); if(flown) yield; keep(a,w,l); }
+    if(S) for(let a=a0;a<=a1;a++){ const l=sim(a,100,perceived); if(flown) yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
+    else for(let a=a0;a<=a1;a+=st) for(let w=15;w<=100;w+=st){ const l=sim(a,w,perceived); if(flown) yield; keep(a,w,l); }
     return all?top:top[0]||null; }
   // is the shot safe for its own side, every piece of it, whichever way the wind it misread really blows: anywhere within its
   // misreading (every 2), or the other way entirely
@@ -200,6 +214,9 @@ function* planAI(p){
   if(ARMS[p.type][p.wpn].lunge){ const pw=lungeFor(p,tgt), l=pw!==null?simulate(p,p.angle,Math.min(100,pw+6),perceived):null;
     if(l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(100,pw+rnd(2,10)),t:0,charging:false}; }
     p.wpn=0; updateArms(); }
+  // Deep Dig: only where its cave reaches the target (dozer.js)
+  if(ARMS[p.type][p.wpn].dive){ const b=yield* solve(tgt,okLand,5,false,selfOk); if(!b||b.e>AI_HIT*0.8){ p.wpn=0; updateArms(); } }
+  rng();
   let ang, pw;
   const lastMiss=(last&&land)?(land.x-tgt.x)*p.facing:0;
   // a different weapon or target flies differently: start over rather than correct from the last one's miss. A straight snap (or a
@@ -214,7 +231,7 @@ function* planAI(p){
     // what's in the way; the frog leaps at it)
     if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&!A.ult);
       const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); straight=isStraight(); } else p.wpn=w0; }
-    if(!best) best={a:aimClamp(p.type,50),w:60,e:0};
+    if(!best) best={a:aimClamp(p.type,50,ARMS[p.type][p.wpn]),w:60,e:0};
     if(straight){ ang=best.a+rnd(-1.5,1.5); pw=best.w+rnd(-2,6); } // (a hair long only loses a little; short, it pops before it arrives)
     else if(ARMS[p.type][p.wpn].hops){ ang=best.a+rnd(-3,3); pw=best.w+rnd(-6,6); } // (a Water Bomb's hops carry any error on: it takes more care)
     else { ang=best.a+rnd(-6,6); pw=best.w+rnd(-14,14); }
@@ -232,7 +249,7 @@ function* planAI(p){
   }
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=(straight?rnd(3,6):rnd(10,20))*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
-  const fit=b=>{ ang=clamp(b.a,mn<0?mn:Math.max(5,mn),Math.min(85,mx)); pw=clamp(b.w,5,96); };
+  const fit=b=>{ rng(); ang=clamp(b.a,mn<0?mn:Math.max(5,mn),mx>90?mx:Math.min(85,mx)); pw=clamp(b.w,5,96); }; // (a gun that swings back over the top may fire behind)
   fit({a:Math.round(ang),w:pw});
   // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
   // none, the tongue. And never fires where it would hurt its own side (as it reads the wind): the nearest safe shot instead

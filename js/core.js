@@ -34,6 +34,11 @@ const POW_MIN=0.53, POW_MAX=1.25;
 // lavaK: likewise another's lava (lava.js); a vehicle's own lava never hurts it.
 // el: its element, set from VEH_ELEM in affinity.js.
 // upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt), so it aims from the level.
+// skis: it rests across narrow dips instead of dropping into them, and glides on a little once it stops driving (snowmobile.js).
+// slide: how far knockback, a grapple's drag, a throw and a twister carry it, against everyone else's (the Snowmobile's skis slide
+// further, the Bulldozer's weight goes less far). cling: it drives up any slope, on the ground. climb: how much steeper a slope it
+// drives up than wheels do. sail: its moves cost less with the wind behind it and more against it (yacht.js). plow: its blade
+// pushes through heaps of ground up to DOZE_H high instead of stopping at them (dozer.js).
 // aimC ± aimS: the aim it can take, measured from its hull's line (0 = along the hull, 90 = square up off it, below 0 = down), so
 // the gun tilts with the ground under it and on a steep slope can even lob back over itself. A turret dips a little but can't point
 // up, the rocket box's ram only lifts so far, the Drifter's gun swings from down over the side right up and back over its gondola, 30 past straight up
@@ -52,9 +57,17 @@ const VEH={
   beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55},
   croc:{name:'Crocodile', hp:230, dmg:30, splash:50, crater:26, wind:1.0, speed:1, move:200, w:44, h:12, aimC:25, aimS:15, aim0:25},
   mole:{name:'Drill Mole', hp:230, dmg:28, splash:46, crater:22, wind:1.1, speed:0.95, move:170, w:40, h:16, aimC:35, aimS:35, aim0:35},
-  dragon:{name:'Dragon', hp:190, dmg:32, splash:50, crater:22, wind:1.0, speed:1, move:240, w:38, h:16, hover:true, aimC:35, aimS:40, aim0:30, lavaK:0.75}
+  dragon:{name:'Dragon', hp:190, dmg:32, splash:50, crater:22, wind:1.0, speed:1, move:240, w:38, h:16, hover:true, aimC:35, aimS:40, aim0:30, lavaK:0.75},
+  snowmobile:{name:'Snowmobile', hp:210, dmg:34, splash:38, crater:14, wind:0.8, speed:1.1, move:290, w:42, h:11, aimC:40, aimS:30, aim0:30, skis:true, slide:1.5},
+  salamander:{name:'Fire Salamander', hp:180, dmg:26, splash:42, crater:14, wind:1.0, speed:1, move:260, w:38, h:10, aimC:45, aimS:30, aim0:35, cling:true, lavaK:0},
+  halftrack:{name:'Half-track', hp:220, dmg:28, splash:42, crater:18, wind:0.8, speed:1.1, move:200, w:40, h:16, aimC:90, aimS:90, aim0:30, climb:1.5},
+  yacht:{name:'Land Yacht', hp:210, dmg:38, splash:60, crater:24, wind:2.2, speed:1, move:300, w:40, h:14, hover:true, sail:true, aimC:45, aimS:40, aim0:40},
+  dozer:{name:'Bulldozer', hp:245, dmg:38, splash:56, crater:30, wind:0.7, speed:0.95, move:150, w:42, h:16, aimC:50, aimS:25, aim0:45, plow:true, slide:0.5}
 };
-function aimRange(type){ const V=VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; } // lowest and highest aim, from the hull
+// lowest and highest aim, from the hull: the vehicle's, or weapon A's own where it has one (the Bulldozer's Deep Dig aims down into the ground)
+function aimRange(type,A){ const V=A&&A.aimC!==undefined?A:VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; }
+// every aim any of type's weapons can take, lowest to highest (its tag's height is measured over all of them: vehicles.js)
+function aimSpan(type){ let a=Infinity, b=-Infinity; for(const A of [null,...ARMS[type]]){ const [m,n]=aimRange(type,A); a=Math.min(a,m); b=Math.max(b,n); } return [a,b]; }
 // Each vehicle's arsenal: two standard weapons (the first is its classic shot, both free every turn) and an ultimate, which
 // fires from a store of charges: its owner earns one every ULT_EVERY-th turn of theirs, holding at most ULT_MAX (one earned
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
@@ -140,13 +153,33 @@ const ARMS={
   dragon:[
     {id:'fireball',name:'Fireball',tip:'A big lob whose crater fills with lava that runs downhill and stays for two turns',look:'fireball',lava:{w:90}},
     {id:'breath',name:'Flame Breath',tip:'A short, wide cone of fire, no drop, no wind: hardest up close; the charge sets how far it reaches, up to 600',look:'flame',dmg:30,splash:0,crater:0,wind:0,breath:600},
-    {id:'dragonfire',name:'Dragonfire',tip:'One big fireball and six small ones in a narrow fan, each leaving a pool of lava where it lands, the big one twice as wide',look:'fireball',ult:true,dmg:30,splash:52,crater:20,lava:{w:220},spray:{n:6,fan:2,gap:12,dmg:10,splash:26,crater:10,lava:110}}]
+    {id:'dragonfire',name:'Dragonfire',tip:'One big fireball and six small ones in a narrow fan, each leaving a pool of lava where it lands, the big one twice as wide',look:'fireball',ult:true,dmg:30,splash:52,crater:20,lava:{w:220},spray:{n:6,fan:2,gap:12,dmg:10,splash:26,crater:10,lava:110}}],
+  snowmobile:[
+    {id:'icicle',name:'Icicle Lance',tip:'Fast and flat, barely drifts in wind; it shatters where it hits and throws three ice shards on ahead',look:'icicle',wind:0.3,speed:1,shards:3},
+    {id:'frostmine',name:'Frost Mine',tip:'Lands and waits on the ground; the first vehicle to drive over it takes 14 and is frozen, with no driving on its next turn',look:'frostmine',dmg:0,splash:0,crater:0,mine:true},
+    {id:'glacier',name:'Glacier Drop',tip:'A flare marks the spot; a huge block of ice falls on it, hits hard, and stays there as a wall of ice',look:'flare',ult:true,dmg:46,splash:64,crater:0,flare:1,glacier:true}],
+  salamander:[
+    {id:'spit',name:'Fire Spit',tip:'A lobbed glob of fire that leaves the ground burning for two turns: starting a turn in it, or driving into it, burns',look:'spit',fire:{w:90}},
+    {id:'ember',name:'Sticky Ember',tip:'A glob that sticks to what it hits and burns it at the start of each of its next two turns',look:'ember',dmg:14,splash:30,crater:6,sticky:true},
+    {id:'emberrain',name:'Ember Rain',tip:'Bursts high over the target into a wide rain of ten embers; each hurts a little and lights a small fire where it lands',look:'emberball',ult:true,dmg:8,splash:26,crater:6,split:1,rain:10,fire:{w:36}}],
+  halftrack:[
+    {id:'ricochet',name:'Ricochet Round',tip:'Glances off the ground once, keeping most of its speed, and goes off where it lands next or on the first vehicle it meets; landing beside a vehicle, it goes off there',look:'slug',bounce:1,bounceK:0.75},
+    {id:'mg',name:'MG Burst',tip:'Eight bullets in a quick, flat stream, short-ranged; each one stings a little',look:'bullet',dmg:5,splash:12,crater:3,wind:0.3,speed:1.3,reach:0.16,mg:8},
+    {id:'rack',name:'Rocket Rack',tip:'Eight unguided rockets fired one after another, spreading over the target',look:'pod',ult:true,dmg:14,splash:30,crater:12,wind:1,thrust:1,rack:8}],
+  yacht:[
+    {id:'kite',name:'Box Kite Bomb',tip:'Rides the wind up, hangs over a spot for a moment, then dives straight down onto it',look:'kite',speed:1.4,kite:true},
+    {id:'sand',name:'Sandblaster',tip:'A flat stream of grit, no drop, no wind: it wears a thin channel through about 220 units of ground and bursts on the first vehicle beyond',look:'grit',dmg:20,splash:26,crater:8,snap:2400,bore:220,boreR:6},
+    {id:'twister',name:'Twister',tip:'Lands as a tornado that travels along the ground with the wind, throwing every vehicle it reaches',look:'twister',ult:true,dmg:30,splash:0,crater:0,wind:1.4,twister:true}],
+  dozer:[
+    {id:'rock',name:'Rock Lob',tip:'A heavy chunk of rock: hard hit, big crater, drifts a little in wind',look:'rock'},
+    {id:'berm',name:'Berm Shot',tip:'A load of earth that heaps up a mound where it lands instead of digging a crater: cover, or a heap on a vehicle',look:'clod',dmg:20,splash:36,crater:0,berm:{w:96,h:32}},
+    {id:'dig',name:'Deep Dig',tip:'Aim down into the ground: the bulldozer dives in as far as you charge, up to 400, and blasts a cave round itself, unhurt; its tunnel stays open behind it',look:'dozer',ult:true,dmg:34,splash:60,crater:28,wind:0,dive:400,aimC:-35,aimS:25}]
 };
-function aimClamp(type,a){ const [mn,mx]=aimRange(type); return clamp(a,mn,mx); } // an aim held to what the vehicle can take
+function aimClamp(type,a,A){ const [mn,mx]=aimRange(type,A); return clamp(a,mn,mx); } // an aim held to what the vehicle (with weapon A) can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
 function armOf(p){ return ARMS[p.type][p.wpn||0]; } // the weapon a player has picked
 function ultReady(p){ return p.ults>0; }
-function armOK(p,i){ const A=ARMS[p.type][i]; return (!A.ult||ultReady(p))&&!(A.leap&&p.snaredNow); } // a snared frog can't leap
+function armOK(p,i){ const A=ARMS[p.type][i]; return (!A.ult||ultReady(p))&&!((A.leap||A.dive)&&p.snaredNow); } // a snared (or frozen) frog can't leap, nor a bulldozer dive
 const BLAST_K=1.3; // every blast's reach (damage splash, crater and the explosion drawn over it) is the VEH value times this
 const BURN=42*SHOT_K;
 const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired it
@@ -160,7 +193,8 @@ const VEH_BOX=Object.fromEntries(Object.entries({tank:{top:62,rx:41,ry:32,cy:21}
   rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:93.5,rx:35,ry:17.8,cy:5.8},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
   skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:37,rx:36,ry:20,cy:12},thunderbird:{top:77.8,rx:31,ry:28.9,cy:17.9},
   porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16},croc:{top:40,rx:46,ry:18,cy:10},mole:{top:58,rx:42,ry:26,cy:18},
-  dragon:{top:54.8,rx:34,ry:17.9,cy:6.9}}).map(([k,b])=>[k,{top:b.top*VEH_SIZE,rx:b.rx*VEH_SIZE,ry:b.ry*VEH_SIZE,cy:b.cy*VEH_SIZE}]));
+  dragon:{top:54.8,rx:34,ry:17.9,cy:6.9},snowmobile:{top:46,rx:46,ry:20,cy:9},salamander:{top:34,rx:40,ry:17,cy:6},halftrack:{top:50,rx:42,ry:24,cy:13},
+  yacht:{top:88,rx:40,ry:21,cy:13},dozer:{top:56,rx:42,ry:25,cy:16}}).map(([k,b])=>[k,{top:b.top*VEH_SIZE,rx:b.rx*VEH_SIZE,ry:b.ry*VEH_SIZE,cy:b.cy*VEH_SIZE}]));
 function vehHit(q,x,y){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/b.rx,(y-(q.y-b.cy))/b.ry)<1; }
 function vehHitR(q,x,y,r){ const b=VEH_BOX[q.type]; return Math.hypot((x-q.x)/(b.rx+r),(y-(q.y-b.cy))/(b.ry+r))<1; } // a ball r round touching it
 const AIR_RATE=1.5; // how fast the long-flight bonus builds from launch: it tops out (2x damage, 1.5x blast) after T_MAX/AIR_RATE frames of counted flight
@@ -211,7 +245,13 @@ const TONES={
   dragon:{hi:'#ff8a5c',mid:'#e8432c',lo:'#a81e22'}, dragondk:{hi:'#d0503a',mid:'#a82a24',lo:'#701418'},
   dbelly:{hi:'#fff8d0',mid:'#ffd770',lo:'#e2a234'}, dbelt:{hi:'#e0a040',mid:'#c88628',lo:'#9a6018'}, flame:{hi:'#fff6b0',mid:'#ffb82e',lo:'#f2621c'},
   whisk:{hi:'#fff2c0',mid:'#ffd060',lo:'#c08a28'}, dhorn:{hi:'#fff6e0',mid:'#e6d0a4',lo:'#a08660'}, dhorndk:{hi:'#d8c49a',mid:'#b29c74',lo:'#7a6448'},
-  lava:{hi:'#fff2a8',mid:'#ff8a1e',lo:'#c4300e'}
+  lava:{hi:'#fff2a8',mid:'#ff8a1e',lo:'#c4300e'},
+  // the Snowmobile's rescue orange, and ice; the Fire Salamander's lava crust (and its far side) and ember glow; the Half-track's
+  // graphite; the Land Yacht's lilac; the Bulldozer's safety yellow, and stone
+  sorange:{hi:'#ffc08a',mid:'#ff7424',lo:'#c2430f'}, ice:{hi:'#f4fdff',mid:'#bfe8f8',lo:'#7fb8dc'},
+  magma:{hi:'#7a4440',mid:'#3e2024',lo:'#1c0c10'}, magmad:{hi:'#562e2e',mid:'#2c1418',lo:'#12060a'}, ember:{hi:'#ffe08a',mid:'#ff9a2e',lo:'#d0501a'},
+  graph:{hi:'#9aa3b4',mid:'#4a5160',lo:'#252932'}, lilac:{hi:'#e8e0ff',mid:'#a58cf0',lo:'#5f48b0'},
+  cat:{hi:'#ffe48a',mid:'#f2aa18',lo:'#a46406'}, stone:{hi:'#e2dccd',mid:'#a29886',lo:'#5e564a'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
   const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);

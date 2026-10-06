@@ -429,7 +429,11 @@ function syncCol(x){ const c=cols[x]; ground[x]=c.length?c[0]:Infinity; pile[x]=
 // gondola and propeller (out to HOVER_W either side), so a slope never cuts into it. It finds the ground from where its
 // wheels (or gondola) are now, so ground above it never catches it; one not placed yet goes on the topmost. Infinity over nothing
 const HOVER_W=44*VEH_SIZE;
-function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8; let g=surfAt(x,y); if(VEH[q.type].hover) for(let d=11;d<=HOVER_W;d+=11) g=Math.min(g,surfAt(x-d,y),surfAt(x+d,y)); return g-8; }
+// The Snowmobile's skis rest on the rims either side of a dip narrower than they reach (SKI_D: snowmobile.js), never on ground lower than under it
+function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8, V=VEH[q.type]; let g=surfAt(x,y);
+  if(V.hover) for(let d=11;d<=HOVER_W;d+=11) g=Math.min(g,surfAt(x-d,y),surfAt(x+d,y));
+  else if(V.skis) for(const d of SKI_D){ const a=surfAt(x-d,y), b=surfAt(x+d,y); if(a<Infinity&&b<Infinity) g=Math.min(g,Math.max(a,b)); }
+  return g-8; }
 // A blast takes its circle out of the ground. Ground left above the circle in a column stays only if it's at least roofMin
 // thick; a thinner roof falls in with it, so a hit from above opens its crater to the sky as it always has, while a hit into a
 // cliff face or the underside of floating ground leaves an overhang. Ground reaching down forever is never dug below the
@@ -540,6 +544,23 @@ function deposit(x,y,a,s){
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
 function debrisAirborne(){ return particles.some(q=>q.dep); }
+// a mound w wide and up to h high heaped on the ground under (x, y) (a Berm Shot's earth, a Glacier Drop's ice): each column's surface
+// there rises, rounded off toward its edges (shape 'block': a wall with steep sides), as loose ground, up to the run over it (joining
+// them) and never past the sky's ceiling; columns whose ground lies far off the mound's (past a cliff's edge, over a gap) are left be.
+// Vehicles on it ride up. Returns the first column and each column's surface before (NaN where it didn't heap), or null over nothing
+function heapUp(x,y,w,h,shape){
+  const g0=surfAt(x,y-6); if(!(g0<Infinity)||hazardOn()&&g0>=hazardY()-4) return null;
+  const x0=Math.max(0,Math.ceil(x-w/2)), x1=Math.min(WORLD_W-1,Math.floor(x+w/2)), top=worldH*0.06, base=[];
+  for(let i=x0;i<=x1;i++){ const c=cols[i], k=runAt(i,g0-h*0.5); if(k<0||Math.abs(c[k]-g0)>h){ base.push(NaN); continue; }
+    const u=Math.abs(i-x)/(w/2), prof=shape==='block'?clamp((1-u)/0.18,0,1):Math.pow(Math.cos(u*Math.PI/2),0.7);
+    const add=Math.min(h*prof-(g0-c[k]),c[k]-top,k?c[k]-c[k-RS+1]:Infinity); base.push(c[k]); if(add<=0) continue;
+    c[k]-=add; c[k+2]+=add;
+    if(k&&c[k]<=c[k-RS+1]) c.splice(k-RS,2*RS,c[k-RS],c[k+1],c[k-RS+2],c[k-RS+3]); // up against the run above: one run now
+    syncCol(i); if(ground[i]<gTop) gTop=ground[i]; }
+  for(const q of players){ if(q.sunk||q.towed) continue; const ny=restY(q); if(Math.abs(q.x-x)<=w/2+30&&ny<q.y) q.y=ny; }
+  markTerrain(x0-TILE_M,x1+TILE_M);
+  return {x0,base};
+}
 // heaps repaint the terrain at most every PILE_HOLD frames while chunks rain down (the heightmap itself is always current), and at
 // once after the last lands: each repaint is a strip of a tile redrawn, and every 4th frame it was most of a blast's cost
 const PILE_HOLD=8;

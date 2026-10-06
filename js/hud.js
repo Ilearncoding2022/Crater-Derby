@@ -23,7 +23,14 @@ function updateArms(){
   });
   updateModes();
 }
-function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; p.wpn=i; updateArms(); }
+function selectArm(i){ const p=players[cur]; if(!canAct()||charging||!armOK(p,i)) return; switchArm(p,i); updateArms(); }
+// p takes weapon i. One that aims over a range of its own (Deep Dig, down into the ground) swaps the aim over: p keeps the aim it
+// last had in each range (aims), and takes it back when it returns to it
+function switchArm(p,i){
+  const was=armOf(p); p.wpn=i; const A=armOf(p), key=X=>X.aimC!==undefined?X.id:'';
+  if(key(was)===key(A)) return;
+  (p.aims??={})[key(was)]=p.angle; p.angle=aimClamp(p.type,p.aims[key(A)]??(A.aimC!==undefined?A.aimC:startAim(p.type)),A);
+}
 $$('#arms button').forEach(b=>b.addEventListener('click',()=>selectArm(+b.dataset.w)));
 // how Fire sets the strength, per team (#modes, kept on this device): hold, charging while it's held, or drag, the strength following the
 // pointer along the gauge (input.js). Space charges by holding either way

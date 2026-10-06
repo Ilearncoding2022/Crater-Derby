@@ -329,7 +329,7 @@ function tapCard(card,how){
 // each card's element badge in its corner, and the ring of elements under the gallery and in the pause menu (affinity.js)
 $$('.card').forEach(c=>{ const e=VEH[c.dataset.veh]?.el; if(e) c.insertAdjacentHTML('beforeend',`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`); });
 $$('.elRing').forEach(r=>{ r.innerHTML=elemRingHtml(); });
-// the gallery's order: A to Z (as the page lists them), or by element. By element, five across, each element has a column of three, in
+// the gallery's order: A to Z (as the page lists them), or by element. By element, five across, each element has a column of four, in
 // the ring's order (water, fire, steel, sky, earth), A to Z down it, with Random alone under them; fewer across, the elements follow one
 // another in that order, A to Z within each. The cards themselves move, so the keys step through them as they're seen. Remembered
 const SORT_KEY='craterDerby.gallerySort', fiveAcross=matchMedia('(min-width:1600px)');

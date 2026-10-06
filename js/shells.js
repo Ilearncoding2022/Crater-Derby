@@ -24,7 +24,9 @@ const TRAILS={
   boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]},
   gold:{h:1.1,t:0,s:[[0,'rgba(255,200,80,0)'],[0.6,'rgba(255,215,110,.4)'],[1,'rgba(255,245,190,.85)']]},
   ball:{h:0.9,k:true,t:0.6,s:[[0,'rgba(255,190,70,0)'],[0.5,'rgba(255,210,100,.3)'],[1,'rgba(255,240,170,.7)']]},
-  fire:{h:0.85,k:true,t:0.5,s:[[0,'rgba(120,60,50,0)'],[0.35,'rgba(255,90,30,.45)'],[0.8,'rgba(255,170,60,.8)'],[1,'rgba(255,240,170,.95)']]}
+  fire:{h:0.85,k:true,t:0.5,s:[[0,'rgba(120,60,50,0)'],[0.35,'rgba(255,90,30,.45)'],[0.8,'rgba(255,170,60,.8)'],[1,'rgba(255,240,170,.95)']]},
+  ice:{h:0.6,k:true,t:0,s:[[0,'rgba(200,235,255,0)'],[0.6,'rgba(210,240,255,.4)'],[1,'rgba(245,252,255,.9)']]},
+  grit:{h:2.6,t:0.8,s:[[0,'rgba(200,170,120,0)'],[0.5,'rgba(215,188,140,.45)'],[1,'rgba(235,215,175,.8)']]}
 };
 const TR_P=new Float32Array(40), TR_E=new Float32Array(80); // ribbon scratch: kept trail points, then left/right edge points
 
@@ -66,9 +68,10 @@ function celBall(x,y,r,tn,ink,lx,ly){
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
   stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
-  wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire'};
+  wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire',
+  icicle:'ice',shard:'ice',frostmine:'drifter',glacier:'ice',spit:'fire',ember:'fire',emberball:'fire',emberpiece:'fire',bullet:'pellet',kite:'drifter',grit:'grit',rock:'drifter',clod:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
-const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1}; // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
+const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1,dozer:1}; // (and the Bulldozer diving: the vehicle itself) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -85,7 +88,10 @@ function shellGlow(pr,glows){
   else if(L==='ball') glows.push({x:pr.x,y:pr.y,r:pr.r*5,c:'255,205,90',a:0.75+0.25*Math.sin(pr.age*0.7)});
   else if(L==='thunder') glows.push({x:pr.x,y:pr.y,r:26,c:'255,210,100',a:0.85});
   else if(L==='feather') glows.push({x:pr.x,y:pr.y,r:14,c:'255,215,120',a:0.45});
-  else if(L==='fireball') glows.push({x:pr.x,y:pr.y,r:pr.r*4.5,c:'255,140,50',a:0.85});
+  else if(L==='fireball'||L==='spit'||L==='emberball'||L==='emberpiece') glows.push({x:pr.x,y:pr.y,r:pr.r*4.5,c:'255,140,50',a:0.85});
+  else if(L==='ember') glows.push({x:pr.x,y:pr.y,r:pr.r*3.5,c:'255,160,60',a:0.7+0.2*Math.sin(pr.age*0.8)});
+  else if(L==='frostmine'||L==='icicle'||L==='glacier') glows.push({x:pr.x,y:pr.y,r:pr.r*2.4,c:'170,225,255',a:0.4});
+  else if(L==='shard'||L==='bullet'||L==='kite'||L==='grit'||L==='twister'||L==='rock'||L==='clod') {}
   else if(L==='wbubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.2,c:'190,235,255',a:0.35});
   else if(L==='stinkbomb'||L==='musk'||L==='mudball'||L==='bit'||L==='rivetcan'||L==='rivet') {}
   else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||L==='quill'||L==='burr'||L==='dung'||L==='boulder'||NO_SHELL[L]) {}
@@ -346,10 +352,59 @@ function drawFireball(pr,ink,lx,ly){
   ctx.scale(0.75,0.7); tail(); ctx.fillStyle=TONES.lava.mid; ctx.fill(); ctx.restore();
   celBall(pr.x,pr.y,r*0.62,TONES.lava,ink,lx,ly);
 }
+// an Icicle Lance: a long spike of ice, point first, faceted, a bright edge along it (k: a shard, smaller)
+function drawIcicle(pr,ink,k){
+  const h=Math.atan2(pr.vy,pr.vx); ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h); ctx.scale(k,k);
+  const spike=()=>{ ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-2,-3.2); ctx.lineTo(-11,-1.6); ctx.lineTo(-12,0.4); ctx.lineTo(-3,3.2); ctx.closePath(); };
+  spike(); ctx.strokeStyle=ink; ctx.lineWidth=OW*2/k; ctx.stroke(); ctx.fillStyle=TONES.ice.mid; ctx.fill();
+  ctx.save(); spike(); ctx.clip(); ctx.fillStyle=TONES.ice.lo; ctx.fillRect(-13,0.4,24,4); ctx.fillStyle=TONES.ice.hi; ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-2,-3.2); ctx.lineTo(-6,-1); ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.restore();
+}
+// a Frost Mine in flight: a flat white disc tumbling, an icy cap and a blue light
+function drawFrostMine(pr,ink,lx,ly){
+  const a=pr.age*0.2; ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(a);
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.ellipse(0,0,7+OW,3.4+OW,0,0,7); ctx.fill();
+  ctx.fillStyle=TONES.ivory.mid; ctx.beginPath(); ctx.ellipse(0,0,7,3.4,0,0,7); ctx.fill();
+  ctx.fillStyle=TONES.ice.mid; ctx.beginPath(); ctx.ellipse(0,-1,3.6,1.8,0,0,7); ctx.fill();
+  ctx.fillStyle=pr.age%16<8?'#7fe0ff':'#2a5a7a'; ctx.beginPath(); ctx.arc(0,-1.4,1.1,0,7); ctx.fill();
+  ctx.restore();
+}
+// Glacier Drop's block: a great cube of ice falling, facets lit and shaded, cracks in it
+function drawGlacier(pr,ink){
+  const r=pr.r, x=pr.x, y=pr.y, cube=()=>{ ctx.beginPath(); ctx.moveTo(x-r,y-r*0.7); ctx.lineTo(x-r*0.5,y-r*1.1); ctx.lineTo(x+r*0.9,y-r); ctx.lineTo(x+r,y+r*0.8); ctx.lineTo(x-r*0.8,y+r); ctx.closePath(); };
+  cube(); ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.lineJoin='round'; ctx.stroke(); ctx.fillStyle='rgba(180,226,248,.95)'; ctx.fill();
+  ctx.save(); cube(); ctx.clip(); ctx.fillStyle='rgba(110,170,215,.6)'; ctx.fillRect(x-r,y+r*0.1,r*2.2,r); ctx.fillStyle='rgba(255,255,255,.7)'; ctx.beginPath(); ctx.moveTo(x-r,y-r*0.7); ctx.lineTo(x-r*0.5,y-r*1.1); ctx.lineTo(x+r*0.9,y-r); ctx.lineTo(x+r*0.2,y-r*0.55); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x-r*0.3,y-r*0.2); ctx.lineTo(x+r*0.2,y+r*0.3); ctx.lineTo(x+r*0.1,y+r*0.7); ctx.stroke(); ctx.restore();
+}
+// Sticky Ember: a glowing coal, flickering, sparks shedding
+function drawEmber(pr,ink,lx,ly){
+  const f=reduceMotion?1:0.85+0.15*Math.sin(pr.age*1.1);
+  celBall(pr.x,pr.y,pr.r*f,TONES.ember,ink,lx,ly);
+  ctx.fillStyle='rgba(60,20,10,.6)'; for(let i=0;i<3;i++){ const a=i*2.1+pr.age*0.1; ctx.beginPath(); ctx.arc(pr.x+Math.cos(a)*pr.r*0.45,pr.y+Math.sin(a)*pr.r*0.45,pr.r*0.18,0,7); ctx.fill(); }
+}
+// a Sandblaster's stream head: a tight knot of grit, streaks of sand along it
+function drawGrit(pr,ink,lx,ly){
+  celBall(pr.x,pr.y,3.4,{hi:'#fff4dc',mid:'#e2c690',lo:'#a8865a'},ink,lx,ly);
+  const h=Math.atan2(pr.vy,pr.vx), c=Math.cos(h), s=Math.sin(h); ctx.fillStyle='#d8bb88';
+  for(let i=0;i<6;i++){ const d=4+i*3, o=Math.sin(pr.age*1.7+i*2.3)*2.4; ctx.beginPath(); ctx.arc(pr.x-c*d-s*o,pr.y-s*d+c*o,1.1,0,7); ctx.fill(); }
+}
+// a Rock Lob: a heavy lump of stone, tumbling, chipped facets lit and shaded
+function drawRock(pr,ink,lx,ly){
+  const r=pr.r, a=pr.age*0.12; ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(a);
+  const lump=()=>{ ctx.beginPath(); for(let i=0;i<7;i++){ const b=i/7*Math.PI*2, k=r*(0.82+0.22*sHash(i,3)); i?ctx.lineTo(Math.cos(b)*k,Math.sin(b)*k):ctx.moveTo(Math.cos(b)*k,Math.sin(b)*k); } ctx.closePath(); };
+  lump(); ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.lineJoin='round'; ctx.stroke(); ctx.fillStyle=TONES.stone.mid; ctx.fill();
+  ctx.save(); lump(); ctx.clip(); ctx.rotate(-a); ctx.fillStyle=TONES.stone.lo; ctx.fillRect(-r,r*0.15,r*2,r); ctx.fillStyle=TONES.stone.hi; ctx.fillRect(-r,-r,r*2,r*0.5); ctx.restore();
+  ctx.restore();
+}
+// a Berm Shot: a lumpy clod of earth, crumbs falling off it
+function drawClod(pr,ink,lx,ly){
+  const c=SCENE.biome.chunks; celBall(pr.x,pr.y,pr.r,{hi:mixHex(c[0],'#ffffff',0.3),mid:c[0],lo:c[1]},ink,lx,ly);
+  ctx.fillStyle=c[2]; for(let i=0;i<4;i++){ const a=pr.age*0.15+i*1.6, d=pr.r*0.55; ctx.beginPath(); ctx.arc(pr.x+Math.cos(a)*d,pr.y+Math.sin(a)*d,pr.r*0.18,0,7); ctx.fill(); }
+}
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=surfAt(pr.x,pr.y), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -372,7 +427,7 @@ function drawShells(glows,ink){
     if(rocketish){
       const h=Math.atan2(pr.vy,pr.vx);
       if(L==='missile') drawRocket(pr.x,pr.y,h,1.25,true,TONES.gun,TONES.red,ink,lx,ly);
-      else if(L==='flare') drawRocket(pr.x,pr.y,h,1,pr.burn>0,SHELL_T.body,TONES.lamp,ink,lx,ly);
+      else if(L==='flare') drawRocket(pr.x,pr.y,h,1,pr.burn>0,SHELL_T.body,pr.arm.glacier?TONES.ice:TONES.lamp,ink,lx,ly); // (Glacier Drop's flare: an icy nose)
       else drawRocket(pr.x,pr.y,h,L==='pod'?0.7:1,pr.burn>0,SHELL_T.body,TONES.red,ink,lx,ly);
     } else if(L==='mine'){
       if(pr.chute){
@@ -433,7 +488,17 @@ function drawShells(glows,ink){
     else if(L==='bit'){ if(!pr.dig&&!pr.cave) drawDrillBit(pr,ink,lx,ly); } // the Drill Mole's: underground, it's the cracks over it that show
     else if(L==='rivetcan') drawRivetCan(pr,ink,lx,ly);
     else if(L==='rivet') drawRivet(pr,ink);
-    else if(L==='fireball') drawFireball(pr,ink,lx,ly);
+    else if(L==='fireball'||L==='spit'||L==='emberball'||L==='emberpiece') drawFireball(pr,ink,lx,ly); // (the Fire Salamander's spit and embers too)
+    else if(L==='ember') drawEmber(pr,ink,lx,ly);
+    else if(L==='icicle'||L==='shard') drawIcicle(pr,ink,L==='shard'?0.45:1);
+    else if(L==='frostmine') drawFrostMine(pr,ink,lx,ly);
+    else if(L==='glacier') drawGlacier(pr,ink);
+    else if(L==='bullet') drawSlug(pr,ink,lx,ly,1.4);
+    else if(L==='kite') drawKite(pr,ink,lx,ly);
+    else if(L==='grit') drawGrit(pr,ink,lx,ly);
+    else if(L==='twister') drawTwister(pr,performance.now()/1000);
+    else if(L==='rock') drawRock(pr,ink,lx,ly);
+    else if(L==='clod') drawClod(pr,ink,lx,ly);
     else if(L==='storm'){ // a storm seed on its way up: a charged dark ball crackling blue
       celBall(pr.x,pr.y,pr.r,TONES.gun,ink,lx,ly);
       if(pr.age%6<3){ ctx.strokeStyle='rgba(200,225,255,.9)'; ctx.lineWidth=1; ctx.beginPath(); const a=pr.age*1.7; ctx.moveTo(pr.x+Math.cos(a)*3,pr.y+Math.sin(a)*3); ctx.lineTo(pr.x+Math.cos(a+0.4)*9,pr.y+Math.sin(a+0.4)*9); ctx.stroke(); }

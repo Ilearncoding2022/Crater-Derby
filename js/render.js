@@ -32,11 +32,13 @@ function render(){
   ctx.globalAlpha=1;
   drawEmbers(glows,ink,t); // cooling crater floors
   drawSplats(ink); // dung splats lying on the ground (hits.js)
-  drawLava(t,glows,ink); // lava pools (dragon.js)
+  drawLava(t,glows,ink); // lava pools and burning ground (dragon.js, salamander.js)
+  drawIceWalls(t,ink); drawMines(t,glows,ink); // walls of ice and Frost Mines (snowmobile.js)
   drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
   drawCrates(t,glows,ink); // supply crates, landed or on their way down (crates.js)
   // vehicles, then the blast light on their facing sides
-  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared||q.snaredNow&&q===players[cur])) drawSnare(q,t,ink); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); if(!q.dead&&(q.mud||q.mudNow)) drawMud(q,t,ink); drawShield(q,t,ink); }
+  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared&&!q.frozen||q.snaredNow&&!q.frozeNow&&q===players[cur])) drawSnare(q,t,ink);
+    if(!q.dead&&!q.air&&(q.frozen||q.frozeNow&&q===players[cur])) drawFrost(q,t,ink); if(!q.dead&&q.ember>0) drawStuckEmbers(q,t,glows); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); if(!q.dead&&(q.mud||q.mudNow)) drawMud(q,t,ink); drawShield(q,t,ink); }
   if(lights) vehicleLight(lights,t);
   drawStinks(t,ink); // stink clouds hanging over the ground, see-through (stink.js)
   drawHazard(t,glows,ink); // the sea, quicksand, icy water or lava under floating ground (hazard.js)
@@ -46,11 +48,12 @@ function render(){
   if(phase==='aim' && p.hp>0&&armOf(p).lunge) drawRollReach(p,ink); // a Death Roll: how far along the ground it will roll, instead of the dial
   else if(phase==='aim' && p.hp>0){
     const D=aimDial(p); drawDialArc(p,D,ink);
+    if(armOf(p).dive) drawDiveReach(p,ink); else { // (Deep Dig: its dive's path, dozer.js)
     const m=muzzle(p); const a=worldAim(p)*Math.PI/180; const len=84+(charging?power:0)*1.8;
     for(let i=1;i<=12;i++){ const d=i/12*len; const r=3-i*0.15;
       const x=m.x+p.facing*Math.cos(a)*d, y=m.y-Math.sin(a)*d;
       ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW*0.8,0,7); ctx.fill();
-      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); } }
     drawDialKnob(p,D,ink);
   }
   drawWeatherFront(t); // blowing sand (weather.js)
@@ -85,7 +88,7 @@ function drawRollReach(p,ink){
 // than a finger needs (px = world units per css pixel).
 function aimDial(p){
   const g=gunPivot(p), px=1/(scale*cam.z);
-  const [mn,mx]=aimRange(p.type);
+  const [mn,mx]=aimRange(p.type,armOf(p));
   return {x:g.x, y:g.y, R:g.len+Math.max(30,26*px), mn, mx, band:Math.max(7,6*px), knob:Math.max(8,9*px), font:Math.max(16,13*px), px};
 }
 // canvas angle of aim angle deg, measured from the hull (0 = along it toward the side it faces, 90 = square up off it, below 0 = down),

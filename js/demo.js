@@ -28,7 +28,12 @@ const DEMO_SETUP={
   dung:{d:540,ground:'down'}, kick:{d:480,ground:'up'}, boulder:{d:500},
   wbomb:{d:620}, mud:{d:520}, deathroll:{d:300},
   drill:{d:560,ground:'ridge'}, rivets:{d:520}, cavein:{d:560},
-  fireball:{d:560,ground:'down',linger:1.4}, breath:{d:360}, dragonfire:{d:620,linger:1}
+  fireball:{d:560,ground:'down',linger:1.4}, breath:{d:360}, dragonfire:{d:620,linger:1},
+  icicle:{d:600}, frostmine:{d:520}, glacier:{d:560,linger:1},
+  spit:{d:560,linger:1}, ember:{d:540}, emberrain:{d:600,linger:1},
+  ricochet:{d:620}, mg:{d:420}, rack:{d:600},
+  kite:{d:520,wind:3}, sand:{d:520,ground:'ridge'}, twister:{d:420,wind:4},
+  rock:{d:600}, berm:{d:540}, dig:{d:200,linger:0.5}
 };
 const realNow=performance.now.bind(performance); // the wall clock (a slice runs the game on its own clock: demoT)
 let demoOn=false, demoT=0; // a slice is running (the minimap and the enemy arrow stay off its pictures); its game clock, in seconds
@@ -78,7 +83,7 @@ function demoVeh(type,team,x,facing){
 // a clean turn, as newMatch leaves one
 function demoReset(){
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; acc=0; matchT=0; doubleOn=false;
-  charging=false; power=0; ai=null; planner=null; resetStorms(); resetStinks(); resetLava(); resetCrates(); clearHolds(); clearProps(players);
+  charging=false; power=0; ai=null; planner=null; resetStorms(); resetStinks(); resetLava(); resetSnow(); resetCrates(); clearHolds(); clearProps(players);
   phase='aim'; endT=0; turnT=TURN_S; cur=0; turnTeam=0;
 }
 
@@ -88,7 +93,7 @@ function demoReset(){
 // so then the longest any piece flew counts. No yield while impact is swapped out: a match could start in between
 function* flightCap(type,i){
   demoCanvas(); demoGround(new Float32Array(DEMO.FLY_W).fill(worldH-150));
-  const p=demoVeh(type,0,400,1), [mn,mx]=aimRange(type), real=impact; let hit=0, air=0;
+  const p=demoVeh(type,0,400,1), [mn,mx]=aimRange(type,ARMS[type][i]), real=impact; let hit=0, air=0;
   players=[p]; demoReset(); p.wpn=i; p.ults=1;
   for(let a=Math.max(mn,-20);a<=mx;a+=5){
     p.angle=a; p.x=400; p.y=restY(p); projectiles=volleyOf(p,100); for(const pr of projectiles) pr.wait=0;
@@ -104,15 +109,15 @@ function* flightCap(type,i){
 // its reach, a ball rolled no way to fully grown) and what it's per, more: what else it does}. A pellet fades with distance (to
 // 30%) faster than its flight bonus builds, so its best is close in, unbonused
 function shotDamage(type,i,f){
-  const A=ARMS[type][i], V=VEH[type], d=A.dmg??V.dmg, r=Math.round, more=[];
-  if(A.pellets) f=0;
+  const A=ARMS[type][i], V=VEH[type], d=A.mine?MINE_DMG:A.dmg??V.dmg, r=Math.round, more=[]; // (a Frost Mine: its sting)
+  if(A.pellets||A.mine||A.twister) f=0; // (a mine's sting and a twister's throws don't earn the long-flight bonus)
   let lo=d, hi=d*(1+f);
   if(A.peak) lo=d*SNAP_MIN;
   if(A.breath){ lo=BREATH_FAR; hi=d; } // (hardest up close; no long-flight bonus: dragon.js)
   if(A.pellets) lo=d*0.3;
   if(A.grow) hi*=1+0.75*(GROW_MAX-1);
   const [n,unit]=A.rivets?[A.rivets,'rivet']:A.pellets?[A.pellets,A.reek?'droplet':'pellet']:A.quills?[A.quills,'quill']:A.salvo?[A.salvo,'shell']:A.swarm?[A.swarm,'pod']:
-    A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.twin?[2,'stream']:A.split?[3**A.split,'bomblet']:[1,''];
+    A.mg?[A.mg,'bullet']:A.rack?[A.rack,'rocket']:A.rain?[A.rain,'ember']:A.glacier?[1,'']:A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.twin?[2,'stream']:A.split?[3**A.split,'bomblet']:[1,''];
   if(A.burst) more.push(`then ${A.burst} small bombs, ${r(d*BURST_DMG)} each`);
   if(A.roll&&!A.grow&&!A.boulder) more.push(`+${ROLL_DPS} a second rolling through a vehicle`);
   if(A.boulder) more.push(`+${BOULDER_DPS} a second grinding`);
@@ -133,7 +138,17 @@ function shotDamage(type,i,f){
   if(A.cave) more.push('to each vehicle on its roof, plus the fall into the trench');
   if(A.lava) more.push(`its lava: ${LAVA_DMG} to a vehicle starting a turn in it, ${LAVA_IN} to drive in`);
   if(A.spray) more.push(`plus ${A.spray.n} small fireballs, ${A.spray.dmg} each, each with a pool of lava half as wide`);
-  return {main:(r(lo)===r(hi)?r(lo):r(lo)+' - '+r(hi))+(n>1?` a ${unit} × ${n}`:''), more:more.join(' · ')};
+  if(A.shards) more.push(`then ${A.shards} ice shards, ${SHARD_DMG} each`);
+  if(A.mine) more.push('to the first vehicle to drive onto it, frozen: no driving next turn');
+  if(A.glacier) more.push('then a wall of ice where it lands');
+  if(A.fire) more.push(`the ground burns: ${LAVA_DMG} to a vehicle starting a turn in it, ${LAVA_IN} to drive in`);
+  if(A.sticky) more.push(`burning: ${EMBER_DMG} a turn for ${EMBER_TURNS} turns`);
+  if(A.bounce&&A.bounceK) more.push('after glancing off the ground once');
+  if(A.kite) more.push('diving straight down from the top of its arc');
+  if(A.twister) more.push(`to each vehicle it reaches, thrown on ${TWIST_FLING} units`);
+  if(A.berm) more.push('and a mound of earth where it lands');
+  if(A.dive) more.push('to everything near its cave, never the bulldozer');
+  return {main:(r(lo)===r(hi)?r(lo):r(lo)+' - '+r(hi))+(n>1?` ${/^[aeiou]/.test(unit)?'an':'a'} ${unit} × ${n}`:''), more:more.join(' · ')};
 }
 
 /* ---------- filming ---------- */
@@ -141,7 +156,7 @@ function shotDamage(type,i,f){
 // computer scores them, a direct hit best, and among those the aim nearest the middle of its range (simulate's own flight; a Twin Jets'
 // arc between its streams). {a, pw, e: how far off}
 function* demoAim(p,tgt,A){
-  const [mn,mx]=aimRange(p.type), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
+  const [mn,mx]=aimRange(p.type,A), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,A.dive?mn:-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
   let best={a:startAim(p.type),pw:60,e:Infinity};
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
     const l=flySim(p,pr,wind,vs); if(!l) return;
@@ -189,7 +204,7 @@ function* filmShot(type,i){
       if(chargeAt<0&&f>=DEMO.AIM_F){ charging=true; chargeStart=performance.now(); chargeAt=f; }
       if(chargeAt>=0&&(f-chargeAt)/60*1000>=aim.pw/100*CHARGE_MS) fire(p,aim.pw); }
     const dt=1/60;
-    if(phase==='settle'){ matchT+=dt; stepShoves(dt); stepFalls(dt); endT-=dt; tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickCrates(dt); } // (update's own settle would start the next turn)
+    if(phase==='settle'){ matchT+=dt; stepShoves(dt); stepFalls(dt); endT-=dt; tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickMines(dt); tickCrates(dt); } // (update's own settle would start the next turn)
     else update(dt);
     cam.bump*=Math.exp(-6*dt); f++; demoT=f/60;
     if(hit<0&&T.some((q,k)=>q.hp<hp0[k])) hit=pics.length;

@@ -67,7 +67,8 @@ function smoothP(pts,sharp){ const p=new Path2D(), n=pts.length, S=new Set(sharp
 // a curving taper along pts from w0 wide to a point (a horn, a claw, a flame): its outline and the index of its tip
 function taperOf(pts,w0,n=4){ const t=tubeOf(pts,u=>w0*(1-u)+0.05,n); return {out:t.out,tip:t.sp.length}; }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino',croc:'croc',mole:'rust',dragon:'dragon'};
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino',croc:'croc',mole:'rust',dragon:'dragon',
+  snowmobile:'sorange',salamander:'magma',halftrack:'graph',yacht:'lilac',dozer:'cat'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
 // a menu picture held still; a gallery card's vehicle drives on the spot (q.roam: menu.js), so it moves like one driving in the match
@@ -79,6 +80,7 @@ const antA=(q,t)=>posed(q)?-0.1:(q.ant||0)*(reduceMotion?0.35:1)+(reduceMotion||
 
 // wheels, tyres, rims and tracks are gnd: they stay on the ground while the body bobs over them
 function vehicleParts(q,phi,t){
+  if(ART5[q.type]) return art5Parts(q,phi,t); // the fifth wave's (vehicles5.js)
   const P=[], roll=(q.odo||0)*q.facing; // distance rolled in the mirrored local frame, so wheels and treads turn the right way either side
   const part=(p,tone,y0,y1,o)=>P.push(Object.assign({p,tone,y0,y1},o));
   const seam=(...pts)=>P.push({seam:pts});
@@ -851,12 +853,18 @@ const MUZ={
   beetle:{t:0.05,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true}, // dust: no flash, only a puff of dust off its legs as they fling
   croc:{t:0.04,L:0,W:0,n:0,smoke:2,sr:3,rise:0.2,glow:0,dust:true}, // its tail flicks the shot off: a puff of dust, no flash
   mole:{t:0.06,L:10,W:7,n:6,smoke:4,sr:4,rise:0.3,glow:12},
-  dragon:{t:0.07,L:14,W:9,n:7,smoke:3,sr:4,rise:0.5,glow:18} // a gout of flame out of its jaws
+  dragon:{t:0.07,L:14,W:9,n:7,smoke:3,sr:4,rise:0.5,glow:18}, // a gout of flame out of its jaws
+  snowmobile:{t:0.05,L:9,W:6,n:6,smoke:2,sr:3,rise:0.2,glow:10},
+  salamander:{t:0.06,L:11,W:7,n:6,smoke:2,sr:3,rise:0.4,glow:14}, // a spit of fire out of its jaws
+  halftrack:{t:0.04,L:10,W:5,n:6,smoke:2,sr:2.6,rise:0.1,glow:10},
+  yacht:{t:0.05,L:8,W:6,n:6,smoke:2,sr:3,rise:0.2,glow:9},
+  dozer:{t:0.06,L:12,W:8,n:6,smoke:5,sr:4.5,rise:0.4,glow:12}
 };
 // the hull's tilt on the canvas (radians, + = nose down when facing right), following the ground under it; a hovering Drifter
 // follows it across the whole stretch it floats over (restY), so a crest or a gully doesn't tip it over. One in the air or a
 // menu preview stays level
 function hullSlope(q){
+  if(q.diveA!==undefined) return q.diveA; // nose first down its tunnel (Deep Dig: dozer.js)
   if(!ground||q.preview||q.air||VEH[q.type].upright) return 0;
   const d=VEH[q.type].hover?HOVER_W:4, xa=clamp(Math.round(q.x-d),0,WORLD_W-1), xb=clamp(Math.round(q.x+d),0,WORLD_W-1);
   const y=q.y+8, c=surfAt(q.x,y); if(!(c<Infinity)||xb<=xa) return 0; // over open air it stays level
@@ -1182,7 +1190,8 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8,croc:0.6,mole:0.5,dragon:0.06};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8,croc:0.6,mole:0.5,dragon:0.06,snowmobile:0.7,salamander:0.5,halftrack:0.6,yacht:0.06,dozer:0.35};
+const WHIPS=new Set(['buggy','tank','snowmobile','halftrack']); // the vehicles with a whip antenna (or a flag on one) on a spring (driveTick)
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback.
 // The Phoenix's (and the Dragon's) wingbeat phase (q.flap) runs on: about once a second while it waits, faster on its turn, faster again while it moves,
@@ -1191,7 +1200,7 @@ function driveTick(q,d,dt){
   q.drv=d?Math.min(1,(q.drv||0)+dt*10):Math.max(0,(q.drv||0)-dt*6);
   if(q.type==='porcupine'&&q.bare>0&&q!==players[cur]) q.bare=Math.max(0,q.bare-dt*0.25); // its back quills grow back while it waits
   if((q.type==='thunderbird'||q.type==='dragon')&&!q.dead){ const mine=q===players[cur]&&phase!=='over'; q.flap=((q.flap||0)+dt*2*Math.PI*(1+(mine?0.6:0)+q.drv*1.1+Math.abs(wind)*0.06))%(2*Math.PI*1000); }
-  if(q.type!=='buggy'&&q.type!=='tank') return;
+  if(!WHIPS.has(q.type)) return;
   const dir=Math.sign(d)*q.facing, tgt=clamp(wind*0.025*q.facing,-0.25,0.25)-dir*(0.6+Math.sin((q.odo||0)*0.42)*0.15);
   let v=q.antV||0; const k=reduceMotion?0.4:1;
   if((q.recoil||0)>(q.rc0||0)+1) v+=9*k; // body jerks back, tip lags forward
@@ -1231,7 +1240,7 @@ function artTopsAt(type,ks,bare){
   return ks.map((k,j)=>{ for(let i=j*S+3;i<(j+1)*S;i+=4) if(d[i]>40) return up-Math.floor((i-j*S)/(Q*4))/K; return 0; });
 }
 // the steps of aim type can take that aren't measured yet, and measuring them
-function artTodo(type,bare){ const T=artSet(type,bare), [mn,mx]=aimRange(type), ks=[];
+function artTodo(type,bare){ const T=artSet(type,bare), [mn,mx]=aimSpan(type), ks=[]; // (every weapon's aims: core.js)
   for(let k=Math.floor(mn/ART_STEP);k<=Math.floor(mx/ART_STEP)+1;k++) if(T[k]===undefined) ks.push(k);
   return ks; }
 function artFill(type,ks,bare){ const T=artSet(type,bare); if(ks.length) artTopsAt(type,ks,bare).forEach((v,j)=>T[ks[j]]=v); }
