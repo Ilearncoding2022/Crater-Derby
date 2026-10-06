@@ -1,7 +1,8 @@
 // Weather events: a lightning column that charges shells flying through it (a charged shell brings a bolt down where it lands)
 // and a cyclone that catches shells, spins them and flings them on faster. Lightning reaches from the sky to the bottom of the
 // world; a cyclone only down to the ground (at each x across it, the first ground from the top: cycloneOver), so nothing under
-// ground (in a cave, under a floating island) is caught or shoved, and a caught shell that meets ground goes off there.
+// ground (in a cave, under a floating island) is caught, and a caught shell that meets ground goes off there. Vehicles drive
+// through both: lightning zaps one on its way in, a cyclone leaves it be.
 // And Sudden Death's storm: rain over the whole map, and lightning striking every vehicle at every turn change.
 'use strict';
 
@@ -12,9 +13,9 @@
 // pace per round however many teams and vehicles there are; in 1v1 that is every turn.
 const WX_P=0.18, WX_T0=2, WX_LIFE=[2,4], WX_DRIFT=12, WX_CLEAR=150;
 // lightning: column width; a charged shell's bolt (full shell, or one piece of a split, a volley or a burst), frames after it
-// lands (its crater: only how big its blast looks, as no event's lightning digs); HP a vehicle standing in the column loses, once a
-// turn (boltDown: cover can take it instead)
-const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=8;
+// lands (its crater: only how big its blast looks, as no event's lightning digs); HP a vehicle loses each time it goes into the
+// column, flat (boltDown: cover can take it instead)
+const BOLT_W=30, BOLT_FULL={dmg:24,splash:45,crater:14}, BOLT_PIECE={dmg:10,splash:32,crater:7}, BOLT_WAIT=12, BOLT_ZAP=10;
 // Sudden Death (doubleOn): rain over the whole map, and at every turn change a bolt comes down on every vehicle still in it for SD_ZAP,
 // flat (double damage doesn't apply to it; a shield takes it instead, and breaks). The rain is for looks: shells fly through it as before
 const SD_ZAP=10;
@@ -62,7 +63,7 @@ function stormsTurn(p){
       const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
       if(x!==null){ newStorm(kind,x,w); news.push(kind==='cyclone'?'A cyclone forms':'Lightning storm rolls in'); } }
   }
-  stormVehicle(p); updateStormHud();
+  p.inBolt=0; stormVehicle(p); updateStormHud();
   return news.join(' · ');
 }
 // Sudden Death's lightning, at a turn change (match.js): a bolt comes down on every vehicle still in it
@@ -203,16 +204,16 @@ function skyStrike(pr){
 }
 
 /* ---------- vehicles ---------- */
-// the vehicle whose turn it is: at the start of its turn, and while it drives. Standing in lightning brings a bolt down on it once
-// a turn, BOLT_ZAP HP (boltDown: ground or a vehicle over it takes the bolt instead); a cyclone shoves it out by the nearer side
-// (Deep Roots holds the Oak)
+// the vehicle whose turn it is: at the start of its turn, and while it drives. Both kinds can be driven through. Lightning brings a
+// bolt down on it each time it goes in (or once, standing in it as its turn starts: stormsTurn clears q.inBolt), BOLT_ZAP HP
+// (boltDown: ground or a vehicle over it takes the bolt instead); a cyclone does nothing to it
 function stormVehicle(q){
   if(q.hp<=0||q.sunk||q.air||q.towed) return;
-  for(const c of storms){ if(c.dying) continue;
-    const reach=c.w/2+VEH_BOX[q.type].rx*0.5, d=Math.abs(q.x-c.x); if(d>=reach) continue;
-    if(c.kind==='bolt'){ const n=stormTurn(); if(q.zapTurn===n) continue; q.zapTurn=n;
-      boltDown(q,BOLT_ZAP*(doubleOn?2:1),c.x,c.x); settle(); shake=Math.max(shake,reduceMotion?0:4); }
-    else if(!q.shove&&!q.fall&&!VEH[q.type].rooted&&cycloneOver(q.x,q.y+4)){ q.shove={left:reach+6-d,dir:Math.sign(q.x-c.x)||-q.facing}; puff(q.x,q.y+4,SCENE.biome.chunks[0],6); } } // (not one under ground the cyclone stops at)
+  let inBolt=0;
+  for(const c of storms){ if(c.dying||c.kind!=='bolt'||Math.abs(q.x-c.x)>=c.w/2+VEH_BOX[q.type].rx*0.5) continue;
+    inBolt=c.id; if(q.inBolt===c.id) continue; // (already zapped on the way in)
+    boltDown(q,BOLT_ZAP,c.x,c.x); settle(); shake=Math.max(shake,reduceMotion?0:4); }
+  q.inBolt=inBolt;
 }
 
 /* ---------- hud ---------- */
