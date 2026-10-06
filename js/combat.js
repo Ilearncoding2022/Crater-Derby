@@ -413,6 +413,7 @@ function stepProjectiles(){
     if(pr.charged&&!pr.bolted&&pr.stuck>0){ pr.bolted=true; next.push(chargeBolt(pr)); } // a charged flare brings its bolt down where it plants
     if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
     if(pr.tun&&pr.age%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),2); // soil cracks over the root as it tunnels
+    kothRockTrail(pr); // its glowing path through King of the Hill's ground (koth.js)
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }

@@ -12,23 +12,25 @@
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
 .top{align-items:center}
-/* setup row: the presets, then how many teams and how many vehicles a team (side by side, wrapping on phones) */
+/* setup row: the game mode beside the presets, then how many teams and how many vehicles a team (each pair side by side, wrapping on
+   phones), and a line under them on what the chosen game and preset are */
 .setupRow{display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px}
-.countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
+.modeRow,.countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
+.modeRow #gameSeg{flex:1 1 280px} .modeRow #modeSeg{flex:1 1 150px}
 .countRow .sizeRow{flex:1 1 260px} .countRow .teamsRow{flex:1 1 170px}
+.setupCap{margin:0;text-align:center;font-size:13px;color:var(--muted)}
 .seg button:disabled{opacity:.35;cursor:default}
-/* the game mode: Deathmatch or King of the Hill, each with a line on what wins */
-#gameSeg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;font-weight:700}
-#gameSeg small{font-size:12px;font-weight:500;color:var(--muted)}
+/* the game mode: Deathmatch or King of the Hill (what wins is in its title, and in the line under the setup row) */
+#gameSeg button{padding:10px 8px;font-weight:600;white-space:nowrap}
 /* King of the Hill's map has only its ground to pick */
 #mapOpts.koth .dmOnly{display:none}
 .kothNote{display:none;margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
 #mapOpts.koth .kothNote{display:block}
-/* the play modes: who's on each side, in the first two teams' colours, over the name */
-#modeSeg button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;font-weight:600}
-#modeSeg .vs{display:flex;align-items:center;gap:6px;opacity:.55}
+/* the play modes: who's on each side, in the first two teams' colours (the name is in its title, and in the line under the setup row) */
+#modeSeg button{display:flex;justify-content:center;align-items:center;padding:8px}
+#modeSeg .vs{display:flex;align-items:center;gap:4px;opacity:.55}
 #modeSeg button.on .vs{opacity:1}
-#modeSeg svg{width:26px;height:26px;fill:currentColor} #modeSeg svg.a{color:var(--p1)} #modeSeg svg.b{color:var(--p2)}
+#modeSeg svg{width:22px;height:22px;fill:currentColor} #modeSeg svg.a{color:var(--p1)} #modeSeg svg.b{color:var(--p2)}
 #modeSeg .vs i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .sizeRow{display:flex;align-items:center;gap:10px}
 .sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}

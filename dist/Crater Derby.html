@@ -57,23 +57,25 @@ button.disabled,button:disabled{opacity:.45;pointer-events:none}
 .seg button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .top,.foot{display:flex;flex-direction:column;gap:16px}
 .top{align-items:center}
-/* setup row: the presets, then how many teams and how many vehicles a team (side by side, wrapping on phones) */
+/* setup row: the game mode beside the presets, then how many teams and how many vehicles a team (each pair side by side, wrapping on
+   phones), and a line under them on what the chosen game and preset are */
 .setupRow{display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px}
-.countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
+.modeRow,.countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
+.modeRow #gameSeg{flex:1 1 280px} .modeRow #modeSeg{flex:1 1 150px}
 .countRow .sizeRow{flex:1 1 260px} .countRow .teamsRow{flex:1 1 170px}
+.setupCap{margin:0;text-align:center;font-size:13px;color:var(--muted)}
 .seg button:disabled{opacity:.35;cursor:default}
-/* the game mode: Deathmatch or King of the Hill, each with a line on what wins */
-#gameSeg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;font-weight:700}
-#gameSeg small{font-size:12px;font-weight:500;color:var(--muted)}
+/* the game mode: Deathmatch or King of the Hill (what wins is in its title, and in the line under the setup row) */
+#gameSeg button{padding:10px 8px;font-weight:600;white-space:nowrap}
 /* King of the Hill's map has only its ground to pick */
 #mapOpts.koth .dmOnly{display:none}
 .kothNote{display:none;margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
 #mapOpts.koth .kothNote{display:block}
-/* the play modes: who's on each side, in the first two teams' colours, over the name */
-#modeSeg button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;font-weight:600}
-#modeSeg .vs{display:flex;align-items:center;gap:6px;opacity:.55}
+/* the play modes: who's on each side, in the first two teams' colours (the name is in its title, and in the line under the setup row) */
+#modeSeg button{display:flex;justify-content:center;align-items:center;padding:8px}
+#modeSeg .vs{display:flex;align-items:center;gap:4px;opacity:.55}
 #modeSeg button.on .vs{opacity:1}
-#modeSeg svg{width:26px;height:26px;fill:currentColor} #modeSeg svg.a{color:var(--p1)} #modeSeg svg.b{color:var(--p2)}
+#modeSeg svg{width:22px;height:22px;fill:currentColor} #modeSeg svg.a{color:var(--p1)} #modeSeg svg.b{color:var(--p2)}
 #modeSeg .vs i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .sizeRow{display:flex;align-items:center;gap:10px}
 .sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
@@ -624,12 +626,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.36.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.37.0</span></h1>
   <div class="setupRow">
-  <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true">Deathmatch<small>Last team standing</small></button><button data-game="koth" aria-pressed="false">King of the Hill<small>Hold the summit for points</small></button></div>
-  <div class="seg" id="modeSeg">
-    <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
-    <button data-mode="hotseat"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icHuman"/></svg></span>Human versus Human</button>
+  <div class="modeRow">
+  <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
+  <div class="seg" id="modeSeg" role="group" aria-label="Players">
+    <button data-mode="ai" class="on" title="Human versus AI" aria-label="Human versus AI"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span></button>
+    <button data-mode="hotseat" title="Human versus Human" aria-label="Human versus Human"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icHuman"/></svg></span></button>
+  </div>
   </div>
   <div class="countRow">
   <div class="sizeRow teamsRow"><span class="lab" id="teamsLab">Teams</span>
@@ -637,6 +641,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div class="sizeRow"><span class="lab" id="sizeLab">Vehicles per team</span>
   <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLab"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
   </div>
+  <p class="setupCap" id="setupCap" aria-live="polite"></p>
   </div>
   </div>
   <div class="vehicles">
@@ -821,7 +826,7 @@ const VEH={
   porcupine:{name:'Porcupine', hp:210, dmg:13, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
   beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55},
   croc:{name:'Crocodile', hp:230, dmg:30, splash:50, crater:26, wind:1.0, speed:1, move:200, w:44, h:12, aimC:25, aimS:15, aim0:25},
-  mole:{name:'Drill Mole', hp:230, dmg:28, splash:46, crater:22, wind:1.1, speed:0.95, move:170, w:40, h:16, aimC:35, aimS:35, aim0:35},
+  mole:{name:'Drill Mole', hp:230, dmg:28, splash:46, crater:22, wind:1.1, speed:0.95, move:170, w:40, h:16, aimC:20, aimS:50, aim0:35},
   dragon:{name:'Dragon', hp:190, dmg:32, splash:50, crater:22, wind:1.0, speed:1, move:240, w:38, h:16, hover:true, aimC:35, aimS:40, aim0:30, lavaK:0.75},
   snowmobile:{name:'Snowmobile', hp:210, dmg:34, splash:38, crater:14, wind:0.8, speed:1.1, move:290, w:42, h:11, aimC:40, aimS:30, aim0:30, skis:true, slide:1.5},
   salamander:{name:'Fire Salamander', hp:180, dmg:26, splash:42, crater:14, wind:1.0, speed:1, move:260, w:38, h:10, aimC:45, aimS:30, aim0:35, cling:true, lavaK:0},
@@ -1864,10 +1869,11 @@ function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8, V=VEH[q.type];
 // A blast takes its circle out of the ground. Ground left above the circle in a column stays only if it's at least roofMin
 // thick; a thinner roof falls in with it, so a hit from above opens its crater to the sky as it always has, while a hit into a
 // cliff face or the underside of floating ground leaves an overhang. Ground reaching down forever is never dug below the
-// bedrock floor 12 up from the world's bottom, nor (King of the Hill) into the bedrock under the hill. Slivers thinner than 1.5 go too
+// bedrock floor 12 up from the world's bottom, nor (King of the Hill) under the ground's surface as made. Slivers thinner than 1.5 go too
 const ROOF_MIN=16;
 function carve(cx,cy,R){
   cutGround(Math.floor(cx-R),Math.ceil(cx+R),x=>{ const dx=x-cx, d=Math.sqrt(Math.max(0,R*R-dx*dx)); return [cy-d,cy+d]; },Math.max(ROOF_MIN,R*0.5));
+  if(kothOn()&&!lastDug) return; // (King of the Hill's ground it couldn't dig: no scorch either, as if it were a crater)
   craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(T&&cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
   markTerrain(cx-R-TILE_M,cx+R+TILE_M);
 }
@@ -1892,7 +1898,7 @@ function carveShaft(cx,cy,D,a,burnt){
     for(let k=0;k<out.length;k+=2){ out[k]-=rough(x,k+1); out[k+1]+=rough(x,k+2); }
     return out; },SHAFT_ROOF);
   const mx=cx+c*L/2, my=cy+s*L/2;
-  if(burnt){ craters.push({x:mx,y:my,r:h}); if(soilKey) for(const T of soilTiles) if(T&&xb+20>T.x0&&xa-20<T.x0+T.w) scorch(T.cv.getContext('2d'),mx,my,h); }
+  if(burnt&&!(kothOn()&&!lastDug)){ craters.push({x:mx,y:my,r:h}); if(soilKey) for(const T of soilTiles) if(T&&xb+20>T.x0&&xa-20<T.x0+T.w) scorch(T.cv.getContext('2d'),mx,my,h); }
   markTerrain(xa-TILE_M,xb+TILE_M);
 }
 // takes span(x) = [top, bottom, top, bottom, ...] (top down) out of each column x0..x1, each under the roof rule above (roofMin: the
@@ -1902,7 +1908,7 @@ function cutGround(x0,x1,span,roofMin){
   lastDug=0;
   for(let x=x0;x<=x1;x++){ const S=span(x);
    for(let j=0;j<S.length;j+=2){
-    const lo=S[j], bot=S[j+1], c=cols[x], out=[], core=Math.min(bed,kothCoreAt(x));
+    const lo=S[j], bot=S[j+1], c=cols[x], out=[], core=Math.min(bed,kothFloorAt(x));
     for(let k=0;k<c.length;k+=RS){ const t=c[k], b=c[k+1], p=c[k+2], t0=c[k+3], hi=b===Infinity?Math.min(core,bot):bot;
       if(t>=hi||b<=lo||hi-Math.max(t,lo)<1.5){ out.push(t,b,p,t0); continue; } // (a graze at the circle's edge cuts nothing)
       const roof=lo-t>=roofMin; // otherwise nothing above the circle, or too little to hold
@@ -2707,6 +2713,7 @@ function remapHeight(h){
   for(const p of terra.pieces){ for(let i=0;i<p.top.length;i++){ p.top[i]*=k; p.bot[i]*=k; } if(p.bot[0]===Infinity) for(let i=0;i<p.top.length;i++) p.top[i]=Math.min(h-12,p.top[i]); }
   for(const v of terra.caves) for(const gs of v.g) for(let i=0;i<gs.length;i++) gs[i]*=k;
   for(const cr of craters) cr.y*=k;
+  kothRemap(k); // King of the Hill's summit, zone, bedrock and undiggable ground (koth.js)
   for(const d of diamonds){ d.y*=k; gemFit(d); } keepDiamonds(0,WORLD_W-1);
   const sy=o=>{ if(o.y!==undefined) o.y*=k; };
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
@@ -3390,6 +3397,7 @@ function stepProjectiles(){
     if(pr.charged&&!pr.bolted&&pr.stuck>0){ pr.bolted=true; next.push(chargeBolt(pr)); } // a charged flare brings its bolt down where it plants
     if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
     if(pr.tun&&pr.age%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),2); // soil cracks over the root as it tunnels
+    kothRockTrail(pr); // its glowing path through King of the Hill's ground (koth.js)
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
@@ -3987,17 +3995,23 @@ const KOTH_ZW=325, KOTH_CLOSE=0.1, KOTH_CLOSES=8, KOTH_SHRINK=1, KOTH_CEIL=170, 
 // screen), the world grows taller, as a tall layout's does (makeLayout in terrain.js), and the camera follows up and down. Each team's
 // base is on its ledge: its vehicles stand KOTH_BASE from the middle and KOTH_STEP apart, on outward. Small rolls over it all (the
 // flattest hills, mirrored so both sides are alike, and gentler on the summit and the ledges), and no slope steeper than KOTH_SLOPE, so
-// every vehicle can drive up it. Under the hill lies bedrock KOTH_CORE under the surface as made (out to KOTH_CORE_IN from the middle,
-// then curving down to the world's bottom by KOTH_CORE_OUT past the ledge's inner end) that no blast digs
-const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=294, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=960, KOTH_STEP=80, KOTH_SLOPE=0.75, KOTH_CORE=46, KOTH_CORE_IN=600, KOTH_CORE_OUT=60;
-// the match's: the summit's x and its height as made, the zone's ceiling, its half width now and where it's going, the bedrock's top in
-// each column (null on other maps), each team's points, and the turn change's steps (scored, the final whistle blown)
-const koth={cx:0, top:0, ceil:0, zw:KOTH_ZW, zwTo:KOTH_ZW, core:null, pts:[0,0], scored:false, final:false, tie:false};
+// every vehicle can drive up it (in King of the Hill any vehicle climbs any slope: driveStep in match.js). Under the hill lies bedrock
+// KOTH_CORE under the surface as made (out to KOTH_CORE_IN from the middle, then curving down to the world's bottom by KOTH_CORE_OUT past
+// the ledge's inner end), seen in the hill's cross-section. No ground the map was made with can be dug at all (kothFloorAt): a blast
+// leaves no crater, a shot no tunnel; only ground heaped up on it since (a Berm Shot's mound, a Glacier Drop's ice) can be blasted away
+const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=588, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=960, KOTH_STEP=80, KOTH_SLOPE=1.25, KOTH_CORE=120, KOTH_CORE_IN=600, KOTH_CORE_OUT=60;
+// a shot going through the ground (a Drill Charge, or anything else that tunnels) digs no tunnel to show where it is, so its path
+// glows behind it, KOTH_ROCK_TRAIL steps of it, and the shot itself is drawn over the ground (drawRockShots)
+const KOTH_ROCK_TRAIL=8;
+// the match's: the summit's x and its height as made, the zone's ceiling, its half width now and where it's going, the bedrock's top and
+// the ground's surface as made in each column (null on other maps), each team's points, and the turn change's steps (scored, the final
+// whistle blown)
+const koth={cx:0, top:0, ceil:0, zw:KOTH_ZW, zwTo:KOTH_ZW, core:null, floor:null, pts:[0,0], scored:false, final:false, tie:false};
 
 /* ---------- map ---------- */
 // the layout for a view H tall and W wide, from rnd (the setup screen's preview passes a seeded one), as makeLayout gives one: a
-// single grounded piece wall to wall, no caves, no hazard, and the world's height (H or more); plus the summit's x and height and the
-// bedrock's top
+// single grounded piece wall to wall, no caves, no hazard, and the world's height (H or more); plus the summit's x and height, the
+// bedrock's top and the surface as made (floor)
 function kothLayout(H,W,rnd){
   const cx=Math.floor(W/2), low=Math.min(H*0.7,H-130), shelf=H*KOTH_SHELF, rise=KOTH_RISE;
   const [L0,L1]=KOTH_LEDGE, fall=u=>0.5+0.5*Math.cos(Math.PI*clamp(u,0,1)), hump=u=>u>0&&u<1?Math.sin(Math.PI*u):0;
@@ -4016,16 +4030,21 @@ function kothLayout(H,W,rnd){
   const grow=Math.max(0,Math.ceil(H*TOP_ROOM-top)); // (the summit too near the top: the world grows, everything moving down with it)
   if(grow) for(let x=0;x<W;x++){ g[x]+=grow; core[x]+=grow; }
   const piece={xa:0,xb:W-1,top:g,bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true};
-  return {pieces:[piece],hazard:false,nLow:1,caves:[],H:H+grow,cx,top:g[cx],core};
+  return {pieces:[piece],hazard:false,nLow:1,caves:[],H:H+grow,cx,top:g[cx],core,floor:Float32Array.from(g)};
 }
 // where the vehicles start, team 0's then team 1's, each in slot order: on its own side's ledge, outward from the hill
 function kothSpawns(n){ const per=Math.max(1,Math.round(n/2)), xs=[];
   for(let i=0;i<n;i++){ const t=Math.floor(i/per), s=i%per; xs.push(koth.cx+(t?1:-1)*(KOTH_BASE+s*KOTH_STEP)); }
   return xs; }
-// the map just made (genTerrain): its summit, the zone's ceiling and the bedrock, or none for another mode's map
-function kothMap(L){ koth.core=L?L.core:null; if(!L) return; koth.cx=L.cx; koth.top=L.top; koth.ceil=L.top-KOTH_CEIL; }
-// the top of the bedrock in column x (Infinity: none), where cutGround stops digging
+// the map just made (genTerrain): its summit, the zone's ceiling, the bedrock and the surface as made, or none for another mode's map
+function kothMap(L){ koth.core=L?L.core:null; koth.floor=L?L.floor:null; if(!L) return; koth.cx=L.cx; koth.top=L.top; koth.ceil=L.top-KOTH_CEIL; }
+// the top of the bedrock in column x (Infinity: none), as painted
 function kothCoreAt(x){ return koth.core&&!demoOn?koth.core[x]:Infinity; }
+// the world stretched k times as tall (remapHeight in viewport.js): the summit, the zone's ceiling, the bedrock and the surface as made
+function kothRemap(k){ koth.top*=k; koth.ceil*=k; for(const a of [koth.core,koth.floor]) if(a) for(let x=0;x<a.length;x++) a[x]*=k; }
+// the deepest anything may dig in column x (Infinity: no limit): the surface as made, so nothing digs into the map's own ground
+// (cutGround in terrain.js; Deep Dig: dozer.js)
+function kothFloorAt(x){ return koth.floor&&!demoOn?koth.floor[x]:Infinity; }
 // the bedrock on a soil tile (paintSoilTile in terrain.js), from its top down: dark rock with a paler, cracked top edge, showing
 // wherever a crater opens down to it. Its blocks and cracks come from x itself, so every tile agrees at the seams
 function paintKothCore(c,lo,hi,P){
@@ -4048,6 +4067,34 @@ function paintKothCore(c,lo,hi,P){
   for(let x=Math.ceil(a/9)*9;x<=b;x+=9){ const y=C[x]; if(!(y<Infinity)) continue; const j=hash(x+3); if(j<0.5) continue;
     c.beginPath(); c.ellipse(x,y+8+hash(x+11)*60,1.2+j,0.8+j*0.6,j*3,0,7); c.fill(); }
   c.restore();
+}
+
+// a shot underground (its own look hidden there: drawShells), and whether (x, y) is in the ground that can't be dug
+const kothUnder=pr=>pr.dig||pr.cave||pr.burrow>0||pr.tun;
+const kothInGround=(x,y)=>y>=kothFloorAt(clamp(Math.round(x),0,WORLD_W-1));
+// each step (stepProjectiles): its glowing path through the ground grows while it's in it, and fades out once it's through
+function kothRockTrail(pr){
+  if(!koth.core||demoOn||!kothUnder(pr)&&!pr.rock) return; const T=pr.rock||(pr.rock=[]);
+  if(kothUnder(pr)&&kothInGround(pr.x,pr.y)) T.push([pr.x,pr.y]); else T.shift();
+  if(T.length>KOTH_ROCK_TRAIL) T.shift();
+}
+// the shots in the ground, over it: the glowing path, faint at its old end, then the shot (the Drill Charge's bit, anything else an
+// ember) in a halo
+function drawRockShots(glows,ink){
+  if(!koth.core||demoOn) return;
+  ctx.lineCap='round';
+  for(const pr of projectiles){
+    const T=pr.rock; if(T&&T.length>1) for(let i=1;i<T.length;i++){ const f=i/T.length;
+      ctx.globalAlpha=f*0.9; ctx.strokeStyle='#ff9a3c'; ctx.lineWidth=2+f*4; ctx.beginPath(); ctx.moveTo(T[i-1][0],T[i-1][1]); ctx.lineTo(T[i][0],T[i][1]); ctx.stroke();
+      ctx.globalAlpha=f; ctx.strokeStyle='#ffe2a8'; ctx.lineWidth=1+f*1.5; ctx.stroke(); }
+    ctx.globalAlpha=1;
+    if(!kothUnder(pr)||!kothInGround(pr.x,pr.y)) continue;
+    const halo=ctx.createRadialGradient(pr.x,pr.y,0,pr.x,pr.y,20); halo.addColorStop(0,'rgba(255,190,100,0.75)'); halo.addColorStop(1,'rgba(255,140,60,0)');
+    ctx.fillStyle=halo; ctx.beginPath(); ctx.arc(pr.x,pr.y,20,0,7); ctx.fill();
+    glows.push({x:pr.x,y:pr.y,r:18,c:'255,180,90',a:0.8});
+    if(pr.look==='bit') drawDrillBit(pr,ink,0.6,-0.8);
+    else { ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(pr.x,pr.y,4.5+OW,0,7); ctx.fill(); ctx.fillStyle='#ffd27a'; ctx.beginPath(); ctx.arc(pr.x,pr.y,4.5,0,7); ctx.fill(); }
+  }
 }
 
 /* ---------- the zone ---------- */
@@ -4894,9 +4941,10 @@ function drawMud(q,t,ink){
 // surface (caveStep), then its roof falls in, on every map, and everything standing on it drops into the trench (caveIn)
 'use strict';
 
-// Drill Charge: its speed underground; the tunnel's radius; how wide the U is for each unit of landing speed, and its least and most
-// width; the steepest and flattest it goes in (radians below level); how far it may go on past the end of the U to break out of a hill
-const DIG_V=5, DIG_R=8, DIG_K=12, DIG_W=[100,340], DIG_TH=[0.35,1.4], DIG_OUT=60;
+// Drill Charge: its speed underground, a frame, taken DIG_STEP at a time (so its tunnel stays smooth and it never skips over a thin
+// hollow); the tunnel's radius; how wide the U is for each unit of landing speed, and its least and most width; the steepest and
+// flattest it goes in (radians below level); how near the world's floor and sides it may go
+const DIG_V=15, DIG_STEP=5, DIG_R=8, DIG_K=12, DIG_W=[100,340], DIG_TH=[0.35,1.4], DIG_FLOOR=14, DIG_EDGE=4;
 // Cave-In: its speed, the deepest the middle of its tunnel runs under the surface, and the tunnel's radius
 const CAVE_V=7, CAVE_D=34, CAVE_R=11;
 const TOSS_UP=36; // how high a vehicle over a Drill Charge's exit is thrown (no fall damage for it)
@@ -4906,19 +4954,31 @@ const TOSS_UP=36; // how high a vehicle over a Drill Charge's exit is thrown (no
 function startDig(pr){
   const s=Math.hypot(pr.vx,pr.vy), d=Math.sign(pr.vx)||pr.owner.facing, th=clamp(Math.atan2(pr.vy,Math.abs(pr.vx)),DIG_TH[0],DIG_TH[1]);
   const W=clamp(s*DIG_K,DIG_W[0],DIG_W[1]), R=W/(2*Math.sin(th));
-  pr.dig={d,R,th,ph:-th,cx:pr.x+d*R*Math.sin(th),cy:pr.y-R*Math.cos(th),n:0,out:0};
+  pr.dig={d,R,th,ph:-th,cx:pr.x+d*R*Math.sin(th),cy:pr.y-R*Math.cos(th),n:0};
   pr.landed=true; pr.vx=pr.vy=0;
 }
-// one step along the U; 'hit' where it comes out of the ground (or reaches bedrock, the hazard or a diamond)
+// one step along the U; 'hit' only where it breaks out into open air: out of the ground, or into any hollow under it (a cave, an
+// older tunnel, the air under floating ground, the sea or lava under it). Nothing underground stops it: past the end of the U, still
+// in a hill, it carries on up the way it was going; at the world's floor it runs level until the U brings it back up; at the
+// world's side it climbs straight up; and it drills on through ground it can't dig (King of the Hill) and past buried
+// diamonds. Its own tunnel (pr.bored, as digWork has bored it) isn't a hollow it can break into: climbing a world's side, it goes up
+// through it. A frame is DIG_V/DIG_STEP steps, each one's point kept in D.pts for digWork to bore
 function digStep(pr){
-  const D=pr.dig; pr.px=pr.x; pr.py=pr.y; D.n++;
-  if(D.ph<D.th){ D.ph=Math.min(D.th,D.ph+DIG_V/D.R); pr.x=D.cx+D.d*D.R*Math.sin(D.ph); pr.y=D.cy+D.R*Math.cos(D.ph); }
-  else { pr.x+=D.d*Math.cos(D.th)*DIG_V; pr.y-=Math.sin(D.th)*DIG_V; if(++D.out>DIG_OUT) return 'hit'; } // past the U, still in a hill: on up the way it was going
+  const D=pr.dig; pr.px=pr.x; pr.py=pr.y; D.pts=[]; let r='fly';
+  for(let k=0;k<DIG_V/DIG_STEP&&r==='fly';k++){ D.n++;
+    if(D.wall) pr.y-=DIG_STEP;
+    else if(D.ph<D.th){ D.ph=Math.min(D.th,D.ph+DIG_STEP/D.R); pr.x=D.cx+D.d*D.R*Math.sin(D.ph); pr.y=Math.min(D.cy+D.R*Math.cos(D.ph),worldH-DIG_FLOOR); }
+    else { pr.x+=D.d*Math.cos(D.th)*DIG_STEP; pr.y-=Math.sin(D.th)*DIG_STEP; } // past the U, still in a hill: on up the way it was going
+    if(pr.x<DIG_EDGE||pr.x>WORLD_W-1-DIG_EDGE){ pr.x=clamp(pr.x,DIG_EDGE,WORLD_W-1-DIG_EDGE); D.wall=true; }
+    D.pts.push([pr.x,pr.y]);
+    if(D.n>3&&!solidAt(pr.x,pr.y)&&!ownTunnel(pr)) r='hit';
+  }
   pr.vx=pr.x-pr.px; pr.vy=pr.y-pr.py;
-  if(pr.x<0||pr.x>=WORLD_W) return 'out';
-  if(pr.y>=worldH-14||hazardOn()&&pr.y>=hazardY()) return 'hit';
-  if(D.n>3&&!solidAt(pr.x,pr.y)||diamondAt(pr.x,pr.y)) return 'hit';
-  return 'fly';
+  return r;
+}
+function ownTunnel(pr){
+  const B=pr.bored; if(B) for(let i=0;i<B.length;i+=2) if(Math.hypot(pr.x-B[i],pr.y-B[i+1])<DIG_R+1) return true;
+  return false;
 }
 // the tunnel behind it: a round bore, its roof left standing however thin (the computer's simulation never digs)
 function bore(x,y,R){
@@ -4926,10 +4986,10 @@ function bore(x,y,R){
   markTerrain(x-R-TILE_M,x+R+TILE_M);
 }
 // drilling on (stepProjectiles): the tunnel a few steps behind the bit, so the bit itself is always in solid ground; soil cracking
-// on the surface over it. done: it has broken out, so the rest of the tunnel up to it
+// on the surface over it. done: it has broken out, so the rest of the tunnel up to it. (A Drill Charge's every step this frame: digStep)
 function digWork(pr,R,done){
-  const P=pr.digPts||(pr.digPts=[]); P.push([pr.x,pr.y]);
-  while(P.length>(done?0:3)){ const [x,y]=P.shift(); bore(x,y,R); }
+  const P=pr.digPts||(pr.digPts=[]); if(pr.dig?.pts) P.push(...pr.dig.pts); else P.push([pr.x,pr.y]);
+  while(P.length>(done?0:3)){ const [x,y]=P.shift(); bore(x,y,R); (pr.bored||(pr.bored=[])).push(x,y); } // (pr.bored: digStep)
   if(!done&&pr.age%3===0){ const g=surfAt(pr.x,pr.y); if(g<Infinity) groundPuff(pr.x,g,2); }
 }
 // it breaks out under a vehicle: that one is hit from below, and thrown a little way up
@@ -5512,14 +5572,14 @@ function startDive(pr,p,A,f,a){
   pr.x=pr.px=p.x; pr.y=pr.py=p.y-DIVE_CY; pr.r=DIVE_R; pr.vx=pr.vy=0;
   pr.dive={left:A.dive*clamp(f,0.15,1),ux,uy};
 }
-// a frame of the dive: on along its line until its reach runs out, the world's edge, the bedrock under everything (or the hill's
-// core: King of the Hill) or a diamond stops it ('hit': the cave), or the ground ahead of its blade runs out once it's clear of where it
+// a frame of the dive: on along its line until its reach runs out, the world's edge, the bedrock under everything (or, in King of
+// the Hill, the ground as made: it can't dig into it at all) or a diamond stops it ('hit': the cave), or the ground ahead of its blade runs out once it's clear of where it
 // started (it digs, it doesn't fly: out into the air over a gap, or into a hollow, it stops there). Free of effects: the computer's
 // simulation runs it too
 function diveStep(pr){
   const D=pr.dive, s=Math.min(DIVE_V,D.left); pr.px=pr.x; pr.py=pr.y;
   const nx=pr.x+D.ux*s, ny=pr.y+D.uy*s;
-  if(nx<24||nx>WORLD_W-24||ny>worldH-12-DIVE_R||ny>kothCoreAt(Math.round(nx))-DIVE_R||hazardOn()&&ny>hazardY()-DIVE_R||diamondAt(nx,ny+D.uy*DIVE_R)) return 'hit';
+  if(nx<24||nx>WORLD_W-24||ny>worldH-12-DIVE_R||ny>kothFloorAt(Math.round(nx))-DIVE_R||hazardOn()&&ny>hazardY()-DIVE_R||diamondAt(nx,ny+D.uy*DIVE_R)) return 'hit';
   pr.x=nx; pr.y=ny; D.left-=s; D.d=(D.d||0)+s;
   const fx=nx+D.ux*DIVE_AHEAD, fy=ny+D.uy*DIVE_AHEAD; if(D.d>DIVE_R*2&&!(fx>=0&&fx<WORLD_W&&solidAt(fx,fy))) return 'hit';
   return D.left<=0?'hit':'fly';
@@ -5530,7 +5590,7 @@ function diveWork(pr,end){
   if(pr.age%2===0||end) carve(pr.x+D.ux*4,pr.y+D.uy*4,DIVE_R);
   o.x=pr.x; o.y=pr.y+DIVE_CY; o.diveA=Math.atan(D.uy/(D.ux||1e-6)); o.odo=(o.odo||0)+D.ux*DIVE_V; o.drv=1;
   if(pr.age%4===0) groundPuff(pr.x-D.ux*20,surfAt(pr.x-D.ux*20,pr.y-60),2);
-  if(end){ o.towed=false; o.diveA=undefined; o.drv=0; }
+  if(end){ o.towed=false; o.diveA=undefined; o.drv=0; if(kothOn()){ const ny=restY(o); if(ny<o.y) o.y=ny; } } // (King of the Hill: no cave dug, so back up onto the ground)
 }
 
 /* ---------- looks ---------- */
@@ -7799,6 +7859,7 @@ function render(){
   }
   drawWeatherFront(t); // blowing sand (weather.js)
   drawShells(glows,ink);
+  drawRockShots(glows,ink); // shots going through King of the Hill's ground (koth.js)
   drawEffects(glows,ink);
   ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
   for(const tx of texts){
@@ -10040,7 +10101,8 @@ function paintFrames(){
     if(S.veh) paintVeh(cv,S.veh,t%2?-1:1); else cv.width=cv.width; }); // (the right-hand teams' face left, into the arena; an empty frame is cleared)
 }
 // the setup row: the game mode, the presets (all players on one device, or you against the rest; lit while the teams' switches match
-// one), the number of teams (King of the Hill is two: the rest greyed), and vehicles per team (sizes over this many teams' cap greyed)
+// one), the number of teams (King of the Hill is two: the rest greyed), and vehicles per team (sizes over this many teams' cap greyed);
+// under them, the game's name and what wins it, then the preset's name (from their titles), if one is lit
 function showSetupRow(){
   const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]), kh=setup.mode==='koth';
   $$('#gameSeg button').forEach(b=>{ const on=b.dataset.game===setup.mode; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
@@ -10050,6 +10112,8 @@ function showSetupRow(){
     b.disabled=kh&&+b.dataset.n>2; b.title=b.disabled?'King of the Hill is two teams':''; });
   $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
+  const g=$('#gameSeg button.on'), p=$('#modeSeg button.on');
+  $('#setupCap').textContent=g.textContent+': '+g.title.toLowerCase()+'.'+(p?' '+p.title+'.':'');
 }
 // A team's name: tap it to type a new one. Enter or tapping away keeps it, Esc drops it, and left empty (or as the default) it goes
 // back to the default. Kept for the kind of driver it was given under, players or the computer (setup.names), and remembered in this

@@ -30,14 +30,14 @@ function startDive(pr,p,A,f,a){
   pr.x=pr.px=p.x; pr.y=pr.py=p.y-DIVE_CY; pr.r=DIVE_R; pr.vx=pr.vy=0;
   pr.dive={left:A.dive*clamp(f,0.15,1),ux,uy};
 }
-// a frame of the dive: on along its line until its reach runs out, the world's edge, the bedrock under everything (or the hill's
-// core: King of the Hill) or a diamond stops it ('hit': the cave), or the ground ahead of its blade runs out once it's clear of where it
+// a frame of the dive: on along its line until its reach runs out, the world's edge, the bedrock under everything (or, in King of
+// the Hill, the ground as made: it can't dig into it at all) or a diamond stops it ('hit': the cave), or the ground ahead of its blade runs out once it's clear of where it
 // started (it digs, it doesn't fly: out into the air over a gap, or into a hollow, it stops there). Free of effects: the computer's
 // simulation runs it too
 function diveStep(pr){
   const D=pr.dive, s=Math.min(DIVE_V,D.left); pr.px=pr.x; pr.py=pr.y;
   const nx=pr.x+D.ux*s, ny=pr.y+D.uy*s;
-  if(nx<24||nx>WORLD_W-24||ny>worldH-12-DIVE_R||ny>kothCoreAt(Math.round(nx))-DIVE_R||hazardOn()&&ny>hazardY()-DIVE_R||diamondAt(nx,ny+D.uy*DIVE_R)) return 'hit';
+  if(nx<24||nx>WORLD_W-24||ny>worldH-12-DIVE_R||ny>kothFloorAt(Math.round(nx))-DIVE_R||hazardOn()&&ny>hazardY()-DIVE_R||diamondAt(nx,ny+D.uy*DIVE_R)) return 'hit';
   pr.x=nx; pr.y=ny; D.left-=s; D.d=(D.d||0)+s;
   const fx=nx+D.ux*DIVE_AHEAD, fy=ny+D.uy*DIVE_AHEAD; if(D.d>DIVE_R*2&&!(fx>=0&&fx<WORLD_W&&solidAt(fx,fy))) return 'hit';
   return D.left<=0?'hit':'fly';
@@ -48,7 +48,7 @@ function diveWork(pr,end){
   if(pr.age%2===0||end) carve(pr.x+D.ux*4,pr.y+D.uy*4,DIVE_R);
   o.x=pr.x; o.y=pr.y+DIVE_CY; o.diveA=Math.atan(D.uy/(D.ux||1e-6)); o.odo=(o.odo||0)+D.ux*DIVE_V; o.drv=1;
   if(pr.age%4===0) groundPuff(pr.x-D.ux*20,surfAt(pr.x-D.ux*20,pr.y-60),2);
-  if(end){ o.towed=false; o.diveA=undefined; o.drv=0; }
+  if(end){ o.towed=false; o.diveA=undefined; o.drv=0; if(kothOn()){ const ny=restY(o); if(ny<o.y) o.y=ny; } } // (King of the Hill: no cave dug, so back up onto the ground)
 }
 
 /* ---------- looks ---------- */

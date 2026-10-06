@@ -26,6 +26,7 @@ function remapHeight(h){
   for(const p of terra.pieces){ for(let i=0;i<p.top.length;i++){ p.top[i]*=k; p.bot[i]*=k; } if(p.bot[0]===Infinity) for(let i=0;i<p.top.length;i++) p.top[i]=Math.min(h-12,p.top[i]); }
   for(const v of terra.caves) for(const gs of v.g) for(let i=0;i<gs.length;i++) gs[i]*=k;
   for(const cr of craters) cr.y*=k;
+  kothRemap(k); // King of the Hill's summit, zone, bedrock and undiggable ground (koth.js)
   for(const d of diamonds){ d.y*=k; gemFit(d); } keepDiamonds(0,WORLD_W-1);
   const sy=o=>{ if(o.y!==undefined) o.y*=k; };
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }

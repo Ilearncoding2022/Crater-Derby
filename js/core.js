@@ -56,7 +56,7 @@ const VEH={
   porcupine:{name:'Porcupine', hp:210, dmg:13, splash:24, crater:6, wind:0.4, speed:1, move:210, w:34, h:16, aimC:30, aimS:35, aim0:20},
   beetle:{name:'Dung Beetle', hp:220, dmg:28, splash:48, crater:24, wind:1.0, speed:0.95, move:200, w:36, h:16, aimC:48, aimS:38, aim0:55},
   croc:{name:'Crocodile', hp:230, dmg:30, splash:50, crater:26, wind:1.0, speed:1, move:200, w:44, h:12, aimC:25, aimS:15, aim0:25},
-  mole:{name:'Drill Mole', hp:230, dmg:28, splash:46, crater:22, wind:1.1, speed:0.95, move:170, w:40, h:16, aimC:35, aimS:35, aim0:35},
+  mole:{name:'Drill Mole', hp:230, dmg:28, splash:46, crater:22, wind:1.1, speed:0.95, move:170, w:40, h:16, aimC:20, aimS:50, aim0:35},
   dragon:{name:'Dragon', hp:190, dmg:32, splash:50, crater:22, wind:1.0, speed:1, move:240, w:38, h:16, hover:true, aimC:35, aimS:40, aim0:30, lavaK:0.75},
   snowmobile:{name:'Snowmobile', hp:210, dmg:34, splash:38, crater:14, wind:0.8, speed:1.1, move:290, w:42, h:11, aimC:40, aimS:30, aim0:30, skis:true, slide:1.5},
   salamander:{name:'Fire Salamander', hp:180, dmg:26, splash:42, crater:14, wind:1.0, speed:1, move:260, w:38, h:10, aimC:45, aimS:30, aim0:35, cling:true, lavaK:0},

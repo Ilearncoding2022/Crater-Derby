@@ -5,9 +5,10 @@
 // surface (caveStep), then its roof falls in, on every map, and everything standing on it drops into the trench (caveIn)
 'use strict';
 
-// Drill Charge: its speed underground; the tunnel's radius; how wide the U is for each unit of landing speed, and its least and most
-// width; the steepest and flattest it goes in (radians below level); how far it may go on past the end of the U to break out of a hill
-const DIG_V=5, DIG_R=8, DIG_K=12, DIG_W=[100,340], DIG_TH=[0.35,1.4], DIG_OUT=60;
+// Drill Charge: its speed underground, a frame, taken DIG_STEP at a time (so its tunnel stays smooth and it never skips over a thin
+// hollow); the tunnel's radius; how wide the U is for each unit of landing speed, and its least and most width; the steepest and
+// flattest it goes in (radians below level); how near the world's floor and sides it may go
+const DIG_V=15, DIG_STEP=5, DIG_R=8, DIG_K=12, DIG_W=[100,340], DIG_TH=[0.35,1.4], DIG_FLOOR=14, DIG_EDGE=4;
 // Cave-In: its speed, the deepest the middle of its tunnel runs under the surface, and the tunnel's radius
 const CAVE_V=7, CAVE_D=34, CAVE_R=11;
 const TOSS_UP=36; // how high a vehicle over a Drill Charge's exit is thrown (no fall damage for it)
@@ -17,19 +18,31 @@ const TOSS_UP=36; // how high a vehicle over a Drill Charge's exit is thrown (no
 function startDig(pr){
   const s=Math.hypot(pr.vx,pr.vy), d=Math.sign(pr.vx)||pr.owner.facing, th=clamp(Math.atan2(pr.vy,Math.abs(pr.vx)),DIG_TH[0],DIG_TH[1]);
   const W=clamp(s*DIG_K,DIG_W[0],DIG_W[1]), R=W/(2*Math.sin(th));
-  pr.dig={d,R,th,ph:-th,cx:pr.x+d*R*Math.sin(th),cy:pr.y-R*Math.cos(th),n:0,out:0};
+  pr.dig={d,R,th,ph:-th,cx:pr.x+d*R*Math.sin(th),cy:pr.y-R*Math.cos(th),n:0};
   pr.landed=true; pr.vx=pr.vy=0;
 }
-// one step along the U; 'hit' where it comes out of the ground (or reaches bedrock, the hazard or a diamond)
+// one step along the U; 'hit' only where it breaks out into open air: out of the ground, or into any hollow under it (a cave, an
+// older tunnel, the air under floating ground, the sea or lava under it). Nothing underground stops it: past the end of the U, still
+// in a hill, it carries on up the way it was going; at the world's floor it runs level until the U brings it back up; at the
+// world's side it climbs straight up; and it drills on through ground it can't dig (King of the Hill) and past buried
+// diamonds. Its own tunnel (pr.bored, as digWork has bored it) isn't a hollow it can break into: climbing a world's side, it goes up
+// through it. A frame is DIG_V/DIG_STEP steps, each one's point kept in D.pts for digWork to bore
 function digStep(pr){
-  const D=pr.dig; pr.px=pr.x; pr.py=pr.y; D.n++;
-  if(D.ph<D.th){ D.ph=Math.min(D.th,D.ph+DIG_V/D.R); pr.x=D.cx+D.d*D.R*Math.sin(D.ph); pr.y=D.cy+D.R*Math.cos(D.ph); }
-  else { pr.x+=D.d*Math.cos(D.th)*DIG_V; pr.y-=Math.sin(D.th)*DIG_V; if(++D.out>DIG_OUT) return 'hit'; } // past the U, still in a hill: on up the way it was going
+  const D=pr.dig; pr.px=pr.x; pr.py=pr.y; D.pts=[]; let r='fly';
+  for(let k=0;k<DIG_V/DIG_STEP&&r==='fly';k++){ D.n++;
+    if(D.wall) pr.y-=DIG_STEP;
+    else if(D.ph<D.th){ D.ph=Math.min(D.th,D.ph+DIG_STEP/D.R); pr.x=D.cx+D.d*D.R*Math.sin(D.ph); pr.y=Math.min(D.cy+D.R*Math.cos(D.ph),worldH-DIG_FLOOR); }
+    else { pr.x+=D.d*Math.cos(D.th)*DIG_STEP; pr.y-=Math.sin(D.th)*DIG_STEP; } // past the U, still in a hill: on up the way it was going
+    if(pr.x<DIG_EDGE||pr.x>WORLD_W-1-DIG_EDGE){ pr.x=clamp(pr.x,DIG_EDGE,WORLD_W-1-DIG_EDGE); D.wall=true; }
+    D.pts.push([pr.x,pr.y]);
+    if(D.n>3&&!solidAt(pr.x,pr.y)&&!ownTunnel(pr)) r='hit';
+  }
   pr.vx=pr.x-pr.px; pr.vy=pr.y-pr.py;
-  if(pr.x<0||pr.x>=WORLD_W) return 'out';
-  if(pr.y>=worldH-14||hazardOn()&&pr.y>=hazardY()) return 'hit';
-  if(D.n>3&&!solidAt(pr.x,pr.y)||diamondAt(pr.x,pr.y)) return 'hit';
-  return 'fly';
+  return r;
+}
+function ownTunnel(pr){
+  const B=pr.bored; if(B) for(let i=0;i<B.length;i+=2) if(Math.hypot(pr.x-B[i],pr.y-B[i+1])<DIG_R+1) return true;
+  return false;
 }
 // the tunnel behind it: a round bore, its roof left standing however thin (the computer's simulation never digs)
 function bore(x,y,R){
@@ -37,10 +50,10 @@ function bore(x,y,R){
   markTerrain(x-R-TILE_M,x+R+TILE_M);
 }
 // drilling on (stepProjectiles): the tunnel a few steps behind the bit, so the bit itself is always in solid ground; soil cracking
-// on the surface over it. done: it has broken out, so the rest of the tunnel up to it
+// on the surface over it. done: it has broken out, so the rest of the tunnel up to it. (A Drill Charge's every step this frame: digStep)
 function digWork(pr,R,done){
-  const P=pr.digPts||(pr.digPts=[]); P.push([pr.x,pr.y]);
-  while(P.length>(done?0:3)){ const [x,y]=P.shift(); bore(x,y,R); }
+  const P=pr.digPts||(pr.digPts=[]); if(pr.dig?.pts) P.push(...pr.dig.pts); else P.push([pr.x,pr.y]);
+  while(P.length>(done?0:3)){ const [x,y]=P.shift(); bore(x,y,R); (pr.bored||(pr.bored=[])).push(x,y); } // (pr.bored: digStep)
   if(!done&&pr.age%3===0){ const g=surfAt(pr.x,pr.y); if(g<Infinity) groundPuff(pr.x,g,2); }
 }
 // it breaks out under a vehicle: that one is hit from below, and thrown a little way up

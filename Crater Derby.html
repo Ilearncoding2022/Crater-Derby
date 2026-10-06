@@ -21,12 +21,14 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.36.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.37.0</span></h1>
   <div class="setupRow">
-  <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true">Deathmatch<small>Last team standing</small></button><button data-game="koth" aria-pressed="false">King of the Hill<small>Hold the summit for points</small></button></div>
-  <div class="seg" id="modeSeg">
-    <button data-mode="ai" class="on"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span>Human versus AI</button>
-    <button data-mode="hotseat"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icHuman"/></svg></span>Human versus Human</button>
+  <div class="modeRow">
+  <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
+  <div class="seg" id="modeSeg" role="group" aria-label="Players">
+    <button data-mode="ai" class="on" title="Human versus AI" aria-label="Human versus AI"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icAI"/></svg></span></button>
+    <button data-mode="hotseat" title="Human versus Human" aria-label="Human versus Human"><span class="vs" aria-hidden="true"><svg class="a"><use href="#icHuman"/></svg><i>vs</i><svg class="b"><use href="#icHuman"/></svg></span></button>
+  </div>
   </div>
   <div class="countRow">
   <div class="sizeRow teamsRow"><span class="lab" id="teamsLab">Teams</span>
@@ -34,6 +36,7 @@
   <div class="sizeRow"><span class="lab" id="sizeLab">Vehicles per team</span>
   <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLab"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
   </div>
+  <p class="setupCap" id="setupCap" aria-live="polite"></p>
   </div>
   </div>
   <div class="vehicles">
