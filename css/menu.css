@@ -17,7 +17,17 @@
 .setupRow{display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px}
 .modeRow,.countRow{display:flex;flex-wrap:wrap;gap:10px 16px}
 .modeRow #gameSeg{flex:1 1 280px} .modeRow #modeSeg{flex:1 1 150px}
-.countRow .sizeRow{flex:1 1 260px} .countRow .teamsRow{flex:1 1 170px}
+/* how many teams, "teams ×", then vehicles per team: four tanks, as many in colour as a team has, the rest pale shadows */
+.countRow{align-items:center;justify-content:center}
+.countRow #teamsSeg{flex:0 1 170px} .countRow #teamsSeg button{padding:10px 0;font-weight:600}
+.countRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
+.countRow .times{margin-left:-6px;font-size:20px;font-weight:600;color:var(--muted)}
+.tanks{display:flex;gap:2px;padding:4px;border-radius:14px;background:var(--panel2)}
+.tanks button{padding:7px 4px;border-radius:10px;background:transparent;line-height:0}
+.tanks img{width:48px;height:29px;filter:brightness(0) invert(1);opacity:.16;transition:opacity .12s}
+.tanks button.pre img{opacity:.4} .tanks button.on img{filter:none;opacity:1}
+.tanks button:disabled{cursor:default} .tanks button:disabled img{opacity:.05}
+.tanks button:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .setupCap{margin:0;text-align:center;font-size:13px;color:var(--muted)}
 .seg button:disabled{opacity:.35;cursor:default}
 /* the game mode: Deathmatch or King of the Hill (what wins is in its title, and in the line under the setup row) */
@@ -32,10 +42,6 @@
 #modeSeg button.on .vs{opacity:1}
 #modeSeg svg{width:22px;height:22px;fill:currentColor} #modeSeg svg.a{color:var(--p1)} #modeSeg svg.b{color:var(--p2)}
 #modeSeg .vs i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-.sizeRow{display:flex;align-items:center;gap:10px}
-.sizeRow .lab{font-size:15px;color:var(--muted);white-space:nowrap}
-.sizeRow .seg{flex:1}
-.sizeRow .seg button{padding:10px 0;font-weight:600}
 /* the teams either side of the gallery, 0 and 2 stacked on the left and 1 and 3 on the right (on narrower screens, side by side over it) */
 .vehicles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"t0 t1" "gal gal";gap:12px;align-items:start}
 #teamsL{grid-area:t0} #teamsR{grid-area:t1}
@@ -94,15 +100,19 @@
 .card strong{font-size:17px;font-weight:600}
 .card small{display:none} /* (the details' text) */
 .card.on{border-color:var(--focus)}
+.card.out{opacity:.45;filter:grayscale(1);cursor:not-allowed} /* left out of the game mode chosen (King of the Hill's Bulldozer): not to be picked */
+#vehInfo .off{color:#f4b52c;font-weight:600}
 .card[data-veh="random"]{grid-column:4} /* (the last row's far corner, after the three left over) */
 /* a vehicle's shots, opened under its card's row (demo.js): a row per weapon, its stop-motion film beside its name, what it does and
    its damage, on a panel whose notch points up at the card. It grows open (grid rows 0fr to 1fr) */
 .shots{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
 .shots.open{grid-template-rows:1fr}
 .shotsIn{min-height:0;overflow:hidden;padding-top:9px}
-.shotsBox{position:relative;display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:16px;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.12)}
+.shotsBox{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:12px;border-radius:16px;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.12)}
 .shotsBox::before{content:'';position:absolute;top:-8px;left:calc(var(--cx,50%) - 9px);width:18px;height:18px;border-radius:3px;background:var(--panel);transform:rotate(45deg)}
-.shot{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.shot{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;grid-column:1/-1}
+.shot.half{grid-column:auto;flex-direction:column;flex-wrap:nowrap;align-items:stretch} /* the main and second shots, side by side: film over text */
+.shot.half .film{flex:none;width:100%;max-width:none} .shot.half .txt{flex:none}
 .film{position:relative;flex:1 1 250px;max-width:380px;aspect-ratio:600/270;border-radius:12px;overflow:hidden;background:var(--panel2)}
 .film canvas{display:block;width:100%;height:100%}
 .film .wait{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--muted);animation:filming 1.2s ease-in-out infinite alternate}
@@ -112,9 +122,7 @@
 .shot h4 em{font-style:normal;font-size:12px;font-weight:500;padding:1px 8px;border-radius:8px;background:var(--panel2);color:var(--muted)}
 .shot h4 em.ult{background:#f4b52c;color:#3b2a06}
 .shot p{margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
-.shot .dmg{color:var(--text)}
-.shot .dmg b{font-weight:600}
-.shot .dmg span{display:block;color:var(--muted);font-size:13px}
+.shot h4 .dmg{margin-left:auto;font-size:15px;font-weight:600;color:var(--text);white-space:nowrap} /* the damage, at the row's right end */
 @media (prefers-reduced-motion:reduce){ .shots{transition:none} .film .wait{animation:none} .film canvas{cursor:pointer} }
 body.dragging,body.dragging *{cursor:grabbing !important}
 .ghost{position:fixed;left:0;top:0;z-index:50;width:132px;height:88px;margin:-44px 0 0 -66px;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
@@ -198,6 +206,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .galBar{grid-template-columns:auto 1fr} #rndBoth{justify-self:end} /* (no room to centre it beside the switch) */
   .card[data-veh="random"]{grid-column:2;width:auto}
   .film{max-width:none}
+  .shotsBox{grid-template-columns:minmax(0,1fr)} /* (one under another: too narrow for two) */
+  .countRow{flex-wrap:nowrap;gap:6px} .countRow #teamsSeg{flex:0 0 112px} .countRow .times{margin-left:-2px} /* (all on one line: the tanks shrink to fit) */
+  .tanks{min-width:0} .tanks button{flex:1 1 0;min-width:0;padding:6px 2px} .tanks img{width:100%;max-width:34px;height:auto;aspect-ratio:40/24}
 }
 /* landscape: the map preview beside its options */
 @media (min-width:760px){

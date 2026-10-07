@@ -36,6 +36,7 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.spray) pr.r=7.5; // Dragonfire's big fireball (its small ones: volleyOf)
   if(A.mg) pr.r=2.2; // an MG Burst's bullet
   if(A.mine) pr.r=5; // a Frost Mine (snowmobile.js)
+  if(A.whirl){ pr.r=9; pr.whirl=whirlOf(p); } // a Gust Ball, looping as it goes (yacht.js)
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
   if(A.lunge){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-LUNGE_CY; pr.r=10; pr.vx=pr.vy=0; pr.lunge={left:LUNGE_MIN+(A.lunge-LUNGE_MIN)*f,dir:p.facing,hit:new Set()}; } // the crocodile itself rolls (croc.js)
   if(A.dive) startDive(pr,p,A,f,a); // the Bulldozer itself dives into the ground (dozer.js)
@@ -110,6 +111,7 @@ function muzzleBlast(p){
 // 'towed' (a grapple anchor has finished dragging). w: the wind to fly in (the AI passes its own misjudged reading)
 function advance(pr,w=wind){
   pr.age++;
+  if(pr.whirl) pr.whirl.n=0; // (a Gust Ball's loop this frame: none, till whirlStep samples one)
   // after touching down: rolling, digging in, a planted flare, a storm cloud, an anchor dragging. None of that counts as flight
   if(pr.cloud) return stormStep(pr,w);
   if(pr.tow) return towStep(pr);
@@ -128,7 +130,7 @@ function advance(pr,w=wind){
   if(pr.spin) return spinStep(pr); // caught in a cyclone (storms.js)
   if(pr.arm.snap) return snapStep(pr);
   // long-flight bonus: builds from launch; parachute time counts half, and a Water Bomb's hops not at all
-  if(!pr.landed) pr.air+=pr.chute?0.5:1;
+  if(!pr.landed) pr.air+=pr.chute?0.5:pr.arm.airK||1;
   let g=G*(pr.arm.float||1), wf=pr.windF; // (Ball Lightning floats)
   if(pr.burn>0){ pr.burn--; const h=Math.atan2(pr.vy,pr.vx); pr.vx+=Math.cos(h)*pr.thrust; pr.vy+=Math.sin(h)*pr.thrust; g=G*0.3;
     if(pr.wob!==undefined){ const t=Math.sin(pr.age*0.25+pr.wob)*0.006, c=Math.cos(t), s=Math.sin(t), vx=pr.vx; pr.vx=vx*c-pr.vy*s; pr.vy=vx*s+pr.vy*c; } } // a swarm pod wanders
@@ -140,6 +142,7 @@ function advance(pr,w=wind){
   if(pr.arm.pellets){ pr.vx*=PELLET_DRAG; pr.vy*=PELLET_DRAG; if(pr.age>PELLET_LIFE) return 'out'; }
   pr.x+=pr.vx; pr.y+=pr.vy;
   if(pr.weave) weaveStep(pr);
+  if(pr.whirl) whirlStep(pr); // a Gust Ball loops round the arc (yacht.js)
   if(storms.length&&stormFlight(pr)) return 'fly'; // lightning charges it, a cyclone catches it (storms.js)
   if(pr.vy<0) pr.rose=true;
   if(pr.chute && pr.vy>2.6*SHOT_K) pr.vy=2.6*SHOT_K;
@@ -150,8 +153,9 @@ function advance(pr,w=wind){
   if(pr.x<-60||pr.x>WORLD_W+60||pr.y>worldH+40||hazardOn()&&pr.y>hazardY()) return 'out';
   // sample the path so fast shells can't skip through thin ridges (no need while the whole step is above the highest ground)
   pr.inGround=false;
-  if(pr.y<gTop&&pr.py<gTop) return 'fly';
-  const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/4));
+  const W=pr.whirl&&pr.whirl.n?pr.whirl:null; // a Gust Ball's path this frame loops round: its samples, not the straight step (yacht.js)
+  if((W?W.lo:Math.max(pr.y,pr.py))<gTop) return 'fly';
+  const n=W?W.n:Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/4));
   if(pr.pierce>0){ // a sabot bores on through the ground it meets, slowing, until its reach runs out
     let dug=0; const step=Math.hypot(pr.x-pr.px,pr.y-pr.py)/n;
     for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n; if(!(sx>=0&&sx<WORLD_W&&solidAt(sx,sy))) continue;
@@ -164,9 +168,9 @@ function advance(pr,w=wind){
     pr.y=Math.min(pr.y,surfAt(pr.x,pr.y)); return 'hit'; // spent inside the hill: it goes off at the surface above
   }
   let under=false, qx=pr.px, qy=pr.py; // (qx, qy: the last clear point before it met the ground)
-  for(let i=1;i<=n;i++){ const sx=pr.px+(pr.x-pr.px)*i/n, sy=pr.py+(pr.y-pr.py)*i/n;
-    if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)){ qx=pr.px+(pr.x-pr.px)*(i-1)/n; qy=pr.py+(pr.y-pr.py)*(i-1)/n;
-      const gm=gemBounce(pr,diamondAt(sx,sy),pr.px+(pr.x-pr.px)*(i-1)/n,pr.py+(pr.y-pr.py)*(i-1)/n); // a diamond: it bounces off, whatever it is, or goes off on it (diamonds.js)
+  for(let i=1;i<=n;i++){ const sx=W?W.xs[i]:pr.px+(pr.x-pr.px)*i/n, sy=W?W.ys[i]:pr.py+(pr.y-pr.py)*i/n;
+    if(sx>=0&&sx<WORLD_W&&solidAt(sx,sy)){ qx=W?W.xs[i-1]:pr.px+(pr.x-pr.px)*(i-1)/n; qy=W?W.ys[i-1]:pr.py+(pr.y-pr.py)*(i-1)/n;
+      const gm=gemBounce(pr,diamondAt(sx,sy),qx,qy); // a diamond: it bounces off, whatever it is, or goes off on it (diamonds.js)
       if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; }
       pr.x=sx; pr.y=sy; under=true; break; } }
   if(under){
@@ -383,6 +387,7 @@ function land(pr){
 }
 // closest point on the projectile's last step to (qx,qy)
 function nearOnPath(pr,qx,qy){
+  if(pr.whirl&&pr.whirl.n) return nearOnLoop(pr.whirl,qx,qy); // a Gust Ball's path this frame loops round (yacht.js)
   const dx=pr.x-pr.px, dy=pr.y-pr.py, L=dx*dx+dy*dy;
   const t=L?clamp(((qx-pr.px)*dx+(qy-pr.py)*dy)/L,0,1):1;
   return {x:pr.px+dx*t, y:pr.py+dy*t};
@@ -415,13 +420,14 @@ function stepProjectiles(){
     if(pr.tun&&pr.age%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),2); // soil cracks over the root as it tunnels
     kothRockTrail(pr); // its glowing path through King of the Hill's ground (koth.js)
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
+    else if(pr.whirl&&pr.whirl.n){ const W=pr.whirl; for(let i=1;i<=W.n;i++) pr.trail.push({x:W.xs[i],y:W.ys[i]}); if(pr.trail.length>WHIRL_TRAIL) pr.trail.splice(0,pr.trail.length-WHIRL_TRAIL); } // a Gust Ball's coil, every point of its loops
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
     if(pr.gemHit){ pr.gemHit=false; gemSpark(pr.x,pr.y); } // off a diamond (diamonds.js)
     if(!!pr.inGround!==!!pr.wasIn){ pr.wasIn=pr.inGround; groundPuff(pr.x,surfAt(pr.x,pr.y),5); } // a sabot going into, or out of, a hill
-    if(pr.dug){ const R=pr.arm.boreR||BOIL_R, n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/R)); // a Boiling Bubble cuts its trench, steaming (a Sandblaster its channel, in dust)
-      for(let i=1;i<=n;i++) carve(pr.px+(pr.x-pr.px)*i/n,pr.py+(pr.y-pr.py)*i/n,R);
-      if(pr.age%2===0) effects.push({kind:'smoke',steam:!pr.arm.boreR,col:pr.arm.boreR?dustCol():undefined,x:pr.x,y:pr.y-4,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.4,vy:-1-Math.random()*0.5,life:0.45,max:0.6}); }
+    if(pr.dug){ const n=Math.max(1,Math.ceil(Math.hypot(pr.x-pr.px,pr.y-pr.py)/BOIL_R)); // a Boiling Bubble cuts its trench, steaming
+      for(let i=1;i<=n;i++) carve(pr.px+(pr.x-pr.px)*i/n,pr.py+(pr.y-pr.py)*i/n,BOIL_R);
+      if(pr.age%2===0) effects.push({kind:'smoke',steam:true,x:pr.x,y:pr.y-4,r:4+Math.random()*3,vx:(Math.random()*2-1)*0.4,vy:-1-Math.random()*0.5,life:0.45,max:0.6}); }
     if((pr.look==='fuse'||pr.look==='drill')&&!pr.burrow&&pr.age%3===0) particles.push({x:pr.x+Math.cos(pr.age*0.3)*4,y:pr.y-6,vx:(Math.random()*2-1)*1.5,vy:-Math.random()*1.5,life:0.25,s:1.5,kind:'spark',c:'#ffcc66'});
     if((pr.look==='feather'||pr.look==='ball'||pr.look==='thunder')&&pr.age%5===0) particles.push({x:pr.x,y:pr.y,vx:(Math.random()*2-1)*0.6,vy:(Math.random()*2-1)*0.6,life:0.3,s:1.4,kind:'spark',c:'#ffd84a'}); // the Phoenix's shots shed gold glitter
     if(pr.burrow>0&&pr.burrow%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),3); // the bunker buster spits soil as it digs
@@ -517,6 +523,7 @@ function impact(pr){
       if(pr.arm.mud&&!warded) muddy(q); // muddied (croc.js)
       if(pr.arm.sticky&&!warded&&(q===pr.direct||d<sp*0.5)) stickEmber(q,pr.owner); } // an ember stuck in it (salamander.js)
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
+    else if(pr.arm.blow) blowAway(q,q===pr.direct?1:1-d/sp,pr.arm.blow,q===pr.direct?Math.sign(pr.vx)||pr.owner.facing:Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // a Gust Ball's burst blows it away, one it struck on the way the ball was going (yacht.js)
     else if(!pr.arm.anchor&&!pr.arm.tongue&&!pr.quill&&(crater||shaft)>0) shove(q,q===pr.direct?1:1-d/splash,crater||shaft/2,Math.sign(q.x-pr.x)||Math.sign(pr.vx)||1); // knocked back (by half its shaft, for a shot with no blast)
   }
   if(hurt&&1+f>=HIT_STOP_FLIGHT) hitStop(); // a long flight's hit lands hard (viewport.js)
@@ -531,6 +538,7 @@ function impact(pr){
   if(pr.block) iceWall(pr.x,pr.y); // Glacier Drop's block stays, a wall of ice (snowmobile.js)
   if(pr.arm.chain&&!pr.chain) pr.chainNext=chainOf(pr); // Chain Lightning: its jumps come next (thunder.js)
   if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,surfAt(pr.x+dx,pr.y),5); } // soil bursting round the roots
+  if(mines.length) blastMines(pr,splash); // the other side's Frost Mines it reaches shatter (snowmobile.js)
   settle();
 }
 // Root Snare bursting up: the vehicle right over it can't drive (or leap) on its next turn
@@ -593,7 +601,7 @@ function killVehicle(q){
   for(let i=0;i<10;i++) particles.push({x:q.x,y:q.y-6,vx:(Math.random()*2-1)*5,vy:-Math.random()*6,life:0.4+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
   shake=Math.max(shake,reduceMotion?0:9);
 }
-// the Oak's Regrowth, at the start of its turn
+// the Treebuchet's Regrowth, at the start of its turn
 function heal(q,amt){
   const n=Math.min(amt,VEH[q.type].hp-q.hp); if(n<=0||q.hp<=0) return;
   q.hp+=n; tagText(q,'+'+n,'#9dffb0',1.1,0); updateHud();
@@ -628,7 +636,7 @@ function stepFalls(dt){
 // Blast knockback: a shove away from the blast, f of the way from 10 to 30 world units (f: 1 for a direct hit, falling off to 0 at
 // the edge of the splash), scaled by the blast's size and never past 45. It slides the vehicle along the ground at SHOVE_V a
 // frame, stopped by the world's edge or ground too steep to be pushed up, and carries it on over any edge it reaches (it falls,
-// drifting on as it goes). Deep Roots holds the Oak where it stands
+// drifting on as it goes). Deep Roots holds the Treebuchet where it stands
 const SHOVE_V=2.4;
 function shove(q,f,R,dir){
   if(f<=0.05||q.sunk||q.air||VEH[q.type].rooted) return;

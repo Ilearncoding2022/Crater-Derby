@@ -6,9 +6,9 @@
 // slots (setup.slots; a random vehicle for 'random' or an empty frame). A computer team (setup.cpu) is computer-driven throughout
 const slotCPU=(t,s)=>setup.cpu[t]||setup.slots[t][s].cpu; // who drives it
 function roster(){
-  const vk=Object.keys(VEH), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,teamCap(setup.teams)), R=[];
+  const vk=Object.keys(VEH).filter(vehOK), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,teamCap(setup.teams)), R=[]; // (vehOK: none the mode leaves out, koth.js)
   for(const t of teamIds()) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
-    R.push({team:t, slot:s, type:VEH[S.veh]?S.veh:any(), human:!slotCPU(t,s)}); }
+    R.push({team:t, slot:s, type:VEH[S.veh]&&vehOK(S.veh)?S.veh:any(), human:!slotCPU(t,s)}); }
   return R;
 }
 function newMatch(){
@@ -57,7 +57,7 @@ function nextTurn(){
   p.frozeNow=!!p.frozen; p.frozen=false; // (a Frost Mine's snare: snowmobile.js)
   p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   p.mudNow=!!p.mud; p.mud=false; p.mudT=0; // Mud Flick: its aim swings by itself this turn (croc.js)
-  if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Oak's Regrowth
+  if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Treebuchet's Regrowth
   const earned=(doubleOn||p.turns%ULT_EVERY===0)&&p.ults<ULT_MAX; if(earned) p.ults++; // every ULT_EVERY-th turn, or every turn in Sudden Death
   if(!armOK(p,p.wpn)) switchArm(p,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); // it keeps last turn's shot, the ultimate too while a charge is left; else the first it can use (hud.js)
   charging=false; power=0; ai=null; clearHolds();
@@ -80,7 +80,7 @@ function nextTurn(){
 // one frame of driving p in dir (-1, 1), k frames' worth at 60 a second: false when it can't (no moves left, too steep, the
 // world's end, or it's falling or being knocked back). Going over a drop starts a fall. It turns to face dir first, even where it
 // can't move, so a vehicle can aim either way (it keeps that facing into its next turn; only the match's start faces the nearest enemy: newMatch)
-// A Snowmobile ends a glide by driving again (snowmobile.js); a Land Yacht's moves cost less with the wind and more against it
+// A Snowmobile ends a glide by driving again (snowmobile.js); a Windsurfer's moves cost less with the wind and more against it
 // (sailCost: yacht.js); a Bulldozer plows through a step too steep to climb, if it's low enough, at a higher cost (plow: dozer.js)
 function driveStep(p,dir,k){
   if(p.fall||p.shove&&!p.shove.glide) return false;
@@ -143,7 +143,7 @@ window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears 
 function fire(p,pw){
   p.lastPower=pw; p.lastWind=wind; p.lastAngle=worldAim(p); p.shots++;
   const vol=volleyOf(p,pw), W=MUZ[p.type].windup||0;
-  // a wind-up (the Oak's trebuchet): every shell waits in the spoon while the arm whips up, and leaves it, in a puff of dust,
+  // a wind-up (the Treebuchet's trebuchet): every shell waits in the spoon while the arm whips up, and leaves it, in a puff of dust,
   // the frame the arm lets go (stepProjectiles; oakArm in vehicles.js counts the same frames down in windT)
   if(W){ for(const pr of vol){ pr.wait+=W; pr.gun=true; } p.windT=p.windN=W; p.throwS=undefined; }
   projectiles.push(...vol);

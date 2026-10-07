@@ -36,10 +36,10 @@ Five elements, three vehicles each at 15, four at 20. Each element **beats one**
 | Water | Frog, Pistol Shrimp, Crocodile, Snowmobile | amphibian; water jets and bubbles; a river animal with water bombs and mud; frozen water: ice lances, frost mines and a wall of ice | 220, 170, 230, 210 | full |
 | Fire | Rocket, Buggy, Dragon, Fire Salamander | both fire rockets off a burning engine; it breathes fire and leaves lava; a newt of living lava that sets the ground burning | 200, 180, 190, 180 | full |
 | Steel | Tank, Porcupine, Drill Mole, Half-track | armour and points: the Sabot bores through, quills pierce and stick, a steel drill bores tunnels; an armoured carrier's guns and rockets | 240, 210, 230, 220 | full |
-| Sky | Drifter, Phoenix, Skunk, Land Yacht | they fly, or their shots ride the wind (the Skunk's clouds drift with it); a yacht sailing on the wind, its kites and twisters riding it | 160, 200, 200, 210 | full |
-| Earth | Mortar, Oak, Dung Beetle, Bulldozer | pits, roots and grooves: they all work the ground; a blade that moves it, mounds of it and a dive through it | 220, 250, 220, 245 | full |
+| Sky | Drifter, Phoenix, Skunk, Windsurfer | they fly, or their shots ride the wind (the Skunk's clouds drift with it); a Windsurfer sailing on the wind, its kites, balls of air and twisters riding it | 160, 200, 200, 210 | full |
+| Earth | Mortar, Treebuchet, Dung Beetle, Bulldozer | pits, roots and grooves: they all work the ground; a blade that moves it, mounds of it and a dive through it | 220, 250, 220, 245 | full |
 
-The ring is ordered so the frailest element (Sky, 193 HP on average) beats the toughest (Earth, 234 and the Oak's Regrowth), rather than the other way round, which would pile one weakness on another.
+The ring is ordered so the frailest element (Sky, 193 HP on average) beats the toughest (Earth, 234 and the Treebuchet's Regrowth), rather than the other way round, which would pile one weakness on another.
 
 **The next three vehicles** then go to Water, Fire and Steel, one each (built as Wave 4: the Crocodile, the Dragon and the Drill Mole; the options first weighed were):
 
@@ -58,7 +58,7 @@ Three elements, four vehicles each now and five at 15. Each beats one and is bea
 | --- | --- | --- |
 | Blast (fire) | Tank, Buggy, Mortar, Rocket | Wild |
 | Storm (water and air) | Drifter, Phoenix, Frog, Pistol Shrimp | Blast |
-| Wild (growth) | Oak, Porcupine, Dung Beetle, Skunk | Storm |
+| Wild (growth) | Treebuchet, Porcupine, Dung Beetle, Skunk | Storm |
 
 - **Pros:** the simplest possible rule, learnt in one look; it splits 4/4/4 today, so Random is fair right now; it matters in most matches, so drafting a team of four feels meaningful.
 - **Cons:** two thirds of matchups are uneven, so it's swingy and the side that picks second has a real edge; Storm lumps water and sky together and Wild is vague, so less flavour; adding three later means one per element, which tightly limits what those vehicles can be.
@@ -75,7 +75,7 @@ Each vehicle carries two tags: what its shots are (say Blast, Pierce, Energy) an
 - **How much:** +10% damage to the element you beat, and −10% to the element that beats you. Together that's a 1.22x gap between the two (1.1 / 0.9), a little under what +25% one way would give.
   - **What it does to a duel:** what decides a matchup is how many hits a kill takes. Across all 29 counter pairs, on the main shot's direct hit, the side with the edge saves a hit in 21 and the countered side needs one more in 19. A typical even duel goes from 5 - 5 to 4 - 6 (the Tank against the Drifter) or 5 - 7 (the Drifter against the Mortar or the Dung Beetle). Only the Pistol Shrimp against the Rocket stays where it was, 5 - 5.
   - **Why both ways:** it reads as a true rock-paper-scissors (you deal more to what you beat, less to what beats you) and gives a reason to aim at someone else in a team game. Splitting it 10 and 10 keeps each hit's change small: a 36 hit becomes 40 or 32.
-  - **Kept in mind:** the effect is uneven, since it only bites where it pushes a kill past a breakpoint, so some pairs move by a hit and others by two. The figures count plain direct hits only; the long-flight bonus, blast falloff and the Oak's Regrowth all move the line. A 4-point change is hard to see, so the coloured numbers and their words carry it.
+  - **Kept in mind:** the effect is uneven, since it only bites where it pushes a kill past a breakpoint, so some pairs move by a hit and others by two. The figures count plain direct hits only; the long-flight bonus, blast falloff and the Treebuchet's Regrowth all move the line. A 4-point change is hard to see, so the coloured numbers and their words carry it.
 - **Per vehicle, not per weapon.** The Pistol Shrimp's Boiling Bubble stays Water. Per weapon would be richer but means 36 tags to learn instead of 12.
 - **What counts:** everything a vehicle's weapons do, its stink and reek, arcs and jumps, grinds, froglets and stuck-quill bonuses included. Fall damage, the hazard and the weather don't count: they have no attacker.
 - **Teams:** it goes by element, not side. Fire still melts a Steel teammate, as blasts already hurt teammates, and a Steel blast still does 10% less to a Fire teammate.
@@ -101,7 +101,7 @@ As built:
 ## Balance to watch
 
 - **Sky's frailty:** the Drifter (160 HP) loses to Steel, which has the Tank's Triple Salvo. It now needs 6 hits to sink the Tank while the Tank needs 4 (5 each before). If it suffers, drop the penalty (keep the +10% edge only). If counters barely register in play, raise the edge to +15% before raising the penalty.
-- **The Oak:** Earth's toughest member, but its Regrowth heals the same against everyone. Watch whether Sky players can keep it down.
+- **The Treebuchet:** Earth's toughest member, but its Regrowth heals the same against everyone. Watch whether Sky players can keep it down.
 - **Many-hit shots:** the Buggy, Porcupine and Skunk need many hits, so ±10% moves them by two or three (the Tank against the Skunk goes from 6 - 20 to 5 - 22). Those duels were lopsided already; watch that they don't feel hopeless.
-- **Skunk clouds:** stink lingers and hurts whoever starts a turn inside, so a Sky Skunk's cloud hits Earth vehicles 10% harder (10 a turn becomes 11) for several turns, and Steel vehicles 10% softer (9). That may be strong against a slow Oak sitting in it.
+- **Skunk clouds:** stink lingers and hurts whoever starts a turn inside, so a Sky Skunk's cloud hits Earth vehicles 10% harder (10 a turn becomes 11) for several turns, and Steel vehicles 10% softer (9). That may be strong against a slow Treebuchet sitting in it.
 - **Random with Sky and Earth at three each:** until the 15 are in, those two turn up more often. A fair shake per element (pick an element, then a vehicle) would even it out.

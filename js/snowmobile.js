@@ -2,7 +2,8 @@
 // stops driving it glides on a little, further downhill and hardly at all uphill (startGlide: a gentle shove that eases out, so
 // stepShoves in combat.js runs it; driving again ends it). Icicle Lance shatters where it hits into SHARDS ice shards sprayed on
 // ahead. Frost Mines wait on the ground: the first vehicle (other than the Snowmobile that laid it) to drive over one, land on it or
-// be pushed onto it takes MINE_DMG and is frozen: no driving on its next turn, and none for the rest of this one. Glacier Drop's flare
+// be pushed onto it takes MINE_DMG and is frozen: no driving on its next turn, and none for the rest of this one. A shot from the other
+// side whose blast reaches one shatters it, harmlessly (blastMines). Glacier Drop's flare
 // brings one huge block of ice down from the sky, which stays where it lands as a wall of ice (ground heaped up, iceWalls drawn over it)
 'use strict';
 
@@ -10,7 +11,8 @@ const SKI_D=[8,16,24]; // how far either side its skis reach to rest on rims (wo
 const GLIDE_D=34, GLIDE_SLOPE=6; // the glide on flat ground, and how much a slope stretches or shortens it (slope × this, either way)
 const MINE_DMG=14, MINE_TICKS=8, MINE_R=10; // a mine's sting, weather ticks it waits (four of the other side's turns), its reach past a hull's middle
 const SHARD_K=0.45, SHARD_A=[0.18,0.42,0.68]; // the shards: their speed against the lance's, and the climbs they leave at (radians)
-const GLACIER_V=9*SHOT_K, GLACIER_W=78, GLACIER_H=52; // the block: how fast it falls, and the wall it leaves
+const GLACIER_V=9*SHOT_K, GLACIER_W=156, GLACIER_H=78; // the block: how fast it falls, and the wall it leaves
+const ICE_BRITTLE=2; // a blast breaks a wall of ice out to this many times its own radius (iceCarve)
 const ICE_TXT='#bfe8f8';
 let mines=[], mineN=0, iceWalls=[];
 function resetSnow(){ mines=[]; iceWalls=[]; }
@@ -57,6 +59,13 @@ function tickMines(dt){
       m.gone=true; damage(q,Math.round(MINE_DMG*(doubleOn?2:1)*affK(m.owner,q)),ICE_TXT,undefined,undefined,m.owner); freeze(q); frostBurst(m.x,m.y); break; } }
   if(mines.some(m=>m.gone)) mines=mines.filter(m=>!m.gone);
 }
+// a shot going off (impact in combat.js) with a blast reaching splash: every mine of the other side's it reaches shatters, hurting and
+// freezing nothing. A mine's own side's shots leave it be
+function blastMines(pr,splash){
+  const t=pr.owner.team;
+  for(const m of mines) if(m.owner.team!==t&&Math.hypot(m.x-pr.x,m.y-pr.y)<=splash+MINE_R){ m.gone=true; frostBurst(m.x,m.y); }
+  if(mines.some(m=>m.gone)) mines=mines.filter(m=>!m.gone);
+}
 // at each turn change (nextTurn): mines wait out their time
 function mineTurn(){ if(stormTick()) for(const m of mines) if(--m.left<=0){ m.gone=true; puff(m.x,m.y-3,'#eaf8ff',5); } mines=mines.filter(m=>!m.gone); }
 // frozen: no driving on its next turn (a snare, nextTurn), nor any more this turn if it's the one moving. A shield keeps the frost off
@@ -78,6 +87,22 @@ function glacierOf(pr){
 function iceWall(x,y){
   const g=surfAt(x,y-6), h=heapUp(x,y,GLACIER_W,GLACIER_H,'block'); if(!h) return;
   iceWalls.push({x0:h.x0,base:h.base,cap:g-GLACIER_H-2,ph:Math.random()*6}); // (cap: the wall's top, where a heap that met an overhang joins the rock over it)
+}
+
+// a blast of radius R at (cx, cy) (carve in terrain.js): ice being brittle, it breaks every wall of ice it reaches out to ICE_BRITTLE
+// times R, down to the ground the wall was heaped on and no further, ice shards flying where it did. True if it broke any
+function iceCarve(cx,cy,R){
+  if(!iceWalls.length) return false;
+  const R2=R*ICE_BRITTLE; let broke=0, xa=Infinity, xb=-Infinity;
+  for(const W of iceWalls){ const a=Math.max(W.x0,Math.floor(cx-R2)), b=Math.min(W.x0+W.base.length-1,Math.ceil(cx+R2)); if(a>b) continue;
+    cutGround(a,b,x=>{ const base=W.base[x-W.x0]; if(!(base===base)) return []; const dx=x-cx, d=Math.sqrt(Math.max(0,R2*R2-dx*dx)), t=Math.max(cy-d,W.cap), u=Math.min(cy+d,base);
+      return u>t?[t,u]:[]; },Math.max(ROOF_MIN,R2*0.5));
+    if(lastDug>0){ broke+=lastDug; xa=Math.min(xa,a); xb=Math.max(xb,b); } }
+  if(!broke) return false;
+  markTerrain(xa-TILE_M,xb+TILE_M);
+  hitBits('shard',cx,cy-4,14,{cs:[TONES.ice.hi,TONES.ice.mid,TONES.ice.lo],sp:7,spread:Math.PI,s:[2,5],life:1.2,hard:true});
+  blastPuffs(cx,cy,R2*0.6,4,{col:['#ffffff','#e6f5ff'],r:R2*0.25,life:1.2,up:0.3});
+  return true;
 }
 
 /* ---------- looks ---------- */

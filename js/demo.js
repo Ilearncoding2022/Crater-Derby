@@ -32,7 +32,7 @@ const DEMO_SETUP={
   icicle:{d:600}, frostmine:{d:520}, glacier:{d:560,linger:1},
   spit:{d:560,linger:1}, ember:{d:540}, emberrain:{d:600,linger:1},
   ricochet:{d:620}, mg:{d:420}, rack:{d:600},
-  kite:{d:520,wind:3}, sand:{d:520,ground:'ridge'}, twister:{d:420,wind:4},
+  kite:{d:520,wind:3}, gustball:{d:520}, twister:{d:420,wind:4},
   rock:{d:600}, berm:{d:540}, dig:{d:200,linger:0.5}
 };
 const realNow=performance.now.bind(performance); // the wall clock (a slice runs the game on its own clock: demoT)
@@ -105,50 +105,19 @@ function* flightCap(type,i){
   projectiles=[];
   return Math.min(1,(hit||air)*AIR_RATE/T_MAX);
 }
-// a weapon's damage, as the panel words it: {main: the range on a direct hit (short to long flight, a snap's start to the end of
-// its reach, a ball rolled no way to fully grown) and what it's per, more: what else it does}. A pellet fades with distance (to
-// 30%) faster than its flight bonus builds, so its best is close in, unbonused
+// a weapon's damage, as the panel words it: "DMG: lo-hi", the range on a direct hit (short to long flight, a snap's start to the end of
+// its reach, a ball rolled no way to fully grown), then ", x n" for n shells to a shot. A pellet fades with distance (to 30%) faster
+// than its flight bonus builds, so its best is close in, unbonused
 function shotDamage(type,i,f){
-  const A=ARMS[type][i], V=VEH[type], d=A.mine?MINE_DMG:A.dmg??V.dmg, r=Math.round, more=[]; // (a Frost Mine: its sting)
+  const A=ARMS[type][i], V=VEH[type], d=A.mine?MINE_DMG:A.dmg??V.dmg, r=Math.round; // (a Frost Mine: its sting)
   if(A.pellets||A.mine||A.twister) f=0; // (a mine's sting and a twister's throws don't earn the long-flight bonus)
   let lo=d, hi=d*(1+f);
   if(A.peak) lo=d*SNAP_MIN;
   if(A.breath){ lo=BREATH_FAR; hi=d; } // (hardest up close; no long-flight bonus: dragon.js)
   if(A.pellets) lo=d*0.3;
   if(A.grow) hi*=1+0.75*(GROW_MAX-1);
-  const [n,unit]=A.rivets?[A.rivets,'rivet']:A.pellets?[A.pellets,A.reek?'droplet':'pellet']:A.quills?[A.quills,'quill']:A.salvo?[A.salvo,'shell']:A.swarm?[A.swarm,'pod']:
-    A.mg?[A.mg,'bullet']:A.rack?[A.rack,'rocket']:A.rain?[A.rain,'ember']:A.glacier?[1,'']:A.flare?[A.flare,'missile']:A.cloud?[A.cloud,'strike']:A.spawn?[A.spawn,'froglet']:A.twin?[2,'stream']:A.split?[3**A.split,'bomblet']:[1,''];
-  if(A.burst) more.push(`then ${A.burst} small bombs, ${r(d*BURST_DMG)} each`);
-  if(A.roll&&!A.grow&&!A.boulder) more.push(`+${ROLL_DPS} a second rolling through a vehicle`);
-  if(A.boulder) more.push(`+${BOULDER_DPS} a second grinding`);
-  if(A.anchor) more.push('plus the fall, if dragged off a ledge');
-  if(A.uproot) more.push(`plus ${UPROOT_SLAM} as it slams down`);
-  if(A.tunnel) more.push('snared: no driving next turn');
-  if(A.stink) more.push(`its cloud: ${A.stink.dmg} to a vehicle starting a turn in it${A.stink.grow?', more each turn':''}`);
-  if(A.reek) more.push(`reek: ${REEK_DMG} a turn for ${REEK_TURNS} turns`);
-  if(A.arc) more.push(`+${ARC_DMG} to each vehicle it arcs to`);
-  if(A.chain) more.push(`+${CHAIN_DMG} a jump, up to ${A.chain} jumps`);
-  if(A.quills) more.push(`+${QUILL_DMG} a stuck quill when a blast hits`);
-  if(A.burr) more.push(`then ${A.burr} quills, ${RING_DMG} each`);
-  if(A.gust) more.push('blows vehicles downwind');
-  if(A.hops) more.push(`+${HOP_DMG} a hop, ${A.hops} hops before it bursts`);
-  if(A.mud) more.push('muddied: its aim swings by itself next turn');
-  if(A.lunge) more.push(`to each vehicle it rolls into, and a ${LUNGE_SHOVE}-unit shove`);
-  if(A.dig) more.push('bursts where its U comes back up');
-  if(A.cave) more.push('to each vehicle on its roof, plus the fall into the trench');
-  if(A.lava) more.push(`its lava: ${LAVA_DMG} to a vehicle starting a turn in it, ${LAVA_IN} to drive in`);
-  if(A.spray) more.push(`plus ${A.spray.n} small fireballs, ${A.spray.dmg} each, each with a pool of lava half as wide`);
-  if(A.shards) more.push(`then ${A.shards} ice shards, ${SHARD_DMG} each`);
-  if(A.mine) more.push('to the first vehicle to drive onto it, frozen: no driving next turn');
-  if(A.glacier) more.push('then a wall of ice where it lands');
-  if(A.fire) more.push(`the ground burns: ${LAVA_DMG} to a vehicle starting a turn in it, ${LAVA_IN} to drive in`);
-  if(A.sticky) more.push(`burning: ${EMBER_DMG} a turn for ${EMBER_TURNS} turns`);
-  if(A.bounce&&A.bounceK) more.push('after glancing off the ground once');
-  if(A.kite) more.push('diving straight down from the top of its arc');
-  if(A.twister) more.push(`to each vehicle it reaches, thrown on ${TWIST_FLING} units`);
-  if(A.berm) more.push('and a mound of earth where it lands');
-  if(A.dive) more.push('to everything near its cave, never the bulldozer');
-  return {main:(r(lo)===r(hi)?r(lo):r(lo)+' - '+r(hi))+(n>1?` ${/^[aeiou]/.test(unit)?'an':'a'} ${unit} × ${n}`:''), more:more.join(' · ')};
+  const n=A.rivets||A.pellets||A.quills||A.salvo||A.swarm||A.mg||A.rack||A.rain||(A.glacier?1:A.flare)||A.cloud||A.spawn||(A.twin?2:A.split?3**A.split:1);
+  return 'DMG: '+(r(lo)===r(hi)?r(lo):r(lo)+'-'+r(hi))+(n>1?', x '+n:'');
 }
 
 /* ---------- filming ---------- */
@@ -243,7 +212,8 @@ function demoSlice(){
 }
 
 /* ---------- the panel ---------- */
-// It spans the gallery's grid under the row of the card it's for, a notch pointing up at that card. Tapping the card again closes
+// It spans the gallery's grid under the row of the card it's for, a notch pointing up at that card. The main and second shots sit
+// side by side, each its film over its text, the ultimate on its own row under them, its film beside its text. Tapping the card again closes
 // it; another card moves it there. Each row shows "Filming" until its film is made, then plays it on a loop (with reduced motion it
 // holds on the hit; a tap plays it through once).
 const SHOT_TAGS=['Main shot','Second shot','Ultimate'];
@@ -256,8 +226,8 @@ function openShots(card){
   shotsCard=card; shotsFor=type; card.classList.add('on'); card.setAttribute('aria-expanded','true');
   shotsEl.setAttribute('aria-label',VEH[type].name+"'s shots");
   shotsEl.innerHTML='<div class="shotsIn"><div class="shotsBox">'+ARMS[type].map((A,i)=>
-    `<div class="shot"><div class="film"><canvas width="${DEMO.W}" height="${DEMO.H}" role="img" aria-label="${A.name}: ${A.tip}"></canvas><span class="wait">Filming…</span></div>`+
-    `<div class="txt"><h4>${A.name}<em class="${A.ult?'ult':''}">${SHOT_TAGS[i]}</em></h4><p>${A.tip}</p><p class="dmg"></p></div></div>`).join('')+'</div></div>';
+    `<div class="shot${A.ult?'':' half'}"><div class="film"><canvas width="${DEMO.W}" height="${DEMO.H}" role="img" aria-label="${A.name}: ${A.tip}"></canvas><span class="wait">Filming…</span></div>`+
+    `<div class="txt"><h4>${A.name}<em class="${A.ult?'ult':''}">${SHOT_TAGS[i]}</em><b class="dmg"></b></h4><p>${A.tip}</p></div></div>`).join('')+'</div></div>';
   const sameRow=was&&shotsEl.isConnected&&Math.abs(was.offsetTop-card.offsetTop)<4;
   if(!sameRow) shotsEl.classList.remove('open');
   placeShots();
@@ -282,13 +252,10 @@ function placeShots(){
   shotsEl.style.setProperty('--cx',card.offsetLeft+card.offsetWidth/2-shotsEl.offsetLeft+'px');
 }
 window.addEventListener('resize',placeShots);
-// the damage lines, once the long-flight bonus has been measured
+// the damage, at the end of each shot's title row, once the long-flight bonus has been measured
 function shotsText(type){
   if(shotsFor!==type) return; const C=demoCache[type];
-  shotsRows.forEach((R,i)=>{ const p=R.el.querySelector('.dmg');
-    if(!C?.cap){ p.textContent='Damage range: measuring…'; return; }
-    const D=shotDamage(type,i,C.cap[i]);
-    p.innerHTML=`Damage range: <b>${D.main}</b>`+(D.more?`<span>${D.more}</span>`:''); });
+  shotsRows.forEach((R,i)=>{ R.el.querySelector('.dmg').textContent=C?.cap?shotDamage(type,i,C.cap[i]):'DMG: …'; });
 }
 function shotsReady(type,i){
   if(shotsFor!==type||!shotsRows[i]) return; const R=shotsRows[i], F=demoCache[type].films[i];

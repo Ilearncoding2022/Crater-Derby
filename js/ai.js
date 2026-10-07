@@ -114,7 +114,7 @@ function pickArm(p){
   if(p.type==='snowmobile') return Math.abs(tgt.x-p.x)<900&&R()<0.15?1:0; // a Frost Mine now and then, near enough to land it on the target
   if(p.type==='salamander') return !(tgt.ember>0)&&R()<0.4?1:0; // a Sticky Ember on one not burning already
   if(p.type==='halftrack') return Math.abs(tgt.x-p.x)<950&&R()<0.6?1:0; // the MG within its reach
-  if(p.type==='yacht') return R()<0.3?1:0; // the Sandblaster now and then (with no clear line, its solve turns to the kite)
+  if(p.type==='yacht') return R()<0.35?1:0; // the Gust Ball now and then
   if(p.type==='dozer') return R()<0.2?1:0; // a berm now and then
   if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;

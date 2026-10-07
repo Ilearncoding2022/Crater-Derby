@@ -1,13 +1,14 @@
-// The Land Yacht's wind. It floats like the Drifter, and its sail sets what its moves cost: with the wind behind it SAIL_K less a
+// The Windsurfer's wind (its id is still 'yacht'). It floats like the Drifter, and its sail sets what its moves cost: with the wind behind it SAIL_K less a
 // unit of wind (half at most, in a gale), against it that much more (driveStep in match.js). Box Kite Bomb rides the wind up, hangs
-// at the top of its arc for KITE_HANG frames drifting with the wind, then dives straight down. Twister lands as a tornado that
-// travels along the ground with the wind (the way the yacht faced, in a calm) for TWIST_F frames, throwing each vehicle it reaches
+// at the top of its arc for KITE_HANG frames drifting with the wind, then dives straight down. Gust Ball loops round and round as it
+// lobs, and its burst blows vehicles away. Twister lands as a tornado that travels along the ground with the wind (the way the
+// Windsurfer faced, in a calm) for TWIST_F frames, throwing each vehicle it reaches
 'use strict';
 
 const SAIL_K=0.05;
 // a unit of the yacht's moves driven in dir costs this much of its movement
 const sailCost=dir=>1-SAIL_K*Math.abs(wind)*(wind?(Math.sign(wind)===dir?1:-1):0);
-const KITE_HANG=36, KITE_DRIFT=0.06, KITE_DIVE=8*SHOT_K; // frames it hangs, how fast it drifts per unit of wind meanwhile, its dive's speed
+const KITE_HANG=36, KITE_DRIFT=0.06, KITE_DIVE=24*SHOT_K; // frames it hangs, how fast it drifts per unit of wind meanwhile, its dive's speed
 const TWIST_F=300, TWIST_V=1.3, TWIST_VW=0.14, TWIST_W=56, TWIST_CLIMB=36, TWIST_FLING=95; // a twister's life, speed (and more per unit of wind), width, the most it climbs a step, how far it throws
 const TWIST_TXT='#d8d0ff';
 
@@ -19,6 +20,46 @@ function kiteFlight(pr,w,apex){
   if(pr.hang>0){ pr.hang--; pr.vx+=(w*KITE_DRIFT-pr.vx)*0.12; pr.vy=(pr.hang%12<6?-1:1)*0.15;
     if(pr.hang===0){ pr.vx=0; pr.vy=KITE_DIVE; } return [0,0]; }
   pr.vx=0; pr.vy=KITE_DIVE; return [0,0]; // diving straight down
+}
+
+/* ---------- Gust Ball ---------- */
+// it loops as it flies, from the moment it leaves the tube: a point on the rim of a wheel WHIRL_R round (as wide as the hull is
+// long) that rides along the arc it would fly without looping, going round WHIRL_K times as fast as the wheel travels, so it loops
+// back on itself each turn. It turns as a wheel rolling the way the ball goes does: out of the tube it eases back and up, sweeps
+// forward over the top and down, and loops back at the bottom. The wheel rides over the arc, not under it as one on a road would,
+// with the ball starting at its bottom, so it never dips into the ground under its arc
+const WHIRL_R=VEH.yacht.w*VEH_S/2, WHIRL_K=2, WHIRL_N=64, WHIRL_TRAIL=240; // the wheel's radius, how much faster the ball goes round, the most points a frame of its path is sampled at, the points its trail keeps
+const BLOW_TXT='#e6ecff';
+function whirlOf(p){ return {a:0,ox:0,oy:0,tx:0,ty:0,dir:p.facing,n:0,lo:0,xs:new Float32Array(WHIRL_N+1),ys:new Float32Array(WHIRL_N+1)}; }
+// a frame of its loop (advance in combat.js, after the arc's own step moved it on): round to where it goes next, its path there
+// sampled no more than about 4 apart (xs, ys: n+1 points from where it was; lo: the lowest of them) for advance's check on the ground
+// and nearOnPath's on vehicles. Turned sharply (off a diamond, out of a cyclone), it starts a new wheel where it is. (ox, oy: how far
+// it is off the arc; the wheel turns with the arc's way.) Free of effects: the computer's simulation runs it too
+function whirlStep(pr){
+  const W=pr.whirl, v=Math.hypot(pr.vx,pr.vy)||1, tx=pr.vx/v, ty=pr.vy/v, nx=ty*W.dir, ny=-tx*W.dir; // its way, and square to it toward the wheel's middle (above the arc)
+  if(tx*W.tx+ty*W.ty<0.7){ W.a=0; W.ox=W.oy=0; } W.tx=tx; W.ty=ty;
+  const bx=pr.x-W.ox, by=pr.y-W.oy, cx=bx-pr.vx, cy=by-pr.vy, a0=W.a, a1=a0+WHIRL_K*v/WHIRL_R; // (bx, by: the arc now; cx, cy: a frame ago)
+  const n=Math.min(WHIRL_N,Math.ceil(v*(1+WHIRL_K)/4)); let lo=pr.py;
+  W.xs[0]=pr.px; W.ys[0]=pr.py;
+  for(let i=1;i<=n;i++){ const u=i/n, a=a0+(a1-a0)*u, s=-Math.sin(a)*WHIRL_R, c=(1-Math.cos(a))*WHIRL_R; // (s: back, then forward over the top)
+    W.xs[i]=cx+(bx-cx)*u+tx*s+nx*c; W.ys[i]=cy+(by-cy)*u+ty*s+ny*c; if(W.ys[i]>lo) lo=W.ys[i]; }
+  W.n=n; W.lo=lo; W.a=a1%(Math.PI*2);
+  pr.x=W.xs[n]; pr.y=W.ys[n]; W.ox=pr.x-bx; W.oy=pr.y-by;
+}
+// the point of this frame's loop nearest (qx, qy) (nearOnPath in combat.js)
+function nearOnLoop(W,qx,qy){
+  let bx=W.xs[0], by=W.ys[0], bd=Infinity;
+  for(let i=1;i<=W.n;i++){ const x0=W.xs[i-1], y0=W.ys[i-1], dx=W.xs[i]-x0, dy=W.ys[i]-y0, L=dx*dx+dy*dy, t=L?clamp(((qx-x0)*dx+(qy-y0)*dy)/L,0,1):1;
+    const x=x0+dx*t, y=y0+dy*t, d=(x-qx)**2+(y-qy)**2; if(d<bd){ bd=d; bx=x; by=y; } }
+  return {x:bx,y:by};
+}
+// its burst blows q away from it (impact in combat.js; dir: away, or for the vehicle it struck, on the way it was going), f of the way from 35% to all of L (f: 1 for a direct hit, falling
+// off to 0 at the edge of the splash), along the ground as a blast's knockback goes. Deep Roots holds the Treebuchet where it stands
+function blowAway(q,f,L,dir){
+  if(f<=0.05||q.sunk||q.air) return;
+  if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); return; }
+  q.shove={left:L*(0.35+0.65*f)*(VEH[q.type].slide??1),dir};
+  if(f>0.3) tagText(q,'Blown!',BLOW_TXT,1.2);
 }
 
 /* ---------- Twister ---------- */
@@ -52,12 +93,24 @@ function twisterHits(pr){
 }
 
 /* ---------- looks ---------- */
-// a Sandblaster bursting: a scouring puff of grit and dust, sand flung out
-function sandHit(x,y,R){
-  blastFlash(x,y,R*1.1,'255,240,210',0.12);
-  blastPop(x,y,clamp(R,10,18),{n:7,pal:['#fff4dc','#d9b98a','#fff4dc'],sharp:0.5});
-  hitBits('shard',x,y,10,{cs:['#e6cf9e','#c9a86c','#9c7f4f'],sp:5,s:[1.4,2.8],life:0.9,hard:true});
-  blastPuffs(x,y,R,5,{col:dustCol(),r:R*0.5,life:1.3,up:0.3,vx:0.6});
+// a Gust Ball bursting: a pale pop, whirls of wind tearing off to either side, and the dust it kicks up
+function gustHit(x,y,R,splash){
+  blastFlash(x,y,R*1.4,'235,240,255',0.14);
+  blastPop(x,y,clamp(R*1.4,12,22),{n:8,pal:['#ffffff','#d8dcff','#ffffff'],sharp:0.3});
+  for(const d of [-1,1]) tfx('gust',x,y-6,{life:0.7,d,L:splash*1.3,r:splash*0.45});
+  blastPuffs(x,y,R,5,{col:dustCol(),r:R*0.6,life:1.1,up:0.2,vx:1.4});
+}
+// a Gust Ball: a see-through ball of air, streaks of wind spinning round it, and the coil of its loops fading out behind it
+function drawGust(pr,ink){
+  const tr=pr.trail, n=tr.length, k=8, r=pr.r, x=pr.x, y=pr.y, sp=(pr.whirl?.dir||1)*0.45; // (it spins the way it loops)
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  for(let j=0;j<n-1;j+=k){ const e=Math.min(n-1,j+k), u=e/(n-1); // the coil in runs of k points, fainter and thinner toward its tail
+    ctx.strokeStyle=`rgba(238,242,255,${(0.65*u).toFixed(3)})`; ctx.lineWidth=0.8+3.2*u;
+    ctx.beginPath(); ctx.moveTo(tr[j].x,tr[j].y); for(let i=j+1;i<=e;i++) ctx.lineTo(tr[i].x,tr[i].y); ctx.stroke(); }
+  ctx.fillStyle='rgba(226,232,255,.4)'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  ctx.strokeStyle=ink; ctx.globalAlpha=0.35; ctx.lineWidth=OW; ctx.stroke(); ctx.globalAlpha=1;
+  for(let i=0;i<3;i++){ const b=pr.age*sp+i*2.09, rr=r*(0.4+0.28*i);
+    ctx.strokeStyle=i===2?TONES.lilac.hi:'#ffffff'; ctx.lineWidth=1.6-i*0.3; ctx.beginPath(); ctx.arc(x,y,rr,b,b+2.3); ctx.stroke(); }
 }
 // a Box Kite Bomb: a lilac-and-white box kite with a bomb slung under it, a tail of bows fluttering behind
 function drawKite(pr,ink,lx,ly){

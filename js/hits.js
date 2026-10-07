@@ -1,7 +1,7 @@
 // Signature hits: how each vehicle's shots go off. The animals' are not fire at all; the guns' (Tank, Rocket, Mortar, Buggy) are fire
 // blasts (explode in effects.js), each with its own character: see 'the guns' below.
 // A Pistol Shrimp's bubble collapses in a flash of light and a burst of spray, as a real pistol shrimp's does (a Boiling Bubble's in
-// steam); an Oak's acorn cracks into splinters and leaves, and its roots whip up out of the ground; a Dung Beetle's ball splats,
+// steam); a Treebuchet's acorn cracks into splinters and leaves, and its roots whip up out of the ground; a Dung Beetle's ball splats,
 // leaving a splat that draws flies, and its Boulder shatters into stone and dust; a Frog's belly flop throws a crown of muddy splash,
 // its tongue smacks and its froglets pop in goo; a Porcupine's quills thwack in and its Burr Bomb bursts in quills and fur; and a
 // Drifter's Thunderhead strikes in blue lightning, like the weather's. Each is put together from the shared pieces (blastPop,
@@ -42,7 +42,8 @@ function signatureHit(pr,R,splash){
   else if(A.cloud) stormHit(x,y,R,splash);
   else if(pr.froglet) frogletHit(x,y,R);
   else if(A.leap) bellyFlop(x,y,R,splash);
-  else if(A.snap) (A.boreR?sandHit:A.bore?boilHit:bubbleHit)(x,y,R); // (a Sandblaster's grit: yacht.js)
+  else if(A.snap) (A.bore?boilHit:bubbleHit)(x,y,R);
+  else if(A.whirl) gustHit(x,y,R,splash); // (a Gust Ball's burst of wind: yacht.js)
   else if(A.id==='acorn') acornHit(x,y,R);
   else if(A.tunnel||A.uproot) rootHit(x,y,R,splash,!!A.uproot);
   else if(A.boulder) boulderHit(x,y,R);
@@ -102,7 +103,7 @@ function boilHit(x,y,R){
   blastWave(x,y,R,['#ffffff','#e3eef7']);
   blastDebris(x,y,R);
 }
-// Oak's acorn: it cracks open in a burst of sap-green light, wood splinters, its shell and cap, and leaves fluttering down
+// the Treebuchet's acorn: it cracks open in a burst of sap-green light, wood splinters, its shell and cap, and leaves fluttering down
 function acornHit(x,y,R){
   blastFlash(x,y,R*1.3,'215,245,140',0.3);
   blastPop(x,y,clamp(R*0.7,12,26),{n:9,pal:['#fbffd9','#b9dc5a','#fffbe0']});

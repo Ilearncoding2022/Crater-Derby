@@ -21,7 +21,7 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.37.1</span></h1>
+  <h1>Crater Derby<span class="ver">v0.38.0</span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -31,10 +31,9 @@
   </div>
   </div>
   <div class="countRow">
-  <div class="sizeRow teamsRow"><span class="lab" id="teamsLab">Teams</span>
-  <div class="seg" id="teamsSeg" role="group" aria-labelledby="teamsLab"><button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
-  <div class="sizeRow"><span class="lab" id="sizeLab">Vehicles per team</span>
-  <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLab"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
+  <div class="seg" id="teamsSeg" role="group" aria-label="Teams"><button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
+  <span class="lab" aria-hidden="true">teams</span><span class="times" aria-hidden="true">×</span>
+  <div class="tanks" id="sizeSeg" role="group" aria-label="Vehicles per team"><button data-n="1" aria-label="1 vehicle per team"><img alt=""></button><button data-n="2" aria-label="2 vehicles per team"><img alt=""></button><button data-n="3" aria-label="3 vehicles per team"><img alt=""></button><button data-n="4" aria-label="4 vehicles per team"><img alt=""></button></div>
   </div>
   <p class="setupCap" id="setupCap" aria-live="polite"></p>
   </div>
@@ -54,9 +53,7 @@
         <div class="card" tabindex="0" data-veh="salamander"><strong>Fire Salamander</strong><small>A newt of living lava that clings to any slope. Its spit sets the ground burning; its embers stick.</small></div>
         <div class="card" tabindex="0" data-veh="frog"><strong>Frog</strong><small>Leaps itself as its shot and stomps where it lands. Short, straight tongue up close.</small></div>
         <div class="card" tabindex="0" data-veh="halftrack"><strong>Half-track</strong><small>Its gun swings right over to fire behind. Ricochet rounds, an MG burst and a rack of rockets.</small></div>
-        <div class="card" tabindex="0" data-veh="yacht"><strong>Land Yacht</strong><small>Floats on a wing sail: drives further with the wind behind it, less against it. Its kites dive.</small></div>
         <div class="card" tabindex="0" data-veh="mortar"><strong>Mortar</strong><small>Always lobs high. Shell blows up, then throws two small bombs. Reaches behind hills.</small></div>
-        <div class="card" tabindex="0" data-veh="oak"><strong>Oak</strong><small>Old oak on a cart. Regrows 5 HP a turn, can't be dragged and lobs heavy acorns.</small></div>
         <div class="card" tabindex="0" data-veh="thunderbird"><strong>Phoenix</strong><small>A gold phoenix trailing lantern streamers, lightning crackling off it. Its shots and lightning ride the wind hard.</small></div>
         <div class="card" tabindex="0" data-veh="shrimp"><strong>Pistol Shrimp</strong><small>Its claw snaps bubbles dead straight, no drop, no wind, hardest at the end of reach.</small></div>
         <div class="card" tabindex="0" data-veh="porcupine"><strong>Porcupine</strong><small>Fires flat, short fans of quills that stick in; the next blast drives them home.</small></div>
@@ -64,6 +61,8 @@
         <div class="card" tabindex="0" data-veh="skunk"><strong>Skunk</strong><small>Lobs stink bombs: green clouds that drift and hurt anyone who starts a turn inside.</small></div>
         <div class="card" tabindex="0" data-veh="snowmobile"><strong>Snowmobile</strong><small>Glides on its skis and over narrow dips. Icicle lances, frost mines that freeze, a wall of ice.</small></div>
         <div class="card" tabindex="0" data-veh="tank"><strong>Tank</strong><small>One heavy shell: big crater, hard hit, drifts a lot in wind. Slow to move.</small></div>
+        <div class="card" tabindex="0" data-veh="oak"><strong>Treebuchet</strong><small>Old oak on a cart. Regrows 5 HP a turn, can't be dragged and lobs heavy acorns.</small></div>
+        <div class="card" tabindex="0" data-veh="yacht"><strong>Windsurfer</strong><small>Floats on a wing sail: drives further with the wind behind it, less against it. Its kites dive; its balls of air loop.</small></div>
         <div class="card" tabindex="0" data-veh="random"><strong>Random</strong><small>Any of the twenty, picked when the match starts.</small></div>
       </div>
       <div class="elRing" id="elRing" role="note" aria-label="Elements: Water beats Fire, Fire beats Steel, Steel beats Sky, Sky beats Earth, Earth beats Water"></div>

@@ -18,7 +18,7 @@ function dungGroove(pr){
       rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:SCENE.biome.chunks[Math.floor(Math.random()*3)]}); }
 }
 // the Boulder against the vehicles in its way: what's ahead of it is shoved on at its pace (stepShoves in combat.js carries it over any
-// edge), slowing it a little; Deep Roots holds the Oak, and the Boulder stalls against it. Its own Beetle it rolls past
+// edge), slowing it a little; Deep Roots holds the Treebuchet, and the Boulder stalls against it. Its own Beetle it rolls past
 function boulderPush(pr){
   const dir=Math.sign(pr.rv)||pr.dir;
   for(const q of players){ if(q.hp<=0||q===pr.owner||q.sunk||q.air||q.towed||!vehHitR(q,pr.x,pr.y,pr.r)) continue;
