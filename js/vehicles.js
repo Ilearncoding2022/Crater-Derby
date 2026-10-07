@@ -248,7 +248,7 @@ function vehicleParts(q,phi,t){
     shape(limbPts([[-8.4,-17],[-10.6,-21.4],[-12,-26]],4.8,2.6),'bark');
     seam([-10.6,-7],[-11,-13],[-9.6,-19]); seam([-5.6,-8],[-5.2,-14],[-3.8,-19.4]); part(ellP(-5.4,-11.6,0.9,1.3),'ink',-12.9,-10.3,{det:true});
     line([[-12.6,-6],[-16,-5.6],[-18,-2.6]],1.5,'bark'); line([[-4,-6],[-0.4,-5.6],[1.2,-2.6]],1.2,'bark'); line([[-8.4,-6],[-9,-2.8]],1,'bark'); // roots over the beam
-    // the ratchet quadrant round the axle, and its brass pin set at the release (it moves round as the Oak aims)
+    // the ratchet quadrant round the axle, and its brass pin set at the release (it moves round as the Treebuchet aims)
     const quad=new Path2D(); quad.arc(ax,ay,6.6,OAK_COCK-0.12,OAK_STOP+0.12); quad.arc(ax,ay,4.6,OAK_STOP+0.12,OAK_COCK-0.12,true); quad.closePath();
     part(quad,'gun',ay-6.6,ay+6.6,{det:true});
     const pin=[ax+Math.cos(A.rel)*5.6,ay+Math.sin(A.rel)*5.6]; part(circP(pin[0],pin[1],1),'brass',pin[1]-1,pin[1]+1,{det:true});
@@ -276,7 +276,7 @@ function vehicleParts(q,phi,t){
     P.push({p:gearP(ax,ay,3.4,9,A.a),tone:'brass',y0:ay-3.4,y1:ay+3.4}); part(circP(ax,ay,1.2),'gun',ay-1.2,ay+1.2,{det:true}); // the axle's ratchet turns with the arm
     // the shell leaves from the acorn's place in the spoon at the release, along the aim. The aim dial rings that point, not the
     // axle: the shooting line starts there, so the dial's knob always sits on it (dial: its centre and reach, gunPivot). The point
-    // swings round the axle as the Oak aims, and the dial goes with it
+    // swings round the axle as the Treebuchet aims, and the dial goes with it
     const [tx,ty]=turn(ax,ay,A.rel,[OAK_NUT])[0]; P.gun={x:ax,y:ay,tx,ty,phi,dial:{x:tx,y:ty,len:15}}; // (len: the old Oak's bough, so its ring is as big as before)
   } else if(q.type==='frog'){
     // a chunky bullfrog sitting on its haunches, in brass flying goggles and a leather girth strap. It has no gun (it leaps
@@ -792,7 +792,7 @@ const BIRD_LIFT=6; // how far the Phoenix (and the Dragon) hovers over where it 
 const HOVER_DROP={drifter:3.3,thunderbird:4.2,dragon:15};
 // how far a wreck settles as it dies, in local units: a hoverer's sinks to the ground (the Dragon's coil is drawn on it already)
 const wreckDrop=q=>VEH[q.type].hover?7-(q.type==='dragon'?0:HOVER_DROP[q.type]||0):3;
-// The Oak's trebuchet arm (local units and radians, facing right; an angle is the long end's direction): its axle in the back
+// The Treebuchet's trebuchet arm (local units and radians, facing right; an angle is the long end's direction): its axle in the back
 // fork, the angle it lies cocked at on its rest, the angle its stop catches it at, nearly upright, and the acorn's place in the
 // spoon in the arm's own frame. A spoon swinging round the axle throws square to the arm, so the arm lets go at the aim less a
 // quarter turn: there the spoon faces, and moves, along the aim
@@ -836,7 +836,7 @@ function moveParts(P,M){
 
 // muzzle flash per vehicle: t = seconds on screen (2-3 frames), L/W = starburst length/width, n = spikes,
 // smoke = puffs, rise = extra lift for them, glow = bloom flash radius; the rocket's backblast leaves the rear of the launcher instead.
-// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does; the Oak's trebuchet throws
+// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does; the Treebuchet's trebuchet throws
 // with no flash, only a puff of dust off the spoon
 const MUZ={
   tank:{t:0.06,L:15,W:9,n:7,smoke:4,sr:5,rise:0,glow:16},
@@ -904,7 +904,7 @@ function muzzleTip(q,front){
   return {x:m.x, y:m.y, dx:s*q.facing*Math.cos(a), dy:-s*Math.sin(a)};
 }
 // world position of the gun's pivot, and how far out its tip reaches (the aim dial rings it: render.js), or the dial's own
-// centre and reach where the gun says (the Oak's trebuchet: its dial rings the spoon's release point, where its shots start)
+// centre and reach where the gun says (the Treebuchet's trebuchet: its dial rings the spoon's release point, where its shots start)
 function gunPivot(q){ const {g,at}=gunAt(q), d=g.dial, o=d?at(d.x,d.y):at(g.x,g.y); o.len=VEH_S*(d?d.len:Math.hypot(g.tx-g.x,g.ty-g.y)); return o; }
 // flat cel starburst in lamp tones, pointing along +x; k shrinks it as the flash dies, odd frames turn it half a spike
 function drawBurst(M,k,ink,odd){

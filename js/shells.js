@@ -25,8 +25,7 @@ const TRAILS={
   gold:{h:1.1,t:0,s:[[0,'rgba(255,200,80,0)'],[0.6,'rgba(255,215,110,.4)'],[1,'rgba(255,245,190,.85)']]},
   ball:{h:0.9,k:true,t:0.6,s:[[0,'rgba(255,190,70,0)'],[0.5,'rgba(255,210,100,.3)'],[1,'rgba(255,240,170,.7)']]},
   fire:{h:0.85,k:true,t:0.5,s:[[0,'rgba(120,60,50,0)'],[0.35,'rgba(255,90,30,.45)'],[0.8,'rgba(255,170,60,.8)'],[1,'rgba(255,240,170,.95)']]},
-  ice:{h:0.6,k:true,t:0,s:[[0,'rgba(200,235,255,0)'],[0.6,'rgba(210,240,255,.4)'],[1,'rgba(245,252,255,.9)']]},
-  grit:{h:2.6,t:0.8,s:[[0,'rgba(200,170,120,0)'],[0.5,'rgba(215,188,140,.45)'],[1,'rgba(235,215,175,.8)']]}
+  ice:{h:0.6,k:true,t:0,s:[[0,'rgba(200,235,255,0)'],[0.6,'rgba(210,240,255,.4)'],[1,'rgba(245,252,255,.9)']]}
 };
 const TR_P=new Float32Array(40), TR_E=new Float32Array(80); // ribbon scratch: kept trail points, then left/right edge points
 
@@ -69,7 +68,7 @@ const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pe
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
   stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
   wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire',
-  icicle:'ice',shard:'ice',frostmine:'drifter',glacier:'ice',spit:'fire',ember:'fire',emberball:'fire',emberpiece:'fire',bullet:'pellet',kite:'drifter',grit:'grit',rock:'drifter',clod:'drifter'};
+  icicle:'ice',shard:'ice',frostmine:'drifter',glacier:'ice',spit:'fire',ember:'fire',emberball:'fire',emberpiece:'fire',bullet:'pellet',kite:'drifter',rock:'drifter',clod:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
 const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1,dozer:1}; // (and the Bulldozer diving: the vehicle itself) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
@@ -91,7 +90,8 @@ function shellGlow(pr,glows){
   else if(L==='fireball'||L==='spit'||L==='emberball'||L==='emberpiece') glows.push({x:pr.x,y:pr.y,r:pr.r*4.5,c:'255,140,50',a:0.85});
   else if(L==='ember') glows.push({x:pr.x,y:pr.y,r:pr.r*3.5,c:'255,160,60',a:0.7+0.2*Math.sin(pr.age*0.8)});
   else if(L==='frostmine'||L==='icicle'||L==='glacier') glows.push({x:pr.x,y:pr.y,r:pr.r*2.4,c:'170,225,255',a:0.4});
-  else if(L==='shard'||L==='bullet'||L==='kite'||L==='grit'||L==='twister'||L==='rock'||L==='clod') {}
+  else if(L==='gustball') glows.push({x:pr.x,y:pr.y,r:pr.r*2.6,c:'225,230,255',a:0.35});
+  else if(L==='shard'||L==='bullet'||L==='kite'||L==='twister'||L==='rock'||L==='clod') {}
   else if(L==='wbubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.2,c:'190,235,255',a:0.35});
   else if(L==='stinkbomb'||L==='musk'||L==='mudball'||L==='bit'||L==='rivetcan'||L==='rivet') {}
   else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||L==='quill'||L==='burr'||L==='dung'||L==='boulder'||NO_SHELL[L]) {}
@@ -382,12 +382,6 @@ function drawEmber(pr,ink,lx,ly){
   celBall(pr.x,pr.y,pr.r*f,TONES.ember,ink,lx,ly);
   ctx.fillStyle='rgba(60,20,10,.6)'; for(let i=0;i<3;i++){ const a=i*2.1+pr.age*0.1; ctx.beginPath(); ctx.arc(pr.x+Math.cos(a)*pr.r*0.45,pr.y+Math.sin(a)*pr.r*0.45,pr.r*0.18,0,7); ctx.fill(); }
 }
-// a Sandblaster's stream head: a tight knot of grit, streaks of sand along it
-function drawGrit(pr,ink,lx,ly){
-  celBall(pr.x,pr.y,3.4,{hi:'#fff4dc',mid:'#e2c690',lo:'#a8865a'},ink,lx,ly);
-  const h=Math.atan2(pr.vy,pr.vx), c=Math.cos(h), s=Math.sin(h); ctx.fillStyle='#d8bb88';
-  for(let i=0;i<6;i++){ const d=4+i*3, o=Math.sin(pr.age*1.7+i*2.3)*2.4; ctx.beginPath(); ctx.arc(pr.x-c*d-s*o,pr.y-s*d+c*o,1.1,0,7); ctx.fill(); }
-}
 // a Rock Lob: a heavy lump of stone, tumbling, chipped facets lit and shaded
 function drawRock(pr,ink,lx,ly){
   const r=pr.r, a=pr.age*0.12; ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(a);
@@ -495,7 +489,7 @@ function drawShells(glows,ink){
     else if(L==='glacier') drawGlacier(pr,ink);
     else if(L==='bullet') drawSlug(pr,ink,lx,ly,1.4);
     else if(L==='kite') drawKite(pr,ink,lx,ly);
-    else if(L==='grit') drawGrit(pr,ink,lx,ly);
+    else if(L==='gustball') drawGust(pr,ink); // (yacht.js)
     else if(L==='twister') drawTwister(pr,performance.now()/1000);
     else if(L==='rock') drawRock(pr,ink,lx,ly);
     else if(L==='clod') drawClod(pr,ink,lx,ly);

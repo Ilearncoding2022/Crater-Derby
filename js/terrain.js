@@ -440,6 +440,7 @@ function restY(q,x=q.x){ const y=q.y===undefined?-Infinity:q.y+8, V=VEH[q.type];
 // bedrock floor 12 up from the world's bottom, nor (King of the Hill) under the ground's surface as made. Slivers thinner than 1.5 go too
 const ROOF_MIN=16;
 function carve(cx,cy,R){
+  iceCarve(cx,cy,R); // walls of ice break twice as far (snowmobile.js)
   cutGround(Math.floor(cx-R),Math.ceil(cx+R),x=>{ const dx=x-cx, d=Math.sqrt(Math.max(0,R*R-dx*dx)); return [cy-d,cy+d]; },Math.max(ROOF_MIN,R*0.5));
   if(kothOn()&&!lastDug) return; // (King of the Hill's ground it couldn't dig: no scorch either, as if it were a crater)
   craters.push({x:cx,y:cy,r:R}); if(soilKey) for(const T of soilTiles) if(T&&cx+R+20>T.x0&&cx-R-20<T.x0+T.w) scorch(T.cv.getContext('2d'),cx,cy,R);
@@ -816,19 +817,20 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
   for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[1])){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
     c.lineCap='butt'; c.globalAlpha=nt; c.strokeStyle=mixHex(P.base,P.speckLight,0.5); c.lineWidth=4; strokeSteps(c,a,b,1);
     c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.8),0.2); c.lineWidth=2; strokeSteps(c,a,b,2); c.globalAlpha=1; c.lineCap='round'; } }
+  const cap=kothCap(P)||B.cap; // (King of the Hill's ground as made: a cap of rock, koth.js)
   for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[0])){
     c.globalAlpha=0.45; c.strokeStyle=P.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
     band(a,b);
-    c.strokeStyle=B.cap.lo; c.lineWidth=16; strokeSurface(c,a,b);
-    c.strokeStyle=B.cap.mid; c.lineWidth=11; strokeSurface(c,a,b);
-    c.strokeStyle=B.cap.hi; c.lineWidth=4; strokeSurface(c,a,b);
+    c.strokeStyle=cap.lo; c.lineWidth=16; strokeSurface(c,a,b);
+    c.strokeStyle=cap.mid; c.lineWidth=11; strokeSurface(c,a,b);
+    c.strokeStyle=cap.hi; c.lineWidth=4; strokeSurface(c,a,b);
     c.lineCap='butt'; c.globalAlpha=nt;
-    c.lineWidth=11; c.strokeStyle=mixHex(B.cap.mid,B.cap.lo,0.45); strokeSteps(c,a,b,-2);
-    c.lineWidth=4; c.strokeStyle=mixHex(B.cap.hi,B.cap.mid,0.65); strokeSteps(c,a,b,-1);
-    c.lineWidth=10; c.strokeStyle=lit(B.cap.hi,0.15); strokeSteps(c,a,b,1);
-    c.lineWidth=4; c.strokeStyle=lit(B.cap.hi,0.5); strokeSteps(c,a,b,2);
+    c.lineWidth=11; c.strokeStyle=mixHex(cap.mid,cap.lo,0.45); strokeSteps(c,a,b,-2);
+    c.lineWidth=4; c.strokeStyle=mixHex(cap.hi,cap.mid,0.65); strokeSteps(c,a,b,-1);
+    c.lineWidth=10; c.strokeStyle=lit(cap.hi,0.15); strokeSteps(c,a,b,1);
+    c.lineWidth=4; c.strokeStyle=lit(cap.hi,0.5); strokeSteps(c,a,b,2);
     c.globalAlpha=1; c.lineCap='round';
-    c.fillStyle=B.cap.lo;
+    c.fillStyle=cap.lo;
     for(let j=firstAt(DRIP_X,a+6);DRIP_X[j]<b-6;j++){ const x=DRIP_X[j], r=2+((x*13)%3); c.beginPath(); c.arc(x,cy(x)+7,r,0,Math.PI); c.fill(); }
   } }
   // loose debris: turned soil down to the old surface it sits on, lit along the top, flecked lighter. The top layer it

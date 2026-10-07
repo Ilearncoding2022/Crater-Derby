@@ -48,7 +48,7 @@ const VEH={
   mortar:{name:'Mortar', hp:220, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, aimC:67, aimS:23},
   rocket:{name:'Rocket', hp:200, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
   drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:50, aimS:70},
-  oak:{name:'Oak', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
+  oak:{name:'Treebuchet', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
   frog:{name:'Frog', hp:220, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
   skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkK:0.75},
   shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
@@ -61,7 +61,7 @@ const VEH={
   snowmobile:{name:'Snowmobile', hp:210, dmg:34, splash:38, crater:14, wind:0.8, speed:1.1, move:290, w:42, h:11, aimC:40, aimS:30, aim0:30, skis:true, slide:1.5},
   salamander:{name:'Fire Salamander', hp:180, dmg:26, splash:42, crater:14, wind:1.0, speed:1, move:260, w:38, h:10, aimC:45, aimS:30, aim0:35, cling:true, lavaK:0},
   halftrack:{name:'Half-track', hp:220, dmg:28, splash:42, crater:18, wind:0.8, speed:1.1, move:200, w:40, h:16, aimC:90, aimS:90, aim0:30, climb:1.5},
-  yacht:{name:'Land Yacht', hp:210, dmg:38, splash:60, crater:24, wind:2.2, speed:1, move:300, w:40, h:14, hover:true, sail:true, aimC:45, aimS:40, aim0:40},
+  yacht:{name:'Windsurfer', hp:210, dmg:38, splash:60, crater:24, wind:2.2, speed:1, move:300, w:40, h:14, hover:true, sail:true, aimC:45, aimS:40, aim0:40},
   dozer:{name:'Bulldozer', hp:245, dmg:38, splash:56, crater:30, wind:0.7, speed:0.95, move:150, w:42, h:16, aimC:50, aimS:25, aim0:45, plow:true, slide:0.5}
 };
 // lowest and highest aim, from the hull: the vehicle's, or weapon A's own where it has one (the Bulldozer's Deep Dig aims down into the ground)
@@ -91,7 +91,8 @@ function aimSpan(type){ let a=Infinity, b=-Infinity; for(const A of [null,...ARM
 // ground where it lands and bursts where it comes up: mole.js), rivets (a burst at the top of its arc into this many rivets, fanned by
 // fan), cave (it drills a shallow tunnel this long just under the ground, whose roof then falls in), lava (its crater fills with a pool
 // of lava w wide: dragon.js), breath (a cone of fire this long from the jaws, with no drop and no wind; the charge sets how far it
-// reaches), spray (n smaller shells fanned round it, fan degrees apart, three to a side for six, each with its own dmg, splash, crater and lava width; one leaves the gun every gap frames after it, alternating out from the middle). Stats not given come from VEH.
+// reaches), spray (n smaller shells fanned round it, fan degrees apart, three to a side for six, each with its own dmg, splash, crater and lava width; one leaves the gun every gap frames after it, alternating out from the middle), whirl (it loops as it flies, like a point on the rim of a wheel rolling along its arc: yacht.js), blow (how far its burst blows a vehicle away from it, at its middle), airK (what a frame of its flight counts toward the long-flight bonus:
+// a shot flying a shell's arc k times as fast counts k, so it earns what a shell on that arc would). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -168,11 +169,11 @@ const ARMS={
     {id:'rack',name:'Rocket Rack',tip:'Eight unguided rockets fired one after another, spreading over the target',look:'pod',ult:true,dmg:14,splash:30,crater:12,wind:1,thrust:1,rack:8}],
   yacht:[
     {id:'kite',name:'Box Kite Bomb',tip:'Rides the wind up, hangs over a spot for a moment, then dives straight down onto it',look:'kite',speed:1.4,kite:true},
-    {id:'sand',name:'Sandblaster',tip:'A flat stream of grit, no drop, no wind: it wears a thin channel through about 220 units of ground and bursts on the first vehicle beyond',look:'grit',dmg:20,splash:26,crater:8,snap:2400,bore:220,boreR:6},
+    {id:'gustball',name:'Gust Ball',tip:'A ball of air that loops round and round as it lobs, each loop as wide as the hull is long; its burst blows vehicles away',look:'gustball',dmg:20,splash:40,crater:8,wind:3.2,speed:1.5,float:2.25,airK:1.5,whirl:true,blow:80},
     {id:'twister',name:'Twister',tip:'Lands as a tornado that travels along the ground with the wind, throwing every vehicle it reaches',look:'twister',ult:true,dmg:30,splash:0,crater:0,wind:1.4,twister:true}],
   dozer:[
     {id:'rock',name:'Rock Lob',tip:'A heavy chunk of rock: hard hit, big crater, drifts a little in wind',look:'rock'},
-    {id:'berm',name:'Berm Shot',tip:'A load of earth that heaps up a mound where it lands instead of digging a crater: cover, or a heap on a vehicle',look:'clod',dmg:20,splash:36,crater:0,berm:{w:96,h:32}},
+    {id:'berm',name:'Berm Shot',tip:'A load of earth that heaps up a mound where it lands instead of digging a crater: cover, or a heap on a vehicle',look:'clod',dmg:20,splash:36,crater:0,berm:{w:144,h:48}},
     {id:'dig',name:'Deep Dig',tip:'Aim down into the ground: the bulldozer dives in as far as you charge, up to 400, and blasts a cave round itself, unhurt; its tunnel stays open behind it',look:'dozer',ult:true,dmg:34,splash:60,crater:28,wind:0,dive:400,aimC:-35,aimS:25}]
 };
 function aimClamp(type,a,A){ const [mn,mx]=aimRange(type,A); return clamp(a,mn,mx); } // an aim held to what the vehicle (with weapon A) can take
@@ -247,7 +248,7 @@ const TONES={
   whisk:{hi:'#fff2c0',mid:'#ffd060',lo:'#c08a28'}, dhorn:{hi:'#fff6e0',mid:'#e6d0a4',lo:'#a08660'}, dhorndk:{hi:'#d8c49a',mid:'#b29c74',lo:'#7a6448'},
   lava:{hi:'#fff2a8',mid:'#ff8a1e',lo:'#c4300e'},
   // the Snowmobile's rescue orange, and ice; the Fire Salamander's lava crust (and its far side) and ember glow; the Half-track's
-  // graphite; the Land Yacht's lilac; the Bulldozer's safety yellow, and stone
+  // graphite; the Windsurfer's lilac; the Bulldozer's safety yellow, and stone
   sorange:{hi:'#ffc08a',mid:'#ff7424',lo:'#c2430f'}, ice:{hi:'#f4fdff',mid:'#bfe8f8',lo:'#7fb8dc'},
   magma:{hi:'#7a4440',mid:'#3e2024',lo:'#1c0c10'}, magmad:{hi:'#562e2e',mid:'#2c1418',lo:'#12060a'}, ember:{hi:'#ffe08a',mid:'#ff9a2e',lo:'#d0501a'},
   graph:{hi:'#9aa3b4',mid:'#4a5160',lo:'#252932'}, lilac:{hi:'#e8e0ff',mid:'#a58cf0',lo:'#5f48b0'},

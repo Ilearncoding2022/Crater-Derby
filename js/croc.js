@@ -1,7 +1,7 @@
 // The Crocodile's shots. Its Water Bomb hops on where it lands (hopOff), a splash and a little damage each hop, and bursts at the end
 // of the last. Its Mud Flick muddies what it splashes (muddy): on that vehicle's next turn its aim swings back and forth by itself, and
 // it fires at whatever angle the swing is at. Its Death Roll is the crocodile itself, rolling straight ahead along the ground as far as
-// the charge sets (lungeStep), hurting and shoving everything it passes, stopping at the edge of a drop, a wall or an Oak.
+// the charge sets (lungeStep), hurting and shoving everything it passes, stopping at the edge of a drop, a wall or a Treebuchet.
 'use strict';
 
 // Water Bomb: each hop's speed off the ground, a share of the speed it came down at (so a faster landing hops farther, and each hop is
@@ -55,7 +55,7 @@ function lungeStep(pr){
   return 'fly';
 }
 // what the roll does as it goes: its owner rides along, rolling over and over, and each vehicle it reaches takes its hit once and is
-// shoved on ahead of it (Deep Roots holds the Oak, and the roll stops there)
+// shoved on ahead of it (Deep Roots holds the Treebuchet, and the roll stops there)
 function lungeHits(pr){
   const L=pr.lunge, o=pr.owner, ob=VEH_BOX[o.type];
   o.odo=(o.odo||0)+(pr.x-o.x); o.x=pr.x; o.y=pr.y+LUNGE_CY; o.spinA=(o.spinA||0)+Math.abs(pr.x-pr.px)*0.09;

@@ -188,7 +188,7 @@ function buildTeams(){
     T.querySelector('.rndAll').addEventListener('click',()=>{ randomTeam(t); showPicks(); }); }
 }
 function randomTeam(t){
-  const k=Object.keys(VEH); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
+  const k=Object.keys(VEH).filter(vehOK); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
   setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; });
 }
 $('#rndBoth').addEventListener('click',()=>{ for(const t of teamIds()) randomTeam(t); showPicks(); });
@@ -216,7 +216,8 @@ function paintFrames(){
     if(S.veh) paintVeh(cv,S.veh,t%2?-1:1); else cv.width=cv.width; }); // (the right-hand teams' face left, into the arena; an empty frame is cleared)
 }
 // the setup row: the game mode, the presets (all players on one device, or you against the rest; lit while the teams' switches match
-// one), the number of teams (King of the Hill is two: the rest greyed), and vehicles per team (sizes over this many teams' cap greyed);
+// one), the number of teams (King of the Hill is two: the rest greyed), and vehicles per team: a row of four tanks, as many lit as a
+// team has, the rest shadows (sizes over this many teams' cap greyed);
 // under them, the game's name and what wins it, then the preset's name (from their titles), if one is lit
 function showSetupRow(){
   const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]), kh=setup.mode==='koth';
@@ -225,7 +226,7 @@ function showSetupRow(){
   $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
   $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=kh&&+b.dataset.n>2; b.title=b.disabled?'King of the Hill is two teams':''; });
-  $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n, on=k===setup.teamSize; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
+  $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n; b.classList.toggle('on',k<=setup.teamSize); b.setAttribute('aria-pressed',k===setup.teamSize);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
   const g=$('#gameSeg button.on'), p=$('#modeSeg button.on');
   $('#setupCap').textContent=g.textContent+': '+g.title.toLowerCase()+'.'+(p?' '+p.title+'.':'');
@@ -263,6 +264,7 @@ function frameAt(x,y){ const f=document.elementFromPoint(x,y)?.closest('.frame')
 window.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id) return;
   if(!drag.ghost){ if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6) return;
+    if(!drag.from&&!vehOK(drag.veh)){ drag=null; return; } // a card the mode leaves out can't be picked (koth.js)
     const g=drag.ghost=document.createElement('canvas'); g.className='ghost'; document.body.appendChild(g); paintVeh(g,drag.veh,drag.from?.t?-1:1,false);
     hideInfo(); document.body.classList.add('dragging'); if(drag.from) $(`#team${drag.from.t} .frame[data-s="${drag.from.s}"]`).classList.add('lifted'); }
   drag.ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;
@@ -315,7 +317,7 @@ function showInfo(card){
   const e=VEH[v]?.el, elOne=x=>`<span class="affEl">${elemSvg(x,16)}${x===e?`<b>${ELEMS[x].name}</b>`:ELEMS[x].name}</span>`, // (affinity.js)
     el=e?`<span class="aff" title="${ELEMS[elemBeatenBy(e)].name} beats ${ELEMS[e].name}, which beats ${ELEMS[elemBeats(e)].name}">`+
       [elemBeatenBy(e),e,elemBeats(e)].map(elOne).join('<i aria-hidden="true">&gt;</i>')+'</span>':''; // what beats it > its own > what it beats
-  I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+el+
+  I.innerHTML=`<strong>${vehName(v)}</strong><span>${card.querySelector('small').textContent}</span>`+(vehOK(v)?'':'<span class="off">Not in King of the Hill</span>')+el+
     (R?'<div class="rates">'+RATE_KEYS.map(([k,name])=>`<span>${name}</span><i class="lv${R[k]}" role="img" aria-label="${R[k]} of 5">`+
       '<u class="on"></u>'.repeat(R[k])+'<u></u>'.repeat(5-R[k])+'</i>').join('')+'</div>':'');
   I.classList.remove('hidden');
@@ -332,14 +334,14 @@ function tapCard(card,how){
 // each card's element badge in its corner, and the ring of elements under the gallery and in the pause menu (affinity.js)
 $$('.card').forEach(c=>{ const e=VEH[c.dataset.veh]?.el; if(e) c.insertAdjacentHTML('beforeend',`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`); });
 $$('.elRing').forEach(r=>{ r.innerHTML=elemRingHtml(); });
-// the gallery's order: A to Z (as the page lists them), or by element. By element, five across, each element has a column of four, in
+// the gallery's order: A to Z (by name), or by element. By element, five across, each element has a column of four, in
 // the ring's order (water, fire, steel, sky, earth), A to Z down it, with Random alone under them; fewer across, the elements follow one
 // another in that order, A to Z within each. The cards themselves move, so the keys step through them as they're seen. Remembered
 const SORT_KEY='craterDerby.gallerySort', fiveAcross=matchMedia('(min-width:1600px)');
-const azCards=$$('.cards .card'), rndCard=azCards.find(c=>c.dataset.veh==='random');
+const rndCard=$('.cards .card[data-veh="random"]'), azCards=$$('.cards .card').filter(c=>c!==rndCard).sort((a,b)=>VEH[a.dataset.veh].name.localeCompare(VEH[b.dataset.veh].name)); // (A to Z by name, whatever order the page lists them in)
 let gallerySort='az'; try{ if(localStorage.getItem(SORT_KEY)==='el') gallerySort='el'; } catch(e){}
 function arrangeCards(){
-  let order=azCards.filter(c=>c!==rndCard);
+  let order=azCards;
   if(gallerySort==='el'){
     const cols=ELEM_RING.map(e=>order.filter(c=>VEH[c.dataset.veh].el===e)); // (each already A to Z)
     order=fiveAcross.matches?cols[0].flatMap((_,r)=>cols.map(col=>col[r])):cols.flat();
@@ -359,6 +361,11 @@ $$('.card').forEach(c=>{
   c.addEventListener('focus',()=>showInfo(c)); c.addEventListener('blur',hideInfo);
 });
 window.addEventListener('pointerdown',e=>{ if(!e.target.closest('.card')) hideInfo(); });
+// the cards the game mode leaves out, greyed out (they still show their shots), and any of them already on a team taken off it
+function markOut(){
+  for(const c of $$('.card')){ const out=!vehOK(c.dataset.veh); c.classList.toggle('out',out); if(out) c.setAttribute('aria-disabled','true'); else c.removeAttribute('aria-disabled'); }
+  for(const T of setup.slots) for(const S of T) if(S.veh&&!vehOK(S.veh)) S.veh=null;
+}
 $('#menu').addEventListener('scroll',hideInfo);
 
 // the presets set every team's Player / AI switch: all players (Human versus Human), or the first team's players against the AI's other teams (Human versus AI)
@@ -373,17 +380,21 @@ function setGame(m){
   if(m==='koth'){ dmTeams=setup.teams; setup.teams=2; } else setup.teams=dmTeams;
   setup.mode=m; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams));
   try{ localStorage.setItem(GAME_KEY,m); } catch(e){}
-  showPicks(); showMapView();
+  markOut(); showPicks(); showMapView();
 }
 $$('#gameSeg button').forEach(b=>b.addEventListener('click',()=>setGame(b.dataset.game)));
 try{ if(localStorage.getItem(GAME_KEY)==='koth'){ setup.mode='koth'; setup.teams=2; } } catch(e){}
+markOut();
 // more teams cap the team size (TEAM_CAP), so a bigger one drops to it; either can grow the map (MAP_CROWD vehicles in all)
 $$('#teamsSeg button').forEach(b=>b.addEventListener('click',()=>{
   if(b.disabled) return; setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
 }));
-$$('#sizeSeg button').forEach(b=>b.addEventListener('click',()=>{
-  if(b.disabled) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView();
-}));
+// a tank picked: that many a team. Pointing at one shows how many it would light
+$$('#sizeSeg img').forEach(i=>{ i.src=vehThumb('tank',1); });
+$$('#sizeSeg button').forEach(b=>{
+  b.addEventListener('click',()=>{ if(b.disabled) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView(); });
+  b.addEventListener('pointerenter',()=>{ if(!b.disabled) $$('#sizeSeg button').forEach(o=>o.classList.toggle('pre',+o.dataset.n<=+b.dataset.n)); }); });
+$('#sizeSeg').addEventListener('pointerleave',()=>$$('#sizeSeg button.pre').forEach(o=>o.classList.remove('pre')));
 buildTeams(); showPicks();
 
 /* ---------- map options ---------- */
