@@ -637,7 +637,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.39.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.40.0</span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -862,13 +862,14 @@ function aimSpan(type){ let a=Infinity, b=-Infinity; for(const A of [null,...ARM
 // pushes vehicles downwind), float (gravity factor: it drifts), arc (lightning arcs from it to vehicles it passes), chain (jumps its
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
 // quills.js), reach (as VEH reach, for this weapon only), burr (quills its burst throws out in a ring), grow (a roll grows as it
-// goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
+// goes, carving a groove: dung.js), boulder (a huge ball that shoves what it rolls
 // into), craterK (the share of its crater it actually digs out; its blast, look and knockback keep the full size), twin (two streams weaving
 // round the one arc they share, each its own hit: combat.js), shaft (it bores a slim shaft this long where it lands, the way it
 // // was going, instead of its crater, longer after a long flight; its blast keeps its crater's size: carveShaft in terrain.js), hops (it
 // hops on that many times where it lands, a little damage each hop, and goes off at the end of the last: croc.js), mud (its splash
 // muddies what it soaks: on its next turn the aim swings by itself), lunge (the vehicle itself rolls along the ground as far as the
-// charge sets, up to this far, hurting and shoving what it passes; the aim plays no part), dig (a Drill Charge: it drills a U under the
+// charge sets, up to this far, hurting and shoving what it passes; the aim plays no part; curl: the Dung Beetle's Shell Roll, which
+// climbs anything, hurts only enemies and shoves none, then rolls back home, untouchable on the way: dung.js), dig (a Drill Charge: it drills a U under the
 // ground where it lands and bursts where it comes up: mole.js), rivets (a burst at the top of its arc into this many rivets, fanned by
 // fan), cave (it drills a shallow tunnel this long just under the ground, whose roof then falls in), lava (its crater fills with a pool
 // of lava w wide: dragon.js), breath (a cone of fire this long from the jaws, with no drop and no wind; the charge sets how far it
@@ -922,7 +923,7 @@ const ARMS={
     {id:'qstorm',name:'Quill Storm',tip:'Twelve quills in a wide fan, flat and fast, each one sticking where it hits',look:'quill',ult:true,dmg:10,quills:12,fan:3,thrust:0.9,reach:0.22}],
   beetle:[
     {id:'dung',name:'Dung Ball',tip:'Lobbed high, it rolls downhill, carving a groove and growing as it goes: the farther it rolls, the bigger it bursts',look:'dung',roll:true,grow:true},
-    {id:'kick',name:'Kick Ball',tip:'Kicked low and fast, it rolls on at that speed, uphill too, growing until it slows and bursts',look:'dung',dmg:22,splash:40,crater:18,speed:0.9,roll:true,grow:true,kick:true},
+    {id:'shellroll',name:'Shell Roll',tip:'Curls up and rolls along the ground as far as you charge, up to 600, climbing anything: each enemy it passes takes a hit, then it rolls back home. Nothing hurts it on the way',look:'beetle',dmg:22,splash:0,crater:0,lunge:600,curl:true},
     {id:'boulder',name:'Boulder',tip:'A ball as tall as a vehicle: it rolls on, shoving and grinding what it meets (off ledges too), then bursts',look:'boulder',ult:true,dmg:36,splash:70,crater:44,wind:0.5,roll:true,boulder:true}],
   croc:[
     {id:'wbomb',name:'Water Bomb',tip:'A water bubble that hops three times where it lands, a splash each hop, and bursts at the end of the last',look:'wbubble',hops:3},
@@ -1826,7 +1827,7 @@ function layoutWithSpawns(lv,n){
   return {L,xs,how};
 }
 function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
-  const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale;
+  const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale; hazD=HAZ_D;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   // King of the Hill has a map of its own, always the same size: the hill and the teams' bases on its shoulders (koth.js)
   const kh=kothOn(); let L, xs, how='strict';
@@ -1865,6 +1866,14 @@ function runAt(x,y){ const c=cols[clamp(Math.round(x),0,WORLD_W-1)]; for(let k=0
 // the surface under (x,y): the top of the run y is inside, or of the next run below it (Infinity over nothing). With no y, the topmost
 function surfAt(x,y=-Infinity){ const xi=clamp(Math.round(x),0,WORLD_W-1), k=runAt(xi,y); return k<0?Infinity:cols[xi][k]; }
 function solidAt(x,y){ const xi=clamp(Math.round(x),0,WORLD_W-1), k=runAt(xi,y); return k>=0&&cols[xi][k]<=y; }
+// the underside of the ground over height y in column x: the bottom of the lowest run above y (-Infinity under open sky)
+function ceilAt(x,y){ const c=cols[clamp(Math.round(x),0,WORLD_W-1)]; let b=-Infinity; for(let k=0;k<c.length&&c[k+1]<=y;k+=RS) b=c[k+1]; return b; }
+// may q come to rest at ny where it stands: not up through the ground over it (a cave's roof, a floating island's underside). Ground
+// at a cave's end, or a heap, reaching up past that roof is a wall, not a slope to climb onto the surface above
+const clearOver=(q,ny)=>ny+8>ceilAt(q.x,q.y+8);
+// where a vehicle rides up to as ground heaps under it: its rest, unless that's up through the roof over it (a hovering one's footprint
+// reaching a column heaped up to the roof): then the ground of its own column
+function heapRest(q){ const ny=restY(q); if(clearOver(q,ny)) return ny; const g=surfAt(q.x,q.y+8)-8; return clearOver(q,g)?g:q.y; }
 // the height difference per unit of x across x-d..x+d, on the surfaces under height y (0 where either side has nothing under it)
 function slopeAt(x,y,d=3){ const s=(surfAt(x+d,y)-surfAt(x-d,y))/(2*d); return Math.abs(s)<Infinity?s:0; }
 // after column x's runs change: refresh the top surface cache
@@ -1986,24 +1995,27 @@ function deposit(x,y,a,s){
     c[k]-=add; c[k+2]+=add;
     if(k&&c[k]<=c[k-RS+1]) c.splice(k-RS,2*RS,c[k-RS],c[k+1],c[k-RS+2],c[k-RS+3]); // up against the run above: one run now, keeping the upper top
     syncCol(i); if(ground[i]<gTop) gTop=ground[i]; }
-  for(const q of players){ if(q.sunk) continue; const ny=restY(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
+  for(const q of players){ if(q.sunk) continue; const ny=heapRest(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
 function debrisAirborne(){ return particles.some(q=>q.dep); }
 // a mound w wide and up to h high heaped on the ground under (x, y) (a Berm Shot's earth, a Glacier Drop's ice): each column's surface
 // there rises, rounded off toward its edges (shape 'block': a wall with steep sides), as loose ground, up to the run over it (joining
 // them) and never past the sky's ceiling; columns whose ground lies far off the mound's (past a cliff's edge, over a gap) are left be.
-// Vehicles on it ride up. Returns the first column and each column's surface before (NaN where it didn't heap), or null over nothing
+// Vehicles on it ride up; under a roof (a cave's, a floating island's) the heap under a vehicle stops where its body meets the roof,
+// so it is never pushed up through it. Returns the first column and each column's surface before (NaN where it didn't heap), or null over nothing
 function heapUp(x,y,w,h,shape){
   const g0=surfAt(x,y-6); if(!(g0<Infinity)||hazardOn()&&g0>=hazardY()-4) return null;
   const x0=Math.max(0,Math.ceil(x-w/2)), x1=Math.min(WORLD_W-1,Math.floor(x+w/2)), top=worldH*0.06, base=[];
   for(let i=x0;i<=x1;i++){ const c=cols[i], k=runAt(i,g0-h*0.5); if(k<0||Math.abs(c[k]-g0)>h){ base.push(NaN); continue; }
     const u=Math.abs(i-x)/(w/2), prof=shape==='block'?clamp((1-u)/0.18,0,1):Math.pow(Math.cos(u*Math.PI/2),0.7);
-    const add=Math.min(h*prof-(g0-c[k]),c[k]-top,k?c[k]-c[k-RS+1]:Infinity); base.push(c[k]); if(add<=0) continue;
+    let room=k?c[k]-c[k-RS+1]:Infinity;
+    if(k) for(const q of players) if(!q.sunk&&Math.abs(i-q.x)<=VEH_BOX[q.type].rx&&runAt(i,q.y+8)===k) room=Math.min(room,c[k]-c[k-RS+1]-VEH_BOX[q.type].top-8);
+    const add=Math.min(h*prof-(g0-c[k]),c[k]-top,room); base.push(c[k]); if(add<=0) continue;
     c[k]-=add; c[k+2]+=add;
     if(k&&c[k]<=c[k-RS+1]) c.splice(k-RS,2*RS,c[k-RS],c[k+1],c[k-RS+2],c[k-RS+3]); // up against the run above: one run now
     syncCol(i); if(ground[i]<gTop) gTop=ground[i]; }
-  for(const q of players){ if(q.sunk||q.towed) continue; const ny=restY(q); if(Math.abs(q.x-x)<=w/2+30&&ny<q.y) q.y=ny; }
+  for(const q of players){ if(q.sunk||q.towed) continue; const ny=heapRest(q); if(Math.abs(q.x-x)<=w/2+30&&ny<q.y) q.y=ny; }
   markTerrain(x0-TILE_M,x1+TILE_M);
   return {x0,base};
 }
@@ -2377,6 +2389,7 @@ function strokeSurface(c,a,b,whole){ c.beginPath(); const st=whole?1:2; for(let 
 'use strict';
 
 const HAZ_D=36; // how far above the world's bottom the hazard's surface lies
+let hazD=HAZ_D; // the same this match: a stage stretched mid-match stretches it with the ground (remapHeight), so no shore drops under it
 // each biome's hazard: surface colours top to bottom, the crest's foam, and how it moves (wave height, speed, a glow for lava)
 const HAZARDS={
   grass:{name:'the sea', top:'#6cc3dd', mid:'#2f80b3', deep:'#1b4a80', foam:'#effaff', drop:'#bfe8f7', wave:2.4, speed:1.3},
@@ -2385,7 +2398,7 @@ const HAZARDS={
   slate:{name:'the lava', top:'#ffd45e', mid:'#ff6d2b', deep:'#b0241c', foam:'#fff3b0', drop:'#ffb347', wave:1.6, speed:0.5, glow:true}
 };
 function hazardOn(){ return terra.hazard; }
-function hazardY(){ return worldH-HAZ_D; }
+function hazardY(){ return worldH-hazD; }
 function hazardKind(){ return HAZARDS[Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome)]||HAZARDS.grass; }
 // the surface's height at x, time t (seconds)
 function hazardAt(x,t){ const Z=hazardKind(), s=t*Z.speed; return hazardY()+Math.sin(x*0.021+s*1.6)*Z.wave+Math.sin(x*0.047-s*1.1)*Z.wave*0.55; }
@@ -2721,7 +2734,7 @@ function resize(){
 }
 // the stage changed shape mid-match (rotation, address bar): stretch the world vertically to h, as much as the view changed
 function remapHeight(h){
-  const k=h/worldH; worldH=h;
+  const k=h/worldH; worldH=h; hazD*=k; // (the hazard's surface keeps its place against the ground: hazard.js)
   for(let x=0;x<WORLD_W;x++){ const c=cols[x]; for(let j=0;j<c.length;j+=RS){ c[j]*=k; c[j+1]*=k; c[j+2]*=k; c[j+3]*=k; if(c[j+1]===Infinity) c[j]=Math.min(h-12,c[j]); }
     syncCol(x); base0[x]*=k; if(base0[x]===Infinity) ground0[x]=Math.min(h-12,ground0[x]*k); else ground0[x]*=k; }
   for(const p of terra.pieces){ for(let i=0;i<p.top.length;i++){ p.top[i]*=k; p.bot[i]*=k; } if(p.bot[0]===Infinity) for(let i=0;i<p.top.length;i++) p.top[i]=Math.min(h-12,p.top[i]); }
@@ -3036,7 +3049,8 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.mine) pr.r=5; // a Frost Mine (snowmobile.js)
   if(A.whirl){ pr.r=9; pr.whirl=whirlOf(p); } // a Gust Ball, looping as it goes (yacht.js)
   pr.vx=p.facing*Math.cos(a)*spd; pr.vy=-Math.sin(a)*spd;
-  if(A.lunge){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-LUNGE_CY; pr.r=10; pr.vx=pr.vy=0; pr.lunge={left:LUNGE_MIN+(A.lunge-LUNGE_MIN)*f,dir:p.facing,hit:new Set()}; } // the crocodile itself rolls (croc.js)
+  if(A.lunge){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-(A.curl?CURL_CY:LUNGE_CY); pr.r=10; pr.vx=pr.vy=0; pr.lunge={left:LUNGE_MIN+(A.lunge-LUNGE_MIN)*f,dir:p.facing,hit:new Set()}; // the crocodile itself rolls (croc.js)
+    if(A.curl) Object.assign(pr.lunge,{curl:true,path:[],back:false}); } // or the Dung Beetle, and back (dung.js)
   if(A.dive) startDive(pr,p,A,f,a); // the Bulldozer itself dives into the ground (dozer.js)
   if(A.breath){ const ux=p.facing*Math.cos(a), uy=-Math.sin(a); pr.r=3; pr.vx=ux*BREATH_V; pr.vy=uy*BREATH_V; pr.breath={reach:A.breath*clamp(f,0.15,1),x0:m.x,y0:m.y,ux,uy,d:0,hit:new Set()}; } // a cone of fire (dragon.js)
   if(A.musk) muskOf(pr,p,f); // a burst of musk all round the Skunk (stink.js)
@@ -3072,9 +3086,8 @@ function volleyOf(p,pw){
 const PELLET_DRAG=Math.pow(0.96,Math.SQRT1_2), PELLET_LIFE=55*Math.SQRT2*SHOT_K, PELLET_FADE=1200;
 const ROLL_MAX=240, BURROW_F=24, BURROW_D=22; // roller: frames it may roll; bunker buster: frames spent digging, and how deep
 const ROLL_DPS=14, GRIND_T=0.06; // roller: damage a second to an enemy it rolls through, paid out every GRIND_T seconds of contact
-// Kick Ball: the fastest it rolls off its kick. Boulder: its top speed, the least it keeps up for its first BOULDER_F frames (on ground
-// it can climb), and its grind's damage a second
-const KICK_MAX=12, BOULDER_V=2.6, BOULDER_MIN=1.1, BOULDER_F=200, BOULDER_DPS=20;
+// Boulder: its top speed, the least it keeps up for its first BOULDER_F frames (on ground it can climb), and its grind's damage a second
+const BOULDER_V=2.6, BOULDER_MIN=1.1, BOULDER_F=200, BOULDER_DPS=20;
 const BURST_DMG=0.5, BURST_SPLASH=0.6, BURST_CRATER=0.55, BURST_SPREAD=0.4; // bouncer's small bombs: their share of its blast, and their fan (radians)
 const FLARE_SMOKE=['#ffd6cc','#ee8a7c']; // an airstrike flare's red marker smoke: lit, base
 const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstrike delay; thunderhead height over the ground, drift per unit of wind, strike timing
@@ -3185,7 +3198,7 @@ function advance(pr,w=wind){
       return 'fly';
     }
     if(pr.arm.burst&&!pr.small) pr.kick=reflect(pr,0.55); // the way its small bombs fly off (stepProjectiles)
-    if(pr.arm.roll){ const A=pr.arm; pr.rolling=true; pr.rv=pr.vx*(A.kick?0.8:A.boulder?0.5:0.35); if(A.kick) pr.rv=clamp(pr.rv,-KICK_MAX,KICK_MAX);
+    if(pr.arm.roll){ const A=pr.arm; pr.rolling=true; pr.rv=pr.vx*(A.boulder?0.5:0.35);
       pr.r0=pr.r0||pr.r; pr.rolled=pr.rolled||0; pr.dir=Math.sign(pr.vx)||pr.owner.facing; pr.y=surfAt(pr.x,pr.y)-pr.r; pr.still=0; pr.rollT=pr.rollT||0; pr.rollA=pr.rollA||0; return 'fly'; } // (rollT runs on over drops: a ball hopping ledge to ledge still stops)
     if(pr.arm.burrow){ pr.burrow=BURROW_F; pr.y=surfAt(pr.x,pr.y); pr.vx=pr.vy=0; pr.trail.length=0; return 'fly'; }
     if(pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; return 'fly'; }
@@ -3267,12 +3280,11 @@ function grind(pr,dps=ROLL_DPS){
   }
 }
 // a ball on the ground: gravity along the slope, rolling friction; it goes off once it has sat still a moment. A Roller or a Dung Ball
-// rolls on from a little of its landing speed; a Kick Ball keeps most of its kick (KICK_MAX at most) and rolls on freely, uphill too; a
-// Boulder trundles along no faster than BOULDER_V. Ground rising more than the ball's height in one step is a wall it bounces back off.
+// rolls on from a little of its landing speed; a Boulder trundles along no faster than BOULDER_V. Ground rising more than the ball's height in one step is a wall it bounces back off.
 // A growing ball counts how far it has rolled (pr.rolled) and grows with it (growK in dung.js)
 function rollStep(pr){
   const A=pr.arm, cy=pr.y+pr.r, s=slopeAt(pr.x,cy); // dy/dx under where it touches: positive falls away to the right
-  pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*(A.kick?0.996:A.boulder?0.995:0.98);
+  pr.rv=(pr.rv+G*0.9*s/Math.sqrt(1+s*s))*(A.boulder?0.995:0.98);
   if(A.boulder){ const d=Math.sign(pr.rv)||pr.dir; pr.rv=clamp(pr.rv,-BOULDER_V,BOULDER_V);
     if(pr.rollT<BOULDER_F&&Math.abs(pr.rv)<BOULDER_MIN&&s*d>-0.35) pr.rv=d*BOULDER_MIN; } // (until it slows on a hill it can't climb)
   pr.px=pr.x; pr.py=pr.y; pr.x+=pr.rv; pr.rollA+=pr.rv/pr.r; // (its turn, for drawing: pr.spin is a cyclone's hold on it)
@@ -3283,7 +3295,7 @@ function rollStep(pr){
   if(A.grow){ pr.rolled+=Math.abs(pr.x-pr.px); pr.r=pr.r0*growK(pr); }
   pr.y=g-pr.r;
   if(Math.abs(pr.rv)<0.08){ if(++pr.still>20) return 'hit'; } else pr.still=0;
-  return ++pr.rollT>(A.kick||A.boulder?ROLL_MAX*1.5:ROLL_MAX)?'hit':'fly';
+  return ++pr.rollT>(A.boulder?ROLL_MAX*1.5:ROLL_MAX)?'hit':'fly';
 }
 // a Thunderhead: sinks or climbs to STORM_H over the ground below, drifts downwind, strikes cloud.n times, then clears
 function stormStep(pr,w){
@@ -3319,11 +3331,15 @@ function towStep(pr){
   return done?'towed':'fly';
 }
 // Uproot's throw: the vehicle flies straight up and drops back where it stood, slamming down for UPROOT_SLAM (a balloon just sinks;
-// a Drill Mole's toss lands soft)
+// a Drill Mole's toss lands soft). Under a roof (a cave's, a floating island's) it goes up only until it bangs into it (cap: its q.y
+// then, from the lowest underside over its middle and either side), then drops
 const UPROOT_SLAM=24;
 function tossStep(pr){
   const t=pr.toss, q=t.q; pr.px=pr.x; pr.py=pr.y;
-  t.vy+=G; q.y+=t.vy; pr.x=q.x; pr.y=q.y;
+  if(t.cap===undefined){ const w=VEH_BOX[q.type].rx*0.6; t.cap=Math.max(ceilAt(q.x-w,q.y+8),ceilAt(q.x,q.y+8),ceilAt(q.x+w,q.y+8))+VEH_BOX[q.type].top; }
+  t.vy+=G; q.y+=t.vy;
+  if(t.vy<0&&q.y<t.cap){ q.y=Math.min(t.cap,q.y-t.vy); t.vy=0; groundPuff(q.x,q.y-VEH_BOX[q.type].top,6); shake=Math.max(shake,reduceMotion?0:3); } // (never pushed down by a roof it already reached)
+  pr.x=q.x; pr.y=q.y;
   const gy=restY(q);
   if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; if(!t.soft&&q.hp>0&&!VEH[q.type].hover) damage(q,Math.round(UPROOT_SLAM*(doubleOn?2:1)*affK(pr.owner,q)),'#ffe08a',undefined,undefined,pr.owner); groundPuff(q.x,surfAt(q.x,q.y+8),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
   if(hazardOn()&&q.y+8>=hazardY()){ sinkVehicle(q); return 'towed'; } // its ground was blasted away under it
@@ -3577,6 +3593,7 @@ function groundPuff(x,y,n){
 // by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos).
 // amt already carries by's affinity (affK in affinity.js); damage() only shows its word
 function damage(q,amt,color,bx,tx,by){
+  if(q.curl) return; // curled up in a Shell Roll, nothing touches it (dung.js)
   if(shieldBlocks(q)) return; // a crate's shield soaks it, and whatever else lands in the same moment (crates.js)
   if(amt>=HIT_STOP_DMG) hitStop(); // a big hit lands hard (viewport.js)
   if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
@@ -3624,6 +3641,7 @@ function stepFalls(dt){
   for(const q of players){
     if(q.sunk){ q.sinkT+=dt; if(q.sinkT<4) q.y+=0.3*k; continue; }
     if(q.air||q.towed) continue;
+    if(q.hp>0&&hazardOn()&&q.y+8>=hazardY()){ sinkVehicle(q); continue; } // however it got down there (a crater at the shore, driving, a shove), wheels under the hazard's surface are in it
     const gy=restY(q);
     if(!q.fall){ if(gy-q.y>FALL_SNAP) startFall(q); else continue; }
     const f=q.fall, hv=VEH[q.type].hover; f.vy=Math.min(f.vy+G*k*(hv?0.35:1),hv?3:16);
@@ -3646,7 +3664,7 @@ function stepShoves(dt){
   for(const q of players){ const s=q.shove; if(!s) continue;
     if(q.air||q.towed||q.sunk){ q.shove=null; continue; }
     const step=Math.min((s.glide?glideV(s):SHOVE_V)*k,s.left), nx=clamp(q.x+s.dir*step,20,WORLD_W-20); s.left-=step; // (a ski glide eases out: snowmobile.js)
-    if(nx===q.x||!q.fall&&restY(q,nx)<q.y-step*1.5-2){ q.shove=null; continue; } // against the world's edge, or a slope too steep
+    if(nx===q.x||restY(q,nx)<q.y-step*1.5-2){ q.shove=null; continue; } // against the world's edge, or a slope too steep (or, falling, a wall: it drops on down beside it, not onto its top)
     q.odo=(q.odo||0)+nx-q.x; q.x=nx;
     if(!q.fall){ const gy=restY(q); if(gy-q.y<=FALL_STEP) q.y=gy; else startFall(q); }
     if(s.glide&&lavas.length) lavaDrive(q); // gliding into lava (or fire) burns, as driving in does
@@ -4175,7 +4193,7 @@ function kothNext(){
 // back at its base, as good as new: on the first free spot from where it started the match, on outward, facing the hill
 function kothRespawn(q){
   Object.assign(q,{hp:VEH[q.type].hp, dead:false, deathT:0, deathSpin:0, sunk:false, sinkT:0, fall:null, shove:null, air:false, towed:false,
-    kick:0, kickT:0, quills:0, reek:0, reekBy:null, mud:false, mudNow:false, snared:false, snaredNow:false, shield:false, ward:0, bare:0,
+    kick:0, kickT:0, quills:0, reek:0, reekBy:null, mud:false, mudNow:false, snared:false, snaredNow:false, frozen:false, frozeNow:false, ember:0, emberBy:null, shield:false, ward:0, bare:0,
     recoil:0, windT:0, lavaHit:null, tgt:null, lastShot:null, lastLand:null, crateSkip:null, wait:0, backIn:true});
   const out=q.team?1:-1; let x=q.home;
   for(let k=0;k<8&&players.some(o=>o!==q&&o.hp>0&&Math.abs(o.x-x)<44);k++) x=clamp(q.home+out*(k+1)*50,60,WORLD_W-60);
@@ -4884,9 +4902,10 @@ function drawQuillStick(e,ink){
 }
 </script>
 <script>/* js/dung.js */
-// The Dung Beetle's balls. A Dung Ball or a Kick Ball grows as it rolls (growK): it carves a shallow groove under it and takes up the soil,
-// so the farther it rolls the bigger and heavier it gets and the harder it bursts (impact in combat.js). The Boulder flattens a track as it
-// trundles on, and shoves what it rolls into ahead of it while it grinds it (off a ledge, it falls). Rolling itself is rollStep in combat.js
+// The Dung Beetle's balls. A Dung Ball grows as it rolls (growK): it carves a shallow groove under it and takes up the soil, so the
+// farther it rolls the bigger and heavier it gets and the harder it bursts (impact in combat.js). The Boulder flattens a track as it
+// trundles on, and shoves what it rolls into ahead of it while it grinds it (off a ledge, it falls). Rolling itself is rollStep in combat.js.
+// The Shell Roll is the beetle itself, curled up into a ball (curlStep): out along the ground as far as the charge sets, then home again
 'use strict';
 
 // a ball grows by one size for every GROW_D units it rolls, to GROW_MAX times its size at most; it carves a groove every GROOVE_STEP units
@@ -4912,6 +4931,62 @@ function boulderPush(pr){
     if(VEH[q.type].rooted){ pr.rv*=0.6; if(!pr.saidRooted){ pr.saidRooted=true; tagText(q,'Rooted','#c8ffb0',1.2); } continue; }
     if(!q.shove||q.shove.left<3) q.shove={left:(Math.abs(pr.rv)*4+4)*(VEH[q.type].slide??1),dir};
     pr.rv*=0.985; }
+}
+
+/* ---------- Shell Roll ---------- */
+// It rides the Death Roll's machinery (a lunge: no aim, the charge sets how far, its owner carried along: croc.js) with rules of its own.
+// Out the way it faces, it climbs anything, straight up a wall too (each step up counts against its distance), but turns back at the
+// edge of a drop, at the hazard's edge, at rock over it (a cave's roof or end wall, the underside of a floating island) or where the
+// gap under rock ahead is too low for the ball, and at the world's end. Then it rolls home along the way it came, every step of it,
+// to stop where it started. Each enemy it touches, out or back, takes its hit once; it shoves nothing, passes its own side by, takes
+// any crate it touches (crates.js), and while it rolls nothing hurts it (damage in combat.js: q.curl) nor sets off a mine under it
+// CURL_V: its speed a frame; CURL_CY: the ball's middle over the beetle's rest y; CURL_R: its radius
+const CURL_V=7, CURL_CY=9, CURL_R=19;
+// one step: 'fly' while it rolls, 'out' once home. Free of effects, so the reach shown while charging (render.js) and the computer use it
+function curlStep(pr){
+  const L=pr.lunge; pr.px=pr.x; pr.py=pr.y;
+  if(L.back){ const pt=L.path.pop(); if(!pt) return 'out'; pr.x=pt[0]; pr.y=pt[1]; pr.vx=pr.x-pr.px; pr.vy=pr.y-pr.py; return 'fly'; }
+  const o={type:pr.owner.type,y:pr.y+CURL_CY}, step=Math.min(CURL_V,L.left), nx=clamp(pr.x+L.dir*step,20,WORLD_W-20), ny=restY(o,nx);
+  if(L.left<=0||nx===pr.x||!(ny<Infinity)||ny-o.y>FALL_STEP||hazardOn()&&ny+8>=hazardY()-4||ny+8<=ceilAt(pr.x,o.y+8)||ny+8-ceilAt(nx,ny+8)<CURL_R*1.6){
+    L.back=true; return curlStep(pr); } // (turning, it is already on its way home)
+  L.path.push([pr.x,pr.y]);
+  if(ny<o.y-step){ pr.y-=step; L.left-=step; } // a wall: straight up it
+  else { L.left-=Math.hypot(step,ny-o.y); pr.x=nx; pr.y=ny-CURL_CY; }
+  pr.vx=pr.x-pr.px; pr.vy=pr.y-pr.py;
+  return 'fly';
+}
+// does the ball at pr touch q
+function curlTouch(pr,q){ const b=VEH_BOX[q.type]; return Math.abs(q.x-pr.x)<=b.rx+CURL_R*0.6&&Math.abs(q.y-b.cy-pr.y)<=b.ry+CURL_R; }
+// what the roll does as it goes: the beetle rides along, turning over and over (curlA: vehicles.js draws it curled up), and each
+// enemy it reaches takes its hit once
+function curlHits(pr){
+  const L=pr.lunge, o=pr.owner, d=Math.hypot(pr.x-pr.px,pr.y-pr.py);
+  o.odo=(o.odo||0)+(pr.x-o.x); o.x=pr.x; o.y=pr.y+CURL_CY; o.curlA=(o.curlA||0)+(L.back?-1:1)*L.dir*d/CURL_R;
+  if(pr.age%3===0&&d>0) groundPuff(o.x-(L.back?-1:1)*L.dir*CURL_R*0.5,surfAt(o.x,o.y+4),2);
+  for(const q of players){ if(q.team===o.team||q.hp<=0||q.sunk||L.hit.has(q)||!curlTouch(pr,q)) continue;
+    L.hit.add(q);
+    damage(q,Math.round(pr.dmg*(doubleOn?2:1)*affK(o,q)),'#ffe08a',pr.x,undefined,o);
+    shellHit((q.x+pr.x)/2,q.y-VEH_BOX[q.type].cy*0.6); shake=Math.max(shake,reduceMotion?0:5); cam.hitX=q.x; }
+}
+// home: it uncurls where it started
+function curlEnd(pr){
+  const o=pr.owner; o.towed=false; o.curl=false; o.curlA=0; cam.hitX=o.x;
+  const gy=restY(o); if(gy<Infinity&&Math.abs(gy-o.y)<FALL_STEP) o.y=gy;
+  groundPuff(o.x,o.y+8,6); settle();
+}
+// the thump on a vehicle it rolls into: a pop, a ring and a puff of dust
+function shellHit(x,y){
+  blastPop(x,y,13,{n:7,pal:['#ffffff','#e6d2a4','#ffffff'],sharp:0.5});
+  blastRing(x,y,36,'236,222,190');
+  blastPuffs(x,y,14,3,{col:dustCol(),r:6,life:0.8});
+}
+// the computer: would a Shell Roll from p reach tgt, rolling toward it: the charge it needs, as a power, or null
+function curlFor(p,tgt){
+  const A=ARMS[p.type].find(a=>a.curl); if(!A||!tgt) return null;
+  const pr={x:p.x,y:p.y-CURL_CY,px:p.x,py:p.y-CURL_CY,owner:p,lunge:{left:A.lunge,dir:Math.sign(tgt.x-p.x)||p.facing,curl:true,path:[],back:false}};
+  for(let n=0;n<600;n++){ if(curlStep(pr)!=='fly'||pr.lunge.back) return null;
+    if(curlTouch(pr,tgt)) return clamp(Math.ceil((A.lunge-pr.lunge.left+CURL_R-LUNGE_MIN)/(A.lunge-LUNGE_MIN)*100),3,100); }
+  return null;
 }
 </script>
 <script>/* js/croc.js */
@@ -4964,6 +5039,7 @@ function mudAim(p,t){
 // the charge's distance runs out, or ahead of it the ground drops away, rises like a wall, or the world ends. Free of effects, so the
 // computer's simulation runs it too ('out' when it stops; it hits whatever it touches on the way)
 function lungeStep(pr){
+  if(pr.lunge.curl) return curlStep(pr); // the Dung Beetle's Shell Roll (dung.js)
   const L=pr.lunge; pr.px=pr.x; pr.py=pr.y;
   if(L.left<=0) return 'out';
   const o={type:pr.owner.type,y:pr.y+LUNGE_CY}, step=Math.min(LUNGE_V,L.left), nx=clamp(pr.x+L.dir*step,20,WORLD_W-20), ny=restY(o,nx);
@@ -4974,6 +5050,7 @@ function lungeStep(pr){
 // what the roll does as it goes: its owner rides along, rolling over and over, and each vehicle it reaches takes its hit once and is
 // shoved on ahead of it (Deep Roots holds the Treebuchet, and the roll stops there)
 function lungeHits(pr){
+  if(pr.lunge.curl){ curlHits(pr); return; }
   const L=pr.lunge, o=pr.owner, ob=VEH_BOX[o.type];
   o.odo=(o.odo||0)+(pr.x-o.x); o.x=pr.x; o.y=pr.y+LUNGE_CY; o.spinA=(o.spinA||0)+Math.abs(pr.x-pr.px)*0.09;
   if(pr.age%3===0){ const bx=o.x-L.dir*ob.rx*0.6; groundPuff(bx,surfAt(bx,o.y+4),2); }
@@ -4987,6 +5064,7 @@ function lungeHits(pr){
 }
 // the roll is over: the crocodile settles where it stopped
 function lungeEnd(pr){
+  if(pr.lunge.curl){ curlEnd(pr); return; }
   const o=pr.owner; o.towed=false; o.spinA=0; cam.hitX=o.x;
   const gy=restY(o); if(gy<Infinity&&Math.abs(gy-o.y)<FALL_STEP) o.y=gy;
   settle();
@@ -4995,7 +5073,7 @@ function lungeEnd(pr){
 /* ---------- the computer ---------- */
 // would a Death Roll from p reach tgt (nothing in the way to stop it first): the roll it needs, as a power, or null
 function lungeFor(p,tgt){
-  const A=ARMS[p.type].find(a=>a.lunge); if(!A||!tgt) return null;
+  const A=ARMS[p.type].find(a=>a.lunge&&!a.curl); if(!A||!tgt) return null;
   const d=Math.abs(tgt.x-p.x)-VEH_BOX[tgt.type].rx*0.5; if(d>A.lunge) return null;
   return clamp(Math.ceil((d+20-LUNGE_MIN)/(A.lunge-LUNGE_MIN)*100),3,100);
 }
@@ -6273,7 +6351,7 @@ function pickArm(p){
   if(p.type==='skunk') return muskFor(p,tgt)!==null&&(Math.abs(tgt.x-p.x)<AI_CLOSE||R()<0.6)?1:0; // the musk when it reaches them (always when they're close) without catching a teammate, else a stink bomb
   if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (with no clear line, its solve turns to the jets)
   if(p.type==='porcupine') return tgt.quills>=3&&R()<0.8||Math.abs(tgt.x-p.x)>1100||R()<0.2?1:0; // the burr to cash in quills, or past the volley's reach
-  if(p.type==='beetle') return tgt.y-p.y<-30&&R()<0.6||R()<0.25?1:0; // the kick mostly for a target uphill (a dung ball rolls down to one below)
+  if(p.type==='beetle') return curlFor(p,tgt)!==null&&(Math.abs(tgt.x-p.x)<AI_CLOSE||tgt.y-p.y<-30||R()<0.5)?1:0; // the Shell Roll when it reaches (always when close, or uphill, where a dung ball won't roll to it)
   if(p.type==='thunderbird') return Math.abs(wind)>=4&&R()<0.6||R()<0.2?1:0; // ball lightning mostly in a good wind, whose arcs reach far
   if(p.type==='mole') return Math.abs(tgt.x-p.x)<1400&&R()<0.35?1:0; // rivets now and then, within their reach
   if(p.type==='dragon') return Math.hypot(tgt.x-p.x,tgt.y-p.y)<520&&R()<0.65?1:0; // its breath when the target is close
@@ -6375,12 +6453,12 @@ function* planAI(p){
   // back off from one too close; if it can't back off, it takes a shot that may catch itself (never its teammates)
   if(!p.drove&&p.moves>0){
     if(!close&&reach>AI_REACH&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
-    if(tooClose&&muskFor(p,tgt)===null&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; } // (a Skunk that can musk it stays put)
+    if(tooClose&&muskFor(p,tgt)===null&&curlFor(p,tgt)===null&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; } // (a Skunk that can musk it, or a Dung Beetle that can roll into it, stays put)
   selfOk=tooClose;
-  p.wpn=pickArm(p); updateArms();
+  p.wpn=pickArm(p); if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((A,i)=>armOK(p,i)); updateArms(); // (snared or frozen: no leap or dive, as for a player: armOK in core.js)
   // a Death Roll: no aim, only how far, as long as nothing else is in the way first (croc.js)
-  if(ARMS[p.type][p.wpn].lunge){ const pw=lungeFor(p,tgt), l=pw!==null?simulate(p,p.angle,Math.min(100,pw+6),perceived):null;
-    if(l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(2,10)),t:0,charging:false}; }
+  if(ARMS[p.type][p.wpn].lunge){ const C=ARMS[p.type][p.wpn].curl, pw=C?curlFor(p,tgt):lungeFor(p,tgt), l=!C&&pw!==null?simulate(p,p.angle,Math.min(100,pw+6),perceived):null; // (a Shell Roll: curlFor rolls it there already, and it passes its own side by: dung.js)
+    if(C?pw!==null:l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(2,10)),t:0,charging:false}; }
     p.wpn=0; updateArms(); }
   // Musk Spray: no aim, only how far, just past the target (stink.js)
   if(ARMS[p.type][p.wpn].musk){ const pw=muskFor(p,tgt);
@@ -6400,8 +6478,8 @@ function* planAI(p){
     // first look: rough solve, then a wide scatter
     let best=(yield* solve(tgt,okLand,5,false,selfOk))||(yield* solve(tgt,okLand,5,false,true)); // with no safe shot, one that may catch itself
     // a straight snap or tongue with no clear line to its target: the other standard weapon may get there (the Twin Jets lob over
-    // what's in the way; the frog leaps at it)
-    if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&!A.ult);
+    // what's in the way; the frog leaps at it, unless snared)
+    if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&!A.ult&&armOK(p,i));
       const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); straight=isStraight(); } else p.wpn=w0; }
     if(!best) best={a:aimClamp(p.type,50,ARMS[p.type][p.wpn]),w:60,e:0};
     if(straight){ ang=best.a+rnd(-1.5,1.5); pw=best.w+rnd(-2,6); } // (a hair long only loses a little; short, it pops before it arrives)
@@ -6663,7 +6741,8 @@ function driveStep(p,dir,k){
   const step=Math.min(MOVE_SPEED*k,p.moves/cost), nx=clamp(p.x+dir*step,20,WORLD_W-20);
   const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); let plowed=false; // too steep to drive up, unless it floats or clings
   if(!(uphill<5*(V.climb||1)||V.hover||V.cling||p.climb||kothOn())&&!(V.plow&&(plowed=plow(p,dir,uphill)))||nx===p.x) return false; // (a crate's boost climbs anything, like a balloon; so does everything in King of the Hill, where a crater or a heap of soil on the way up would otherwise shut a vehicle out of the zone)
-  p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step*cost*(plowed?DOZE_COST:1)); p.odo=(p.odo||0)+dir*step; p.droveNow=true;
+  const ny=restY(p,nx); if(!clearOver(p,ny)) return false; // not up through the roof over it: a cave's end wall stops even a climber (terrain.js)
+  p.x=nx; if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step*cost*(plowed?DOZE_COST:1)); p.odo=(p.odo||0)+dir*step; p.droveNow=true;
   if(lavas.length) lavaDrive(p); // driving into lava burns (dragon.js)
   return true;
 }
@@ -6721,6 +6800,7 @@ function fire(p,pw){
   if(W){ for(const pr of vol){ pr.wait+=W; pr.gun=true; } p.windT=p.windN=W; p.throwS=undefined; }
   projectiles.push(...vol);
   if(armOf(p).lunge||armOf(p).dive) p.towed=true; // the crocodile rolls itself, the bulldozer dives: nothing else moves it meanwhile (croc.js, dozer.js)
+  if(armOf(p).curl) p.curl=true; // curled up in a Shell Roll, nothing hurts it till it's home (dung.js)
   if(armOf(p).ult) p.ults--; // (it stays picked: nextTurn keeps it if a charge is left)
   if(!W&&!armOf(p).dive){ muzzleBlast(p); p.recoil=6; }
   charging=false; power=0; phase='flight'; acc=0;
@@ -7227,7 +7307,7 @@ const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pe
   wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire',
   icicle:'ice',shard:'ice',frostmine:'drifter',glacier:'ice',spit:'fire',ember:'fire',emberball:'fire',emberpiece:'fire',bullet:'pellet',kite:'drifter',rock:'drifter',clod:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
-const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1,dozer:1,muskburst:1}; // (and the Bulldozer diving: the vehicle itself) // (and Musk Spray: its spreading ring, stink.js) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
+const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,beetle:1,flame:1,dozer:1,muskburst:1}; // (and the Bulldozer diving: the vehicle itself; the Dung Beetle curled up in a Shell Roll) // (and Musk Spray: its spreading ring, stink.js) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -8063,12 +8143,13 @@ function render(){
 }
 
 // A Death Roll's reach: the dial greyed out (the aim plays no part), and dots along the ground ahead out to where the charge would
-// carry it, stopping where the roll would (lungeStep): at a drop, a wall or the world's end
+// carry it, stopping where the roll would (lungeStep): at a drop, a wall or the world's end (a Shell Roll: where it turns for home)
 function drawRollReach(p,ink){
   const D=aimDial(p); ctx.save(); ctx.globalAlpha=0.35; const tc=COLORS[p.team]; COLORS[p.team]='#8a8f9c';
   try{ drawDialArc(p,D,ink); } finally{ COLORS[p.team]=tc; } ctx.restore();
-  const A=armOf(p), reach=LUNGE_MIN+(A.lunge-LUNGE_MIN)*(charging?power:0)/100, pr={x:p.x,y:p.y-LUNGE_CY,owner:p,lunge:{left:reach,dir:p.facing}}, pts=[];
-  for(let n=0;n<200&&lungeStep(pr)==='fly';n++) if(n%3===0) pts.push([pr.x,pr.y+LUNGE_CY-2]);
+  const A=armOf(p), cy=A.curl?CURL_CY:LUNGE_CY, reach=LUNGE_MIN+(A.lunge-LUNGE_MIN)*(charging?power:0)/100, pts=[];
+  const pr={x:p.x,y:p.y-cy,owner:p,lunge:{left:reach,dir:p.facing,curl:!!A.curl,path:[],back:false}};
+  for(let n=0;n<200&&lungeStep(pr)==='fly'&&!pr.lunge.back;n++) if(n%3===0) pts.push([pr.x,pr.y+cy-2]);
   pts.forEach(([x,y],i)=>{ const r=2.6-i/Math.max(1,pts.length)*1;
     ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW*0.8,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); });
 }
@@ -8762,6 +8843,20 @@ function vehicleParts(q,phi,t){
     part(ellR(17,1.4,4.8,3.3,0.12),'snout',-1.9,4.7); part(circP(21.4,0.8,1.25),'ink',-0.5,2.1);
     part(circP(14.4,-2.4,1.05),'ink',-3.5,-1.3,{det:true}); part(circP(14.1,-2.8,0.38),'ivory',-3.2,-2.4,{det:true});
     line([[16,3.6],[18.6,4.2]],0.5,'ink',{det:true}); // its mouth
+  } else if(q.type==='beetle'&&q.curl){
+    // curled up in a Shell Roll (dung.js): a glossy ball of wing cases, the shield's rim across one side with the horn tucked along it,
+    // the legs folded in under the other, turning over and over as it rolls (q.curlA); the light stays put while the ball turns under it
+    const R=11.5, cy=9-R, a=(q.curlA||0)*q.facing, c=Math.cos(a), s=Math.sin(a), rt=([x,y])=>[x*c-y*s,cy+x*s+y*c];
+    const rim=(u,r)=>rt([Math.cos(u)*r,Math.sin(u)*r]), arc=(r,u0,u1,n=8)=>Array.from({length:n+1},(_,i)=>rim(u0+(u1-u0)*i/n,r));
+    for(const k of [-0.5,0,0.5]){ const u=Math.PI/2+k; line([rim(u,R*0.8),rim(u+0.14,R*1.13),rim(u+0.36,R*1.1)],0.75,'rhinodk',{ow:0.9}); } // the legs, folded, behind
+    part(circP(0,cy,R),'rhino',cy-R,cy+R,{side:true,gl:[-R*0.45,cy-R*0.6]});
+    shape([rim(Math.PI/2-0.2,R*0.7),rim(Math.PI/2,R*0.82),rim(Math.PI/2+0.2,R*0.7)],'rfuzz'); // fuzz where the legs fold in
+    seam(...Array.from({length:9},(_,i)=>{ const x=(i/8*2-1)*R*0.92; return rt([x,R*0.22*(1-(x/R)**2)]); })); // the wing cases' seam
+    seam(...arc(R*0.6,-2.5,-0.65)); // the shield's rim
+    const horn=[rim(-1.8,R*0.96),rim(-1.5,R*1.2),rim(-1.15,R*1.33),rim(-0.82,R*1.27),rim(-1.02,R*1.13),rim(-1.35,R*1.02),rim(-1.62,R*0.9)];
+    shape(horn,'rhino',{side:true}); line([rim(-1.48,R*1.14),rim(-1.15,R*1.24),rim(-0.95,R*1.23)],0.4,'ivory',{det:true}); // the horn, tucked along it, and its glint
+    part(ellR(-R*0.4,cy-R*0.55,R*0.34,R*0.14,-0.6),'ivory',cy-R*0.7,cy-R*0.4,{det:true}); // the gloss
+    P.gun={x:0,y:cy,tx:0,ty:cy,phi};
   } else if(q.type==='beetle'){
     // a rhinoceros beetle, side on: a long glossy dome of wing cases, a stepped shield over the thorax with a scooped front, a low head with a
     // tall curved horn, rusty fuzz at the joints, and six spiny legs that scuttle as it drives. It flings its dung balls with its hind legs:
@@ -9789,7 +9884,7 @@ const DEMO_SETUP={
   snap:{d:600}, jets:{d:560,ground:'hill'}, boil:{d:560,ground:'hill'},
   feather:{d:600,wind:6}, ball:{d:600,wind:5}, chain:{d:380,wind:7,more:2},
   volley:{d:400}, burr:{d:560}, qstorm:{d:420},
-  dung:{d:540,ground:'down'}, kick:{d:480,ground:'up'}, boulder:{d:500},
+  dung:{d:540,ground:'down'}, shellroll:{d:260,ground:'up',more:1}, boulder:{d:500},
   wbomb:{d:620}, mud:{d:520}, deathroll:{d:300},
   drill:{d:560,ground:'ridge'}, rivets:{d:520}, cavein:{d:560},
   fireball:{d:560,ground:'down',linger:1.4}, breath:{d:360}, dragonfire:{d:620,linger:1},
@@ -9874,7 +9969,7 @@ function* flightCap(type,i){
 // than its flight bonus builds, so its best is close in, unbonused
 function shotDamage(type,i,f){
   const A=ARMS[type][i], V=VEH[type], d=A.mine?MINE_DMG:A.dmg??V.dmg, r=Math.round; // (a Frost Mine: its sting)
-  if(A.pellets||A.mine||A.twister||A.musk) f=0; // (a mine's sting and a twister's throws don't earn the long-flight bonus)
+  if(A.pellets||A.mine||A.twister||A.musk||A.lunge) f=0; // (a mine's sting, a twister's throws and a roll don't earn the long-flight bonus)
   let lo=d, hi=d*(1+f);
   if(A.peak) lo=d*SNAP_MIN;
   if(A.breath){ lo=BREATH_FAR; hi=d; } // (hardest up close; no long-flight bonus: dragon.js)
@@ -9894,6 +9989,7 @@ function* demoAim(p,tgt,A){
   const [mn,mx]=aimRange(p.type,A), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,A.dive?mn:-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
   let best={a:startAim(p.type),pw:60,e:Infinity};
   if(A.musk){ const pw=muskFor(p,tgt); return {a:best.a,pw:pw===null?100:Math.min(100,pw+5),e:0}; } // Musk Spray: no aim, only how far (stink.js)
+  if(A.curl){ const far=players.filter(q=>q.team!==p.team).reduce((m,q)=>Math.abs(q.x-p.x)>Math.abs(m.x-p.x)?q:m,tgt), pw=curlFor(p,far); return {a:best.a,pw:pw===null?100:Math.min(100,pw+4),e:pw===null?Infinity:0}; } // a Shell Roll: through them all, then home (dung.js)
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
     const l=flySim(p,pr,wind,vs); if(!l) return;
     if(S) pw=clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
@@ -10665,6 +10761,9 @@ window.addEventListener('keyup',e=>{
   if(keyMap[e.code]) holds[keyMap[e.code]]=false;
   if(e.key===' ') release();
 });
+// switching to another window loses the keyups: the held keys let go, and a charge held on Space is dropped (as pausing does), or
+// the vehicle would drive on by itself and the shot go off at whatever power it reached on the next press
+window.addEventListener('blur',()=>{ clearHolds(); aimHeld=-1; if(charging&&dragPtr===null&&players[cur]&&!players[cur].isAI){ charging=false; power=0; } });
 
 // Looking around: drag the battlefield or swipe sideways (trackpad) to pan, tap or drag along the minimap to go there.
 // Dragging down looks up into the sky, to follow a high lob. Each axis takes over once the finger has moved PAN_SLOP along it,
@@ -10896,10 +10995,11 @@ const LOAD_SLICE_MS=100;
 // (backSetBytes) and SCRATCH_BYTES for the rest. Where a full-size sky won't fit, the hill layers get half their pixels
 const CANVAS_BUDGET=448e6, SCRATCH_BYTES=80e6;
 let loadJob=null, loadMs=0; // the match being loaded; how long the last one took
-function startLoading(){ loadJob=loadMatch(); loadMs=-performance.now(); $('#loading').hidden=false; loadShow(0,'Laying the ground'); if(document.fonts) document.fonts.load('700 18px Fredoka').catch(()=>{}); }
+function startLoading(){ loadJob=loadMatch(); loadWait=null; loadMs=-performance.now(); $('#loading').hidden=false; loadShow(0,'Laying the ground'); if(document.fonts) document.fonts.load('700 18px Fredoka').catch(()=>{}); }
 function loadShow(k,what){ const L=$('#loading'); L.querySelector('i').style.width=Math.round(k*100)+'%'; L.querySelector('span').textContent=what; }
 // steps the job for a slice; true once it is done (and the bar is gone). A step may hand back a promise to wait on (the GPU's
-// work: below), and the job stands still until it settles
+// work: below), and the job stands still until it settles. A new match dropped the old job's wait (startLoading): settling, it
+// leaves the new job's alone, and a restart during the wait would otherwise hold every later match on the loading screen
 let loadWait=null;
 function loadStep(){
   if(!loadJob) return true;
@@ -11004,11 +11104,13 @@ const FPS_MAX=120, VSYNC_N=31, VSYNC_KEEP=16;
 let last=0, rafLast=0, vsyncMs=1000/60; const rafSteps=[], rafLows=[];
 // the time between drawn frames the loop aims for: the fewest vsyncs that come to 1/FPS_MAX s (less half a vsync of slack)
 const frameGoal=()=>vsyncMs*Math.max(1,Math.ceil((1000/FPS_MAX-vsyncMs/2)/vsyncMs));
+// The next frame is asked for first, so an error thrown in this one (it still shows in the console) can't stop the game for good
 function loop(ts){
+  requestAnimationFrame(loop);
   const step=ts-rafLast; rafLast=ts;
   if(step>0&&step<50){ rafSteps.push(step); if(rafSteps.length>=VSYNC_N){ rafLows.push(rafSteps.sort((a,b)=>a-b)[VSYNC_N>>2]); rafSteps.length=0;
     if(rafLows.length>VSYNC_KEEP) rafLows.shift(); vsyncMs=Math.min(...rafLows); } }
-  if(ts-last<1000/FPS_MAX-vsyncMs/2){ requestAnimationFrame(loop); return; } // too soon at this screen's rate
+  if(ts-last<1000/FPS_MAX-vsyncMs/2) return; // too soon at this screen's rate
   const ms=ts-last;
   let dt=Math.min(0.05,ms/1000)||0; last=ts;
   const rdt=dt, live=playing()&&!paused; let frozen=false; // rdt: the wall clock's step, for the camera
@@ -11020,7 +11122,6 @@ function loop(ts){
     if(phase!=='over') watchPerf(ms,t2-t0); recFrame(ts,ms,t1-t0,t2-t1); } // (the performance recorder: perf.js)
   else if(resultShown()) tickResult(dt); // the results picture's smoke (menu.js); nothing to draw behind the menu
   else tickGallery(dt); // the gallery's vehicles driving on the spot (menu.js)
-  requestAnimationFrame(loop);
 }
 
 resize();

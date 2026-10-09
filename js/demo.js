@@ -25,7 +25,7 @@ const DEMO_SETUP={
   snap:{d:600}, jets:{d:560,ground:'hill'}, boil:{d:560,ground:'hill'},
   feather:{d:600,wind:6}, ball:{d:600,wind:5}, chain:{d:380,wind:7,more:2},
   volley:{d:400}, burr:{d:560}, qstorm:{d:420},
-  dung:{d:540,ground:'down'}, kick:{d:480,ground:'up'}, boulder:{d:500},
+  dung:{d:540,ground:'down'}, shellroll:{d:260,ground:'up',more:1}, boulder:{d:500},
   wbomb:{d:620}, mud:{d:520}, deathroll:{d:300},
   drill:{d:560,ground:'ridge'}, rivets:{d:520}, cavein:{d:560},
   fireball:{d:560,ground:'down',linger:1.4}, breath:{d:360}, dragonfire:{d:620,linger:1},
@@ -110,7 +110,7 @@ function* flightCap(type,i){
 // than its flight bonus builds, so its best is close in, unbonused
 function shotDamage(type,i,f){
   const A=ARMS[type][i], V=VEH[type], d=A.mine?MINE_DMG:A.dmg??V.dmg, r=Math.round; // (a Frost Mine: its sting)
-  if(A.pellets||A.mine||A.twister||A.musk) f=0; // (a mine's sting and a twister's throws don't earn the long-flight bonus)
+  if(A.pellets||A.mine||A.twister||A.musk||A.lunge) f=0; // (a mine's sting, a twister's throws and a roll don't earn the long-flight bonus)
   let lo=d, hi=d*(1+f);
   if(A.peak) lo=d*SNAP_MIN;
   if(A.breath){ lo=BREATH_FAR; hi=d; } // (hardest up close; no long-flight bonus: dragon.js)
@@ -130,6 +130,7 @@ function* demoAim(p,tgt,A){
   const [mn,mx]=aimRange(p.type,A), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,A.dive?mn:-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
   let best={a:startAim(p.type),pw:60,e:Infinity};
   if(A.musk){ const pw=muskFor(p,tgt); return {a:best.a,pw:pw===null?100:Math.min(100,pw+5),e:0}; } // Musk Spray: no aim, only how far (stink.js)
+  if(A.curl){ const far=players.filter(q=>q.team!==p.team).reduce((m,q)=>Math.abs(q.x-p.x)>Math.abs(m.x-p.x)?q:m,tgt), pw=curlFor(p,far); return {a:best.a,pw:pw===null?100:Math.min(100,pw+4),e:pw===null?Infinity:0}; } // a Shell Roll: through them all, then home (dung.js)
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
     const l=flySim(p,pr,wind,vs); if(!l) return;
     if(S) pw=clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100); // a snap's charge sets its reach: just enough to get there

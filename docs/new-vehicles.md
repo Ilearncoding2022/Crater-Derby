@@ -196,7 +196,7 @@ Defaults I chose:
 A glossy black rhinoceros beetle (side on): a long domed shell, a stepped thorax shield with a scooped front, a tall curved horn and six spiny legs. Its balls leave from over its back, its hind legs kicking up along the aim as it fires.
 
 - **Dung Ball:** lobbed; it rolls downhill like the Roller, growing.
-- **Kick Ball:** it keeps 80% of its kick (12 a frame at most), with friction 0.996, so it can climb toward an uphill target.
+- **Shell Roll** (replaced the Kick Ball, 2026-10-09): the beetle curls up and rolls out up to 600 (charge-set, counted along its path, walls climbed straight up), then back along the same path. Built on the Death Roll's lunge (`curlStep`/`curlHits`/`curlEnd` in `js/dung.js`). User's rules: turns back at a drop's edge (and the hazard's edge, rock overhead, the world's end), climbs anything, 22 to each enemy once, no shove, allies untouched, takes crates, immune while rolling (`q.curl` in `damage()`).
 - **Boulder (ultimate):** radius 22, top speed 2.6. It keeps at least 1.1 for its first 200 frames on ground it can climb.
 
 Rolling is `rollStep()` in `js/combat.js`. Ground rising more than the ball's height in one step is now a wall it bounces back off; that applies to the Mortar's Roller too.
@@ -206,7 +206,7 @@ Rolling is `rollStep()` in `js/combat.js`. Ground rising more than the ball's he
 - **The Boulder's shove:** what's ahead of it is pushed through `q.shove`, so it falls off ledges like a knockback. It's ground at 20 a second (`grind(pr,dps)`), and it stalls against the Oak (Deep Roots).
 
 Defaults I chose:
-- **Growing balls burst on contact:** a Dung Ball or Kick Ball bursts on the first vehicle it rolls into. It doesn't grind through like the Roller.
+- **Growing balls burst on contact:** a Dung Ball bursts on the first vehicle it rolls into. It doesn't grind through like the Roller.
 - **The Boulder:** it doesn't shove or grind its own Beetle.
 - **Where the groove goes:** it's real ground, so later shots and vehicles meet it.
 
