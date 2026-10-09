@@ -3,6 +3,7 @@
 'use strict';
 
 const HAZ_D=36; // how far above the world's bottom the hazard's surface lies
+let hazD=HAZ_D; // the same this match: a stage stretched mid-match stretches it with the ground (remapHeight), so no shore drops under it
 // each biome's hazard: surface colours top to bottom, the crest's foam, and how it moves (wave height, speed, a glow for lava)
 const HAZARDS={
   grass:{name:'the sea', top:'#6cc3dd', mid:'#2f80b3', deep:'#1b4a80', foam:'#effaff', drop:'#bfe8f7', wave:2.4, speed:1.3},
@@ -11,7 +12,7 @@ const HAZARDS={
   slate:{name:'the lava', top:'#ffd45e', mid:'#ff6d2b', deep:'#b0241c', foam:'#fff3b0', drop:'#ffb347', wave:1.6, speed:0.5, glow:true}
 };
 function hazardOn(){ return terra.hazard; }
-function hazardY(){ return worldH-HAZ_D; }
+function hazardY(){ return worldH-hazD; }
 function hazardKind(){ return HAZARDS[Object.keys(BIOMES).find(k=>BIOMES[k]===SCENE.biome)]||HAZARDS.grass; }
 // the surface's height at x, time t (seconds)
 function hazardAt(x,t){ const Z=hazardKind(), s=t*Z.speed; return hazardY()+Math.sin(x*0.021+s*1.6)*Z.wave+Math.sin(x*0.047-s*1.1)*Z.wave*0.55; }

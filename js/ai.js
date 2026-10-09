@@ -107,7 +107,7 @@ function pickArm(p){
   if(p.type==='skunk') return muskFor(p,tgt)!==null&&(Math.abs(tgt.x-p.x)<AI_CLOSE||R()<0.6)?1:0; // the musk when it reaches them (always when they're close) without catching a teammate, else a stink bomb
   if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (with no clear line, its solve turns to the jets)
   if(p.type==='porcupine') return tgt.quills>=3&&R()<0.8||Math.abs(tgt.x-p.x)>1100||R()<0.2?1:0; // the burr to cash in quills, or past the volley's reach
-  if(p.type==='beetle') return tgt.y-p.y<-30&&R()<0.6||R()<0.25?1:0; // the kick mostly for a target uphill (a dung ball rolls down to one below)
+  if(p.type==='beetle') return curlFor(p,tgt)!==null&&(Math.abs(tgt.x-p.x)<AI_CLOSE||tgt.y-p.y<-30||R()<0.5)?1:0; // the Shell Roll when it reaches (always when close, or uphill, where a dung ball won't roll to it)
   if(p.type==='thunderbird') return Math.abs(wind)>=4&&R()<0.6||R()<0.2?1:0; // ball lightning mostly in a good wind, whose arcs reach far
   if(p.type==='mole') return Math.abs(tgt.x-p.x)<1400&&R()<0.35?1:0; // rivets now and then, within their reach
   if(p.type==='dragon') return Math.hypot(tgt.x-p.x,tgt.y-p.y)<520&&R()<0.65?1:0; // its breath when the target is close
@@ -209,12 +209,12 @@ function* planAI(p){
   // back off from one too close; if it can't back off, it takes a shot that may catch itself (never its teammates)
   if(!p.drove&&p.moves>0){
     if(!close&&reach>AI_REACH&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
-    if(tooClose&&muskFor(p,tgt)===null&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; } // (a Skunk that can musk it stays put)
+    if(tooClose&&muskFor(p,tgt)===null&&curlFor(p,tgt)===null&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; } // (a Skunk that can musk it, or a Dung Beetle that can roll into it, stays put)
   selfOk=tooClose;
-  p.wpn=pickArm(p); updateArms();
+  p.wpn=pickArm(p); if(!armOK(p,p.wpn)) p.wpn=ARMS[p.type].findIndex((A,i)=>armOK(p,i)); updateArms(); // (snared or frozen: no leap or dive, as for a player: armOK in core.js)
   // a Death Roll: no aim, only how far, as long as nothing else is in the way first (croc.js)
-  if(ARMS[p.type][p.wpn].lunge){ const pw=lungeFor(p,tgt), l=pw!==null?simulate(p,p.angle,Math.min(100,pw+6),perceived):null;
-    if(l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(2,10)),t:0,charging:false}; }
+  if(ARMS[p.type][p.wpn].lunge){ const C=ARMS[p.type][p.wpn].curl, pw=C?curlFor(p,tgt):lungeFor(p,tgt), l=!C&&pw!==null?simulate(p,p.angle,Math.min(100,pw+6),perceived):null; // (a Shell Roll: curlFor rolls it there already, and it passes its own side by: dung.js)
+    if(C?pw!==null:l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(2,10)),t:0,charging:false}; }
     p.wpn=0; updateArms(); }
   // Musk Spray: no aim, only how far, just past the target (stink.js)
   if(ARMS[p.type][p.wpn].musk){ const pw=muskFor(p,tgt);
@@ -234,8 +234,8 @@ function* planAI(p){
     // first look: rough solve, then a wide scatter
     let best=(yield* solve(tgt,okLand,5,false,selfOk))||(yield* solve(tgt,okLand,5,false,true)); // with no safe shot, one that may catch itself
     // a straight snap or tongue with no clear line to its target: the other standard weapon may get there (the Twin Jets lob over
-    // what's in the way; the frog leaps at it)
-    if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&!A.ult);
+    // what's in the way; the frog leaps at it, unless snared)
+    if(straight&&!ARMS[p.type][p.wpn].ult&&(!best||best.e>AI_HIT)){ const w0=p.wpn; p.wpn=ARMS[p.type].findIndex((A,i)=>i!==w0&&!A.ult&&armOK(p,i));
       const b2=p.wpn>=0?yield* solve(tgt,okLand,5,false,selfOk):null; if(b2&&(!best||b2.e<best.e)){ best=b2; updateArms(); straight=isStraight(); } else p.wpn=w0; }
     if(!best) best={a:aimClamp(p.type,50,ARMS[p.type][p.wpn]),w:60,e:0};
     if(straight){ ang=best.a+rnd(-1.5,1.5); pw=best.w+rnd(-2,6); } // (a hair long only loses a little; short, it pops before it arrives)

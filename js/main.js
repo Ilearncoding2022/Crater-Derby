@@ -58,11 +58,13 @@ const FPS_MAX=120, VSYNC_N=31, VSYNC_KEEP=16;
 let last=0, rafLast=0, vsyncMs=1000/60; const rafSteps=[], rafLows=[];
 // the time between drawn frames the loop aims for: the fewest vsyncs that come to 1/FPS_MAX s (less half a vsync of slack)
 const frameGoal=()=>vsyncMs*Math.max(1,Math.ceil((1000/FPS_MAX-vsyncMs/2)/vsyncMs));
+// The next frame is asked for first, so an error thrown in this one (it still shows in the console) can't stop the game for good
 function loop(ts){
+  requestAnimationFrame(loop);
   const step=ts-rafLast; rafLast=ts;
   if(step>0&&step<50){ rafSteps.push(step); if(rafSteps.length>=VSYNC_N){ rafLows.push(rafSteps.sort((a,b)=>a-b)[VSYNC_N>>2]); rafSteps.length=0;
     if(rafLows.length>VSYNC_KEEP) rafLows.shift(); vsyncMs=Math.min(...rafLows); } }
-  if(ts-last<1000/FPS_MAX-vsyncMs/2){ requestAnimationFrame(loop); return; } // too soon at this screen's rate
+  if(ts-last<1000/FPS_MAX-vsyncMs/2) return; // too soon at this screen's rate
   const ms=ts-last;
   let dt=Math.min(0.05,ms/1000)||0; last=ts;
   const rdt=dt, live=playing()&&!paused; let frozen=false; // rdt: the wall clock's step, for the camera
@@ -74,7 +76,6 @@ function loop(ts){
     if(phase!=='over') watchPerf(ms,t2-t0); recFrame(ts,ms,t1-t0,t2-t1); } // (the performance recorder: perf.js)
   else if(resultShown()) tickResult(dt); // the results picture's smoke (menu.js); nothing to draw behind the menu
   else tickGallery(dt); // the gallery's vehicles driving on the spot (menu.js)
-  requestAnimationFrame(loop);
 }
 
 resize();

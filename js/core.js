@@ -82,13 +82,14 @@ function aimSpan(type){ let a=Infinity, b=-Infinity; for(const A of [null,...ARM
 // pushes vehicles downwind), float (gravity factor: it drifts), arc (lightning arcs from it to vehicles it passes), chain (jumps its
 // lightning makes from where it lands, only downwind: thunder.js), quills (a fan of that many quills; each that hits sticks in:
 // quills.js), reach (as VEH reach, for this weapon only), burr (quills its burst throws out in a ring), grow (a roll grows as it
-// goes, carving a groove: dung.js), kick (it rolls on at its kicked speed, uphill too), boulder (a huge ball that shoves what it rolls
+// goes, carving a groove: dung.js), boulder (a huge ball that shoves what it rolls
 // into), craterK (the share of its crater it actually digs out; its blast, look and knockback keep the full size), twin (two streams weaving
 // round the one arc they share, each its own hit: combat.js), shaft (it bores a slim shaft this long where it lands, the way it
 // // was going, instead of its crater, longer after a long flight; its blast keeps its crater's size: carveShaft in terrain.js), hops (it
 // hops on that many times where it lands, a little damage each hop, and goes off at the end of the last: croc.js), mud (its splash
 // muddies what it soaks: on its next turn the aim swings by itself), lunge (the vehicle itself rolls along the ground as far as the
-// charge sets, up to this far, hurting and shoving what it passes; the aim plays no part), dig (a Drill Charge: it drills a U under the
+// charge sets, up to this far, hurting and shoving what it passes; the aim plays no part; curl: the Dung Beetle's Shell Roll, which
+// climbs anything, hurts only enemies and shoves none, then rolls back home, untouchable on the way: dung.js), dig (a Drill Charge: it drills a U under the
 // ground where it lands and bursts where it comes up: mole.js), rivets (a burst at the top of its arc into this many rivets, fanned by
 // fan), cave (it drills a shallow tunnel this long just under the ground, whose roof then falls in), lava (its crater fills with a pool
 // of lava w wide: dragon.js), breath (a cone of fire this long from the jaws, with no drop and no wind; the charge sets how far it
@@ -142,7 +143,7 @@ const ARMS={
     {id:'qstorm',name:'Quill Storm',tip:'Twelve quills in a wide fan, flat and fast, each one sticking where it hits',look:'quill',ult:true,dmg:10,quills:12,fan:3,thrust:0.9,reach:0.22}],
   beetle:[
     {id:'dung',name:'Dung Ball',tip:'Lobbed high, it rolls downhill, carving a groove and growing as it goes: the farther it rolls, the bigger it bursts',look:'dung',roll:true,grow:true},
-    {id:'kick',name:'Kick Ball',tip:'Kicked low and fast, it rolls on at that speed, uphill too, growing until it slows and bursts',look:'dung',dmg:22,splash:40,crater:18,speed:0.9,roll:true,grow:true,kick:true},
+    {id:'shellroll',name:'Shell Roll',tip:'Curls up and rolls along the ground as far as you charge, up to 600, climbing anything: each enemy it passes takes a hit, then it rolls back home. Nothing hurts it on the way',look:'beetle',dmg:22,splash:0,crater:0,lunge:600,curl:true},
     {id:'boulder',name:'Boulder',tip:'A ball as tall as a vehicle: it rolls on, shoving and grinding what it meets (off ledges too), then bursts',look:'boulder',ult:true,dmg:36,splash:70,crater:44,wind:0.5,roll:true,boulder:true}],
   croc:[
     {id:'wbomb',name:'Water Bomb',tip:'A water bubble that hops three times where it lands, a splash each hop, and bursts at the end of the last',look:'wbubble',hops:3},

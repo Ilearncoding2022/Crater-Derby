@@ -77,12 +77,13 @@ function render(){
 }
 
 // A Death Roll's reach: the dial greyed out (the aim plays no part), and dots along the ground ahead out to where the charge would
-// carry it, stopping where the roll would (lungeStep): at a drop, a wall or the world's end
+// carry it, stopping where the roll would (lungeStep): at a drop, a wall or the world's end (a Shell Roll: where it turns for home)
 function drawRollReach(p,ink){
   const D=aimDial(p); ctx.save(); ctx.globalAlpha=0.35; const tc=COLORS[p.team]; COLORS[p.team]='#8a8f9c';
   try{ drawDialArc(p,D,ink); } finally{ COLORS[p.team]=tc; } ctx.restore();
-  const A=armOf(p), reach=LUNGE_MIN+(A.lunge-LUNGE_MIN)*(charging?power:0)/100, pr={x:p.x,y:p.y-LUNGE_CY,owner:p,lunge:{left:reach,dir:p.facing}}, pts=[];
-  for(let n=0;n<200&&lungeStep(pr)==='fly';n++) if(n%3===0) pts.push([pr.x,pr.y+LUNGE_CY-2]);
+  const A=armOf(p), cy=A.curl?CURL_CY:LUNGE_CY, reach=LUNGE_MIN+(A.lunge-LUNGE_MIN)*(charging?power:0)/100, pts=[];
+  const pr={x:p.x,y:p.y-cy,owner:p,lunge:{left:reach,dir:p.facing,curl:!!A.curl,path:[],back:false}};
+  for(let n=0;n<200&&lungeStep(pr)==='fly'&&!pr.lunge.back;n++) if(n%3===0) pts.push([pr.x,pr.y+cy-2]);
   pts.forEach(([x,y],i)=>{ const r=2.6-i/Math.max(1,pts.length)*1;
     ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(x,y,r+OW*0.8,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); });
 }

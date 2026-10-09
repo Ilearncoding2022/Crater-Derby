@@ -12,10 +12,11 @@ const LOAD_SLICE_MS=100;
 // (backSetBytes) and SCRATCH_BYTES for the rest. Where a full-size sky won't fit, the hill layers get half their pixels
 const CANVAS_BUDGET=448e6, SCRATCH_BYTES=80e6;
 let loadJob=null, loadMs=0; // the match being loaded; how long the last one took
-function startLoading(){ loadJob=loadMatch(); loadMs=-performance.now(); $('#loading').hidden=false; loadShow(0,'Laying the ground'); if(document.fonts) document.fonts.load('700 18px Fredoka').catch(()=>{}); }
+function startLoading(){ loadJob=loadMatch(); loadWait=null; loadMs=-performance.now(); $('#loading').hidden=false; loadShow(0,'Laying the ground'); if(document.fonts) document.fonts.load('700 18px Fredoka').catch(()=>{}); }
 function loadShow(k,what){ const L=$('#loading'); L.querySelector('i').style.width=Math.round(k*100)+'%'; L.querySelector('span').textContent=what; }
 // steps the job for a slice; true once it is done (and the bar is gone). A step may hand back a promise to wait on (the GPU's
-// work: below), and the job stands still until it settles
+// work: below), and the job stands still until it settles. A new match dropped the old job's wait (startLoading): settling, it
+// leaves the new job's alone, and a restart during the wait would otherwise hold every later match on the loading screen
 let loadWait=null;
 function loadStep(){
   if(!loadJob) return true;

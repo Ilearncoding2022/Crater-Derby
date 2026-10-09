@@ -90,7 +90,8 @@ function driveStep(p,dir,k){
   const step=Math.min(MOVE_SPEED*k,p.moves/cost), nx=clamp(p.x+dir*step,20,WORLD_W-20);
   const wy=p.y+8, uphill=surfAt(p.x,wy)-surfAt(nx+dir*3,wy); let plowed=false; // too steep to drive up, unless it floats or clings
   if(!(uphill<5*(V.climb||1)||V.hover||V.cling||p.climb||kothOn())&&!(V.plow&&(plowed=plow(p,dir,uphill)))||nx===p.x) return false; // (a crate's boost climbs anything, like a balloon; so does everything in King of the Hill, where a crater or a heap of soil on the way up would otherwise shut a vehicle out of the zone)
-  p.x=nx; const ny=restY(p); if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step*cost*(plowed?DOZE_COST:1)); p.odo=(p.odo||0)+dir*step; p.droveNow=true;
+  const ny=restY(p,nx); if(!clearOver(p,ny)) return false; // not up through the roof over it: a cave's end wall stops even a climber (terrain.js)
+  p.x=nx; if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step*cost*(plowed?DOZE_COST:1)); p.odo=(p.odo||0)+dir*step; p.droveNow=true;
   if(lavas.length) lavaDrive(p); // driving into lava burns (dragon.js)
   return true;
 }
@@ -148,6 +149,7 @@ function fire(p,pw){
   if(W){ for(const pr of vol){ pr.wait+=W; pr.gun=true; } p.windT=p.windN=W; p.throwS=undefined; }
   projectiles.push(...vol);
   if(armOf(p).lunge||armOf(p).dive) p.towed=true; // the crocodile rolls itself, the bulldozer dives: nothing else moves it meanwhile (croc.js, dozer.js)
+  if(armOf(p).curl) p.curl=true; // curled up in a Shell Roll, nothing hurts it till it's home (dung.js)
   if(armOf(p).ult) p.ults--; // (it stays picked: nextTurn keeps it if a charge is left)
   if(!W&&!armOf(p).dive){ muzzleBlast(p); p.recoil=6; }
   charging=false; power=0; phase='flight'; acc=0;

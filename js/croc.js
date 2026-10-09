@@ -47,6 +47,7 @@ function mudAim(p,t){
 // the charge's distance runs out, or ahead of it the ground drops away, rises like a wall, or the world ends. Free of effects, so the
 // computer's simulation runs it too ('out' when it stops; it hits whatever it touches on the way)
 function lungeStep(pr){
+  if(pr.lunge.curl) return curlStep(pr); // the Dung Beetle's Shell Roll (dung.js)
   const L=pr.lunge; pr.px=pr.x; pr.py=pr.y;
   if(L.left<=0) return 'out';
   const o={type:pr.owner.type,y:pr.y+LUNGE_CY}, step=Math.min(LUNGE_V,L.left), nx=clamp(pr.x+L.dir*step,20,WORLD_W-20), ny=restY(o,nx);
@@ -57,6 +58,7 @@ function lungeStep(pr){
 // what the roll does as it goes: its owner rides along, rolling over and over, and each vehicle it reaches takes its hit once and is
 // shoved on ahead of it (Deep Roots holds the Treebuchet, and the roll stops there)
 function lungeHits(pr){
+  if(pr.lunge.curl){ curlHits(pr); return; }
   const L=pr.lunge, o=pr.owner, ob=VEH_BOX[o.type];
   o.odo=(o.odo||0)+(pr.x-o.x); o.x=pr.x; o.y=pr.y+LUNGE_CY; o.spinA=(o.spinA||0)+Math.abs(pr.x-pr.px)*0.09;
   if(pr.age%3===0){ const bx=o.x-L.dir*ob.rx*0.6; groundPuff(bx,surfAt(bx,o.y+4),2); }
@@ -70,6 +72,7 @@ function lungeHits(pr){
 }
 // the roll is over: the crocodile settles where it stopped
 function lungeEnd(pr){
+  if(pr.lunge.curl){ curlEnd(pr); return; }
   const o=pr.owner; o.towed=false; o.spinA=0; cam.hitX=o.x;
   const gy=restY(o); if(gy<Infinity&&Math.abs(gy-o.y)<FALL_STEP) o.y=gy;
   settle();
@@ -78,7 +81,7 @@ function lungeEnd(pr){
 /* ---------- the computer ---------- */
 // would a Death Roll from p reach tgt (nothing in the way to stop it first): the roll it needs, as a power, or null
 function lungeFor(p,tgt){
-  const A=ARMS[p.type].find(a=>a.lunge); if(!A||!tgt) return null;
+  const A=ARMS[p.type].find(a=>a.lunge&&!a.curl); if(!A||!tgt) return null;
   const d=Math.abs(tgt.x-p.x)-VEH_BOX[tgt.type].rx*0.5; if(d>A.lunge) return null;
   return clamp(Math.ceil((d+20-LUNGE_MIN)/(A.lunge-LUNGE_MIN)*100),3,100);
 }

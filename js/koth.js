@@ -176,7 +176,7 @@ function kothNext(){
 // back at its base, as good as new: on the first free spot from where it started the match, on outward, facing the hill
 function kothRespawn(q){
   Object.assign(q,{hp:VEH[q.type].hp, dead:false, deathT:0, deathSpin:0, sunk:false, sinkT:0, fall:null, shove:null, air:false, towed:false,
-    kick:0, kickT:0, quills:0, reek:0, reekBy:null, mud:false, mudNow:false, snared:false, snaredNow:false, shield:false, ward:0, bare:0,
+    kick:0, kickT:0, quills:0, reek:0, reekBy:null, mud:false, mudNow:false, snared:false, snaredNow:false, frozen:false, frozeNow:false, ember:0, emberBy:null, shield:false, ward:0, bare:0,
     recoil:0, windT:0, lavaHit:null, tgt:null, lastShot:null, lastLand:null, crateSkip:null, wait:0, backIn:true});
   const out=q.team?1:-1; let x=q.home;
   for(let k=0;k<8&&players.some(o=>o!==q&&o.hp>0&&Math.abs(o.x-x)<44);k++) x=clamp(q.home+out*(k+1)*50,60,WORLD_W-60);

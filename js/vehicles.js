@@ -567,6 +567,20 @@ function vehicleParts(q,phi,t){
     part(ellR(17,1.4,4.8,3.3,0.12),'snout',-1.9,4.7); part(circP(21.4,0.8,1.25),'ink',-0.5,2.1);
     part(circP(14.4,-2.4,1.05),'ink',-3.5,-1.3,{det:true}); part(circP(14.1,-2.8,0.38),'ivory',-3.2,-2.4,{det:true});
     line([[16,3.6],[18.6,4.2]],0.5,'ink',{det:true}); // its mouth
+  } else if(q.type==='beetle'&&q.curl){
+    // curled up in a Shell Roll (dung.js): a glossy ball of wing cases, the shield's rim across one side with the horn tucked along it,
+    // the legs folded in under the other, turning over and over as it rolls (q.curlA); the light stays put while the ball turns under it
+    const R=11.5, cy=9-R, a=(q.curlA||0)*q.facing, c=Math.cos(a), s=Math.sin(a), rt=([x,y])=>[x*c-y*s,cy+x*s+y*c];
+    const rim=(u,r)=>rt([Math.cos(u)*r,Math.sin(u)*r]), arc=(r,u0,u1,n=8)=>Array.from({length:n+1},(_,i)=>rim(u0+(u1-u0)*i/n,r));
+    for(const k of [-0.5,0,0.5]){ const u=Math.PI/2+k; line([rim(u,R*0.8),rim(u+0.14,R*1.13),rim(u+0.36,R*1.1)],0.75,'rhinodk',{ow:0.9}); } // the legs, folded, behind
+    part(circP(0,cy,R),'rhino',cy-R,cy+R,{side:true,gl:[-R*0.45,cy-R*0.6]});
+    shape([rim(Math.PI/2-0.2,R*0.7),rim(Math.PI/2,R*0.82),rim(Math.PI/2+0.2,R*0.7)],'rfuzz'); // fuzz where the legs fold in
+    seam(...Array.from({length:9},(_,i)=>{ const x=(i/8*2-1)*R*0.92; return rt([x,R*0.22*(1-(x/R)**2)]); })); // the wing cases' seam
+    seam(...arc(R*0.6,-2.5,-0.65)); // the shield's rim
+    const horn=[rim(-1.8,R*0.96),rim(-1.5,R*1.2),rim(-1.15,R*1.33),rim(-0.82,R*1.27),rim(-1.02,R*1.13),rim(-1.35,R*1.02),rim(-1.62,R*0.9)];
+    shape(horn,'rhino',{side:true}); line([rim(-1.48,R*1.14),rim(-1.15,R*1.24),rim(-0.95,R*1.23)],0.4,'ivory',{det:true}); // the horn, tucked along it, and its glint
+    part(ellR(-R*0.4,cy-R*0.55,R*0.34,R*0.14,-0.6),'ivory',cy-R*0.7,cy-R*0.4,{det:true}); // the gloss
+    P.gun={x:0,y:cy,tx:0,ty:cy,phi};
   } else if(q.type==='beetle'){
     // a rhinoceros beetle, side on: a long glossy dome of wing cases, a stepped shield over the thorax with a scooped front, a low head with a
     // tall curved horn, rusty fuzz at the joints, and six spiny legs that scuttle as it drives. It flings its dung balls with its hind legs:

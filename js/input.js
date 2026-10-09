@@ -64,6 +64,9 @@ window.addEventListener('keyup',e=>{
   if(keyMap[e.code]) holds[keyMap[e.code]]=false;
   if(e.key===' ') release();
 });
+// switching to another window loses the keyups: the held keys let go, and a charge held on Space is dropped (as pausing does), or
+// the vehicle would drive on by itself and the shot go off at whatever power it reached on the next press
+window.addEventListener('blur',()=>{ clearHolds(); aimHeld=-1; if(charging&&dragPtr===null&&players[cur]&&!players[cur].isAI){ charging=false; power=0; } });
 
 // Looking around: drag the battlefield or swipe sideways (trackpad) to pan, tap or drag along the minimap to go there.
 // Dragging down looks up into the sky, to follow a high lob. Each axis takes over once the finger has moved PAN_SLOP along it,

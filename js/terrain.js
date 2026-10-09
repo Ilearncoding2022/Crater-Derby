@@ -382,7 +382,7 @@ function layoutWithSpawns(lv,n){
   return {L,xs,how};
 }
 function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
-  const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale;
+  const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale; hazD=HAZ_D;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   // King of the Hill has a map of its own, always the same size: the hill and the teams' bases on its shoulders (koth.js)
   const kh=kothOn(); let L, xs, how='strict';
@@ -421,6 +421,14 @@ function runAt(x,y){ const c=cols[clamp(Math.round(x),0,WORLD_W-1)]; for(let k=0
 // the surface under (x,y): the top of the run y is inside, or of the next run below it (Infinity over nothing). With no y, the topmost
 function surfAt(x,y=-Infinity){ const xi=clamp(Math.round(x),0,WORLD_W-1), k=runAt(xi,y); return k<0?Infinity:cols[xi][k]; }
 function solidAt(x,y){ const xi=clamp(Math.round(x),0,WORLD_W-1), k=runAt(xi,y); return k>=0&&cols[xi][k]<=y; }
+// the underside of the ground over height y in column x: the bottom of the lowest run above y (-Infinity under open sky)
+function ceilAt(x,y){ const c=cols[clamp(Math.round(x),0,WORLD_W-1)]; let b=-Infinity; for(let k=0;k<c.length&&c[k+1]<=y;k+=RS) b=c[k+1]; return b; }
+// may q come to rest at ny where it stands: not up through the ground over it (a cave's roof, a floating island's underside). Ground
+// at a cave's end, or a heap, reaching up past that roof is a wall, not a slope to climb onto the surface above
+const clearOver=(q,ny)=>ny+8>ceilAt(q.x,q.y+8);
+// where a vehicle rides up to as ground heaps under it: its rest, unless that's up through the roof over it (a hovering one's footprint
+// reaching a column heaped up to the roof): then the ground of its own column
+function heapRest(q){ const ny=restY(q); if(clearOver(q,ny)) return ny; const g=surfAt(q.x,q.y+8)-8; return clearOver(q,g)?g:q.y; }
 // the height difference per unit of x across x-d..x+d, on the surfaces under height y (0 where either side has nothing under it)
 function slopeAt(x,y,d=3){ const s=(surfAt(x+d,y)-surfAt(x-d,y))/(2*d); return Math.abs(s)<Infinity?s:0; }
 // after column x's runs change: refresh the top surface cache
@@ -542,24 +550,27 @@ function deposit(x,y,a,s){
     c[k]-=add; c[k+2]+=add;
     if(k&&c[k]<=c[k-RS+1]) c.splice(k-RS,2*RS,c[k-RS],c[k+1],c[k-RS+2],c[k-RS+3]); // up against the run above: one run now, keeping the upper top
     syncCol(i); if(ground[i]<gTop) gTop=ground[i]; }
-  for(const q of players){ if(q.sunk) continue; const ny=restY(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
+  for(const q of players){ if(q.sunk) continue; const ny=heapRest(q); if(Math.abs(q.x-x)<=w+30 && ny<q.y) q.y=ny; }
   pileDirty=true; pileA=Math.min(pileA,x0); pileB=Math.max(pileB,x1);
 }
 function debrisAirborne(){ return particles.some(q=>q.dep); }
 // a mound w wide and up to h high heaped on the ground under (x, y) (a Berm Shot's earth, a Glacier Drop's ice): each column's surface
 // there rises, rounded off toward its edges (shape 'block': a wall with steep sides), as loose ground, up to the run over it (joining
 // them) and never past the sky's ceiling; columns whose ground lies far off the mound's (past a cliff's edge, over a gap) are left be.
-// Vehicles on it ride up. Returns the first column and each column's surface before (NaN where it didn't heap), or null over nothing
+// Vehicles on it ride up; under a roof (a cave's, a floating island's) the heap under a vehicle stops where its body meets the roof,
+// so it is never pushed up through it. Returns the first column and each column's surface before (NaN where it didn't heap), or null over nothing
 function heapUp(x,y,w,h,shape){
   const g0=surfAt(x,y-6); if(!(g0<Infinity)||hazardOn()&&g0>=hazardY()-4) return null;
   const x0=Math.max(0,Math.ceil(x-w/2)), x1=Math.min(WORLD_W-1,Math.floor(x+w/2)), top=worldH*0.06, base=[];
   for(let i=x0;i<=x1;i++){ const c=cols[i], k=runAt(i,g0-h*0.5); if(k<0||Math.abs(c[k]-g0)>h){ base.push(NaN); continue; }
     const u=Math.abs(i-x)/(w/2), prof=shape==='block'?clamp((1-u)/0.18,0,1):Math.pow(Math.cos(u*Math.PI/2),0.7);
-    const add=Math.min(h*prof-(g0-c[k]),c[k]-top,k?c[k]-c[k-RS+1]:Infinity); base.push(c[k]); if(add<=0) continue;
+    let room=k?c[k]-c[k-RS+1]:Infinity;
+    if(k) for(const q of players) if(!q.sunk&&Math.abs(i-q.x)<=VEH_BOX[q.type].rx&&runAt(i,q.y+8)===k) room=Math.min(room,c[k]-c[k-RS+1]-VEH_BOX[q.type].top-8);
+    const add=Math.min(h*prof-(g0-c[k]),c[k]-top,room); base.push(c[k]); if(add<=0) continue;
     c[k]-=add; c[k+2]+=add;
     if(k&&c[k]<=c[k-RS+1]) c.splice(k-RS,2*RS,c[k-RS],c[k+1],c[k-RS+2],c[k-RS+3]); // up against the run above: one run now
     syncCol(i); if(ground[i]<gTop) gTop=ground[i]; }
-  for(const q of players){ if(q.sunk||q.towed) continue; const ny=restY(q); if(Math.abs(q.x-x)<=w/2+30&&ny<q.y) q.y=ny; }
+  for(const q of players){ if(q.sunk||q.towed) continue; const ny=heapRest(q); if(Math.abs(q.x-x)<=w/2+30&&ny<q.y) q.y=ny; }
   markTerrain(x0-TILE_M,x1+TILE_M);
   return {x0,base};
 }
