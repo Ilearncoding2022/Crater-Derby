@@ -104,7 +104,7 @@ function pickArm(p){
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
   if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target over an edge into the hazard
   if(p.type==='frog') return p.snaredNow||Math.abs(tgt.x-p.x)<560&&R()<0.75?1:0; // the tongue when it can reach (or can't leap), else flop at it
-  if(p.type==='skunk') return Math.abs(tgt.x-p.x)<420&&R()<0.7?1:0; // the musk when it can soak them, else a stink bomb
+  if(p.type==='skunk') return muskFor(p,tgt)!==null&&(Math.abs(tgt.x-p.x)<AI_CLOSE||R()<0.6)?1:0; // the musk when it reaches them (always when they're close) without catching a teammate, else a stink bomb
   if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (with no clear line, its solve turns to the jets)
   if(p.type==='porcupine') return tgt.quills>=3&&R()<0.8||Math.abs(tgt.x-p.x)>1100||R()<0.2?1:0; // the burr to cash in quills, or past the volley's reach
   if(p.type==='beetle') return tgt.y-p.y<-30&&R()<0.6||R()<0.25?1:0; // the kick mostly for a target uphill (a dung ball rolls down to one below)
@@ -136,6 +136,8 @@ function safeLand(l){
   for(const d of [-40,-20,20,40]){ const s=surfAt(l.x+d,g-10); if(!(s<Infinity)||s-g>70) return false; }
   return true;
 }
+// the most charge it ever asks for: the bar wraps round to 0 as it reaches 100 (match.js), so a full 100 would never fire
+const AI_PW=96;
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 // Which enemy: it keeps working on the one it shot at last while its misses are closing in and it hasn't moved; otherwise
@@ -207,12 +209,16 @@ function* planAI(p){
   // back off from one too close; if it can't back off, it takes a shot that may catch itself (never its teammates)
   if(!p.drove&&p.moves>0){
     if(!close&&reach>AI_REACH&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
-    if(tooClose&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; }
+    if(tooClose&&muskFor(p,tgt)===null&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; } // (a Skunk that can musk it stays put)
   selfOk=tooClose;
   p.wpn=pickArm(p); updateArms();
   // a Death Roll: no aim, only how far, as long as nothing else is in the way first (croc.js)
   if(ARMS[p.type][p.wpn].lunge){ const pw=lungeFor(p,tgt), l=pw!==null?simulate(p,p.angle,Math.min(100,pw+6),perceived):null;
-    if(l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(100,pw+rnd(2,10)),t:0,charging:false}; }
+    if(l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(2,10)),t:0,charging:false}; }
+    p.wpn=0; updateArms(); }
+  // Musk Spray: no aim, only how far, just past the target (stink.js)
+  if(ARMS[p.type][p.wpn].musk){ const pw=muskFor(p,tgt);
+    if(pw!==null){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(0,8)),t:0,charging:false}; }
     p.wpn=0; updateArms(); }
   // Deep Dig: only where its cave reaches the target (dozer.js)
   if(ARMS[p.type][p.wpn].dive){ const b=yield* solve(tgt,okLand,5,false,selfOk); if(!b||b.e>AI_HIT*0.8){ p.wpn=0; updateArms(); } }
@@ -249,7 +255,7 @@ function* planAI(p){
   }
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=(straight?rnd(3,6):rnd(10,20))*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
-  const fit=b=>{ rng(); ang=clamp(b.a,mn<0?mn:Math.max(5,mn),mx>90?mx:Math.min(85,mx)); pw=clamp(b.w,5,96); }; // (a gun that swings back over the top may fire behind)
+  const fit=b=>{ rng(); ang=clamp(b.a,mn<0?mn:Math.max(5,mn),mx>90?mx:Math.min(85,mx)); pw=clamp(b.w,5,AI_PW); }; // (a gun that swings back over the top may fire behind)
   fit({a:Math.round(ang),w:pw});
   // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
   // none, the tongue. And never fires where it would hurt its own side (as it reads the wind): the nearest safe shot instead

@@ -18,7 +18,6 @@ const TRAILS={
   pellet:{h:1,t:0,s:[[0,'rgba(255,170,70,0)'],[1,'rgba(255,225,150,.75)']]},
   storm:{h:1.4,t:0,s:[[0,'rgba(120,150,220,0)'],[1,'rgba(170,195,255,.6)']]},
   stink:{h:2.2,t:0.8,s:[[0,'rgba(170,200,90,0)'],[0.6,'rgba(190,215,110,.35)'],[1,'rgba(220,235,150,.6)']]},
-  musk:{h:1.1,t:0,s:[[0,'rgba(180,210,90,0)'],[1,'rgba(215,235,140,.7)']]},
   jet:{h:5.5,t:0.8,s:[[0,'rgba(60,150,220,0)'],[0.35,'rgba(70,165,230,.55)'],[0.8,'rgba(130,205,245,.85)'],[1,'rgba(225,247,255,1)']]},
   bubble:{h:0.5,k:true,t:0,s:[[0,'rgba(200,240,255,0)'],[0.6,'rgba(200,240,255,.35)'],[1,'rgba(235,250,255,.8)']]},
   boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]},
@@ -66,11 +65,11 @@ function celBall(x,y,r,tn,ink,lx,ly){
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
-  stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
+  stinkbomb:'stink',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
   wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire',
   icicle:'ice',shard:'ice',frostmine:'drifter',glacier:'ice',spit:'fire',ember:'fire',emberball:'fire',emberpiece:'fire',bullet:'pellet',kite:'drifter',rock:'drifter',clod:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
-const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1,dozer:1}; // (and the Bulldozer diving: the vehicle itself) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
+const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1,dozer:1,muskburst:1}; // (and the Bulldozer diving: the vehicle itself) // (and Musk Spray: its spreading ring, stink.js) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -93,7 +92,7 @@ function shellGlow(pr,glows){
   else if(L==='gustball') glows.push({x:pr.x,y:pr.y,r:pr.r*2.6,c:'225,230,255',a:0.35});
   else if(L==='shard'||L==='bullet'||L==='kite'||L==='twister'||L==='rock'||L==='clod') {}
   else if(L==='wbubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.2,c:'190,235,255',a:0.35});
-  else if(L==='stinkbomb'||L==='musk'||L==='mudball'||L==='bit'||L==='rivetcan'||L==='rivet') {}
+  else if(L==='stinkbomb'||L==='mudball'||L==='bit'||L==='rivetcan'||L==='rivet') {}
   else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||L==='quill'||L==='burr'||L==='dung'||L==='boulder'||NO_SHELL[L]) {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
@@ -398,7 +397,7 @@ function drawClod(pr,ink,lx,ly){
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.musk||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=surfAt(pr.x,pr.y), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -468,7 +467,6 @@ function drawShells(glows,ink){
       ctx.fillStyle='#2b3a2a'; for(const [a,d] of [[0.4,2.6],[2.4,2.8],[4.3,2.4],[1.4,0.6]]){ ctx.beginPath(); ctx.arc(pr.x+Math.cos(a+pr.age*0.05)*d,pr.y+Math.sin(a+pr.age*0.05)*d,1.1,0,7); ctx.fill(); } }
     else if(L==='acorn'||L==='seed') drawNut(pr,ink,lx,ly,L==='seed');
     else if(L==='stinkbomb') drawStinkBomb(pr,ink,lx,ly);
-    else if(L==='musk') celBall(pr.x,pr.y,pr.r,STINK_GLASS,ink,lx,ly);
     else if(L==='bubble'||L==='boil') drawBubble(pr,ink,lx,ly);
     else if(L==='jet') drawJet(pr,ink,lx,ly);
     else if(L==='feather') drawFeather(pr,ink);

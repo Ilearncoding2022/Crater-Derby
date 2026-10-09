@@ -17,19 +17,19 @@ const KOTH_T=480, KOTH_PTS=[1,2], KOTH_FINAL=5, KOTH_WAIT=2;
 // The zone: everything within KOTH_ZW either side of the summit, from the ground up to KOTH_CEIL over the summit as made. At the first
 // turn change after each minute it closes in by KOTH_CLOSE of that width (over KOTH_SHRINK seconds, before the points are counted), down
 // to KOTH_CLOSES of them (at 8:00). Its colour is the team with more vehicles in it, else KOTH_GOLD
-const KOTH_ZW=325, KOTH_CLOSE=0.1, KOTH_CLOSES=8, KOTH_SHRINK=1, KOTH_CEIL=170, KOTH_GOLD='#ffd23f';
+const KOTH_ZW=390, KOTH_CLOSE=0.1, KOTH_CLOSES=8, KOTH_SHRINK=1, KOTH_CEIL=170, KOTH_GOLD='#ffd23f';
 // The map, always the medium size. Heights against the lowland at the foot of the hill: a summit KOTH_TOP either side of the middle,
 // the upper slopes falling KOTH_RISE to a ledge on each shoulder (KOTH_LEDGE from the middle, KOTH_SHELF of the world's height up),
 // then the lower slopes down to the lowland over KOTH_FOOT. Where that brings the summit within TOP_ROOM of the world's top (a short
 // screen), the world grows taller, as a tall layout's does (makeLayout in terrain.js), and the camera follows up and down. Each team's
-// base is its side's foot of the hill: a lone vehicle stands KOTH_BASE from the middle, on its ledge; two to four spread evenly from
-// there out to KOTH_EDGE from the world's edge, over the ledge, the lower slope and the lowland. Small rolls over it all (the
-// flattest hills, mirrored so both sides are alike, and gentler on the summit and the ledges), and no slope steeper than KOTH_SLOPE, so
+// base is its side's foot of the hill: a lone vehicle stands KOTH_BASE from the middle, partway up the slope above its ledge; two to
+// four spread evenly from there out to KOTH_EDGE from the world's edge, over the upper slope, the ledge, the lower slope and the
+// lowland. Small rolls over it all (the flattest hills, mirrored so both sides are alike, and gentler on the summit and the ledges), and no slope steeper than KOTH_SLOPE, so
 // every vehicle can drive up it (in King of the Hill any vehicle climbs any slope: driveStep in match.js). No ground the map was made
 // with can be dug at all (kothFloorAt): a blast leaves no crater, a shot no tunnel. So all of it is drawn as bedrock, dark rock from its
 // surface down, its top edge rock too (paintKothCore, kothCap); only ground heaped up on it since (a Berm Shot's mound, a Glacier Drop's
 // ice) keeps its own look, and can be blasted away
-const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=588, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=960, KOTH_EDGE=100, KOTH_SLOPE=1.25;
+const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=588, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=720, KOTH_EDGE=100, KOTH_SLOPE=1.25;
 // a shot going through the ground (a Drill Charge, or anything else that tunnels) digs no tunnel to show where it is, so its path
 // glows behind it, KOTH_ROCK_TRAIL steps of it, and the shot itself is drawn over the ground (drawRockShots)
 const KOTH_ROCK_TRAIL=8;
@@ -59,8 +59,8 @@ function kothLayout(H,W,rnd){
   const piece={xa:0,xb:W-1,top:g,bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true};
   return {pieces:[piece],hazard:false,nLow:1,caves:[],H:H+grow,cx,top:g[cx],core:Float32Array.from(g),floor:Float32Array.from(g)}; // (the bedrock: all of it, from the surface down)
 }
-// where the vehicles start (and come back: kothRespawn), team 0's then team 1's, each in slot order, outward from the hill: on its own
-// side's ledge, or two to four spread evenly from there out to near the world's edge
+// where the vehicles start (and come back: kothRespawn), team 0's then team 1's, each in slot order, outward from the hill: partway up
+// its own side's slope, or two to four spread evenly from there out to near the world's edge
 function kothSpawns(n){ const per=Math.max(1,Math.round(n/2)), far=Math.min(koth.cx,WORLD_W-koth.cx)-KOTH_EDGE, xs=[];
   for(let i=0;i<n;i++){ const t=Math.floor(i/per), s=i%per; xs.push(koth.cx+(t?1:-1)*(per>1?KOTH_BASE+(far-KOTH_BASE)*s/(per-1):KOTH_BASE)); }
   return xs; }

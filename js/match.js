@@ -182,7 +182,7 @@ function update(dt){
     } else {
       turnT-=dt;
       const k=dt*60;
-      const ad=p.mudNow||armOf(p).lunge?0:(holds.up?1:0)-(holds.down?1:0); // a tap turns the gun one whole degree; held, it turns on smoothly after AIM_WAIT, speeding up
+      const ad=p.mudNow||armOf(p).lunge||armOf(p).musk?0:(holds.up?1:0)-(holds.down?1:0); // a tap turns the gun one whole degree; held, it turns on smoothly after AIM_WAIT, speeding up
       if(p.mudNow){ p.mudT+=dt; p.angle=mudAim(p,p.mudT); } // muddied: the aim swings by itself (croc.js)
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad,armOf(p)); }
