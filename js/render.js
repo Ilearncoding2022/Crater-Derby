@@ -46,6 +46,7 @@ function render(){
   // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
   const p=players[cur];
   if(phase==='aim' && p.hp>0&&armOf(p).lunge) drawRollReach(p,ink); // a Death Roll: how far along the ground it will roll, instead of the dial
+  else if(phase==='aim' && p.hp>0&&armOf(p).musk) drawMuskReach(p,ink); // Musk Spray: how far round the Skunk it will spread (stink.js)
   else if(phase==='aim' && p.hp>0){
     const D=aimDial(p); drawDialArc(p,D,ink);
     if(armOf(p).dive) drawDiveReach(p,ink); else { // (Deep Dig: its dive's path, dozer.js)
@@ -58,6 +59,7 @@ function render(){
   }
   drawWeatherFront(t); // blowing sand (weather.js)
   drawShells(glows,ink);
+  drawMuskBursts(ink); // Musk Spray spreading (stink.js)
   drawRockShots(glows,ink); // shots going through King of the Hill's ground (koth.js)
   drawEffects(glows,ink);
   ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';

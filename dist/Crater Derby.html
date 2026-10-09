@@ -637,7 +637,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.38.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.39.0</span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -855,7 +855,8 @@ function aimSpan(type){ let a=Infinity, b=-Infinity; for(const A of [null,...ARM
 // counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks), leap (the vehicle itself
 // is the shell), tongue (a near-straight lash, reach in world units: full charge goes POW_MAX times that), spawn (froglets hatched), tunnel (a root's reach under
 // the ground, likewise; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
-// {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), reek (what it soaks reeks: stink.js), fan
+// {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), musk (no shell: a burst of musk all round the vehicle, as far as the charge sets, harder the tighter it is; what it reaches is hurt, blown
+// away and reeks: stink.js; the aim plays no part), fan
 // (degrees between pellets), snap (a dead-straight shot: its reach in world units, likewise), peak (a snap hits hardest at the end
 // of its reach), bore (world units of ground a snap boils through, leaving a trench), gust (its blast reaches farther downwind and
 // pushes vehicles downwind), float (gravity factor: it drifts), arc (lightning arcs from it to vehicles it passes), chain (jumps its
@@ -905,7 +906,7 @@ const ARMS={
     {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}],
   skunk:[
     {id:'stink',name:'Stink Bomb',tip:'Bursts into a green cloud that drifts with the wind; starting a turn in it hurts',look:'stinkbomb',gas:true,stink:{w:130,turns:6,dmg:10,grow:0}},
-    {id:'musk',name:'Musk Spray',tip:'A short, wide spray: what it soaks reeks, and hurts for two turns wherever it drives',look:'musk',gas:true,dmg:6,splash:22,wind:1.4,speed:0.62*Math.SQRT2,pellets:5,fan:6,reek:true},
+    {id:'musk',name:'Musk Spray',tip:'Sprays musk all round the Skunk, as far as you charge: everything it reaches is hurt, blown away and reeks for two turns. The tighter the spray, the harder it hits',look:'muskburst',gas:true,dmg:22,splash:0,crater:0,wind:0,musk:true},
     {id:'bigstink',name:'Big Stink',tip:'One huge cloud that lasts four turns and hurts more each turn',look:'stinkbomb',ult:true,gas:true,dmg:16,splash:50,stink:{w:340,turns:8,dmg:8,grow:3}}],
   shrimp:[
     {id:'snap',name:'Snap Shot',tip:'A bubble dead straight, no drop, no wind; charge sets its reach, and it hits hardest at the very end',look:'bubble',snap:3000,peak:true},
@@ -3038,6 +3039,7 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.lunge){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-LUNGE_CY; pr.r=10; pr.vx=pr.vy=0; pr.lunge={left:LUNGE_MIN+(A.lunge-LUNGE_MIN)*f,dir:p.facing,hit:new Set()}; } // the crocodile itself rolls (croc.js)
   if(A.dive) startDive(pr,p,A,f,a); // the Bulldozer itself dives into the ground (dozer.js)
   if(A.breath){ const ux=p.facing*Math.cos(a), uy=-Math.sin(a); pr.r=3; pr.vx=ux*BREATH_V; pr.vy=uy*BREATH_V; pr.breath={reach:A.breath*clamp(f,0.15,1),x0:m.x,y0:m.y,ux,uy,d:0,hit:new Set()}; } // a cone of fire (dragon.js)
+  if(A.musk) muskOf(pr,p,f); // a burst of musk all round the Skunk (stink.js)
   if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*f*POW_MAX),dir:p.facing}; }
   return pr;
 }
@@ -3395,6 +3397,7 @@ function stepProjectiles(){
   for(const pr of projectiles){
     if(pr.skyBolt&&pr.wait<=0){ skyStrike(pr); continue; } // a charged shell's bolt comes down (storms.js)
     if(pr.chain){ if(chainStep(pr)) next.push(pr); continue; } // Chain Lightning jumping on downwind (thunder.js)
+    if(pr.musk){ if(muskStep(pr)) next.push(pr); continue; } // Musk Spray spreading round the Skunk (stink.js)
     if(pr.wait>0){ // a salvo's or swarm's later shell, still in the gun (it leaves from wherever the gun is now), or a missile not yet called in
       if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner);
         if(MUZ[pr.owner.type].windup) pr.owner.throwS=-1; else pr.owner.recoil=6; } // a trebuchet doesn't kick (that would shift the spoon off the shell it just let go): its arm swings on instead (oakArm)
@@ -3516,7 +3519,6 @@ function impact(pr){
     const warded=q.shield||q.ward>matchT; // (a shield soaks the mud too)
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
     if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult*affK(pr.owner,q)),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
-      if(pr.arm.reek) reek(q,pr.owner); // soaked in musk (stink.js)
       if(pr.arm.mud&&!warded) muddy(q); // muddied (croc.js)
       if(pr.arm.sticky&&!warded&&(q===pr.direct||d<sp*0.5)) stickEmber(q,pr.owner); } // an ember stuck in it (salamander.js)
     if(gw) shove(q,q===pr.direct?1:1-d/sp,GUST_SHOVE*(1+Math.abs(gw)/10),Math.sign(gw)); // blown downwind
@@ -4014,19 +4016,19 @@ const KOTH_T=480, KOTH_PTS=[1,2], KOTH_FINAL=5, KOTH_WAIT=2;
 // The zone: everything within KOTH_ZW either side of the summit, from the ground up to KOTH_CEIL over the summit as made. At the first
 // turn change after each minute it closes in by KOTH_CLOSE of that width (over KOTH_SHRINK seconds, before the points are counted), down
 // to KOTH_CLOSES of them (at 8:00). Its colour is the team with more vehicles in it, else KOTH_GOLD
-const KOTH_ZW=325, KOTH_CLOSE=0.1, KOTH_CLOSES=8, KOTH_SHRINK=1, KOTH_CEIL=170, KOTH_GOLD='#ffd23f';
+const KOTH_ZW=390, KOTH_CLOSE=0.1, KOTH_CLOSES=8, KOTH_SHRINK=1, KOTH_CEIL=170, KOTH_GOLD='#ffd23f';
 // The map, always the medium size. Heights against the lowland at the foot of the hill: a summit KOTH_TOP either side of the middle,
 // the upper slopes falling KOTH_RISE to a ledge on each shoulder (KOTH_LEDGE from the middle, KOTH_SHELF of the world's height up),
 // then the lower slopes down to the lowland over KOTH_FOOT. Where that brings the summit within TOP_ROOM of the world's top (a short
 // screen), the world grows taller, as a tall layout's does (makeLayout in terrain.js), and the camera follows up and down. Each team's
-// base is its side's foot of the hill: a lone vehicle stands KOTH_BASE from the middle, on its ledge; two to four spread evenly from
-// there out to KOTH_EDGE from the world's edge, over the ledge, the lower slope and the lowland. Small rolls over it all (the
-// flattest hills, mirrored so both sides are alike, and gentler on the summit and the ledges), and no slope steeper than KOTH_SLOPE, so
+// base is its side's foot of the hill: a lone vehicle stands KOTH_BASE from the middle, partway up the slope above its ledge; two to
+// four spread evenly from there out to KOTH_EDGE from the world's edge, over the upper slope, the ledge, the lower slope and the
+// lowland. Small rolls over it all (the flattest hills, mirrored so both sides are alike, and gentler on the summit and the ledges), and no slope steeper than KOTH_SLOPE, so
 // every vehicle can drive up it (in King of the Hill any vehicle climbs any slope: driveStep in match.js). No ground the map was made
 // with can be dug at all (kothFloorAt): a blast leaves no crater, a shot no tunnel. So all of it is drawn as bedrock, dark rock from its
 // surface down, its top edge rock too (paintKothCore, kothCap); only ground heaped up on it since (a Berm Shot's mound, a Glacier Drop's
 // ice) keeps its own look, and can be blasted away
-const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=588, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=960, KOTH_EDGE=100, KOTH_SLOPE=1.25;
+const KOTH_SIZE='medium', KOTH_TOP=60, KOTH_RISE=588, KOTH_LEDGE=[900,1260], KOTH_SHELF=0.12, KOTH_FOOT=230, KOTH_BASE=720, KOTH_EDGE=100, KOTH_SLOPE=1.25;
 // a shot going through the ground (a Drill Charge, or anything else that tunnels) digs no tunnel to show where it is, so its path
 // glows behind it, KOTH_ROCK_TRAIL steps of it, and the shot itself is drawn over the ground (drawRockShots)
 const KOTH_ROCK_TRAIL=8;
@@ -4056,8 +4058,8 @@ function kothLayout(H,W,rnd){
   const piece={xa:0,xb:W-1,top:g,bot:new Float32Array(W).fill(Infinity),wallL:true,wallR:true};
   return {pieces:[piece],hazard:false,nLow:1,caves:[],H:H+grow,cx,top:g[cx],core:Float32Array.from(g),floor:Float32Array.from(g)}; // (the bedrock: all of it, from the surface down)
 }
-// where the vehicles start (and come back: kothRespawn), team 0's then team 1's, each in slot order, outward from the hill: on its own
-// side's ledge, or two to four spread evenly from there out to near the world's edge
+// where the vehicles start (and come back: kothRespawn), team 0's then team 1's, each in slot order, outward from the hill: partway up
+// its own side's slope, or two to four spread evenly from there out to near the world's edge
 function kothSpawns(n){ const per=Math.max(1,Math.round(n/2)), far=Math.min(koth.cx,WORLD_W-koth.cx)-KOTH_EDGE, xs=[];
   for(let i=0;i<n;i++){ const t=Math.floor(i/per), s=i%per; xs.push(koth.cx+(t?1:-1)*(per>1?KOTH_BASE+(far-KOTH_BASE)*s/(per-1):KOTH_BASE)); }
   return xs; }
@@ -4229,8 +4231,8 @@ function drawKothMini(mx,R){
 </script>
 <script>/* js/stink.js */
 // The Skunk's gas: stink clouds (Stink Bomb, Big Stink) that stay on the field between turns, drifting with each turn's wind and
-// hurting a vehicle that starts its turn inside, and reek (Musk Spray), which follows the vehicle it soaked and hurts it at the start
-// of its next turns. Every vehicle suffers, teammates too, as blasts hurt them, but Skunks less (VEH stinkK), and never from their own.
+// hurting a vehicle that starts its turn inside, and Musk Spray, a burst all round the Skunk that hurts and blows away what it
+// reaches and leaves it reeking: the reek follows the vehicle and hurts it at the start of its next turns. Every vehicle suffers, teammates too, as blasts hurt them, but Skunks less (VEH stinkK), and never from their own.
 'use strict';
 
 // A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, twice a round of play with more),
@@ -4240,7 +4242,12 @@ function drawKothMini(mx,R){
 // than its height is a wall it stops against. A vehicle is in it when its hull is within the cloud's width and it stands no higher
 // than the cloud's top where it is, nor more than STINK_UNDER below the floor there
 const STINK_DRIFT=8, STINK_H0=60, STINK_H1=120, STINK_UNDER=40, STINK_SINK=1.2;
-const REEK_TURNS=2, REEK_DMG=8; // Musk Spray: the reek lasts its target's next REEK_TURNS turns and costs REEK_DMG at the start of each
+const REEK_TURNS=2, REEK_DMG=8; // Musk Spray: the reek lasts its target's next REEK_TURNS turns and costs up to REEK_DMG at the start of each
+// Musk Spray: it spreads from the Skunk's middle out to MUSK_R[0] uncharged, MUSK_R[1] at full charge, over MUSK_F frames, catching
+// each vehicle as it reaches its hull. Its strength k falls from 1 at the tightest to MUSK_WEAK at the widest, and within it each vehicle
+// gets less the further out it stands (down to MUSK_EDGE at the rim). At strength 1: its dmg (ARMS), a push of MUSK_PUSH away from the
+// Skunk, and REEK_DMG a turn of reek
+const MUSK_R=[90,320], MUSK_F=22, MUSK_WEAK=0.3, MUSK_EDGE=0.6, MUSK_PUSH=140;
 const STINK_C={hi:'#eef7b8',mid:'#c3d86a',lo:'#8ea540'}, STINK_TXT='#d4ec7a'; // cloud tones; the damage text
 let stinks=[], stinkN=0, stinkCv=null; // live clouds: {id,x,y,w,h,left,age,dmg,grow,owner,dx,dy,a,dying}; dx, dy ease after x, y on screen
 
@@ -4267,11 +4274,47 @@ function stinkAt(q,x=q.x,y=q.y,pad=0){
 // double damage is on, and with its owner's affinity (affinity.js)
 const stinkK=q=>VEH[q.type].stinkK??1;
 const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1)*affK(c.owner,q));
-// soaked by Musk Spray: it reeks for its next REEK_TURNS turns (a fresh soaking starts them over)
-function reek(q,by){
+// soaked by Musk Spray: it reeks for its next REEK_TURNS turns, n a turn (a fresh soaking starts them over)
+function reek(q,by,n){
   if(q===by||q.hp<=0) return; // (its own musk never soaks a Skunk)
   if(!(q.reek>0)) tagText(q,'Reeking',STINK_TXT,1.4);
-  q.reek=REEK_TURNS; q.reekBy=by;
+  q.reek=REEK_TURNS; q.reekBy=by; q.reekDmg=n;
+}
+
+/* ---------- Musk Spray ---------- */
+// how far it reaches at charge f (0..1), and how strong it is there
+const muskR=f=>MUSK_R[0]+(MUSK_R[1]-MUSK_R[0])*clamp(f,0,1);
+const muskK=f=>1-(1-MUSK_WEAK)*clamp(f,0,1);
+// how far the spray has to spread from p's middle to reach q's hull (an ellipse rx by ry round its middle)
+function muskDist(p,q){ const b=VEH_BOX[q.type], dx=q.x-p.x, dy=(q.y-b.cy)-(p.y-VEH_BOX[p.type].cy), d=Math.hypot(dx,dy);
+  return d?Math.max(0,d-b.rx*b.ry/Math.hypot(b.ry*dx/d,b.rx*dy/d)):0; }
+// fired at charge f (spawn in combat.js): the shell is the spray's front, round the Skunk's middle
+function muskOf(pr,p,f){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-VEH_BOX[p.type].cy; pr.vx=pr.vy=0; pr.r=0; pr.musk={R:muskR(f),k:muskK(f),t:0,r:0,hit:new Set()}; }
+// a frame of it: the front spreads out (fast, then easing), and each vehicle it reaches, teammates too, is hurt (less for a Skunk:
+// stinkK), blown away and left reeking, all the more the nearer it stands. False once it has spread all the way
+function muskStep(pr){
+  const M=pr.musk, o=pr.owner; M.t++; const u=Math.min(1,M.t/MUSK_F), r=M.r=M.R*(1-(1-u)**2);
+  if(!reduceMotion&&M.t%2===0) for(let i=0;i<5;i++){ const a=Math.random()*Math.PI*2, x=pr.x+Math.cos(a)*r, y=pr.y+Math.sin(a)*r*0.7;
+    if(x>=0&&x<WORLD_W&&!solidAt(x,y)) effects.push({kind:'smoke',gas:true,x,y,r:4+M.k*5,vx:Math.cos(a)*0.8,vy:-0.3,life:0.6+Math.random()*0.4,max:1}); }
+  for(const q of players){ if(q===o||q.hp<=0||q.sunk||M.hit.has(q)) continue;
+    const d=muskDist(o,q); if(d>r) continue; M.hit.add(q);
+    const s=M.k*(1-(1-MUSK_EDGE)*d/M.R), dir=Math.sign(q.x-o.x)||o.facing;
+    damage(q,Math.round(pr.dmg*s*stinkK(q)*(doubleOn?2:1)*affK(o,q)),STINK_TXT,o.x,undefined,o);
+    if(q.hp>0) reek(q,o,Math.max(1,Math.round(REEK_DMG*s)));
+    if(VEH[q.type].rooted) tagText(q,'Rooted','#c8ffb0',1.2); // Deep Roots: the musk only hurts
+    else if(!q.air&&!q.towed&&!q.sunk){ q.shove={left:MUSK_PUSH*s*(VEH[q.type].slide??1),dir}; if(s>0.45) tagText(q,'Blown!',BLOW_TXT,1.2); }
+    gasBurst(q.x,q.y-VEH_BOX[q.type].cy,4); }
+  if(M.t<MUSK_F) return true;
+  cam.hitX=pr.x; settle(); return false;
+}
+// the computer's (and the setup screen's film's) charge for a spray from p that just reaches tgt, or null: out of reach (past what
+// the computer can charge: AI_PW in ai.js), or it would catch one of p's teammates on the way
+function muskFor(p,tgt){
+  if(!ARMS[p.type].some(A=>A.musk)||!tgt) return null;
+  const d=muskDist(p,tgt), f=Math.max(0,(d+15-MUSK_R[0])/(MUSK_R[1]-MUSK_R[0])); if(f>AI_PW/100) return null;
+  const R=muskR(f);
+  if(players.some(q=>q!==p&&q.team===p.team&&q.hp>0&&!q.sunk&&muskDist(p,q)<=R+20)) return null;
+  return Math.round(f*100);
 }
 // at each turn change (nextTurn, after the new wind): clouds age, drift and settle, then the stink and the reek act on the vehicle
 // about to move. Returns the banner's news ('' for none)
@@ -4283,7 +4326,7 @@ function stinkTurn(p){
   const news=[];
   if(p.hp>0){ const c=stinkAt(p);
     if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
-  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round(REEK_DMG*stinkK(p)*(doubleOn?2:1)*affK(p.reekBy,p)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
+  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round((p.reekDmg??REEK_DMG)*stinkK(p)*(doubleOn?2:1)*affK(p.reekBy,p)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
   return news.join(' · ');
 }
 function tickStinks(dt){
@@ -4343,6 +4386,35 @@ function stinkLine(x,y,s,a,t,ink){
   const path=()=>{ ctx.beginPath(); ctx.moveTo(x,y); ctx.bezierCurveTo(x+k+w,y-s*0.2,x+k+w,y-s*0.45,x+w,y-s*0.5); ctx.bezierCurveTo(x-k+w,y-s*0.55,x-k+w,y-s*0.8,x+w,y-s); };
   ctx.save(); ctx.globalAlpha=a; ctx.lineCap='round';
   path(); ctx.strokeStyle=ink; ctx.lineWidth=2.6+OW*1.4; ctx.stroke(); path(); ctx.strokeStyle=STINK_C.mid; ctx.lineWidth=2.6; ctx.stroke();
+  ctx.restore();
+}
+// Musk Spray's front: a wavy inked band spreading round the Skunk with soft green puffs along it (both only where it's out in the
+// air, not through ground), over a faint haze filling it, thicker the stronger the spray, fading out as it ends
+function drawMuskBursts(ink){
+  for(const pr of projectiles){ const M=pr.musk; if(!M||M.r<2) continue;
+    const u=M.t/MUSK_F, a=u<0.6?1:1-(u-0.6)/0.4, w=3+5*M.k, n=Math.max(24,Math.round(M.r/5)), pts=[];
+    for(let i=0;i<=n;i++){ const th=i/n*Math.PI*2, rr=M.r+Math.sin(th*7+M.t*0.4)*w*0.4, x=pr.x+Math.cos(th)*rr, y=pr.y+Math.sin(th)*rr;
+      pts.push([x,y,x>=0&&x<WORLD_W&&!solidAt(x,y)]); }
+    const band=()=>{ ctx.beginPath(); let on=false; for(const [x,y,air] of pts){ if(!air){ on=false; continue; } if(on) ctx.lineTo(x,y); else ctx.moveTo(x,y); on=true; } };
+    const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95);
+    ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.globalAlpha=a*0.3; stampGlow(ctx,haze,pr.x,pr.y,M.r*1.15);
+    ctx.globalAlpha=a*0.8; for(let i=0;i<n;i+=3){ const [x,y,air]=pts[i]; if(air) stampGlow(ctx,body,x,y,w*2.6*(0.8+0.4*sHash(i,7))); }
+    ctx.globalAlpha=a; band(); ctx.strokeStyle=ink; ctx.lineWidth=w+OW*2; ctx.stroke();
+    band(); ctx.strokeStyle=STINK_C.mid; ctx.lineWidth=w; ctx.stroke();
+    band(); ctx.strokeStyle=STINK_C.hi; ctx.lineWidth=Math.max(1,w*0.35); ctx.stroke();
+    ctx.restore(); }
+}
+// while aiming Musk Spray: the dial greyed out (the aim plays no part), and a dashed ring out to where the charge would spread it,
+// thicker the stronger it would be
+function drawMuskReach(p,ink){
+  const D=aimDial(p); ctx.save(); ctx.globalAlpha=0.35; const tc=COLORS[p.team]; COLORS[p.team]='#8a8f9c';
+  try{ drawDialArc(p,D,ink); } finally{ COLORS[p.team]=tc; } ctx.restore();
+  const f=(charging?power:0)/100, R=muskR(f), x=p.x, y=p.y-VEH_BOX[p.type].cy, w=2+3*muskK(f);
+  ctx.save(); ctx.setLineDash([10,8]); ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(x,y,R,0,7); ctx.strokeStyle=ink; ctx.lineWidth=w+OW*1.6; ctx.globalAlpha=0.6; ctx.stroke();
+  ctx.strokeStyle=STINK_C.hi; ctx.lineWidth=w; ctx.globalAlpha=0.9; ctx.stroke();
+  ctx.setLineDash([]); ctx.fillStyle=STINK_C.mid; ctx.globalAlpha=0.08+0.1*muskK(f); ctx.fill();
   ctx.restore();
 }
 // a reeking vehicle: stink lines wafting off its back
@@ -5099,8 +5171,8 @@ function drillHit(x,y,R){
 </script>
 <script>/* js/dragon.js */
 // The Dragon's fire, and its lava. A Fireball's crater fills with a pool of lava, and so does each of Dragonfire's fireballs (one big,
-// with a pool twice as wide, and six small ones fanned round it: volleyOf in combat.js). Lava runs downhill (pouring into any opening it reaches: a crater, a tunnel), a
-// short way at most, and settles; a crater dug under it later lets it run on. It stays for the other side's next LAVA_TURNS/2 turns
+// with a pool twice as wide, and six small ones fanned round it: volleyOf in combat.js). Lava runs downhill (pouring into any opening it reaches: a crater, a tunnel),
+// faster the steeper the ground, until it settles in a hollow as wide as about half of it; a crater dug under it later lets it run on. It stays for the other side's next LAVA_TURNS/2 turns
 // (counted at the weather's turn changes, as the stink clouds are) and hurts a vehicle that starts its turn in it, or drives into it,
 // hovering ones too (the heat rises), teammates too. A Dragon's own lava never hurts it, another Dragon's less (VEH lavaK).
 // Flame Breath is a cone of fire from the jaws (breathStep, breathFire): it reaches out as far as the charge sets, hurting every
@@ -5108,8 +5180,10 @@ function drillHit(x,y,R){
 'use strict';
 
 // lava: ticks it lasts (two of the other side's turns in a one-on-one), the damage for starting a turn in it and for driving into it
-// (once a turn per pool), how far a pool runs at most, how fast, the widest a pool gets as pools run together
-const LAVA_TURNS=4, LAVA_DMG=10, LAVA_IN=5, LAVA_FLOW=260, LAVA_V=1.4, LAVA_WMAX=420;
+// (once a turn per pool), how far a pool runs at most (it settles long before, unless a slope goes on and on), how fast on the flat and
+// how much faster for each unit of slope under it (up to LAVA_STEEP), the widest a pool gets as pools run together
+const LAVA_TURNS=4, LAVA_DMG=10, LAVA_IN=5, LAVA_FLOW=2400, LAVA_V=1.4, LAVA_VS=3, LAVA_STEEP=1.5, LAVA_WMAX=420;
+const LAVA_BULGE=5; // (drawing: how far a pool's surface may stand above its lower end)
 const LAVA_TXT='#ffb15a';
 // Flame Breath: how fast its front reaches out, the cone's half angle (radians), its damage at the far end of its full reach
 const BREATH_V=16, BREATH_CONE=0.24, BREATH_FAR=12;
@@ -5155,12 +5229,13 @@ function tickLava(dt){
     c.a=clamp(c.a+(c.dying?-dt:dt)*1.5,0,1); if(c.dying) continue;
     const g=surfAt(c.x,c.y-6);
     if(!(g<Infinity)||hazardOn()&&g>=hazardY()-4){ c.dying=true; lavaHiss(c.x,c.y); continue; } // nothing under it any more
-    if(g>c.y+2){ c.y=g; if(!c.fire) c.flow=Math.max(c.flow,80); } // its ground blasted away: it drops, and lava may run on
+    if(g>c.y+2){ c.y=g; if(!c.fire) c.flow=Math.max(c.flow,LAVA_FLOW); } // its ground blasted away: it drops, and lava may run on
     else c.y=g;
     if(c.flow<=0) continue;
-    const yl=surfAt(c.x-4,c.y-6), yr=surfAt(c.x+4,c.y-6), lo=Math.max(yl<Infinity?yl:-1,yr<Infinity?yr:-1);
-    if(lo<=c.y+0.3){ c.flow=0; continue; } // a dip: it settles
-    const d=(yl<Infinity?yl:-1)>(yr<Infinity?yr:-1)?-1:1, step=LAVA_V*k, nx=clamp(c.x+d*step,2,WORLD_W-3), ny=surfAt(nx,c.y-6);
+    // the ground a quarter of its width (4 to 30) to either side: no lower on either than under it, and it's in a hollow that holds it
+    const hw=clamp(c.w*0.25,4,30), yl=surfAt(c.x-hw,c.y-6), yr=surfAt(c.x+hw,c.y-6), lo=Math.max(yl<Infinity?yl:-1,yr<Infinity?yr:-1);
+    if(lo<=c.y+0.3){ c.flow=0; continue; } // it settles
+    const d=(yl<Infinity?yl:-1)>(yr<Infinity?yr:-1)?-1:1, step=(LAVA_V+LAVA_VS*Math.min(LAVA_STEEP,(lo-c.y)/hw))*k, nx=clamp(c.x+d*step,2,WORLD_W-3), ny=surfAt(nx,c.y-6);
     if(!(ny<Infinity)){ c.dying=true; lavaHiss(c.x,c.y); continue; }
     c.x=nx; c.y=ny; c.flow-=step;
   }
@@ -5224,8 +5299,12 @@ function drawLava(t,glows,ink){
   const [v0,v1]=viewSpan();
   for(const c of lavas){ if(c.a<=0.01||c.x+c.w/2<v0-20||c.x-c.w/2>v1+20) continue;
     if(c.fire){ drawFirePatch(c,t,glows,ink); continue; } // (salamander.js)
-    const x0=c.x-c.w/2, n=Math.max(4,Math.round(c.w/4)), lvl=c.y-Math.min(14,c.w*0.1), top=[];
-    for(let i=0;i<=n;i++){ const x=x0+c.w*i/n, s=surfAt(x,c.y-24); if(!(s<Infinity)||Math.abs(s-c.y)>34){ top.push(null); continue; }
+    // its surface: level, a little over its floor, but never more than LAVA_BULGE above the lower of its two ends (lava can't stand much
+    // higher than its rim), so on a slope it lies along the ground in a thin skin, deeper only where the ground dips
+    const x0=c.x-c.w/2, n=Math.max(4,Math.round(c.w/4)), ss=[], top=[];
+    for(let i=0;i<=n;i++){ const s=surfAt(x0+c.w*i/n,c.y-24); ss.push(s<Infinity&&Math.abs(s-c.y)<=34?s:null); }
+    const ends=ss.filter(s=>s!==null), lvl=Math.max(c.y-Math.min(14,c.w*0.1),ends.length?Math.max(ends[0],ends[ends.length-1])-LAVA_BULGE:c.y);
+    for(let i=0;i<=n;i++){ const x=x0+c.w*i/n, s=ss[i]; if(s===null){ top.push(null); continue; }
       const e=Math.sin(Math.PI*i/n); top.push([x,Math.min(s,lvl+(s-lvl)*(1-e))-2.8*e,s]); }
     ctx.globalAlpha=c.a;
     // runs of columns it covers: a band from its top down past the ground, so it reads as lying in it
@@ -6191,7 +6270,7 @@ function pickArm(p){
   if(p.type==='mortar') return tgt.y-p.y>40&&R()<0.6?1:0; // the roller, when the target sits lower
   if(p.type==='drifter') return ledgeBeyond(p,tgt)&&R()<0.7||R()<0.12?1:0; // the anchor, mostly when it could drag the target over an edge into the hazard
   if(p.type==='frog') return p.snaredNow||Math.abs(tgt.x-p.x)<560&&R()<0.75?1:0; // the tongue when it can reach (or can't leap), else flop at it
-  if(p.type==='skunk') return Math.abs(tgt.x-p.x)<420&&R()<0.7?1:0; // the musk when it can soak them, else a stink bomb
+  if(p.type==='skunk') return muskFor(p,tgt)!==null&&(Math.abs(tgt.x-p.x)<AI_CLOSE||R()<0.6)?1:0; // the musk when it reaches them (always when they're close) without catching a teammate, else a stink bomb
   if(p.type==='shrimp') return R()<0.3?1:0; // mostly the straight snap (with no clear line, its solve turns to the jets)
   if(p.type==='porcupine') return tgt.quills>=3&&R()<0.8||Math.abs(tgt.x-p.x)>1100||R()<0.2?1:0; // the burr to cash in quills, or past the volley's reach
   if(p.type==='beetle') return tgt.y-p.y<-30&&R()<0.6||R()<0.25?1:0; // the kick mostly for a target uphill (a dung ball rolls down to one below)
@@ -6223,6 +6302,8 @@ function safeLand(l){
   for(const d of [-40,-20,20,40]){ const s=surfAt(l.x+d,g-10); if(!(s<Infinity)||s-g>70) return false; }
   return true;
 }
+// the most charge it ever asks for: the bar wraps round to 0 as it reaches 100 (match.js), so a full 100 would never fire
+const AI_PW=96;
 // distances below are in world units, which grew with the square of the shot speed (core.js)
 const AI_K=SHOT_K*SHOT_K;
 // Which enemy: it keeps working on the one it shot at last while its misses are closing in and it hasn't moved; otherwise
@@ -6294,12 +6375,16 @@ function* planAI(p){
   // back off from one too close; if it can't back off, it takes a shot that may catch itself (never its teammates)
   if(!p.drove&&p.moves>0){
     if(!close&&reach>AI_REACH&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0};
-    if(tooClose&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; }
+    if(tooClose&&muskFor(p,tgt)===null&&aiCanDrive(p,-p.facing,true)) return {drive:-p.facing,away:true,t:0}; } // (a Skunk that can musk it stays put)
   selfOk=tooClose;
   p.wpn=pickArm(p); updateArms();
   // a Death Roll: no aim, only how far, as long as nothing else is in the way first (croc.js)
   if(ARMS[p.type][p.wpn].lunge){ const pw=lungeFor(p,tgt), l=pw!==null?simulate(p,p.angle,Math.min(100,pw+6),perceived):null;
-    if(l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(100,pw+rnd(2,10)),t:0,charging:false}; }
+    if(l&&l.hit===tgt){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(2,10)),t:0,charging:false}; }
+    p.wpn=0; updateArms(); }
+  // Musk Spray: no aim, only how far, just past the target (stink.js)
+  if(ARMS[p.type][p.wpn].musk){ const pw=muskFor(p,tgt);
+    if(pw!==null){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(0,8)),t:0,charging:false}; }
     p.wpn=0; updateArms(); }
   // Deep Dig: only where its cave reaches the target (dozer.js)
   if(ARMS[p.type][p.wpn].dive){ const b=yield* solve(tgt,okLand,5,false,selfOk); if(!b||b.e>AI_HIT*0.8){ p.wpn=0; updateArms(); } }
@@ -6336,7 +6421,7 @@ function* planAI(p){
   }
   // occasional blunder
   if(Math.random()<0.12){ if(Math.random()<0.5) ang+=(straight?rnd(3,6):rnd(10,20))*(Math.random()<0.5?-1:1); else pw+=rnd(20,35)*(Math.random()<0.5?-1:1); }
-  const fit=b=>{ rng(); ang=clamp(b.a,mn<0?mn:Math.max(5,mn),mx>90?mx:Math.min(85,mx)); pw=clamp(b.w,5,96); }; // (a gun that swings back over the top may fire behind)
+  const fit=b=>{ rng(); ang=clamp(b.a,mn<0?mn:Math.max(5,mn),mx>90?mx:Math.min(85,mx)); pw=clamp(b.w,5,AI_PW); }; // (a gun that swings back over the top may fire behind)
   fit({a:Math.round(ang),w:pw});
   // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
   // none, the tongue. And never fires where it would hurt its own side (as it reads the wind): the nearest safe shot instead
@@ -6670,7 +6755,7 @@ function update(dt){
     } else {
       turnT-=dt;
       const k=dt*60;
-      const ad=p.mudNow||armOf(p).lunge?0:(holds.up?1:0)-(holds.down?1:0); // a tap turns the gun one whole degree; held, it turns on smoothly after AIM_WAIT, speeding up
+      const ad=p.mudNow||armOf(p).lunge||armOf(p).musk?0:(holds.up?1:0)-(holds.down?1:0); // a tap turns the gun one whole degree; held, it turns on smoothly after AIM_WAIT, speeding up
       if(p.mudNow){ p.mudT+=dt; p.angle=mudAim(p,p.mudT); } // muddied: the aim swings by itself (croc.js)
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad,armOf(p)); }
@@ -7091,7 +7176,6 @@ const TRAILS={
   pellet:{h:1,t:0,s:[[0,'rgba(255,170,70,0)'],[1,'rgba(255,225,150,.75)']]},
   storm:{h:1.4,t:0,s:[[0,'rgba(120,150,220,0)'],[1,'rgba(170,195,255,.6)']]},
   stink:{h:2.2,t:0.8,s:[[0,'rgba(170,200,90,0)'],[0.6,'rgba(190,215,110,.35)'],[1,'rgba(220,235,150,.6)']]},
-  musk:{h:1.1,t:0,s:[[0,'rgba(180,210,90,0)'],[1,'rgba(215,235,140,.7)']]},
   jet:{h:5.5,t:0.8,s:[[0,'rgba(60,150,220,0)'],[0.35,'rgba(70,165,230,.55)'],[0.8,'rgba(130,205,245,.85)'],[1,'rgba(225,247,255,1)']]},
   bubble:{h:0.5,k:true,t:0,s:[[0,'rgba(200,240,255,0)'],[0.6,'rgba(200,240,255,.35)'],[1,'rgba(235,250,255,.8)']]},
   boil:{h:0.7,k:true,t:0.3,s:[[0,'rgba(255,120,60,0)'],[0.5,'rgba(255,190,120,.45)'],[1,'rgba(255,245,215,.9)']]},
@@ -7139,11 +7223,11 @@ function celBall(x,y,r,tn,ink,lx,ly){
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
   rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
-  stinkbomb:'stink',musk:'musk',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
+  stinkbomb:'stink',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
   wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire',
   icicle:'ice',shard:'ice',frostmine:'drifter',glacier:'ice',spit:'fire',ember:'fire',emberball:'fire',emberpiece:'fire',bullet:'pellet',kite:'drifter',rock:'drifter',clod:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
-const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1,dozer:1}; // (and the Bulldozer diving: the vehicle itself) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
+const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,flame:1,dozer:1,muskburst:1}; // (and the Bulldozer diving: the vehicle itself) // (and Musk Spray: its spreading ring, stink.js) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -7166,7 +7250,7 @@ function shellGlow(pr,glows){
   else if(L==='gustball') glows.push({x:pr.x,y:pr.y,r:pr.r*2.6,c:'225,230,255',a:0.35});
   else if(L==='shard'||L==='bullet'||L==='kite'||L==='twister'||L==='rock'||L==='clod') {}
   else if(L==='wbubble') glows.push({x:pr.x,y:pr.y,r:pr.r*2.2,c:'190,235,255',a:0.35});
-  else if(L==='stinkbomb'||L==='musk'||L==='mudball'||L==='bit'||L==='rivetcan'||L==='rivet') {}
+  else if(L==='stinkbomb'||L==='mudball'||L==='bit'||L==='rivetcan'||L==='rivet') {}
   else if(L==='anchor'||L==='roller'||L==='tongue'||L==='froglet'||L==='quill'||L==='burr'||L==='dung'||L==='boulder'||NO_SHELL[L]) {}
   else glows.push({x:pr.x,y:pr.y,r:pr.r*2.5,c:L==='bomblet'?'150,220,255':'255,210,130',a:0.8});
 }
@@ -7471,7 +7555,7 @@ function drawClod(pr,ink,lx,ly){
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.musk||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=surfAt(pr.x,pr.y), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -7541,7 +7625,6 @@ function drawShells(glows,ink){
       ctx.fillStyle='#2b3a2a'; for(const [a,d] of [[0.4,2.6],[2.4,2.8],[4.3,2.4],[1.4,0.6]]){ ctx.beginPath(); ctx.arc(pr.x+Math.cos(a+pr.age*0.05)*d,pr.y+Math.sin(a+pr.age*0.05)*d,1.1,0,7); ctx.fill(); } }
     else if(L==='acorn'||L==='seed') drawNut(pr,ink,lx,ly,L==='seed');
     else if(L==='stinkbomb') drawStinkBomb(pr,ink,lx,ly);
-    else if(L==='musk') celBall(pr.x,pr.y,pr.r,STINK_GLASS,ink,lx,ly);
     else if(L==='bubble'||L==='boil') drawBubble(pr,ink,lx,ly);
     else if(L==='jet') drawJet(pr,ink,lx,ly);
     else if(L==='feather') drawFeather(pr,ink);
@@ -7949,6 +8032,7 @@ function render(){
   // aim: the dial's arc, the dotted aim line over it, then the dial's knob and angle on top
   const p=players[cur];
   if(phase==='aim' && p.hp>0&&armOf(p).lunge) drawRollReach(p,ink); // a Death Roll: how far along the ground it will roll, instead of the dial
+  else if(phase==='aim' && p.hp>0&&armOf(p).musk) drawMuskReach(p,ink); // Musk Spray: how far round the Skunk it will spread (stink.js)
   else if(phase==='aim' && p.hp>0){
     const D=aimDial(p); drawDialArc(p,D,ink);
     if(armOf(p).dive) drawDiveReach(p,ink); else { // (Deep Dig: its dive's path, dozer.js)
@@ -7961,6 +8045,7 @@ function render(){
   }
   drawWeatherFront(t); // blowing sand (weather.js)
   drawShells(glows,ink);
+  drawMuskBursts(ink); // Musk Spray spreading (stink.js)
   drawRockShots(glows,ink); // shots going through King of the Hill's ground (koth.js)
   drawEffects(glows,ink);
   ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
@@ -9688,7 +9773,7 @@ function art5Parts(q,phi,t){ const K=partKit(q,phi,t); ART5[q.type](K,q,phi,t); 
 // a picture is W x H px, showing SPAN world units across at zoom 1 (it zooms out as far as ZMIN to keep a high or long shot in);
 // FPS pictures a second of game time; HOLD pictures the last one is held before the film loops; WORLD: the battlefield's width, the
 // vehicle standing at X0; SOIL: world units of ground under the surface at the foot of the picture; MAX_S: seconds a film may run
-const DEMO={W:600,H:270,SPAN:760,ZMIN:0.5,FPS:8,HOLD:10,WORLD:3000,X0:800,SOIL:70,MAX_S:14,SLICE_MS:10,AIM_F:18,MORE:200,FLY_W:12000};
+const DEMO={W:600,H:270,SPAN:760,ZMIN:0.5,FPS:8,HOLD:10,WORLD:3000,X0:800,SOIL:70,MAX_S:14,SLICE_MS:10,AIM_F:18,MORE:200,FLY_W:12000,DIG_IN:240};
 // each weapon's stage: d, how far off the target tank stands (default 620); ground: flat (a gentle roll), ridge (a narrow crest
 // between them), hill (a broad one), down (the vehicle up a slope, the target at its foot), up (the other way) or ledge (a drop
 // just past the target); wind, blowing toward the target; more: extra tanks further on, DEMO.MORE apart; linger: seconds more it runs once the dust has settled (a stink cloud spreading)
@@ -9700,7 +9785,7 @@ const DEMO_SETUP={
   chute:{d:640,wind:5}, anchor:{d:460,ground:'ledge'}, storm:{d:540,wind:3},
   acorn:{d:620}, snare:{d:540}, uproot:{d:460},
   flop:{d:500}, tongue:{d:340,ground:'up'}, spawn:{d:520},
-  stink:{d:560,wind:3,linger:1}, musk:{d:300,wind:2}, bigstink:{d:560,wind:2,linger:1.2},
+  stink:{d:560,wind:3,linger:1}, musk:{d:180}, bigstink:{d:560,wind:2,linger:1.2},
   snap:{d:600}, jets:{d:560,ground:'hill'}, boil:{d:560,ground:'hill'},
   feather:{d:600,wind:6}, ball:{d:600,wind:5}, chain:{d:380,wind:7,more:2},
   volley:{d:400}, burr:{d:560}, qstorm:{d:420},
@@ -9789,10 +9874,11 @@ function* flightCap(type,i){
 // than its flight bonus builds, so its best is close in, unbonused
 function shotDamage(type,i,f){
   const A=ARMS[type][i], V=VEH[type], d=A.mine?MINE_DMG:A.dmg??V.dmg, r=Math.round; // (a Frost Mine: its sting)
-  if(A.pellets||A.mine||A.twister) f=0; // (a mine's sting and a twister's throws don't earn the long-flight bonus)
+  if(A.pellets||A.mine||A.twister||A.musk) f=0; // (a mine's sting and a twister's throws don't earn the long-flight bonus)
   let lo=d, hi=d*(1+f);
   if(A.peak) lo=d*SNAP_MIN;
   if(A.breath){ lo=BREATH_FAR; hi=d; } // (hardest up close; no long-flight bonus: dragon.js)
+  if(A.musk) lo=d*MUSK_WEAK*MUSK_EDGE; // (at its widest, on the rim: stink.js)
   if(A.pellets) lo=d*0.3;
   if(A.grow) hi*=1+0.75*(GROW_MAX-1);
   const n=A.rivets||A.pellets||A.quills||A.salvo||A.swarm||A.mg||A.rack||A.rain||(A.glacier?1:A.flare)||A.cloud||A.spawn||(A.twin?2:A.split?3**A.split:1);
@@ -9802,14 +9888,17 @@ function shotDamage(type,i,f){
 /* ---------- filming ---------- */
 // the shot the computer would take at tgt from p, aimed true: every aim and power it has, coarse then fine, scored like the
 // computer scores them, a direct hit best, and among those the aim nearest the middle of its range (simulate's own flight; a Twin Jets'
-// arc between its streams). {a, pw, e: how far off}
+// arc between its streams). A Drill Charge's film shows it drilling: only a shot that lands on the ground counts, scored by where it
+// bursts back up, and it must land at least DEMO.DIG_IN short of the target, so its tunnel runs under whatever stands between. {a, pw, e: how far off}
 function* demoAim(p,tgt,A){
   const [mn,mx]=aimRange(p.type,A), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,A.dive?mn:-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
   let best={a:startAim(p.type),pw:60,e:Infinity};
+  if(A.musk){ const pw=muskFor(p,tgt); return {a:best.a,pw:pw===null?100:Math.min(100,pw+5),e:0}; } // Musk Spray: no aim, only how far (stink.js)
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
     const l=flySim(p,pr,wind,vs); if(!l) return;
     if(S) pw=clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
-    const e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
+    let e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
+    if(A.dig){ const D=pr.dig; if(!D) return; e+=Math.max(0,DEMO.DIG_IN-Math.abs(D.cx-D.d*D.R*Math.sin(D.th)-tgt.x)); } // (where it landed: startDig in mole.js)
     if(e<best.e) best={a,pw,e}; };
   if(S){ for(let a=a0;a<=a1;a++){ take(a,100); if(a%4===0) yield; } return best; }
   for(let a=a0;a<=a1;a+=3){ for(let w=15;w<=100;w+=5) take(a,w); yield; }
@@ -9822,7 +9911,7 @@ let demoStage=null;
 function demoCam(first){
   let a=Infinity, b=-Infinity, top=Infinity, bot=demoStage.gy+DEMO.SOIL;
   for(const q of players){ a=Math.min(a,q.x-80); b=Math.max(b,q.x+80); top=Math.min(top,q.y-VEH_BOX[q.type].top-40); bot=Math.max(bot,q.y+30); }
-  for(const pr of projectiles){ if(pr.wait>0) continue; a=Math.min(a,pr.x-60); b=Math.max(b,pr.x+60); top=Math.min(top,pr.y-50); }
+  for(const pr of projectiles){ if(pr.wait>0) continue; a=Math.min(a,pr.x-60); b=Math.max(b,pr.x+60); top=Math.min(top,pr.y-50); if(pr.x>=0&&pr.x<WORLD_W&&solidAt(pr.x,pr.y)) bot=Math.max(bot,pr.y+40); } // (one going deep through the ground stays in the picture)
   const H0=DEMO.SPAN*DEMO.H/DEMO.W;
   const z=clamp(Math.min(DEMO.SPAN/(b-a),H0/(bot-top)),DEMO.ZMIN,1), k=first?1:0.5;
   cam.z+=(z-cam.z)*k; cam.x+=((a+b)/2-cam.x)*k; cam.y=bot-H0/(2*cam.z);
@@ -10588,7 +10677,7 @@ const canPan=()=>playing()&&phase!=='over'&&!paused&&!!ground; // the ending: an
 // the aim angle (from the hull) toward world point w from the gun, or null when w is off the dial (a band round the arc, a little past its ends)
 function dialAim(w){
   const p=players[cur], D=aimDial(p), dx=w.x-D.x, dy=w.y-D.y, d=Math.hypot(dx,dy), deg=hullAim(p,Math.atan2(-dy,p.facing*dx)*180/Math.PI);
-  if(p.mudNow||armOf(p).lunge) return null; // muddied, the aim swings by itself; a Death Roll takes no aim (croc.js)
+  if(p.mudNow||armOf(p).lunge||armOf(p).musk) return null; // muddied, the aim swings by itself; a Death Roll takes no aim (croc.js), nor Musk Spray (stink.js)
   if(d<D.R*0.4||d>D.R+Math.max(D.knob*1.6,22*D.px)||deg<D.mn-25||deg>D.mx+25) return null;
   return deg;
 }

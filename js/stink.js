@@ -1,6 +1,6 @@
 // The Skunk's gas: stink clouds (Stink Bomb, Big Stink) that stay on the field between turns, drifting with each turn's wind and
-// hurting a vehicle that starts its turn inside, and reek (Musk Spray), which follows the vehicle it soaked and hurts it at the start
-// of its next turns. Every vehicle suffers, teammates too, as blasts hurt them, but Skunks less (VEH stinkK), and never from their own.
+// hurting a vehicle that starts its turn inside, and Musk Spray, a burst all round the Skunk that hurts and blows away what it
+// reaches and leaves it reeking: the reek follows the vehicle and hurts it at the start of its next turns. Every vehicle suffers, teammates too, as blasts hurt them, but Skunks less (VEH stinkK), and never from their own.
 'use strict';
 
 // A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, twice a round of play with more),
@@ -10,7 +10,12 @@
 // than its height is a wall it stops against. A vehicle is in it when its hull is within the cloud's width and it stands no higher
 // than the cloud's top where it is, nor more than STINK_UNDER below the floor there
 const STINK_DRIFT=8, STINK_H0=60, STINK_H1=120, STINK_UNDER=40, STINK_SINK=1.2;
-const REEK_TURNS=2, REEK_DMG=8; // Musk Spray: the reek lasts its target's next REEK_TURNS turns and costs REEK_DMG at the start of each
+const REEK_TURNS=2, REEK_DMG=8; // Musk Spray: the reek lasts its target's next REEK_TURNS turns and costs up to REEK_DMG at the start of each
+// Musk Spray: it spreads from the Skunk's middle out to MUSK_R[0] uncharged, MUSK_R[1] at full charge, over MUSK_F frames, catching
+// each vehicle as it reaches its hull. Its strength k falls from 1 at the tightest to MUSK_WEAK at the widest, and within it each vehicle
+// gets less the further out it stands (down to MUSK_EDGE at the rim). At strength 1: its dmg (ARMS), a push of MUSK_PUSH away from the
+// Skunk, and REEK_DMG a turn of reek
+const MUSK_R=[90,320], MUSK_F=22, MUSK_WEAK=0.3, MUSK_EDGE=0.6, MUSK_PUSH=140;
 const STINK_C={hi:'#eef7b8',mid:'#c3d86a',lo:'#8ea540'}, STINK_TXT='#d4ec7a'; // cloud tones; the damage text
 let stinks=[], stinkN=0, stinkCv=null; // live clouds: {id,x,y,w,h,left,age,dmg,grow,owner,dx,dy,a,dying}; dx, dy ease after x, y on screen
 
@@ -37,11 +42,47 @@ function stinkAt(q,x=q.x,y=q.y,pad=0){
 // double damage is on, and with its owner's affinity (affinity.js)
 const stinkK=q=>VEH[q.type].stinkK??1;
 const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1)*affK(c.owner,q));
-// soaked by Musk Spray: it reeks for its next REEK_TURNS turns (a fresh soaking starts them over)
-function reek(q,by){
+// soaked by Musk Spray: it reeks for its next REEK_TURNS turns, n a turn (a fresh soaking starts them over)
+function reek(q,by,n){
   if(q===by||q.hp<=0) return; // (its own musk never soaks a Skunk)
   if(!(q.reek>0)) tagText(q,'Reeking',STINK_TXT,1.4);
-  q.reek=REEK_TURNS; q.reekBy=by;
+  q.reek=REEK_TURNS; q.reekBy=by; q.reekDmg=n;
+}
+
+/* ---------- Musk Spray ---------- */
+// how far it reaches at charge f (0..1), and how strong it is there
+const muskR=f=>MUSK_R[0]+(MUSK_R[1]-MUSK_R[0])*clamp(f,0,1);
+const muskK=f=>1-(1-MUSK_WEAK)*clamp(f,0,1);
+// how far the spray has to spread from p's middle to reach q's hull (an ellipse rx by ry round its middle)
+function muskDist(p,q){ const b=VEH_BOX[q.type], dx=q.x-p.x, dy=(q.y-b.cy)-(p.y-VEH_BOX[p.type].cy), d=Math.hypot(dx,dy);
+  return d?Math.max(0,d-b.rx*b.ry/Math.hypot(b.ry*dx/d,b.rx*dy/d)):0; }
+// fired at charge f (spawn in combat.js): the shell is the spray's front, round the Skunk's middle
+function muskOf(pr,p,f){ pr.x=pr.px=p.x; pr.y=pr.py=p.y-VEH_BOX[p.type].cy; pr.vx=pr.vy=0; pr.r=0; pr.musk={R:muskR(f),k:muskK(f),t:0,r:0,hit:new Set()}; }
+// a frame of it: the front spreads out (fast, then easing), and each vehicle it reaches, teammates too, is hurt (less for a Skunk:
+// stinkK), blown away and left reeking, all the more the nearer it stands. False once it has spread all the way
+function muskStep(pr){
+  const M=pr.musk, o=pr.owner; M.t++; const u=Math.min(1,M.t/MUSK_F), r=M.r=M.R*(1-(1-u)**2);
+  if(!reduceMotion&&M.t%2===0) for(let i=0;i<5;i++){ const a=Math.random()*Math.PI*2, x=pr.x+Math.cos(a)*r, y=pr.y+Math.sin(a)*r*0.7;
+    if(x>=0&&x<WORLD_W&&!solidAt(x,y)) effects.push({kind:'smoke',gas:true,x,y,r:4+M.k*5,vx:Math.cos(a)*0.8,vy:-0.3,life:0.6+Math.random()*0.4,max:1}); }
+  for(const q of players){ if(q===o||q.hp<=0||q.sunk||M.hit.has(q)) continue;
+    const d=muskDist(o,q); if(d>r) continue; M.hit.add(q);
+    const s=M.k*(1-(1-MUSK_EDGE)*d/M.R), dir=Math.sign(q.x-o.x)||o.facing;
+    damage(q,Math.round(pr.dmg*s*stinkK(q)*(doubleOn?2:1)*affK(o,q)),STINK_TXT,o.x,undefined,o);
+    if(q.hp>0) reek(q,o,Math.max(1,Math.round(REEK_DMG*s)));
+    if(VEH[q.type].rooted) tagText(q,'Rooted','#c8ffb0',1.2); // Deep Roots: the musk only hurts
+    else if(!q.air&&!q.towed&&!q.sunk){ q.shove={left:MUSK_PUSH*s*(VEH[q.type].slide??1),dir}; if(s>0.45) tagText(q,'Blown!',BLOW_TXT,1.2); }
+    gasBurst(q.x,q.y-VEH_BOX[q.type].cy,4); }
+  if(M.t<MUSK_F) return true;
+  cam.hitX=pr.x; settle(); return false;
+}
+// the computer's (and the setup screen's film's) charge for a spray from p that just reaches tgt, or null: out of reach (past what
+// the computer can charge: AI_PW in ai.js), or it would catch one of p's teammates on the way
+function muskFor(p,tgt){
+  if(!ARMS[p.type].some(A=>A.musk)||!tgt) return null;
+  const d=muskDist(p,tgt), f=Math.max(0,(d+15-MUSK_R[0])/(MUSK_R[1]-MUSK_R[0])); if(f>AI_PW/100) return null;
+  const R=muskR(f);
+  if(players.some(q=>q!==p&&q.team===p.team&&q.hp>0&&!q.sunk&&muskDist(p,q)<=R+20)) return null;
+  return Math.round(f*100);
 }
 // at each turn change (nextTurn, after the new wind): clouds age, drift and settle, then the stink and the reek act on the vehicle
 // about to move. Returns the banner's news ('' for none)
@@ -53,7 +94,7 @@ function stinkTurn(p){
   const news=[];
   if(p.hp>0){ const c=stinkAt(p);
     if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
-  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round(REEK_DMG*stinkK(p)*(doubleOn?2:1)*affK(p.reekBy,p)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
+  if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round((p.reekDmg??REEK_DMG)*stinkK(p)*(doubleOn?2:1)*affK(p.reekBy,p)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
   return news.join(' · ');
 }
 function tickStinks(dt){
@@ -113,6 +154,35 @@ function stinkLine(x,y,s,a,t,ink){
   const path=()=>{ ctx.beginPath(); ctx.moveTo(x,y); ctx.bezierCurveTo(x+k+w,y-s*0.2,x+k+w,y-s*0.45,x+w,y-s*0.5); ctx.bezierCurveTo(x-k+w,y-s*0.55,x-k+w,y-s*0.8,x+w,y-s); };
   ctx.save(); ctx.globalAlpha=a; ctx.lineCap='round';
   path(); ctx.strokeStyle=ink; ctx.lineWidth=2.6+OW*1.4; ctx.stroke(); path(); ctx.strokeStyle=STINK_C.mid; ctx.lineWidth=2.6; ctx.stroke();
+  ctx.restore();
+}
+// Musk Spray's front: a wavy inked band spreading round the Skunk with soft green puffs along it (both only where it's out in the
+// air, not through ground), over a faint haze filling it, thicker the stronger the spray, fading out as it ends
+function drawMuskBursts(ink){
+  for(const pr of projectiles){ const M=pr.musk; if(!M||M.r<2) continue;
+    const u=M.t/MUSK_F, a=u<0.6?1:1-(u-0.6)/0.4, w=3+5*M.k, n=Math.max(24,Math.round(M.r/5)), pts=[];
+    for(let i=0;i<=n;i++){ const th=i/n*Math.PI*2, rr=M.r+Math.sin(th*7+M.t*0.4)*w*0.4, x=pr.x+Math.cos(th)*rr, y=pr.y+Math.sin(th)*rr;
+      pts.push([x,y,x>=0&&x<WORLD_W&&!solidAt(x,y)]); }
+    const band=()=>{ ctx.beginPath(); let on=false; for(const [x,y,air] of pts){ if(!air){ on=false; continue; } if(on) ctx.lineTo(x,y); else ctx.moveTo(x,y); on=true; } };
+    const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95);
+    ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.globalAlpha=a*0.3; stampGlow(ctx,haze,pr.x,pr.y,M.r*1.15);
+    ctx.globalAlpha=a*0.8; for(let i=0;i<n;i+=3){ const [x,y,air]=pts[i]; if(air) stampGlow(ctx,body,x,y,w*2.6*(0.8+0.4*sHash(i,7))); }
+    ctx.globalAlpha=a; band(); ctx.strokeStyle=ink; ctx.lineWidth=w+OW*2; ctx.stroke();
+    band(); ctx.strokeStyle=STINK_C.mid; ctx.lineWidth=w; ctx.stroke();
+    band(); ctx.strokeStyle=STINK_C.hi; ctx.lineWidth=Math.max(1,w*0.35); ctx.stroke();
+    ctx.restore(); }
+}
+// while aiming Musk Spray: the dial greyed out (the aim plays no part), and a dashed ring out to where the charge would spread it,
+// thicker the stronger it would be
+function drawMuskReach(p,ink){
+  const D=aimDial(p); ctx.save(); ctx.globalAlpha=0.35; const tc=COLORS[p.team]; COLORS[p.team]='#8a8f9c';
+  try{ drawDialArc(p,D,ink); } finally{ COLORS[p.team]=tc; } ctx.restore();
+  const f=(charging?power:0)/100, R=muskR(f), x=p.x, y=p.y-VEH_BOX[p.type].cy, w=2+3*muskK(f);
+  ctx.save(); ctx.setLineDash([10,8]); ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(x,y,R,0,7); ctx.strokeStyle=ink; ctx.lineWidth=w+OW*1.6; ctx.globalAlpha=0.6; ctx.stroke();
+  ctx.strokeStyle=STINK_C.hi; ctx.lineWidth=w; ctx.globalAlpha=0.9; ctx.stroke();
+  ctx.setLineDash([]); ctx.fillStyle=STINK_C.mid; ctx.globalAlpha=0.08+0.1*muskK(f); ctx.fill();
   ctx.restore();
 }
 // a reeking vehicle: stink lines wafting off its back

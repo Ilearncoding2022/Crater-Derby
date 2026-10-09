@@ -1,6 +1,6 @@
 // The Dragon's fire, and its lava. A Fireball's crater fills with a pool of lava, and so does each of Dragonfire's fireballs (one big,
-// with a pool twice as wide, and six small ones fanned round it: volleyOf in combat.js). Lava runs downhill (pouring into any opening it reaches: a crater, a tunnel), a
-// short way at most, and settles; a crater dug under it later lets it run on. It stays for the other side's next LAVA_TURNS/2 turns
+// with a pool twice as wide, and six small ones fanned round it: volleyOf in combat.js). Lava runs downhill (pouring into any opening it reaches: a crater, a tunnel),
+// faster the steeper the ground, until it settles in a hollow as wide as about half of it; a crater dug under it later lets it run on. It stays for the other side's next LAVA_TURNS/2 turns
 // (counted at the weather's turn changes, as the stink clouds are) and hurts a vehicle that starts its turn in it, or drives into it,
 // hovering ones too (the heat rises), teammates too. A Dragon's own lava never hurts it, another Dragon's less (VEH lavaK).
 // Flame Breath is a cone of fire from the jaws (breathStep, breathFire): it reaches out as far as the charge sets, hurting every
@@ -8,8 +8,10 @@
 'use strict';
 
 // lava: ticks it lasts (two of the other side's turns in a one-on-one), the damage for starting a turn in it and for driving into it
-// (once a turn per pool), how far a pool runs at most, how fast, the widest a pool gets as pools run together
-const LAVA_TURNS=4, LAVA_DMG=10, LAVA_IN=5, LAVA_FLOW=260, LAVA_V=1.4, LAVA_WMAX=420;
+// (once a turn per pool), how far a pool runs at most (it settles long before, unless a slope goes on and on), how fast on the flat and
+// how much faster for each unit of slope under it (up to LAVA_STEEP), the widest a pool gets as pools run together
+const LAVA_TURNS=4, LAVA_DMG=10, LAVA_IN=5, LAVA_FLOW=2400, LAVA_V=1.4, LAVA_VS=3, LAVA_STEEP=1.5, LAVA_WMAX=420;
+const LAVA_BULGE=5; // (drawing: how far a pool's surface may stand above its lower end)
 const LAVA_TXT='#ffb15a';
 // Flame Breath: how fast its front reaches out, the cone's half angle (radians), its damage at the far end of its full reach
 const BREATH_V=16, BREATH_CONE=0.24, BREATH_FAR=12;
@@ -55,12 +57,13 @@ function tickLava(dt){
     c.a=clamp(c.a+(c.dying?-dt:dt)*1.5,0,1); if(c.dying) continue;
     const g=surfAt(c.x,c.y-6);
     if(!(g<Infinity)||hazardOn()&&g>=hazardY()-4){ c.dying=true; lavaHiss(c.x,c.y); continue; } // nothing under it any more
-    if(g>c.y+2){ c.y=g; if(!c.fire) c.flow=Math.max(c.flow,80); } // its ground blasted away: it drops, and lava may run on
+    if(g>c.y+2){ c.y=g; if(!c.fire) c.flow=Math.max(c.flow,LAVA_FLOW); } // its ground blasted away: it drops, and lava may run on
     else c.y=g;
     if(c.flow<=0) continue;
-    const yl=surfAt(c.x-4,c.y-6), yr=surfAt(c.x+4,c.y-6), lo=Math.max(yl<Infinity?yl:-1,yr<Infinity?yr:-1);
-    if(lo<=c.y+0.3){ c.flow=0; continue; } // a dip: it settles
-    const d=(yl<Infinity?yl:-1)>(yr<Infinity?yr:-1)?-1:1, step=LAVA_V*k, nx=clamp(c.x+d*step,2,WORLD_W-3), ny=surfAt(nx,c.y-6);
+    // the ground a quarter of its width (4 to 30) to either side: no lower on either than under it, and it's in a hollow that holds it
+    const hw=clamp(c.w*0.25,4,30), yl=surfAt(c.x-hw,c.y-6), yr=surfAt(c.x+hw,c.y-6), lo=Math.max(yl<Infinity?yl:-1,yr<Infinity?yr:-1);
+    if(lo<=c.y+0.3){ c.flow=0; continue; } // it settles
+    const d=(yl<Infinity?yl:-1)>(yr<Infinity?yr:-1)?-1:1, step=(LAVA_V+LAVA_VS*Math.min(LAVA_STEEP,(lo-c.y)/hw))*k, nx=clamp(c.x+d*step,2,WORLD_W-3), ny=surfAt(nx,c.y-6);
     if(!(ny<Infinity)){ c.dying=true; lavaHiss(c.x,c.y); continue; }
     c.x=nx; c.y=ny; c.flow-=step;
   }
@@ -124,8 +127,12 @@ function drawLava(t,glows,ink){
   const [v0,v1]=viewSpan();
   for(const c of lavas){ if(c.a<=0.01||c.x+c.w/2<v0-20||c.x-c.w/2>v1+20) continue;
     if(c.fire){ drawFirePatch(c,t,glows,ink); continue; } // (salamander.js)
-    const x0=c.x-c.w/2, n=Math.max(4,Math.round(c.w/4)), lvl=c.y-Math.min(14,c.w*0.1), top=[];
-    for(let i=0;i<=n;i++){ const x=x0+c.w*i/n, s=surfAt(x,c.y-24); if(!(s<Infinity)||Math.abs(s-c.y)>34){ top.push(null); continue; }
+    // its surface: level, a little over its floor, but never more than LAVA_BULGE above the lower of its two ends (lava can't stand much
+    // higher than its rim), so on a slope it lies along the ground in a thin skin, deeper only where the ground dips
+    const x0=c.x-c.w/2, n=Math.max(4,Math.round(c.w/4)), ss=[], top=[];
+    for(let i=0;i<=n;i++){ const s=surfAt(x0+c.w*i/n,c.y-24); ss.push(s<Infinity&&Math.abs(s-c.y)<=34?s:null); }
+    const ends=ss.filter(s=>s!==null), lvl=Math.max(c.y-Math.min(14,c.w*0.1),ends.length?Math.max(ends[0],ends[ends.length-1])-LAVA_BULGE:c.y);
+    for(let i=0;i<=n;i++){ const x=x0+c.w*i/n, s=ss[i]; if(s===null){ top.push(null); continue; }
       const e=Math.sin(Math.PI*i/n); top.push([x,Math.min(s,lvl+(s-lvl)*(1-e))-2.8*e,s]); }
     ctx.globalAlpha=c.a;
     // runs of columns it covers: a band from its top down past the ground, so it reads as lying in it

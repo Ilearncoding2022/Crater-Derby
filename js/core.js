@@ -75,7 +75,8 @@ function aimSpan(type){ let a=Infinity, b=-Infinity; for(const A of [null,...ARM
 // counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks), leap (the vehicle itself
 // is the shell), tongue (a near-straight lash, reach in world units: full charge goes POW_MAX times that), spawn (froglets hatched), tunnel (a root's reach under
 // the ground, likewise; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
-// {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), reek (what it soaks reeks: stink.js), fan
+// {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), musk (no shell: a burst of musk all round the vehicle, as far as the charge sets, harder the tighter it is; what it reaches is hurt, blown
+// away and reeks: stink.js; the aim plays no part), fan
 // (degrees between pellets), snap (a dead-straight shot: its reach in world units, likewise), peak (a snap hits hardest at the end
 // of its reach), bore (world units of ground a snap boils through, leaving a trench), gust (its blast reaches farther downwind and
 // pushes vehicles downwind), float (gravity factor: it drifts), arc (lightning arcs from it to vehicles it passes), chain (jumps its
@@ -125,7 +126,7 @@ const ARMS={
     {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}],
   skunk:[
     {id:'stink',name:'Stink Bomb',tip:'Bursts into a green cloud that drifts with the wind; starting a turn in it hurts',look:'stinkbomb',gas:true,stink:{w:130,turns:6,dmg:10,grow:0}},
-    {id:'musk',name:'Musk Spray',tip:'A short, wide spray: what it soaks reeks, and hurts for two turns wherever it drives',look:'musk',gas:true,dmg:6,splash:22,wind:1.4,speed:0.62*Math.SQRT2,pellets:5,fan:6,reek:true},
+    {id:'musk',name:'Musk Spray',tip:'Sprays musk all round the Skunk, as far as you charge: everything it reaches is hurt, blown away and reeks for two turns. The tighter the spray, the harder it hits',look:'muskburst',gas:true,dmg:22,splash:0,crater:0,wind:0,musk:true},
     {id:'bigstink',name:'Big Stink',tip:'One huge cloud that lasts four turns and hurts more each turn',look:'stinkbomb',ult:true,gas:true,dmg:16,splash:50,stink:{w:340,turns:8,dmg:8,grow:3}}],
   shrimp:[
     {id:'snap',name:'Snap Shot',tip:'A bubble dead straight, no drop, no wind; charge sets its reach, and it hits hardest at the very end',look:'bubble',snap:3000,peak:true},

@@ -9,7 +9,7 @@
 // a picture is W x H px, showing SPAN world units across at zoom 1 (it zooms out as far as ZMIN to keep a high or long shot in);
 // FPS pictures a second of game time; HOLD pictures the last one is held before the film loops; WORLD: the battlefield's width, the
 // vehicle standing at X0; SOIL: world units of ground under the surface at the foot of the picture; MAX_S: seconds a film may run
-const DEMO={W:600,H:270,SPAN:760,ZMIN:0.5,FPS:8,HOLD:10,WORLD:3000,X0:800,SOIL:70,MAX_S:14,SLICE_MS:10,AIM_F:18,MORE:200,FLY_W:12000};
+const DEMO={W:600,H:270,SPAN:760,ZMIN:0.5,FPS:8,HOLD:10,WORLD:3000,X0:800,SOIL:70,MAX_S:14,SLICE_MS:10,AIM_F:18,MORE:200,FLY_W:12000,DIG_IN:240};
 // each weapon's stage: d, how far off the target tank stands (default 620); ground: flat (a gentle roll), ridge (a narrow crest
 // between them), hill (a broad one), down (the vehicle up a slope, the target at its foot), up (the other way) or ledge (a drop
 // just past the target); wind, blowing toward the target; more: extra tanks further on, DEMO.MORE apart; linger: seconds more it runs once the dust has settled (a stink cloud spreading)
@@ -21,7 +21,7 @@ const DEMO_SETUP={
   chute:{d:640,wind:5}, anchor:{d:460,ground:'ledge'}, storm:{d:540,wind:3},
   acorn:{d:620}, snare:{d:540}, uproot:{d:460},
   flop:{d:500}, tongue:{d:340,ground:'up'}, spawn:{d:520},
-  stink:{d:560,wind:3,linger:1}, musk:{d:300,wind:2}, bigstink:{d:560,wind:2,linger:1.2},
+  stink:{d:560,wind:3,linger:1}, musk:{d:180}, bigstink:{d:560,wind:2,linger:1.2},
   snap:{d:600}, jets:{d:560,ground:'hill'}, boil:{d:560,ground:'hill'},
   feather:{d:600,wind:6}, ball:{d:600,wind:5}, chain:{d:380,wind:7,more:2},
   volley:{d:400}, burr:{d:560}, qstorm:{d:420},
@@ -110,10 +110,11 @@ function* flightCap(type,i){
 // than its flight bonus builds, so its best is close in, unbonused
 function shotDamage(type,i,f){
   const A=ARMS[type][i], V=VEH[type], d=A.mine?MINE_DMG:A.dmg??V.dmg, r=Math.round; // (a Frost Mine: its sting)
-  if(A.pellets||A.mine||A.twister) f=0; // (a mine's sting and a twister's throws don't earn the long-flight bonus)
+  if(A.pellets||A.mine||A.twister||A.musk) f=0; // (a mine's sting and a twister's throws don't earn the long-flight bonus)
   let lo=d, hi=d*(1+f);
   if(A.peak) lo=d*SNAP_MIN;
   if(A.breath){ lo=BREATH_FAR; hi=d; } // (hardest up close; no long-flight bonus: dragon.js)
+  if(A.musk) lo=d*MUSK_WEAK*MUSK_EDGE; // (at its widest, on the rim: stink.js)
   if(A.pellets) lo=d*0.3;
   if(A.grow) hi*=1+0.75*(GROW_MAX-1);
   const n=A.rivets||A.pellets||A.quills||A.salvo||A.swarm||A.mg||A.rack||A.rain||(A.glacier?1:A.flare)||A.cloud||A.spawn||(A.twin?2:A.split?3**A.split:1);
@@ -123,14 +124,17 @@ function shotDamage(type,i,f){
 /* ---------- filming ---------- */
 // the shot the computer would take at tgt from p, aimed true: every aim and power it has, coarse then fine, scored like the
 // computer scores them, a direct hit best, and among those the aim nearest the middle of its range (simulate's own flight; a Twin Jets'
-// arc between its streams). {a, pw, e: how far off}
+// arc between its streams). A Drill Charge's film shows it drilling: only a shot that lands on the ground counts, scored by where it
+// bursts back up, and it must land at least DEMO.DIG_IN short of the target, so its tunnel runs under whatever stands between. {a, pw, e: how far off}
 function* demoAim(p,tgt,A){
   const [mn,mx]=aimRange(p.type,A), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,A.dive?mn:-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
   let best={a:startAim(p.type),pw:60,e:Infinity};
+  if(A.musk){ const pw=muskFor(p,tgt); return {a:best.a,pw:pw===null?100:Math.min(100,pw+5),e:0}; } // Musk Spray: no aim, only how far (stink.js)
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
     const l=flySim(p,pr,wind,vs); if(!l) return;
     if(S) pw=clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100); // a snap's charge sets its reach: just enough to get there
-    const e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
+    let e=(l.hit===tgt?0:Math.hypot(l.x-tgt.x,(l.y-ty)*(S?1:0.4)))+Math.abs(a-(mn+mx)/2)*0.02;
+    if(A.dig){ const D=pr.dig; if(!D) return; e+=Math.max(0,DEMO.DIG_IN-Math.abs(D.cx-D.d*D.R*Math.sin(D.th)-tgt.x)); } // (where it landed: startDig in mole.js)
     if(e<best.e) best={a,pw,e}; };
   if(S){ for(let a=a0;a<=a1;a++){ take(a,100); if(a%4===0) yield; } return best; }
   for(let a=a0;a<=a1;a+=3){ for(let w=15;w<=100;w+=5) take(a,w); yield; }
@@ -143,7 +147,7 @@ let demoStage=null;
 function demoCam(first){
   let a=Infinity, b=-Infinity, top=Infinity, bot=demoStage.gy+DEMO.SOIL;
   for(const q of players){ a=Math.min(a,q.x-80); b=Math.max(b,q.x+80); top=Math.min(top,q.y-VEH_BOX[q.type].top-40); bot=Math.max(bot,q.y+30); }
-  for(const pr of projectiles){ if(pr.wait>0) continue; a=Math.min(a,pr.x-60); b=Math.max(b,pr.x+60); top=Math.min(top,pr.y-50); }
+  for(const pr of projectiles){ if(pr.wait>0) continue; a=Math.min(a,pr.x-60); b=Math.max(b,pr.x+60); top=Math.min(top,pr.y-50); if(pr.x>=0&&pr.x<WORLD_W&&solidAt(pr.x,pr.y)) bot=Math.max(bot,pr.y+40); } // (one going deep through the ground stays in the picture)
   const H0=DEMO.SPAN*DEMO.H/DEMO.W;
   const z=clamp(Math.min(DEMO.SPAN/(b-a),H0/(bot-top)),DEMO.ZMIN,1), k=first?1:0.5;
   cam.z+=(z-cam.z)*k; cam.x+=((a+b)/2-cam.x)*k; cam.y=bot-H0/(2*cam.z);

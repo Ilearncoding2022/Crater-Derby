@@ -76,7 +76,7 @@ const canPan=()=>playing()&&phase!=='over'&&!paused&&!!ground; // the ending: an
 // the aim angle (from the hull) toward world point w from the gun, or null when w is off the dial (a band round the arc, a little past its ends)
 function dialAim(w){
   const p=players[cur], D=aimDial(p), dx=w.x-D.x, dy=w.y-D.y, d=Math.hypot(dx,dy), deg=hullAim(p,Math.atan2(-dy,p.facing*dx)*180/Math.PI);
-  if(p.mudNow||armOf(p).lunge) return null; // muddied, the aim swings by itself; a Death Roll takes no aim (croc.js)
+  if(p.mudNow||armOf(p).lunge||armOf(p).musk) return null; // muddied, the aim swings by itself; a Death Roll takes no aim (croc.js), nor Musk Spray (stink.js)
   if(d<D.R*0.4||d>D.R+Math.max(D.knob*1.6,22*D.px)||deg<D.mn-25||deg>D.mx+25) return null;
   return deg;
 }
