@@ -7,7 +7,7 @@
 import {spawn} from 'node:child_process';
 import path from 'node:path'; import {fileURLToPath} from 'node:url';
 const DIR=path.join(path.dirname(fileURLToPath(import.meta.url)),'wifi-test');
-const ALL=['relay','connect','setup','determinism','match','menus','dropouts','repair','direct','solo'];
+const ALL=['relay','connect','setup','determinism','match','menus','dropouts','repair','direct','serve','solo'];
 const args=process.argv.slice(2), quick=args.includes('--quick'), only=args.filter(a=>!a.startsWith('--'));
 const bad=only.filter(n=>!ALL.includes(n)); if(bad.length){ console.error('No such test: '+bad.join(', ')+'. They are: '+ALL.join(', ')); process.exit(2); }
 const run=only.length?only:ALL, results=[];

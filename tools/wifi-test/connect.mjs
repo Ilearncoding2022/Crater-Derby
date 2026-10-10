@@ -13,15 +13,15 @@ await H.ev(listen); await G.ev(listen);
 check(await H.until("net.state==='open'&&net.role==='host'"),'the first tab is seated as the host');
 check(await G.until("net.state==='open'&&net.role==='guest'&&net.peer"),'the second as the guest, and sees the host');
 check(await H.until('net.peer'),'the host sees the guest');
-await H.ev("netSend('hi',{from:'host'})"); check(await G.until("log.some(l=>l.includes('\"from\":\"host\"'))"),'the guest hears the host');
-await G.ev("netSend('hi',{from:'guest'})"); check(await H.until("log.some(l=>l.includes('\"from\":\"guest\"'))"),'the host hears the guest');
+await H.ev("netSend('hi',{who:'h1'})"); check(await G.until("log.some(l=>l.includes('\"who\":\"h1\",\"from\":\"host\"'))"),'the guest hears the host, the relay saying whose it is');
+await G.ev("netSend('hi',{who:'g1',from:'host'})"); check(await H.until("log.some(l=>l.includes('\"who\":\"g1\"')&&l.endsWith('\"from\":\"guest\"}'))"),'the host hears the guest (a page can\'t pass itself off as another)');
 
 relay.kill(); await sleep(300);
 check(await H.until("net.state==='lost'"),'the host tab notices the relay gone');
 await sleep(1500); relay=await startRelay();
 check(await H.until("net.state==='open'&&net.role==='host'",12000),'back in its own seat once the relay is back');
 check(await G.until("net.state==='open'&&net.role==='guest'&&net.peer",12000),'and the guest in its own');
-await H.ev("netSend('hi',{from:'host2'})"); check(await G.until("log.some(l=>l.includes('host2'))"),'messages flow again');
+await H.ev("netSend('hi',{who:'host2'})"); check(await G.until("log.some(l=>l.includes('host2'))"),'messages flow again');
 
 // a duplicated tab (Chrome copies its sessionStorage, id and all): the new one takes the seat, the old one stops, no taking it back
 const D=await br.tab(relayURL,null,`try{ sessionStorage.setItem('craterDerby.netId','${idG}'); }catch(e){}`);

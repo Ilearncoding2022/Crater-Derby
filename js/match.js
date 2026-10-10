@@ -134,7 +134,7 @@ function setPaused(on,fromNet){
   if(!on&&linkedMatch()&&!(peerOK()&&!sync.away&&!sync.waitReady)) return;
   paused=on; $('#pauseMenu').classList.toggle('hidden',!on);
   if(!fromNet&&linkedMatch()) netSend('pause',{on});
-  $('#pauseRestart').hidden=linkedMatch()&&net.role!=='host'; // (the host restarts both)
+  $('#pauseRestart').hidden=linkedMatch()&&(net.serve?isServer():net.role!=='host'); // (the host restarts both; with a server, both players ask: lobby.js)
   if(on){
     pausedAt=performance.now(); clearHolds();
     if(charging&&!players[cur].isAI){ charging=false; power=0; }
@@ -148,7 +148,7 @@ function setPaused(on,fromNet){
 function unpause(){ paused=false; $('#pauseMenu').classList.add('hidden'); } // leaving the match: nothing to shift
 $('#pauseBtn').addEventListener('click',()=>setPaused(true));
 $('#resume').addEventListener('click',()=>setPaused(false));
-$('#pauseRestart').addEventListener('click',()=>{ if(linkedMatch()){ if(net.role==='host') lobbyStart(); return; } unpause(); newMatch(); });
+$('#pauseRestart').addEventListener('click',()=>{ if(linkedMatch()){ if(net.serve) lobbyAgain(); else if(net.role==='host') lobbyStart(); return; } unpause(); newMatch(); });
 $('#pauseQuit').addEventListener('click',()=>{ if(linkedMatch()) netSend('quit'); unpause(); newGame(); }); // (linked: both go back to the setup)
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused(true); });
 window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears the canvas: draw the frozen frame again
@@ -307,6 +307,6 @@ function confetti(w,n){
     particles.push({kind:'confetti',x:w.x+(Math.random()*2-1)*(reduceMotion?70:8),y:w.y-(reduceMotion?80+Math.random()*60:60),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:9,s:(2.4+Math.random()*1.4)*z,rib:Math.random()<0.3,c:c[0],b:c[1],
       rot:Math.random()*6,spin:reduceMotion?0:(Math.random()*2-1)*0.2,fp:Math.random()*6,fsp:reduceMotion?0:0.1+Math.random()*0.16,ph:Math.random()*6}); }
 }
-function showResults(){ showScreen('over'); openResult(); $('#rematch').hidden=lobby.linked&&net.role!=='host'; } // (linked over wifi, the host's Rematch starts both)
+function showResults(){ showScreen('over'); openResult(); $('#rematch').hidden=lobby.linked&&(net.serve?isServer():net.role!=='host'); } // (linked over wifi, the host's Rematch starts both; with a server, both players' do: lobby.js)
 function skipEnding(e){ if(phase==='over'&&playing()&&!e.repeat) showResults(); }
 window.addEventListener('pointerdown',skipEnding); window.addEventListener('keydown',skipEnding);

@@ -1,6 +1,8 @@
 // Wifi play's match (lobby.js links the two devices, net.js carries the messages). Both devices run the whole match from one seed on
 // one fixed clock (core.js: lockOn), and each vehicle is played on the device that owns it: the host's team and the computer's teams on
-// the host, the guest's team (its AI slots too) on the guest. The other device mirrors it (q.remote).
+// the host, the guest's team (its AI slots too) on the guest. The other device mirrors it (q.remote). With a server (Host only), the
+// server plays only the computer's teams and mirrors both players', and each player's device mirrors all but its own team: what an
+// owner sends reaches every other device, and the server alone decides turn changes, as a host does.
 // While a vehicle has its turn, its owner sends what it does as it does it (a message a frame at most), in order ('cmd'): each drive step that did anything, with
 // the exact frame's worth it drove (so the mirror drives the very same path through the same lava, storms, crates and heaps of soil),
 // a lightning column entered or left, a Snowmobile's glide, the aim, weapon and charge as they change (for the picture), the shot
@@ -19,7 +21,7 @@
 
 const CMD_MS=50, MIRROR_STEPS=30, RESUME_TURN_S=8, MIRROR_AIM=16; // how often the owner's clock mark goes with nothing else to send; the most clock steps a mirror catches up a frame; least time left on a turn picked back up after a dropout; how fast (a second) the mirror's dial eases toward the owner's aim
 const sync={out:[], sent:0, sentN:-1, tickTo:0, last:'', inQ:[], inbox:[], colsHit:null, fullNext:false, start:null, away:false, resync:false, held:false, waitReady:false, resume:null};
-const devOf=t=>t===1?'guest':'host';
+const devOf=teamDev; // (the seat that plays a team: lobby.js)
 const linkedMatch=()=>lockOn&&lobby.linked;
 net.busy=()=>linkedMatch()&&playing()&&phase!=='over'&&!paused; // (a match on: the connection's keepalive runs fast, net.js)
 // a new match (newMatch): who plays which vehicle here, and nothing left over from the last one
@@ -169,14 +171,15 @@ netOn('need',()=>{ if(linkedMatch()&&net.role==='host') sync.fullNext=true; });
 netOn('pause',m=>{ if(linkedMatch()&&playing()) setPaused(!!m.on,true); });
 netOn('quit',()=>{ if(!lobby.linked) return; unpause(); if(playing()||resultShown()) newGame(); });
 /* ---------- dropping out and coming back ---------- */
-// The other device gone (or this one cut off) mid-match (sync.away). The guest stops where it is: it will be put back in step. The
+// Another device gone (or this one cut off) mid-match (sync.away). A guest stops where it is: it will be put back in step. The
 // host plays on to a point where nothing is moving (aiming, or the end of a turn: syncHold) and waits there, on the pause menu.
-// Once both are connected again the host sends everything ('resync', syncResyncNow): the match's setup, how it was started (seed,
+// Once all are connected again the host sends everything ('resync', syncResyncNow): the match's setup, how it was started (seed,
 // roster, map height) and the match as it stands with all its ground, and where it stands ('aim': a turn under way, which starts
-// over for that vehicle from where it is; 'act': a turn's end, which both then run; 'over': the result). The guest, if it's still in
-// that match, takes it on at once; if not (its page was reloaded), it makes the match again from the seed behind the loading screen
-// first (syncResume runs once it's loaded). It says 'ready', and the host carries on. A host whose page was reloaded has lost the
-// match: it's back on the setup, and the guest, hearing its setup, leaves the match too (lobby.js)
+// over for that vehicle from where it is; 'act': a turn's end, which all then run; 'over': the result). With a server it goes to
+// both players, the one that stayed too. A guest still in that match takes it on at once; if not (its page was reloaded), it makes
+// the match again from the seed behind the loading screen first (syncResume runs once it's loaded). Each says 'ready', and the host
+// carries on once all have. A host whose page was reloaded has lost the match: it's back on the setup, and the guests, hearing its
+// setup, leave the match too (lobby.js)
 const peerOK=()=>net.state==='open'&&net.peer;
 const inMatch=()=>linkedMatch()&&(playing()||resultShown());
 function peerWait(){
@@ -208,14 +211,15 @@ function syncResyncNow(){
   const at=sync.held||playing()&&phase==='settle'?'act':!playing()||phase==='over'?'over':'aim'; // (settle: at its end, from update)
   sync.held=false; sync.resync=false; sync.fullNext=true; sync.inQ=[]; sync.inbox=[]; sync.out=[]; sync.last=''; sync.tickTo=0; sync.sentN=-1; // (out: this device's own steps are in the snapshot)
   netSend('resync',{at, start:sync.start, setup:fullSetup(), snap:makeSnap(), turnT:phase==='aim'?turnT:TURN_S}); // (turnT: the time left on a turn under way)
-  if(playing()&&phase!=='over'){ sync.waitReady=true; if(!paused) setPaused(true,true); }
+  if(playing()&&phase!=='over'){ sync.waitReady=new Set(net.serve?['guest','guest2']:['guest']); if(!paused) setPaused(true,true); } // (every guest's ready, the server's two players' both)
   if(at==='act'){ phase='settle'; endT=0; settleEnd(); } // (the guest runs the same turn's end)
   peerWait();
 }
 netOn('rejoin',()=>{ if(net.role!=='host'||!inMatch()||sync.waitReady) return; sync.away=false; syncResyncSoon(); });
-netOn('ready',()=>{ if(net.role!=='host'||!sync.waitReady) return; sync.waitReady=false; peerWait(); setPaused(false); });
+netOn('ready',m=>{ if(net.role!=='host'||!sync.waitReady) return; sync.waitReady.delete(m.from); if(sync.waitReady.size){ peerWait(); return; }
+  sync.waitReady=false; peerWait(); setPaused(false); });
 netOn('resync',m=>{
-  if(net.role!=='guest'||!m.start||!Number.isInteger(m.start.seed)) return;
+  if(!isGuest(net.role)||!m.start||!Number.isInteger(m.start.seed)) return;
   const R=Array.isArray(m.start.roster)?m.start.roster:null; if(!R) return;
   if(!lobby.linked) linkLobby(); lobbyApplyAll(m.setup); // (the match's setup: this device's own picks come back with its team)
   const same=lockOn&&playing()&&phase!=='loading'&&matchSeed===m.start.seed;
@@ -228,7 +232,8 @@ function syncResume(m){
   applySnap(m.snap);
   if(m.at==='act'){ phase='settle'; endT=0; settleEnd(); }
   else if(m.at==='over'){ projectiles=[]; gameOver(); }
-  else { const p=players[cur]; phase='aim'; turnT=clamp(Number.isFinite(m.turnT)?m.turnT:TURN_S,RESUME_TURN_S,TURN_S); bannerT=0; // (the time it had left, a few seconds at least to take it back up) charging=false; power=0; ai=null; clearHolds();
+  else { const p=players[cur]; phase='aim'; turnT=clamp(Number.isFinite(m.turnT)?m.turnT:TURN_S,RESUME_TURN_S,TURN_S); bannerT=0; // (the time it had left, a few seconds at least to take it back up)
+    charging=false; power=0; ai=null; clearHolds();
     setControls(!p.isAI&&!p.remote); startAI(p); updateArms(); lastShotTick(p);
     banner('Back in step',(p.team===myTeam()?(p.isAI?'Your team':'Your turn'):p.name+"'s turn")+' \u00b7 carrying on',1200); }
   updateHud(); snapCamera(); unpause(); peerWait(); netSend('ready');
