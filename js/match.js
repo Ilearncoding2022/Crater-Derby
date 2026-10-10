@@ -173,7 +173,7 @@ function update(dt){
   if(phase==='loading'){ if(loadStep()){ if(sync.resume) syncResume(sync.resume); else nextTurn(); snapCamera(); resetPerfWatch(); } tickHud(players[cur]); return; } // loaded: the first turn (loading.js; the slow loading frames never count as slow: main.js)
   if(linkedMatch()){ syncPump(); if(net.role==='host'&&sync.resync&&peerOK()&&(phase==='banner'||phase==='aim')) syncResyncNow(); } // (linked over wifi: what the other device sent, in order, and a device back after dropping out put back in step: sync.js)
   const p=players[cur];
-  if(p.remote) mirrorStep(p); // (played on the other device: what it did, played back)
+  if(p.remote) mirrorStep(p,dt); // (played on the other device: what it did, played back)
   if(phase!=='over') matchT+=dt;
   if(!lockOn){ stepShoves(dt); stepFalls(dt); } // vehicles knocked back, falling or sinking (combat.js)
   else if(p.remote&&(phase==='banner'||phase==='aim')) acc=0; // (mirrored: stepped as far as its owner had, mirrorStep in sync.js)

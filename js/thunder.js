@@ -164,7 +164,7 @@ function drawTfx(e,glows,ink){
   ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round';
   if(T==='orb'){ // the plasma flash: swells fast, then fades as it shrinks back
     const r=e.r*(u<0.15?u/0.15:1-(u-0.15)*0.55);
-    ctx.globalAlpha=f; stampGlow(ctx,glowSprite('tOrb'+O[0],64,[[0,'rgba(255,255,255,1)'],[0.3,`rgba(${O[0]},.95)`],[0.6,`rgba(${O[1]},.6)`],[1,`rgba(${O[2]},0)`]]),e.x,e.y,r*1.7);
+    ctx.globalAlpha=f; stampGlow(ctx,orbGlow(O),e.x,e.y,r*1.7); // (fx.js)
     glows.push({x:e.x,y:e.y,r:e.r*3,c:pal.glow,a:f}); }
   else if(T==='ring'){ // a gold shock ring racing out, flattened like the blast rings (stretched and carried downwind by a gust)
     const r=e.r*(1-Math.pow(1-u,3)), w=(e.thin?1.8:4.5)*f+1, cx=e.x+(e.dx||0)*u, sx=e.sx||1;

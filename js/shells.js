@@ -498,8 +498,7 @@ function drawShells(glows,ink){
     else {
       // hot shells keep a soft halo behind the cel body so they read against any sky
       const cool=L==='bomblet';
-      stampGlow(ctx,cool?glowSprite('haloCool',32,[[0,'rgba(200,240,255,.6)'],[0.45,'rgba(120,200,255,.22)'],[1,'rgba(255,150,80,0)']])
-        :glowSprite('haloHot',32,[[0,'rgba(255,220,140,.5)'],[0.45,'rgba(255,160,80,.2)'],[1,'rgba(255,150,80,0)']]),pr.x,pr.y,pr.r*3); // (fx.js)
+      stampGlow(ctx,haloGlow(cool),pr.x,pr.y,pr.r*3); // (fx.js)
       if(cool) celBall(pr.x,pr.y,pr.r,SHELL_T.hot,ink,lx,ly);
       else if(L==='pellet') celBall(pr.x,pr.y,pr.r,SHELL_T.pellet,ink,lx,ly);
       else { // cluster canister in team colours, seamed where it splits

@@ -13,13 +13,24 @@ let bloomCv=null, bloomBlurCv=null, grainCv=null, grainPat=null, vignetteCv=null
 const glowSprites=new Map();
 function glowSprite(key,rad,stops){
   let cv=glowSprites.get(key); if(cv) return cv;
-  if(glowSprites.size>=96) glowSprites.clear();
+  if(glowSprites.size>=160) glowSprites.clear();
   cv=document.createElement('canvas'); cv.width=cv.height=rad*2;
   const c=cv.getContext('2d'), g=c.createRadialGradient(rad,rad,0,rad,rad,rad); for(const [o,col] of stops) g.addColorStop(o,col);
   c.fillStyle=g; c.fillRect(0,0,rad*2,rad*2); glowSprites.set(key,cv); return cv;
 }
 // stamps glow sprite cv at (x,y), r in radius, on c (in whatever space c is drawing in)
 function stampGlow(c,cv,x,y,r){ c.drawImage(cv,x-r,y-r,r*2,r*2); }
+// The looks, each a sprite by its key (the ones every match meets are made while it loads: warmGlows in loading.js): a spark in
+// colour c (hex); a blast flash tinted c (an rgb triple, hits.js) or untinted at this time of day (nk: nightK); the bloom's light
+// in c; a hot shell's halo, or a cool one's (shells.js); the Phoenix's plasma in its palette's orb colours (thunder.js)
+const sparkGlow=c=>glowSprite('spark'+c,32,[[0,'#fff6d0'],[0.5,c],[1,'rgba(255,150,60,0)']]);
+const flashGlow=(c,nk)=>c?glowSprite('flash:'+c,128,[[0,'rgba(255,255,255,.95)'],[0.35,`rgba(${c},.8)`],[1,`rgba(${c},0)`]])
+  :glowSprite('flash'+nk,128,[[0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${0.85+0.15*nk})`],[0.35,'rgba(255,190,90,0.8)'],[1,'rgba(255,120,50,0)']]);
+const bloomGlow=c=>glowSprite('bloom'+c,64,[[0,`rgb(${c})`],[0.5,`rgba(${c},0.35)`],[1,`rgba(${c},0)`]]);
+const haloGlow=cool=>cool?glowSprite('haloCool',32,[[0,'rgba(200,240,255,.6)'],[0.45,'rgba(120,200,255,.22)'],[1,'rgba(255,150,80,0)']])
+  :glowSprite('haloHot',32,[[0,'rgba(255,220,140,.5)'],[0.45,'rgba(255,160,80,.2)'],[1,'rgba(255,150,80,0)']]);
+const orbGlow=O=>glowSprite('tOrb'+O[0],64,[[0,'rgba(255,255,255,1)'],[0.3,`rgba(${O[0]},.95)`],[0.6,`rgba(${O[1]},.6)`],[1,`rgba(${O[2]},0)`]]);
+const nightK=()=>SCENE.time.inkNight/0.55; // 0 at noon, 1 at night: flash and ring stay subtle by day, and read after dark without blowing out to white
 
 function drawEffects(glows,ink){
   const W=canvas.width, H=canvas.height;
@@ -59,16 +70,14 @@ function drawEffects(glows,ink){
     } else if(q.kind==='plume') drawPlume(q,ink); // a loose gold feather (thunder.js)
     else if(q.kind==='drop'){ ctx.beginPath(); ctx.arc(q.x,q.y,q.s,0,7); ctx.lineWidth=OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
     } else if(q.bit) drawBit(q,ink); // splinters, leaves, bubbles, goo... (hits.js)
-    else stampGlow(ctx,glowSprite('spark'+q.c,32,[[0,'#fff6d0'],[0.5,q.c],[1,'rgba(255,150,60,0)']]),q.x,q.y,q.s);
+    else stampGlow(ctx,sparkGlow(q.c),q.x,q.y,q.s);
   }
   ctx.globalAlpha=1;
-  const nk=SCENE.time.inkNight/0.55; // 0 at noon, 1 at night: flash and ring stay subtle by day, and read after dark without blowing out to white
+  const nk=nightK();
   for(const e of effects){ if(e.delay>0) continue; // (not gone off yet)
     const f=clamp(e.life/e.max,0,1);
     if(e.kind==='flash'){ const r=e.r*(1.3-f*0.6); glows.push({x:e.x,y:e.y,r:r*1.2,c:e.c||'255,210,140',a:f*(0.8-0.25*nk)});
-      const fg=e.c?glowSprite('flash:'+e.c,128,[[0,'rgba(255,255,255,.95)'],[0.35,`rgba(${e.c},.8)`],[1,`rgba(${e.c},0)`]]) // a tinted flash (hits.js)
-        :glowSprite('flash'+nk,128,[[0,`rgba(255,${255-15*nk|0},${230-50*nk|0},${0.85+0.15*nk})`],[0.35,'rgba(255,190,90,0.8)'],[1,'rgba(255,120,50,0)']]);
-      ctx.globalAlpha=f; stampGlow(ctx,fg,e.x,e.y,r); ctx.globalAlpha=1; }
+      ctx.globalAlpha=f; stampGlow(ctx,flashGlow(e.c,nk),e.x,e.y,r); ctx.globalAlpha=1; } // (tinted, or the time of day's)
     else if(e.kind==='ring'){ // a shock ring snapping out fast and easing off, its pale band on a faint ink edge
       const g=1-f, r=e.r*(0.2+0.8*(1-(1-g)**3)), w=2+5*f, a=f*(0.55+0.3*nk);
       ctx.save(); ctx.translate(e.x,e.y); ctx.scale(1,0.45); ctx.beginPath(); ctx.arc(0,0,r,0,7);
@@ -131,7 +140,7 @@ function postFX(glows,W,H){
     const b=bloomCv.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,bw,bh);
     for(const g of glows){ if(!(Math.abs(g.x)+Math.abs(g.y)+g.r<Infinity)||g.a<0.01) continue; camTransform(b,0.25,g.d||1); /* a stray glow never stops the frame */
       const M=b.getTransform(), x=M.a*g.x+M.e, y=M.d*g.y+M.f, r=M.a*g.r; if(x+r<0||x-r>bw||y+r<0||y-r>bh) continue; // out of view
-      b.globalAlpha=g.a; stampGlow(b,glowSprite('bloom'+g.c,64,[[0,`rgb(${g.c})`],[0.5,`rgba(${g.c},0.35)`],[1,`rgba(${g.c},0)`]]),g.x,g.y,g.r); lit++; }
+      b.globalAlpha=g.a; stampGlow(b,bloomGlow(g.c),g.x,g.y,g.r); lit++; }
     b.globalAlpha=1;
   }
   ctx.save(); ctx.setTransform(1,0,0,1,0,0);

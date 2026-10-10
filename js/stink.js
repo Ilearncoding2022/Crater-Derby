@@ -128,6 +128,8 @@ function gasBurst(x,y,n){
 // over the frame see-through
 const STINK_A=0.88;
 const stinkGlow=(key,rgb,mid)=>glowSprite('stink'+key,64,[[0,`rgba(${rgb},1)`],[0.55,`rgba(${rgb},${mid})`],[1,`rgba(${rgb},0)`]]);
+// the four, by name (made while a match with a Skunk loads: warmGlows in loading.js)
+const stinkLooks=()=>({haze:stinkGlow('haze','195,216,106',0.45), body:stinkGlow('body','195,216,106',0.95), shade:stinkGlow('shade','142,165,64',0.5), lit:stinkGlow('lit','238,247,184',0.6)});
 function stinkLobes(c,t){
   const n=Math.max(5,Math.round(c.w/24)), sp=c.w/Math.max(4,Math.round(c.w/34)), out=[], still=reduceMotion?0:1; // lobes close together, to follow the ground
   for(let i=0;i<n;i++){ const u=(i+0.5)/n, e=Math.sin(u*Math.PI); // taller toward the middle
@@ -148,7 +150,7 @@ function drawStinks(t,ink){
     stinkCv=scratchCv(stinkCv,dw,dh);
     const g=stinkCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,dw,dh); g.setTransform(M.a,M.b,M.c,M.d,M.e-dx,M.f-dy);
     const main=ctx; ctx=g;
-    const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95), shade=stinkGlow('shade','142,165,64',0.5), lit=stinkGlow('lit','238,247,184',0.6);
+    const {haze,body,shade,lit}=stinkLooks();
     try{ vis.forEach((c,i)=>{ const L=lobes[i], pass=(cv,a,k,dx,dy)=>{ ctx.globalAlpha=c.a*a; for(const [x,y,r] of L) stampGlow(ctx,cv,x+dx*r,y+dy*r,r*k); };
         pass(haze,0.5,2.1,0,0.1); // the faint haze it trails off into
         pass(body,1,1.45,0,0);
@@ -177,7 +179,7 @@ function drawMuskBursts(ink){
     for(let i=0;i<=n;i++){ const th=i/n*Math.PI*2, rr=M.r+Math.sin(th*7+M.t*0.4)*w*0.4, x=pr.x+Math.cos(th)*rr, y=pr.y+Math.sin(th)*rr;
       pts.push([x,y,x>=0&&x<WORLD_W&&!solidAt(x,y)]); }
     const band=()=>{ ctx.beginPath(); let on=false; for(const [x,y,air] of pts){ if(!air){ on=false; continue; } if(on) ctx.lineTo(x,y); else ctx.moveTo(x,y); on=true; } };
-    const haze=stinkGlow('haze','195,216,106',0.45), body=stinkGlow('body','195,216,106',0.95);
+    const {haze,body}=stinkLooks();
     ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
     ctx.globalAlpha=a*0.3; stampGlow(ctx,haze,pr.x,pr.y,M.r*1.15);
     ctx.globalAlpha=a*0.8; for(let i=0;i<n;i+=3){ const [x,y,air]=pts[i]; if(air) stampGlow(ctx,body,x,y,w*2.6*(0.8+0.4*sHash(i,7))); }
