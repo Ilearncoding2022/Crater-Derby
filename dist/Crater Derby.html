@@ -396,6 +396,12 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .roster .c s{grid-column:2;position:relative;display:block;min-width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
 .roster .c s::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--hp)*100%);background:color-mix(in srgb,var(--tc) 70%,#fff);border-radius:3px}
 .roster .c.hot{box-shadow:0 0 0 2px #fff}
+/* the side to move: its name and the moving vehicle's chip blink once a second (#hud.tick, half of each second: tickHud), the chip's
+   ring flashing the team colour while they're lit and back to white while they're dimmed. Held lit with reduced motion */
+.pl.hot .who,.roster .c.hot{transition:opacity .2s,box-shadow .2s}
+.pl.hot .roster .c.hot{box-shadow:0 0 0 2px var(--tc),0 0 8px var(--tc)}
+#hud.tick .pl.hot .who,#hud.tick .pl.hot .roster .c.hot{opacity:.4}
+#hud.tick .pl.hot .roster .c.hot{box-shadow:0 0 0 2px #fff}
 .roster .c.dead{opacity:.35}
 .roster .c.dead s{background:rgba(255,255,255,.12)}
 /* the middle: the match clock over the Sudden Death countdown in the bar's centre, and the wind gauge beside it on the side the
@@ -451,6 +457,27 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #fsBtn svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #fsBtn .exit,#fsBtn.on .enter{display:none}
 #fsBtn.on .exit{display:block}
+/* touch screens only: tall pill-shaped drive buttons in the stage's lower corners, faint until pressed, and an aim slider under the full screen
+   button (top: the highest aim), its knob in the team colour with the angle on it. Both show on the player's own turn (#stage.touchLive:
+   touchTick, input.js); the slider dims while the aim isn't the player's to set (muddied, a Death Roll, Musk Spray) */
+.touchMove,#aimSlide{display:none}
+@media (pointer:coarse){ .touchMove,#aimSlide{display:flex} }
+.touchMove{position:absolute;bottom:14px;z-index:2;width:64px;height:96px;border-radius:32px;padding:0;align-items:center;justify-content:center;
+  background:rgba(10,12,30,.5);border:1.5px solid rgba(255,255,255,.7);opacity:0;pointer-events:none;transition:opacity .2s;touch-action:none}
+#moveL{left:14px} #moveR{right:14px}
+.touchMove svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+#stage.touchLive .touchMove{opacity:.22;pointer-events:auto}
+#stage.touchLive .touchMove.held{opacity:.85;transition-duration:.05s}
+#aimSlide{--f:.5;--tc:#fff;position:absolute;right:10px;top:58px;z-index:2;width:40px;height:calc(min(240px,100% - 154px)*.7);padding:4px;border-radius:20px;
+  background:rgba(10,12,30,.45);border:1px solid rgba(255,255,255,.25);box-shadow:0 2px 6px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;touch-action:none}
+#aimSlide .track{position:relative;flex:1}
+#aimSlide .track::before{content:"";position:absolute;left:50%;top:15px;bottom:15px;width:4px;margin-left:-2px;border-radius:2px;background:rgba(255,255,255,.3)}
+#aimSlide i{position:absolute;left:0;right:0;top:calc((1 - var(--f))*(100% - 30px));height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:#fff;box-shadow:0 0 0 3px var(--tc),0 2px 5px rgba(0,0,0,.4)}
+#aimSlide b{font-size:11px;font-weight:700;line-height:1;color:#1a1430;margin-left:2px}
+#stage.touchLive #aimSlide{opacity:.6;pointer-events:auto}
+#stage.touchLive #aimSlide.held{opacity:1;transition-duration:.05s}
+#stage.touchLive #aimSlide.off{opacity:.25;pointer-events:none}
 #pauseMenu{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,10,24,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);color:#fff}
 #pauseMenu .box{display:flex;flex-direction:column;gap:10px;width:100%;max-width:300px;padding:20px 18px 14px;border-radius:20px;text-align:center;background:linear-gradient(180deg,var(--hud1),var(--hud2));box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.14)}
 #pauseMenu h2{margin:0 0 4px;font-size:30px;font-weight:700}
@@ -573,7 +600,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 @media (max-width:759px){
   .mid{display:flex;flex-direction:column} #clock{margin-top:2px} #hud .mid #wind{transform-origin:50% 0}
 }
-/* phones on their side: a one-line HUD and every control in one thin row under the battlefield (weapons, move and aim, Fire) */
+/* phones on their side: a one-line HUD and every control in one row under the battlefield (weapons, move and aim, Fire), its buttons 50 px tall */
 @media (max-height:500px) and (orientation:landscape){
   #hud{padding:4px 12px 3px;gap:10px}
   .pl{padding:2px 8px 4px;margin:-2px -8px -4px}
@@ -588,24 +615,24 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #wind svg{width:40px;height:12px}
   #clock,#dbl{margin:0} #clock{font-size:12px}
   #dbl{font-size:10px;padding:1px 5px}
-  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr) auto;column-gap:8px;row-gap:3px;padding:3px 10px 4px}
+  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr) auto;grid-template-rows:auto 50px;column-gap:8px;row-gap:5px;padding:5px 10px 6px}
   #modes{grid-column:4;grid-row:2;gap:3px}
   #modes span{display:none}
   #modes button{padding:0 7px;border-radius:7px}
-  #modes svg{width:13px;height:13px}
-  #timer{grid-column:1/-1;height:3px}
+  #modes svg{width:16px;height:16px}
+  #timer{grid-column:1/-1;height:4px}
   #arms{grid-column:1;grid-row:2;gap:5px}
   #controls .row{grid-column:2;grid-row:2;min-height:0}
-  #fire{grid-column:3;grid-row:2;padding:14px 4px 1px;font-size:13px;line-height:1.05;border-radius:12px}
+  #fire{grid-column:3;grid-row:2;padding:18px 4px 5px;font-size:16px;line-height:1.05;border-radius:12px}
   #lastTick .lw{top:1px;flex-direction:row;gap:6px;padding:0 6px 0 4px;font-size:11px;line-height:1.2;border-radius:999px}
   #lastTick .lw svg{width:13px;height:8px}
   #fire small{display:none}
   #fuel{gap:4px;padding:0}
-  #fuel span{font-size:10px}
-  #fuel .tank{height:12px} #fuel .tank b{font-size:9px}
-  #arms button{padding:1px 4px;border-radius:9px}
-  #arms b{font-size:12px}
-  #arms small{font-size:9px}
+  #fuel span{font-size:12px}
+  #fuel .tank{height:16px} #fuel .tank b{font-size:11px}
+  #arms button{padding:2px 4px;border-radius:10px}
+  #arms b{font-size:14px}
+  #arms small{font-size:10.5px}
   #arms .k{display:none}
   #pauseBtn,#fsBtn{top:6px;width:32px;height:32px}
   #pauseBtn{left:8px}
@@ -615,9 +642,16 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #pauseBtn::after{right:10px}
   #zoomBtns{left:8px;top:44px;width:32px}
   #zoomBtns button{height:30px;font-size:20px}
+  .touchMove{bottom:10px;width:54px;height:81px;border-radius:27px}
+  #moveL{left:10px} #moveR{right:10px}
+  .touchMove svg{width:28px;height:28px}
+  #aimSlide{right:8px;top:44px;width:32px;height:calc(min(220px,100% - 126px)*.7);padding:3px}
+  #aimSlide i{top:calc((1 - var(--f))*(100% - 26px));height:26px}
+  #aimSlide .track::before{top:13px;bottom:13px}
+  #aimSlide b{font-size:10px}
 }
 @media (max-height:500px) and (orientation:landscape) and (max-width:700px){
-  #arms b{font-size:11px}
+  #arms b{font-size:13px}
   #arms button{padding:2px 3px}
 }
 /* the performance recorder's readout (perf.js) */
@@ -706,7 +740,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.44.1</button></span></h1>
+  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.45.0</button></span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -806,6 +840,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     <button id="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)"></button>
     <button id="fsBtn" class="hidden" aria-label="Full screen" title="Full screen"><svg class="enter" viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><svg class="exit" viewBox="0 0 20 20"><path d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg></button>
     <div id="zoomBtns"><button id="zoomIn" aria-label="Zoom in (+)" title="Zoom in (+)">+</button><button id="zoomOut" aria-label="Zoom out (−)" title="Zoom out (−)">−</button></div>
+    <button id="moveL" class="touchMove" data-hold="left" aria-label="Drive left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg></button>
+    <button id="moveR" class="touchMove" data-hold="right" aria-label="Drive right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button>
+    <div id="aimSlide" role="slider" aria-label="Aim" aria-orientation="vertical"><div class="track"><i><b></b></i></div></div>
   </div>
   <div id="controls">
     <div id="timer"><i></i></div>
@@ -1221,6 +1258,14 @@ let slowT=0; // hit slow-motion timer
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.45.0', d:'2026-10-10', t:'Touch controls and a clearer turn', c:[
+    'Phones and tablets: tall see-through drive buttons in the battlefield's lower corners, brighter while held',
+    'Phones and tablets: an aim slider under the full screen button, its knob showing the angle in your team's colour',
+    'Both show only on your own turn, over wifi too',
+    'A phone on its side gets a taller control bar with bigger buttons',
+    'The team to move blinks its name and its vehicle's card once a second, the card's ring flashing the team colour',
+    'Phones: the ground no longer shows lighter stripes where shots have landed'
+  ]},
   {v:'0.44.1', d:'2026-10-10', t:'Vehicles shown on the joining device', c:[
     'Wifi play: the device that joins no longer loses sight of the vehicles (and their health tags and the minimap) after the first turn change'
   ]},
@@ -1694,6 +1739,8 @@ function buildScene(tk){
 // the time-of-day wash applied to a foreground colour drawn outside the cached terrain (tufts)
 function fgColor(hex){ const f=SCENE.time.fg; if(!f) return hex; const a=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)), b=[1,3,5].map(i=>parseInt(f.slice(i,i+2),16));
   return '#'+a.map((v,i)=>Math.round(v*b[i]/255).toString(16).padStart(2,'0')).join(''); }
+// every #rrggbb colour of palette o (a biome's soil, cap, crystal) through fgColor: the ground's colours in the time of day's light
+function fgPal(o){ const r={}; for(const k in o) r[k]=typeof o[k]==='string'&&o[k][0]==='#'?fgColor(o[k]):o[k]; return r; }
 function inkColor(){ return mixHex(SCENE.biome.ink,'#0b1026',SCENE.time.inkNight||0); } // foreground outline
 </script>
 <script>/* js/skyline.js */
@@ -2497,7 +2544,7 @@ function terrainTile(list,i,cw,ch,px){
   T.x0=Math.round((i*TILE_W-TILE_M)*px)/px; T.w=cw/px; T.h=ch/px; T.px=px; return T;
 }
 // Flat soil strata, speckles (plus pebbles and crystals in Slate crater) and crater scorch marks, painted once per map
-// and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
+// and size, in the time of day's light (fgColor: see paintTile). Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
 // Every tile runs the whole world's random sequence and draws only what lands on it, so the tiles agree at the seams.
 let soilKey='';
 // the top and bottom as generated, open air counting as bare ground at the world's bottom (nothing there shows anyway)
@@ -2505,7 +2552,7 @@ const soilG0=x=>{ const v=ground0[clamp(x|0,0,WORLD_W-1)]; return v<Infinity?v:w
 function soilArea(){ let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(soilB0(x)-soilG0(x))*8; return area; }
 // one soil tile (area: soilArea's)
 function paintSoilTile(T,area){
-  const B=SCENE.biome, P=B.soil, ink=inkColor(), g0=soilG0, b0=soilB0, px=T.px;
+  const B=SCENE.biome, P=fgPal(B.soil), ink=fgColor(inkColor()), g0=soilG0, b0=soilB0, px=T.px;
   {
     const c=T.cv.getContext('2d'), lo=T.x0, hi=T.x0+T.w, on=(x,m)=>x>lo-m&&x<hi+m;
     c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,T.cv.width,T.cv.height); c.setTransform(px,0,0,px,-lo*px,0); // kept: carve() scorches straight onto it
@@ -2517,13 +2564,13 @@ function paintSoilTile(T,area){
     for(const p of terra.pieces){ if(p.xb<lo-4||p.xa>hi+4) continue;
       const s0=Math.max(Math.floor(lo/4)*4-4,Math.floor(p.xa/4)*4), s1=Math.min(Math.ceil(hi/4)*4+4,Math.ceil(p.xb/4)*4), pt=x=>p.top[clamp(x,p.xa,p.xb)-p.xa], pb=x=>Math.min(worldH+10,p.bot[clamp(x,p.xa,p.xb)-p.xa]);
       c.save(); c.beginPath(); c.moveTo(p.xa,pt(p.xa)); for(let x=p.xa;x<=p.xb;x+=4) c.lineTo(x,pt(x)); c.lineTo(p.xb+1,pt(p.xb)); c.lineTo(p.xb+1,pb(p.xb)); for(let x=p.xb;x>=p.xa;x-=4) c.lineTo(x,pb(x)); c.lineTo(p.xa,pb(p.xa)); c.clip();
-      [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
+      [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,fgColor('#10121e'),0.25),0.012]].forEach(([off,col,k])=>{
         c.fillStyle=col; c.beginPath(); c.moveTo(s0,worldH);
         for(let x=s0;x<=s1;x+=4) c.lineTo(x,pt(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
         c.lineTo(s1,worldH); c.fill();
       });
       c.restore(); }
-    paintKothCore(c,lo,hi,P); // King of the Hill's bedrock (koth.js)
+    paintKothCore(c,lo,hi,B.soil); // King of the Hill's bedrock (koth.js)
     // speckle clusters, as many as the soil area needs
     const nClusters=Math.round(area/2000);
     for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(b0(cx)-g0(cx)), show=on(cx,32);
@@ -2539,7 +2586,7 @@ function paintSoilTile(T,area){
         c.strokeStyle=ink; c.lineWidth=1.4; c.stroke(pp); c.fillStyle=P.mid; c.fill(pp);
         c.save(); c.clip(pp); c.fillStyle=P.speckLight; c.beginPath(); c.ellipse(x-rad*0.25,y-rad*0.45,rad*0.8,rad*0.45,0,0,7); c.fill(); c.restore(); }
       for(let i=0;i<Math.max(3,Math.round(area/20000));i++){ const x=60+rnd()*(WORLD_W-120), y=g0(x)+45+rnd()*Math.max(10,b0(x)-g0(x)-60), show=on(x,40);
-        for(let k=0;k<4;k++){ const len=8+rnd()*12, w=3+rnd()*2.4, a=-1.57+(k-1.5)*0.38+(rnd()-0.5)*0.2; if(show) shard(c,x+(k-1.5)*6,y,len,w,a,B.crystal,ink); } }
+        for(let k=0;k<4;k++){ const len=8+rnd()*12, w=3+rnd()*2.4, a=-1.57+(k-1.5)*0.38+(rnd()-0.5)*0.2; if(show) shard(c,x+(k-1.5)*6,y,len,w,a,fgPal(B.crystal),ink); } }
     }
     for(const cr of craters) if(on(cr.x,cr.r+20)) scorch(c,cr.x,cr.y,cr.r);
   }
@@ -2550,10 +2597,10 @@ function shard(c,x,y,len,w,a,C,ink){ // one faceted crystal
   c.lineJoin='round'; c.strokeStyle=ink; c.lineWidth=1.6; c.stroke(path); c.fillStyle=C.mid; c.fill(path);
   const face=(pts,col)=>{ c.fillStyle=col; c.beginPath(); pts.forEach((p,k)=>k?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])); c.fill(); };
   face([P(0,-w),P(len*0.75,-w),P(len,0),P(0,0)],C.hi); face([P(0,w*0.2),P(len*0.3,w),P(0,w)],C.lo);
-  const gl=P(len*0.55,-w*0.45); c.fillStyle='#fff'; c.beginPath(); c.ellipse(gl[0],gl[1],1.1,0.6,a,0,7); c.fill();
+  const gl=P(len*0.55,-w*0.45); c.fillStyle=fgColor('#ffffff'); c.beginPath(); c.ellipse(gl[0],gl[1],1.1,0.6,a,0,7); c.fill();
 }
 function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides the middle
-  c.fillStyle=SCENE.biome.scorch; c.globalAlpha=0.55; c.beginPath(); c.arc(x,y,R+9,0,7); c.fill();
+  c.fillStyle=fgColor(SCENE.biome.scorch); c.globalAlpha=0.55; c.beginPath(); c.arc(x,y,R+9,0,7); c.fill();
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
@@ -2724,8 +2771,11 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
   c.save(); c.clip(fillPath(Math.max(0,(lo>L0?lo:Math.floor(T.x0))-1),Math.min(WORLD_W-1,(hi<H0?hi:Math.ceil(T.x0+T.w))+1)));
   c.drawImage(S.cv,S.x0,0,S.w,S.h);
   c.lineJoin='round'; c.lineCap='round';
+  // Every colour here (and the soil's) comes in the time of day's light, so the ground sits in the backdrop's: fgColor, the same
+  // as a multiply by SCENE.time.fg over it all. (It was that multiply, but some phones' GPUs skipped it on a strip repainted after
+  // a hit, and the strip came out lighter than the ground round it.)
   // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
-  const nt=T0.nt??(T0.moon?0.4:1), P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
+  const nt=T0.nt??(T0.moon?0.4:1), P=fgPal(B.soil), shade=mixHex(P.deep,fgColor('#1c2350'),0.4), sunHi=fgColor('#fff4d6'), lit=(a,k)=>mixHex(a,sunHi,k);
   const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,-1,22); shadeSteps(c,a,b,-2,12); c.globalAlpha=1; };
   // undersides: a band of deep soil going darker toward the edge, in the shade whatever the sun does
   for(const C of bots){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a>b) continue;
@@ -2734,7 +2784,7 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
   for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[1])){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
     c.lineCap='butt'; c.globalAlpha=nt; c.strokeStyle=mixHex(P.base,P.speckLight,0.5); c.lineWidth=4; strokeSteps(c,a,b,1);
     c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.8),0.2); c.lineWidth=2; strokeSteps(c,a,b,2); c.globalAlpha=1; c.lineCap='round'; } }
-  const cap=kothCap(P)||B.cap; // (King of the Hill's ground as made: a cap of rock, koth.js)
+  const cap=fgPal(kothCap(B.soil)||B.cap); // (King of the Hill's ground as made: a cap of rock, koth.js)
   for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[0])){
     c.globalAlpha=0.45; c.strokeStyle=P.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
     band(a,b);
@@ -2767,8 +2817,6 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
     for(let j=firstAt(FLECK_X,a+1);FLECK_X[j]<b;j++){ const x=FLECK_X[j], p=cp(x); if(p<3) continue;
       c.fillStyle=(x*5)%3?P.speckLight:P.deep; c.beginPath(); c.arc(x,cy(x)+2.5+(p-3.5)*(((x*37)%10)/10),0.7+((x*11)%5)*0.2,0,7); c.fill(); }
   } }
-  // time-of-day wash so the ground sits in the backdrop's light
-  if(T0.fg){ c.globalCompositeOperation='multiply'; c.fillStyle=T0.fg; c.fillRect(T.x0,0,T.w,worldH); c.globalCompositeOperation='source-over'; }
   c.restore();
   // what hangs under floating ground: rock teeth (icicles on snow, crystals in slate), and roots under grassland. Placed by x,
   // on the flatter stretches of an underside, away from its ends
@@ -4585,7 +4633,7 @@ function kothFloorAt(x){ return koth.floor&&!demoOn?koth.floor[x]:Infinity; }
 // the bedrock's rock, from the biome's soil
 const kothRock=P=>mixHex(P.deep,'#2c3044',0.55);
 // the bedrock on a soil tile (paintSoilTile in terrain.js), from its top (the surface as made) down: dark rock with a paler, cracked
-// top edge. Its blocks and cracks come from x itself, so every tile agrees at the seams
+// top edge, in the time of day's light (fgColor; P: the biome's soil as it is). Its blocks and cracks come from x itself, so every tile agrees at the seams
 function paintKothCore(c,lo,hi,P){
   const C=koth.core; if(!C||demoOn) return;
   const a=Math.max(0,Math.floor(lo)-4), b=Math.min(WORLD_W-1,Math.ceil(hi)+4); let any=false;
@@ -4593,16 +4641,16 @@ function paintKothCore(c,lo,hi,P){
   for(let x=a;x<=b;x+=4){ const y=C[x]; if(y<Infinity){ body.lineTo(x,y); any=true; } else body.lineTo(x,worldH+10); }
   body.lineTo(b,worldH+10); body.closePath(); if(!any) return;
   const rock=kothRock(P);
-  c.fillStyle=rock; c.fill(body);
+  c.fillStyle=fgColor(rock); c.fill(body);
   c.save(); c.clip(body);
   const hash=k=>{ const v=Math.sin(k*12.9898)*43758.5453; return v-Math.floor(v); };
-  c.strokeStyle=mixHex(rock,'#c8ccdc',0.32); c.lineWidth=3; c.beginPath(); // its top edge
+  c.strokeStyle=fgColor(mixHex(rock,'#c8ccdc',0.32)); c.lineWidth=3; c.beginPath(); // its top edge
   for(let x=a;x<=b;x+=4){ const y=C[x]; if(y<Infinity) c.lineTo(x,y+1.5); else c.moveTo(x,worldH); } c.stroke();
-  c.strokeStyle=mixHex(rock,'#0c0e18',0.45); c.lineWidth=1.4; c.beginPath(); // cracks every 22 or so, down from the top edge
+  c.strokeStyle=fgColor(mixHex(rock,'#0c0e18',0.45)); c.lineWidth=1.4; c.beginPath(); // cracks every 22 or so, down from the top edge
   for(let x=Math.ceil(a/22)*22;x<=b;x+=22){ const y=C[x]; if(!(y<Infinity)) continue; const j=hash(x), L=10+j*22, dx=(hash(x+7)-0.5)*10;
     c.moveTo(x,y+2); c.lineTo(x+dx*0.5,y+L*0.55); c.lineTo(x+dx,y+L); }
   c.stroke();
-  c.fillStyle=mixHex(rock,'#c8ccdc',0.16); // pale flecks
+  c.fillStyle=fgColor(mixHex(rock,'#c8ccdc',0.16)); // pale flecks
   for(let x=Math.ceil(a/9)*9;x<=b;x+=9){ const y=C[x]; if(!(y<Infinity)) continue; const j=hash(x+3); if(j<0.5) continue;
     c.beginPath(); c.ellipse(x,y+8+hash(x+11)*60,1.2+j,0.8+j*0.6,j*3,0,7); c.fill(); }
   c.restore();
@@ -7152,7 +7200,7 @@ function fuelGauge(p){
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
 // every frame: each readout is written only when it changes, and the turn timer shrinks by transform, which needs no layout
-const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock'), sd:$('#dbl')};
+const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock'), sd:$('#dbl'), hud:$('#hud')};
 function tickHud(p){
   fuelGauge(p);
   const ti=HUD_EL.timer, frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
@@ -7160,6 +7208,8 @@ function tickHud(p){
   setVar(HUD_EL.fire,'--pw',String(charging?power:0));
   setText(HUD_EL.clock,clockText(matchT));
   sdChip();
+  touchTick(p); // the touch screen's drive buttons and aim slider (input.js)
+  const bl=!reduceMotion&&performance.now()%1000>=500; if(HUD_EL.hud._bl!==bl){ HUD_EL.hud._bl=bl; HUD_EL.hud.classList.toggle('tick',bl); } // the side to move blinks (play.css)
 }
 const clockText=t=>{ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; };
 // the chip under the clock: how far off Sudden Death is, by the clock and by turns (whichever comes first starts it: sdLeft in
@@ -12131,6 +12181,35 @@ function fuelDrive(e,k){ const o=k==='left'?'right':'left'; holds[o]=false; dele
 fuelEl.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!canAct()) return; if(fuelEl.setPointerCapture) fuelEl.setPointerCapture(e.pointerId); fuelDrive(e,fuelWay(e)); });
 fuelEl.addEventListener('pointermove',e=>{ const k=fuelWay(e); if(!holds[k]&&(holdPtr.left===e.pointerId||holdPtr.right===e.pointerId)&&canAct()) fuelDrive(e,k); });
 fuelEl.addEventListener('contextmenu',e=>e.preventDefault());
+// Touch screens (play.css shows them on a coarse pointer, on the player's own turn): round drive buttons in the stage's lower corners
+// (data-hold, above) and, under the full screen button, an aim slider: its top the highest aim the vehicle (with the weapon it holds)
+// takes, its bottom the lowest. Pressing the knob drags it from where it is; pressing the track elsewhere jumps the aim there
+const touchUI=matchMedia('(pointer:coarse)'), stageEl=$('#stage'), aimSl=$('#aimSlide'), aimTrack=aimSl.querySelector('.track'), aimKnob=aimSl.querySelector('i');
+const moveBtns=[[$('#moveL'),'left'],[$('#moveR'),'right']];
+let slPtr=null, slOff=0;
+const slFree=p=>!(p.mudNow||armOf(p).lunge||armOf(p).musk); // muddied, the aim swings by itself; a Death Roll and Musk Spray take none
+function slideAim(y){
+  const p=players[cur], [mn,mx]=aimRange(p.type,armOf(p)), r=aimTrack.getBoundingClientRect(), k=aimKnob.offsetHeight;
+  p.angle=Math.round(mn+clamp((r.bottom-k/2-(y+slOff))/Math.max(1,r.height-k),0,1)*(mx-mn));
+}
+const slEnd=e=>{ if(e&&e.pointerId!==slPtr) return; slPtr=null; aimSl.classList.remove('held'); };
+aimSl.addEventListener('pointerdown',e=>{ e.preventDefault(); if(slPtr!==null||!canAct()||!slFree(players[cur])) return;
+  const kr=aimKnob.getBoundingClientRect(), ky=kr.top+kr.height/2; slOff=Math.abs(e.clientY-ky)<=kr.height/2+4?ky-e.clientY:0;
+  slPtr=e.pointerId; if(aimSl.setPointerCapture) aimSl.setPointerCapture(e.pointerId); aimSl.classList.add('held'); slideAim(e.clientY); });
+aimSl.addEventListener('pointermove',e=>{ if(slPtr===e.pointerId&&canAct()&&slFree(players[cur])) slideAim(e.clientY); });
+aimSl.addEventListener('pointerup',slEnd); aimSl.addEventListener('pointercancel',slEnd);
+aimSl.addEventListener('contextmenu',e=>e.preventDefault());
+// every frame (tickHud): shown while the player can act, a drive button lit while it's held, the knob at the aim with its angle on it
+function touchTick(p){
+  if(!touchUI.matches||!p) return;
+  const live=canAct(); if(stageEl._live!==live){ stageEl._live=live; stageEl.classList.toggle('touchLive',live); }
+  for(const [b,k] of moveBtns){ const h=live&&holds[k]; if(b._h!==h){ b._h=h; b.classList.toggle('held',h); } }
+  if(!live){ if(slPtr!==null) slEnd(); return; }
+  const [mn,mx]=aimRange(p.type,armOf(p)), free=slFree(p), deg=Math.round(shownAim(p.angle));
+  setVar(aimSl,'--f',(mx>mn?clamp((p.angle-mn)/(mx-mn),0,1):0.5).toFixed(4)); setVar(aimSl,'--tc',COLORS[p.team]);
+  setText(aimKnob.firstChild,deg+'°'); if(aimSl._deg!==deg){ aimSl._deg=deg; aimSl.setAttribute('aria-valuenow',deg); }
+  if(aimSl._free!==free){ aimSl._free=free; aimSl.classList.toggle('off',!free); if(!free) slEnd(); }
+}
 // a finger lifted after its button was disabled never reaches the button, so catch it here
 function dropPointer(e){ for(const k in holdPtr) if(holdPtr[k]===e.pointerId){ holds[k]=false; delete holdPtr[k]; }
   if(dragPtr===e.pointerId){ dragPtr=null; fireBtn.classList.remove('off'); } }

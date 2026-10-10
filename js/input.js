@@ -16,6 +16,35 @@ function fuelDrive(e,k){ const o=k==='left'?'right':'left'; holds[o]=false; dele
 fuelEl.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!canAct()) return; if(fuelEl.setPointerCapture) fuelEl.setPointerCapture(e.pointerId); fuelDrive(e,fuelWay(e)); });
 fuelEl.addEventListener('pointermove',e=>{ const k=fuelWay(e); if(!holds[k]&&(holdPtr.left===e.pointerId||holdPtr.right===e.pointerId)&&canAct()) fuelDrive(e,k); });
 fuelEl.addEventListener('contextmenu',e=>e.preventDefault());
+// Touch screens (play.css shows them on a coarse pointer, on the player's own turn): round drive buttons in the stage's lower corners
+// (data-hold, above) and, under the full screen button, an aim slider: its top the highest aim the vehicle (with the weapon it holds)
+// takes, its bottom the lowest. Pressing the knob drags it from where it is; pressing the track elsewhere jumps the aim there
+const touchUI=matchMedia('(pointer:coarse)'), stageEl=$('#stage'), aimSl=$('#aimSlide'), aimTrack=aimSl.querySelector('.track'), aimKnob=aimSl.querySelector('i');
+const moveBtns=[[$('#moveL'),'left'],[$('#moveR'),'right']];
+let slPtr=null, slOff=0;
+const slFree=p=>!(p.mudNow||armOf(p).lunge||armOf(p).musk); // muddied, the aim swings by itself; a Death Roll and Musk Spray take none
+function slideAim(y){
+  const p=players[cur], [mn,mx]=aimRange(p.type,armOf(p)), r=aimTrack.getBoundingClientRect(), k=aimKnob.offsetHeight;
+  p.angle=Math.round(mn+clamp((r.bottom-k/2-(y+slOff))/Math.max(1,r.height-k),0,1)*(mx-mn));
+}
+const slEnd=e=>{ if(e&&e.pointerId!==slPtr) return; slPtr=null; aimSl.classList.remove('held'); };
+aimSl.addEventListener('pointerdown',e=>{ e.preventDefault(); if(slPtr!==null||!canAct()||!slFree(players[cur])) return;
+  const kr=aimKnob.getBoundingClientRect(), ky=kr.top+kr.height/2; slOff=Math.abs(e.clientY-ky)<=kr.height/2+4?ky-e.clientY:0;
+  slPtr=e.pointerId; if(aimSl.setPointerCapture) aimSl.setPointerCapture(e.pointerId); aimSl.classList.add('held'); slideAim(e.clientY); });
+aimSl.addEventListener('pointermove',e=>{ if(slPtr===e.pointerId&&canAct()&&slFree(players[cur])) slideAim(e.clientY); });
+aimSl.addEventListener('pointerup',slEnd); aimSl.addEventListener('pointercancel',slEnd);
+aimSl.addEventListener('contextmenu',e=>e.preventDefault());
+// every frame (tickHud): shown while the player can act, a drive button lit while it's held, the knob at the aim with its angle on it
+function touchTick(p){
+  if(!touchUI.matches||!p) return;
+  const live=canAct(); if(stageEl._live!==live){ stageEl._live=live; stageEl.classList.toggle('touchLive',live); }
+  for(const [b,k] of moveBtns){ const h=live&&holds[k]; if(b._h!==h){ b._h=h; b.classList.toggle('held',h); } }
+  if(!live){ if(slPtr!==null) slEnd(); return; }
+  const [mn,mx]=aimRange(p.type,armOf(p)), free=slFree(p), deg=Math.round(shownAim(p.angle));
+  setVar(aimSl,'--f',(mx>mn?clamp((p.angle-mn)/(mx-mn),0,1):0.5).toFixed(4)); setVar(aimSl,'--tc',COLORS[p.team]);
+  setText(aimKnob.firstChild,deg+'°'); if(aimSl._deg!==deg){ aimSl._deg=deg; aimSl.setAttribute('aria-valuenow',deg); }
+  if(aimSl._free!==free){ aimSl._free=free; aimSl.classList.toggle('off',!free); if(!free) slEnd(); }
+}
 // a finger lifted after its button was disabled never reaches the button, so catch it here
 function dropPointer(e){ for(const k in holdPtr) if(holdPtr[k]===e.pointerId){ holds[k]=false; delete holdPtr[k]; }
   if(dragPtr===e.pointerId){ dragPtr=null; fireBtn.classList.remove('off'); } }

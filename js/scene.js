@@ -68,4 +68,6 @@ function buildScene(tk){
 // the time-of-day wash applied to a foreground colour drawn outside the cached terrain (tufts)
 function fgColor(hex){ const f=SCENE.time.fg; if(!f) return hex; const a=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)), b=[1,3,5].map(i=>parseInt(f.slice(i,i+2),16));
   return '#'+a.map((v,i)=>Math.round(v*b[i]/255).toString(16).padStart(2,'0')).join(''); }
+// every #rrggbb colour of palette o (a biome's soil, cap, crystal) through fgColor: the ground's colours in the time of day's light
+function fgPal(o){ const r={}; for(const k in o) r[k]=typeof o[k]==='string'&&o[k][0]==='#'?fgColor(o[k]):o[k]; return r; }
 function inkColor(){ return mixHex(SCENE.biome.ink,'#0b1026',SCENE.time.inkNight||0); } // foreground outline

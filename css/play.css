@@ -33,6 +33,12 @@
 .roster .c s{grid-column:2;position:relative;display:block;min-width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
 .roster .c s::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--hp)*100%);background:color-mix(in srgb,var(--tc) 70%,#fff);border-radius:3px}
 .roster .c.hot{box-shadow:0 0 0 2px #fff}
+/* the side to move: its name and the moving vehicle's chip blink once a second (#hud.tick, half of each second: tickHud), the chip's
+   ring flashing the team colour while they're lit and back to white while they're dimmed. Held lit with reduced motion */
+.pl.hot .who,.roster .c.hot{transition:opacity .2s,box-shadow .2s}
+.pl.hot .roster .c.hot{box-shadow:0 0 0 2px var(--tc),0 0 8px var(--tc)}
+#hud.tick .pl.hot .who,#hud.tick .pl.hot .roster .c.hot{opacity:.4}
+#hud.tick .pl.hot .roster .c.hot{box-shadow:0 0 0 2px #fff}
 .roster .c.dead{opacity:.35}
 .roster .c.dead s{background:rgba(255,255,255,.12)}
 /* the middle: the match clock over the Sudden Death countdown in the bar's centre, and the wind gauge beside it on the side the
@@ -88,6 +94,27 @@
 #fsBtn svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #fsBtn .exit,#fsBtn.on .enter{display:none}
 #fsBtn.on .exit{display:block}
+/* touch screens only: tall pill-shaped drive buttons in the stage's lower corners, faint until pressed, and an aim slider under the full screen
+   button (top: the highest aim), its knob in the team colour with the angle on it. Both show on the player's own turn (#stage.touchLive:
+   touchTick, input.js); the slider dims while the aim isn't the player's to set (muddied, a Death Roll, Musk Spray) */
+.touchMove,#aimSlide{display:none}
+@media (pointer:coarse){ .touchMove,#aimSlide{display:flex} }
+.touchMove{position:absolute;bottom:14px;z-index:2;width:64px;height:96px;border-radius:32px;padding:0;align-items:center;justify-content:center;
+  background:rgba(10,12,30,.5);border:1.5px solid rgba(255,255,255,.7);opacity:0;pointer-events:none;transition:opacity .2s;touch-action:none}
+#moveL{left:14px} #moveR{right:14px}
+.touchMove svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+#stage.touchLive .touchMove{opacity:.22;pointer-events:auto}
+#stage.touchLive .touchMove.held{opacity:.85;transition-duration:.05s}
+#aimSlide{--f:.5;--tc:#fff;position:absolute;right:10px;top:58px;z-index:2;width:40px;height:calc(min(240px,100% - 154px)*.7);padding:4px;border-radius:20px;
+  background:rgba(10,12,30,.45);border:1px solid rgba(255,255,255,.25);box-shadow:0 2px 6px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;touch-action:none}
+#aimSlide .track{position:relative;flex:1}
+#aimSlide .track::before{content:"";position:absolute;left:50%;top:15px;bottom:15px;width:4px;margin-left:-2px;border-radius:2px;background:rgba(255,255,255,.3)}
+#aimSlide i{position:absolute;left:0;right:0;top:calc((1 - var(--f))*(100% - 30px));height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:#fff;box-shadow:0 0 0 3px var(--tc),0 2px 5px rgba(0,0,0,.4)}
+#aimSlide b{font-size:11px;font-weight:700;line-height:1;color:#1a1430;margin-left:2px}
+#stage.touchLive #aimSlide{opacity:.6;pointer-events:auto}
+#stage.touchLive #aimSlide.held{opacity:1;transition-duration:.05s}
+#stage.touchLive #aimSlide.off{opacity:.25;pointer-events:none}
 #pauseMenu{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,10,24,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);color:#fff}
 #pauseMenu .box{display:flex;flex-direction:column;gap:10px;width:100%;max-width:300px;padding:20px 18px 14px;border-radius:20px;text-align:center;background:linear-gradient(180deg,var(--hud1),var(--hud2));box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.14)}
 #pauseMenu h2{margin:0 0 4px;font-size:30px;font-weight:700}
@@ -210,7 +237,7 @@
 @media (max-width:759px){
   .mid{display:flex;flex-direction:column} #clock{margin-top:2px} #hud .mid #wind{transform-origin:50% 0}
 }
-/* phones on their side: a one-line HUD and every control in one thin row under the battlefield (weapons, move and aim, Fire) */
+/* phones on their side: a one-line HUD and every control in one row under the battlefield (weapons, move and aim, Fire), its buttons 50 px tall */
 @media (max-height:500px) and (orientation:landscape){
   #hud{padding:4px 12px 3px;gap:10px}
   .pl{padding:2px 8px 4px;margin:-2px -8px -4px}
@@ -225,24 +252,24 @@
   #wind svg{width:40px;height:12px}
   #clock,#dbl{margin:0} #clock{font-size:12px}
   #dbl{font-size:10px;padding:1px 5px}
-  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr) auto;column-gap:8px;row-gap:3px;padding:3px 10px 4px}
+  #controls{display:grid;grid-template-columns:minmax(0,1fr) 170px minmax(110px,.6fr) auto;grid-template-rows:auto 50px;column-gap:8px;row-gap:5px;padding:5px 10px 6px}
   #modes{grid-column:4;grid-row:2;gap:3px}
   #modes span{display:none}
   #modes button{padding:0 7px;border-radius:7px}
-  #modes svg{width:13px;height:13px}
-  #timer{grid-column:1/-1;height:3px}
+  #modes svg{width:16px;height:16px}
+  #timer{grid-column:1/-1;height:4px}
   #arms{grid-column:1;grid-row:2;gap:5px}
   #controls .row{grid-column:2;grid-row:2;min-height:0}
-  #fire{grid-column:3;grid-row:2;padding:14px 4px 1px;font-size:13px;line-height:1.05;border-radius:12px}
+  #fire{grid-column:3;grid-row:2;padding:18px 4px 5px;font-size:16px;line-height:1.05;border-radius:12px}
   #lastTick .lw{top:1px;flex-direction:row;gap:6px;padding:0 6px 0 4px;font-size:11px;line-height:1.2;border-radius:999px}
   #lastTick .lw svg{width:13px;height:8px}
   #fire small{display:none}
   #fuel{gap:4px;padding:0}
-  #fuel span{font-size:10px}
-  #fuel .tank{height:12px} #fuel .tank b{font-size:9px}
-  #arms button{padding:1px 4px;border-radius:9px}
-  #arms b{font-size:12px}
-  #arms small{font-size:9px}
+  #fuel span{font-size:12px}
+  #fuel .tank{height:16px} #fuel .tank b{font-size:11px}
+  #arms button{padding:2px 4px;border-radius:10px}
+  #arms b{font-size:14px}
+  #arms small{font-size:10.5px}
   #arms .k{display:none}
   #pauseBtn,#fsBtn{top:6px;width:32px;height:32px}
   #pauseBtn{left:8px}
@@ -252,9 +279,16 @@
   #pauseBtn::after{right:10px}
   #zoomBtns{left:8px;top:44px;width:32px}
   #zoomBtns button{height:30px;font-size:20px}
+  .touchMove{bottom:10px;width:54px;height:81px;border-radius:27px}
+  #moveL{left:10px} #moveR{right:10px}
+  .touchMove svg{width:28px;height:28px}
+  #aimSlide{right:8px;top:44px;width:32px;height:calc(min(220px,100% - 126px)*.7);padding:3px}
+  #aimSlide i{top:calc((1 - var(--f))*(100% - 26px));height:26px}
+  #aimSlide .track::before{top:13px;bottom:13px}
+  #aimSlide b{font-size:10px}
 }
 @media (max-height:500px) and (orientation:landscape) and (max-width:700px){
-  #arms b{font-size:11px}
+  #arms b{font-size:13px}
   #arms button{padding:2px 3px}
 }
 /* the performance recorder's readout (perf.js) */

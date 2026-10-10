@@ -595,7 +595,7 @@ function terrainTile(list,i,cw,ch,px){
   T.x0=Math.round((i*TILE_W-TILE_M)*px)/px; T.w=cw/px; T.h=ch/px; T.px=px; return T;
 }
 // Flat soil strata, speckles (plus pebbles and crystals in Slate crater) and crater scorch marks, painted once per map
-// and size. Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
+// and size, in the time of day's light (fgColor: see paintTile). Craters only reshape the clip, so repainting after a hit is one image copy plus the top-layer strokes.
 // Every tile runs the whole world's random sequence and draws only what lands on it, so the tiles agree at the seams.
 let soilKey='';
 // the top and bottom as generated, open air counting as bare ground at the world's bottom (nothing there shows anyway)
@@ -603,7 +603,7 @@ const soilG0=x=>{ const v=ground0[clamp(x|0,0,WORLD_W-1)]; return v<Infinity?v:w
 function soilArea(){ let area=0; for(let x=0;x<WORLD_W;x+=8) area+=(soilB0(x)-soilG0(x))*8; return area; }
 // one soil tile (area: soilArea's)
 function paintSoilTile(T,area){
-  const B=SCENE.biome, P=B.soil, ink=inkColor(), g0=soilG0, b0=soilB0, px=T.px;
+  const B=SCENE.biome, P=fgPal(B.soil), ink=fgColor(inkColor()), g0=soilG0, b0=soilB0, px=T.px;
   {
     const c=T.cv.getContext('2d'), lo=T.x0, hi=T.x0+T.w, on=(x,m)=>x>lo-m&&x<hi+m;
     c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,T.cv.width,T.cv.height); c.setTransform(px,0,0,px,-lo*px,0); // kept: carve() scorches straight onto it
@@ -615,13 +615,13 @@ function paintSoilTile(T,area){
     for(const p of terra.pieces){ if(p.xb<lo-4||p.xa>hi+4) continue;
       const s0=Math.max(Math.floor(lo/4)*4-4,Math.floor(p.xa/4)*4), s1=Math.min(Math.ceil(hi/4)*4+4,Math.ceil(p.xb/4)*4), pt=x=>p.top[clamp(x,p.xa,p.xb)-p.xa], pb=x=>Math.min(worldH+10,p.bot[clamp(x,p.xa,p.xb)-p.xa]);
       c.save(); c.beginPath(); c.moveTo(p.xa,pt(p.xa)); for(let x=p.xa;x<=p.xb;x+=4) c.lineTo(x,pt(x)); c.lineTo(p.xb+1,pt(p.xb)); c.lineTo(p.xb+1,pb(p.xb)); for(let x=p.xb;x>=p.xa;x-=4) c.lineTo(x,pb(x)); c.lineTo(p.xa,pb(p.xa)); c.clip();
-      [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,'#10121e',0.25),0.012]].forEach(([off,col,k])=>{
+      [[34,P.mid,0.03],[92,P.deep,0.018],[190,mixHex(P.deep,fgColor('#10121e'),0.25),0.012]].forEach(([off,col,k])=>{
         c.fillStyle=col; c.beginPath(); c.moveTo(s0,worldH);
         for(let x=s0;x<=s1;x+=4) c.lineTo(x,pt(x)+off+Math.sin(x*k)*9+Math.sin(x*k*2.7)*4);
         c.lineTo(s1,worldH); c.fill();
       });
       c.restore(); }
-    paintKothCore(c,lo,hi,P); // King of the Hill's bedrock (koth.js)
+    paintKothCore(c,lo,hi,B.soil); // King of the Hill's bedrock (koth.js)
     // speckle clusters, as many as the soil area needs
     const nClusters=Math.round(area/2000);
     for(let i=0;i<nClusters;i++){ const cx=rnd()*WORLD_W, cy=g0(cx)+14+rnd()*(b0(cx)-g0(cx)), show=on(cx,32);
@@ -637,7 +637,7 @@ function paintSoilTile(T,area){
         c.strokeStyle=ink; c.lineWidth=1.4; c.stroke(pp); c.fillStyle=P.mid; c.fill(pp);
         c.save(); c.clip(pp); c.fillStyle=P.speckLight; c.beginPath(); c.ellipse(x-rad*0.25,y-rad*0.45,rad*0.8,rad*0.45,0,0,7); c.fill(); c.restore(); }
       for(let i=0;i<Math.max(3,Math.round(area/20000));i++){ const x=60+rnd()*(WORLD_W-120), y=g0(x)+45+rnd()*Math.max(10,b0(x)-g0(x)-60), show=on(x,40);
-        for(let k=0;k<4;k++){ const len=8+rnd()*12, w=3+rnd()*2.4, a=-1.57+(k-1.5)*0.38+(rnd()-0.5)*0.2; if(show) shard(c,x+(k-1.5)*6,y,len,w,a,B.crystal,ink); } }
+        for(let k=0;k<4;k++){ const len=8+rnd()*12, w=3+rnd()*2.4, a=-1.57+(k-1.5)*0.38+(rnd()-0.5)*0.2; if(show) shard(c,x+(k-1.5)*6,y,len,w,a,fgPal(B.crystal),ink); } }
     }
     for(const cr of craters) if(on(cr.x,cr.r+20)) scorch(c,cr.x,cr.y,cr.r);
   }
@@ -648,10 +648,10 @@ function shard(c,x,y,len,w,a,C,ink){ // one faceted crystal
   c.lineJoin='round'; c.strokeStyle=ink; c.lineWidth=1.6; c.stroke(path); c.fillStyle=C.mid; c.fill(path);
   const face=(pts,col)=>{ c.fillStyle=col; c.beginPath(); pts.forEach((p,k)=>k?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])); c.fill(); };
   face([P(0,-w),P(len*0.75,-w),P(len,0),P(0,0)],C.hi); face([P(0,w*0.2),P(len*0.3,w),P(0,w)],C.lo);
-  const gl=P(len*0.55,-w*0.45); c.fillStyle='#fff'; c.beginPath(); c.ellipse(gl[0],gl[1],1.1,0.6,a,0,7); c.fill();
+  const gl=P(len*0.55,-w*0.45); c.fillStyle=fgColor('#ffffff'); c.beginPath(); c.ellipse(gl[0],gl[1],1.1,0.6,a,0,7); c.fill();
 }
 function scorch(c,x,y,R){ // burnt soil around a crater; the carved part hides the middle
-  c.fillStyle=SCENE.biome.scorch; c.globalAlpha=0.55; c.beginPath(); c.arc(x,y,R+9,0,7); c.fill();
+  c.fillStyle=fgColor(SCENE.biome.scorch); c.globalAlpha=0.55; c.beginPath(); c.arc(x,y,R+9,0,7); c.fill();
   c.globalAlpha=0.6; c.beginPath(); c.arc(x,y,R+4,0,7); c.fill(); c.globalAlpha=1;
   for(let i=0;i<14;i++){ const a=i*2.4+x, d=R+6+((i*37+x)%10); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1+(i%3)*0.8,0,7); c.fill(); }
 }
@@ -822,8 +822,11 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
   c.save(); c.clip(fillPath(Math.max(0,(lo>L0?lo:Math.floor(T.x0))-1),Math.min(WORLD_W-1,(hi<H0?hi:Math.ceil(T.x0+T.w))+1)));
   c.drawImage(S.cv,S.x0,0,S.w,S.h);
   c.lineJoin='round'; c.lineCap='round';
+  // Every colour here (and the soil's) comes in the time of day's light, so the ground sits in the backdrop's: fgColor, the same
+  // as a multiply by SCENE.time.fg over it all. (It was that multiply, but some phones' GPUs skipped it on a strip repainted after
+  // a hit, and the strip came out lighter than the ground round it.)
   // sunlit and shaded slopes: cel steps along the surface (L), a cool band under slopes turned from the sun, faint by moonlight
-  const nt=T0.nt??(T0.moon?0.4:1), P=B.soil, shade=mixHex(P.deep,'#1c2350',0.4), lit=(a,k)=>mixHex(a,'#fff4d6',k);
+  const nt=T0.nt??(T0.moon?0.4:1), P=fgPal(B.soil), shade=mixHex(P.deep,fgColor('#1c2350'),0.4), sunHi=fgColor('#fff4d6'), lit=(a,k)=>mixHex(a,sunHi,k);
   const band=(a,b)=>{ c.fillStyle=shade; c.globalAlpha=0.36*nt; shadeSteps(c,a,b,-1,22); shadeSteps(c,a,b,-2,12); c.globalAlpha=1; };
   // undersides: a band of deep soil going darker toward the edge, in the shade whatever the sun does
   for(const C of bots){ CH=C; const a=from(C), b=Math.min(C.b,hi+2); if(a>b) continue;
@@ -832,7 +835,7 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
   for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[1])){ band(a,b); c.strokeStyle=P.deep; c.lineWidth=7; strokeSurface(c,a,b);
     c.lineCap='butt'; c.globalAlpha=nt; c.strokeStyle=mixHex(P.base,P.speckLight,0.5); c.lineWidth=4; strokeSteps(c,a,b,1);
     c.strokeStyle=lit(mixHex(P.base,P.speckLight,0.8),0.2); c.lineWidth=2; strokeSteps(c,a,b,2); c.globalAlpha=1; c.lineCap='round'; } }
-  const cap=kothCap(P)||B.cap; // (King of the Hill's ground as made: a cap of rock, koth.js)
+  const cap=fgPal(kothCap(B.soil)||B.cap); // (King of the Hill's ground as made: a cap of rock, koth.js)
   for(const C of tops){ CH=C; for(const [a,b] of cut(C.runs[0])){
     c.globalAlpha=0.45; c.strokeStyle=P.deep; c.lineWidth=24; strokeSurface(c,a,b); c.globalAlpha=1;
     band(a,b);
@@ -865,8 +868,6 @@ function paintTile(T,S,da=-Infinity,db=Infinity){
     for(let j=firstAt(FLECK_X,a+1);FLECK_X[j]<b;j++){ const x=FLECK_X[j], p=cp(x); if(p<3) continue;
       c.fillStyle=(x*5)%3?P.speckLight:P.deep; c.beginPath(); c.arc(x,cy(x)+2.5+(p-3.5)*(((x*37)%10)/10),0.7+((x*11)%5)*0.2,0,7); c.fill(); }
   } }
-  // time-of-day wash so the ground sits in the backdrop's light
-  if(T0.fg){ c.globalCompositeOperation='multiply'; c.fillStyle=T0.fg; c.fillRect(T.x0,0,T.w,worldH); c.globalCompositeOperation='source-over'; }
   c.restore();
   // what hangs under floating ground: rock teeth (icicles on snow, crystals in slate), and roots under grassland. Placed by x,
   // on the flatter stretches of an underside, away from its ends
