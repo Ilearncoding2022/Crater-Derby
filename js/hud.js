@@ -106,7 +106,7 @@ function fuelGauge(p){
   G.setAttribute('aria-valuenow',Math.round(f*100)); G.setAttribute('aria-valuetext',Math.round(p.moves)+' moves left');
 }
 // every frame: each readout is written only when it changes, and the turn timer shrinks by transform, which needs no layout
-const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock'), sd:$('#dbl')};
+const HUD_EL={timer:$('#timer i'), fire:$('#fire'), clock:$('#clock'), sd:$('#dbl'), hud:$('#hud')};
 function tickHud(p){
   fuelGauge(p);
   const ti=HUD_EL.timer, frac=phase==='aim'&&!p.isAI?clamp(turnT/TURN_S,0,1):1;
@@ -114,6 +114,8 @@ function tickHud(p){
   setVar(HUD_EL.fire,'--pw',String(charging?power:0));
   setText(HUD_EL.clock,clockText(matchT));
   sdChip();
+  touchTick(p); // the touch screen's drive buttons and aim slider (input.js)
+  const bl=!reduceMotion&&performance.now()%1000>=500; if(HUD_EL.hud._bl!==bl){ HUD_EL.hud._bl=bl; HUD_EL.hud.classList.toggle('tick',bl); } // the side to move blinks (play.css)
 }
 const clockText=t=>{ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; };
 // the chip under the clock: how far off Sudden Death is, by the clock and by turns (whichever comes first starts it: sdLeft in

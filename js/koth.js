@@ -76,7 +76,7 @@ function kothFloorAt(x){ return koth.floor&&!demoOn?koth.floor[x]:Infinity; }
 // the bedrock's rock, from the biome's soil
 const kothRock=P=>mixHex(P.deep,'#2c3044',0.55);
 // the bedrock on a soil tile (paintSoilTile in terrain.js), from its top (the surface as made) down: dark rock with a paler, cracked
-// top edge. Its blocks and cracks come from x itself, so every tile agrees at the seams
+// top edge, in the time of day's light (fgColor; P: the biome's soil as it is). Its blocks and cracks come from x itself, so every tile agrees at the seams
 function paintKothCore(c,lo,hi,P){
   const C=koth.core; if(!C||demoOn) return;
   const a=Math.max(0,Math.floor(lo)-4), b=Math.min(WORLD_W-1,Math.ceil(hi)+4); let any=false;
@@ -84,16 +84,16 @@ function paintKothCore(c,lo,hi,P){
   for(let x=a;x<=b;x+=4){ const y=C[x]; if(y<Infinity){ body.lineTo(x,y); any=true; } else body.lineTo(x,worldH+10); }
   body.lineTo(b,worldH+10); body.closePath(); if(!any) return;
   const rock=kothRock(P);
-  c.fillStyle=rock; c.fill(body);
+  c.fillStyle=fgColor(rock); c.fill(body);
   c.save(); c.clip(body);
   const hash=k=>{ const v=Math.sin(k*12.9898)*43758.5453; return v-Math.floor(v); };
-  c.strokeStyle=mixHex(rock,'#c8ccdc',0.32); c.lineWidth=3; c.beginPath(); // its top edge
+  c.strokeStyle=fgColor(mixHex(rock,'#c8ccdc',0.32)); c.lineWidth=3; c.beginPath(); // its top edge
   for(let x=a;x<=b;x+=4){ const y=C[x]; if(y<Infinity) c.lineTo(x,y+1.5); else c.moveTo(x,worldH); } c.stroke();
-  c.strokeStyle=mixHex(rock,'#0c0e18',0.45); c.lineWidth=1.4; c.beginPath(); // cracks every 22 or so, down from the top edge
+  c.strokeStyle=fgColor(mixHex(rock,'#0c0e18',0.45)); c.lineWidth=1.4; c.beginPath(); // cracks every 22 or so, down from the top edge
   for(let x=Math.ceil(a/22)*22;x<=b;x+=22){ const y=C[x]; if(!(y<Infinity)) continue; const j=hash(x), L=10+j*22, dx=(hash(x+7)-0.5)*10;
     c.moveTo(x,y+2); c.lineTo(x+dx*0.5,y+L*0.55); c.lineTo(x+dx,y+L); }
   c.stroke();
-  c.fillStyle=mixHex(rock,'#c8ccdc',0.16); // pale flecks
+  c.fillStyle=fgColor(mixHex(rock,'#c8ccdc',0.16)); // pale flecks
   for(let x=Math.ceil(a/9)*9;x<=b;x+=9){ const y=C[x]; if(!(y<Infinity)) continue; const j=hash(x+3); if(j<0.5) continue;
     c.beginPath(); c.ellipse(x,y+8+hash(x+11)*60,1.2+j,0.8+j*0.6,j*3,0,7); c.fill(); }
   c.restore();

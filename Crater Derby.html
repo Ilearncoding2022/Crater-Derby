@@ -21,7 +21,7 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.44.1</button></span></h1>
+  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.45.0</button></span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -121,6 +121,9 @@
     <button id="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)"></button>
     <button id="fsBtn" class="hidden" aria-label="Full screen" title="Full screen"><svg class="enter" viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><svg class="exit" viewBox="0 0 20 20"><path d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg></button>
     <div id="zoomBtns"><button id="zoomIn" aria-label="Zoom in (+)" title="Zoom in (+)">+</button><button id="zoomOut" aria-label="Zoom out (−)" title="Zoom out (−)">−</button></div>
+    <button id="moveL" class="touchMove" data-hold="left" aria-label="Drive left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg></button>
+    <button id="moveR" class="touchMove" data-hold="right" aria-label="Drive right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button>
+    <div id="aimSlide" role="slider" aria-label="Aim" aria-orientation="vertical"><div class="track"><i><b></b></i></div></div>
   </div>
   <div id="controls">
     <div id="timer"><i></i></div>
