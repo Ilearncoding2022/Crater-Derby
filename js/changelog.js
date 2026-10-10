@@ -4,12 +4,15 @@
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.45.1', d:'2026-10-10', t:'Matches start again', c:[
+    'Fixed: in 0.45.0 a match opened on an empty screen, with no ground, vehicles or team names'
+  ]},
   {v:'0.45.0', d:'2026-10-10', t:'Touch controls and a clearer turn', c:[
-    'Phones and tablets: tall see-through drive buttons in the battlefield's lower corners, brighter while held',
-    'Phones and tablets: an aim slider under the full screen button, its knob showing the angle in your team's colour',
+    'Phones and tablets: tall see-through drive buttons in the battlefield\'s lower corners, brighter while held',
+    'Phones and tablets: an aim slider under the full screen button, its knob showing the angle in your team\'s colour',
     'Both show only on your own turn, over wifi too',
     'A phone on its side gets a taller control bar with bigger buttons',
-    'The team to move blinks its name and its vehicle's card once a second, the card's ring flashing the team colour',
+    'The team to move blinks its name and its vehicle\'s card once a second, the card\'s ring flashing the team colour',
     'Phones: the ground no longer shows lighter stripes where shots have landed'
   ]},
   {v:'0.44.1', d:'2026-10-10', t:'Vehicles shown on the joining device', c:[
