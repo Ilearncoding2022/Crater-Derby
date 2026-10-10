@@ -5,7 +5,10 @@
 #menu>:not(#vehInfo){width:100%;max-width:1560px}
 #menu h1{font-size:48px;line-height:1;margin:0;font-weight:700;letter-spacing:-.5px;text-align:center}
 /* the version sits just right of the title without pushing it off centre */
-#menu h1 .ver{display:inline-block;width:0;margin-left:8px;white-space:nowrap;font-size:14px;font-weight:500;letter-spacing:0;opacity:.55}
+#menu h1 .ver{display:inline-block;width:0;margin-left:8px;white-space:nowrap;font-size:14px;font-weight:500;letter-spacing:0}
+/* (a button: it opens what's new) */
+#verBtn{margin:0 -6px;padding:3px 6px;border-radius:8px;background:transparent;color:var(--text);font-weight:500;opacity:.55;text-decoration:underline dotted;text-underline-offset:3px;transition:opacity .12s,background .12s}
+#verBtn:hover,#verBtn:focus-visible{opacity:1;background:var(--panel2)}
 @media (max-width:479px){ #menu h1 .ver{display:block;width:auto;margin:4px 0 0} }
 .seg{display:flex;background:var(--panel2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;padding:12px 8px;background:transparent;border-radius:10px;font-weight:500}
@@ -138,6 +141,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #vehInfo .rates u.on{background:var(--lv)}
 #vehInfo .lv1{--lv:#e5484d} #vehInfo .lv2{--lv:#f2811d} #vehInfo .lv3{--lv:#f2c21b} #vehInfo .lv4{--lv:#3fb950} #vehInfo .lv5{--lv:#3b8cf0}
 #start{padding:16px;font-size:20px;font-weight:600;background:var(--fire);color:var(--firetext);border-radius:16px}
+/* Play over wifi under Start match (wifi.js), quieter */
+#startBox{display:flex;flex-direction:column;gap:8px}
+#wifiBtn{padding:10px;font-size:16px;font-weight:600;background:var(--panel2)} #wifiBtn[hidden]{display:none}
 .fx{font-size:15px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:8px}
 .fx input{width:18px;height:18px}
 .rules{font-size:14px;color:var(--muted);line-height:1.45}
@@ -218,7 +224,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .dropBody{grid-template-columns:minmax(0,1fr) min(620px,58%);gap:28px}
   .mapView{aspect-ratio:auto;min-height:220px}
   .foot{display:grid;grid-template-columns:1fr auto minmax(240px,320px);grid-template-areas:"rules fx start";align-items:center;gap:20px}
-  .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #start{grid-area:start}
+  .foot .rules{grid-area:rules} .foot .fx{grid-area:fx} .foot #startBox{grid-area:start}
 }
 /* wide: the teams either side of the gallery, their tops level with its cards (Random all for both teams over the cards gets a row of its own), and
    Start match up in the top-right corner over the second team (moved there by menu.js), the title and setup row in the middle */
@@ -234,7 +240,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .top{position:relative}
   .top #elRing{position:absolute;grid-area:ring;inset:0 0 -56px;display:flex;justify-content:center;margin:0}
   .top .elPent{width:100%;height:100%;max-width:none}
-  .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #start{grid-area:start}
+  .top h1{grid-area:title} .setupRow{grid-area:setup;justify-self:center} .top #startBox{grid-area:start}
   .foot{grid-template-columns:1fr auto;grid-template-areas:"rules fx"}
 }
 /* wider still: five cards across, each as wide as it was four across (154px), the teams narrower to make room. To keep the longer
@@ -266,3 +272,45 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 .team.mine{box-shadow:inset 0 0 0 2px var(--tc)}
 .team h3 button.tname.ro{cursor:default} .team h3 button.tname.ro::after{content:none} .team h3 button.tname.ro:hover{background:transparent}
 .team .drv:disabled{opacity:1;cursor:default}
+
+/* What's new (changelog.js): a box over the whole page, tabs for how far back, then each release with its changes; only the list scrolls */
+#changelog,.modal{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px 16px;background:rgba(8,10,24,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#changelog .box,.modal .box{display:flex;flex-direction:column;gap:14px;width:100%;max-width:620px;max-height:100%;padding:18px 18px 8px;border-radius:20px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#changelog .logHead,.modal .logHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#changelog h2,.modal h2{margin:0;font-size:28px;font-weight:700}
+#logClose,.modal .xBtn{width:40px;height:40px;flex:none;font-size:26px;line-height:1;background:var(--panel2)}
+#logTabs button{padding:10px 6px;font-weight:600;white-space:nowrap}
+#logTabs .n{display:inline-block;min-width:22px;margin-left:4px;padding:1px 6px;border-radius:10px;font-size:13px;background:var(--panel2);color:var(--muted)}
+#logTabs button.on .n{background:var(--fire);color:var(--firetext)}
+#logList{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-color:var(--btn) transparent;margin:0 -18px;padding:0 18px 10px;user-select:text;-webkit-user-select:text}
+#logList:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.logRel{padding:12px 0;border-top:1px solid var(--panel2)} .logRel:first-child{border-top:0;padding-top:2px}
+.logRel h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 6px;font-size:18px;font-weight:600}
+.logRel h3 .v{padding:1px 8px;border-radius:8px;font-size:15px;background:var(--panel2)}
+.logRel h3 .d{margin-left:auto;font-size:13px;font-weight:400;color:var(--muted);white-space:nowrap}
+.logRel ul{margin:0;padding-left:22px;font-size:15px;line-height:1.45}
+.logRel li+li{margin-top:3px}
+.logNone{margin:24px 0;text-align:center;color:var(--muted)}
+@media (max-width:479px){ #logTabs button{font-size:14px} #logTabs .n{display:none} .logRel h3 .d{margin-left:0;width:100%} }
+
+/* Play over wifi (wifi.js): the two ways to link as cards, then the direct link's code to show and camera to scan with, side by
+   side where there's room. The code stays dark on white whatever the theme, for the cameras */
+#wifiBox .box{max-width:720px;overflow:auto}
+#wifiBox .wifiView[hidden],#wifiBox figure[hidden],#wifiBox button[hidden]{display:none}
+.wifiLead,.wifiNote{margin:0;font-size:15px;line-height:1.45;color:var(--muted)}
+.wifiNote.bad{color:var(--danger)}
+.wifiCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.wifiCard{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:var(--panel2)}
+.wifiCard h3{margin:0;font-size:19px;font-weight:600}
+.wifiCard p{flex:1;margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
+.wifiBtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.wifiBtns button{flex:1 1 auto;padding:11px 14px;font-weight:600}
+#wifiBox button.go{background:var(--fire);color:var(--firetext)}
+.wifiOl{margin:0;padding-left:22px;font-size:15px;line-height:1.5} .wifiOl li+li{margin-top:6px}
+#wifiSteps,#wifiLink{display:flex;flex-direction:column;gap:12px}
+.wifiPair{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.wifiPair figure{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1 1 260px;max-width:320px;margin:0}
+.wifiPair figcaption{font-size:14px;line-height:1.4;text-align:center}
+#wifiQR{border-radius:10px;image-rendering:pixelated}
+.wifiPair .cam{width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#000}
+#wifiCam{width:100%;height:100%;object-fit:cover;display:block}

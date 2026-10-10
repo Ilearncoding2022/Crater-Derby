@@ -7,7 +7,9 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 
 export const GAME=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..','..');
 export const PORT=+(process.argv[2]||8790);
-export const relayURL=`http://127.0.0.1:${PORT}/`, fileURL=pathToFileURL(path.join(GAME,'Crater Derby.html')).href;
+// relayURL: the address the host's code holds (?wifi: the page links at once); relayBase: the game from the relay, linking only
+// when asked (Play over wifi)
+export const relayBase=`http://127.0.0.1:${PORT}/`, relayURL=relayBase+'?wifi', fileURL=pathToFileURL(path.join(GAME,'Crater Derby.html')).href;
 export const QUICK=!!process.env.WIFI_QUICK;
 // [width, height, device pixels per css pixel, a phone]
 export const LAPTOP=[1600,1000,1], PHONE=[844,390,2,true], PORTRAIT=[390,844,2,true];

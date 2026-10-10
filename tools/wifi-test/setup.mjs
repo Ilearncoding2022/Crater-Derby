@@ -1,7 +1,7 @@
 // Two tabs linked over the relay share one setup screen: the host's rules and teams reach the guest, the guest's team reaches the
 // host, neither can touch the other's, the host's Start starts both on the same map, Disconnect gives each its own setup back, a
 // reloaded guest links again, and a tab can choose to play on its own. Screenshots go to the system's temp folder
-import {startRelay,browser,check,sleep,finish,noErrors,relayURL,LAPTOP,PORTRAIT} from './harness.mjs';
+import {startRelay,browser,check,sleep,finish,noErrors,relayURL,relayBase,LAPTOP,PORTRAIT} from './harness.mjs';
 import os from 'node:os'; import path from 'node:path';
 await startRelay({SEAT_HOLD_MS:'60000'});
 const br=await browser(), OUT=os.tmpdir();
@@ -62,20 +62,30 @@ await H.ev("$('#menuBtn').click(); newGame(); true");
 check(await H.until("onMenu()&&lobby.linked")&&await G.until("onMenu()&&lobby.linked"),'New game: both back on the setup, still linked');
 
 await G.ev("$('#netOff').click(); true");
-check(await G.until("!lobby.linked&&net.state==='idle'&&$('#netTitle').textContent==='Play over wifi'"),'the guest disconnects: unlinked, and may link again');
+check(await G.until("!lobby.linked&&net.state==='idle'&&$('#netBar').hidden&&!$('#wifiBtn').hidden"),'the guest disconnects: unlinked, the bar gone and Play over wifi back');
 check(await G.ev("setup.teams===2&&setup.mode==='dm'&&setup.map.biome==='random'&&!$('#modeSeg').classList.contains('hidden')&&!$('#gameSeg').inert"),'its own setup is back, all of it its own');
 check(await H.until("!lobby.linked&&$('#netTitle').textContent==='Waiting for the other device'"),'the host waits again, with the QR code');
 check(await H.ev("setup.teams===2&&setup.teamSize===1&&setup.map.biome==='random'&&teamName(0)!=='Rex'"),'and has its own setup from before back');
-await G.ev("$('#netGo').click(); true");
+await G.ev("$('#wifiBtn').click(); true");
+check(await G.until("!$('#wifiBox').classList.contains('hidden')&&$('#wifiServer').textContent==='Link this device'"),'Play over wifi opens its box, the server\'s card ready to link');
+await G.ev("$('#wifiServer').click(); true");
 check(await G.until("lobby.linked")&&await H.until("lobby.linked&&lobby.peerLinked"),'the guest links again');
-await G.ev("location.reload(); true"); await sleep(200); await G.go(relayURL);
-check(await G.until("lobby.linked&&net.role==='guest'"),'a reloaded guest links again in its seat');
+check(await G.ev("$('#wifiBox').classList.contains('hidden')&&$('#wifiBtn').hidden"),'the box closes, and the button hides while linked');
+await G.ev("location.reload(); true"); await sleep(200); await G.go(relayBase);
+check(await G.until("lobby.linked&&net.role==='guest'"),'a reloaded guest links again in its seat, without ?wifi');
 check(await H.until("lobby.peerLinked&&!$('#start').disabled"),'and the host may start');
 await H.ev("$('#netOff').click(); true");
 check(await G.until("!lobby.linked&&net.state==='idle'&&net.why==='kicked'"),'the host disconnects: the guest is let go, and told');
 check(await H.until("!lobby.linked&&net.role==='host'&&$('#netTitle').textContent==='Waiting for the other device'"),'the host waits for another device');
 await H.ev("$('#netOff').click(); true");
-check(await H.until("net.state==='idle'&&$('#netTitle').textContent==='Play over wifi'"),'Play on this device only');
-await H.go(relayURL); await sleep(800);
+check(await H.until("net.state==='idle'&&$('#netBar').hidden&&!$('#wifiBtn').hidden"),'Play on this device only');
+await H.go(relayBase); await sleep(800);
 check(await H.ev("net.state==='idle'"),'is remembered through a reload');
+// opened from the relay without ?wifi: it waits for the button; with it, it links at once, and the ?wifi comes off the address
+const P=await br.tab(relayBase); await sleep(800);
+check(await P.ev("net.state==='idle'&&$('#netBar').hidden&&!$('#wifiBtn').hidden"),'a page opened without ?wifi doesn\'t link by itself');
+await P.ev("$('#wifiBtn').click(); $('#wifiServer').click(); true");
+check(await P.until("net.state==='open'&&net.role==='host'"),'Play over wifi, Link this device: it hosts');
+const Q=await br.tab(relayURL);
+check(await Q.until("lobby.linked&&net.role==='guest'")&&await Q.ev("location.search===''"),'a page opened from the host\'s code links at once, and its address loses the ?wifi');
 noErrors(br); finish();

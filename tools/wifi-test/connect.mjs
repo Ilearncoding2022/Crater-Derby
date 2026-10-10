@@ -1,11 +1,11 @@
 // Two tabs on the relay: served by it, seated, messages both ways, the relay restarted under them (each back in its own seat), the
 // guest's tab duplicated (the two don't fight over its seat) and reloaded (the same seat), the guest let go, the host leaving; and the page from disk, where wifi play stays off
-import {startRelay,browser,check,sleep,finish,noErrors,relayURL,fileURL} from './harness.mjs';
+import {startRelay,browser,check,sleep,finish,noErrors,relayURL,fileURL,PORT} from './harness.mjs';
 let relay=await startRelay();
 const br=await browser();
 const H=await br.tab(relayURL), G=await br.tab(relayURL);
 check(await H.ev('netProbe()')===true,'the host tab knows it was served by the relay');
-check(JSON.stringify(await H.ev('net.urls')).includes(':'+relayURL.split(':')[2]),'and the address on the network');
+check(JSON.stringify(await H.ev('net.urls')).includes(':'+PORT+'/'),'and the address on the network');
 const idH=await H.ev('net.id'), idG=await G.ev('net.id');
 check(idH!==idG&&/^[0-9a-f]{32}$/.test(idH),'each tab has its own id');
 const listen="window.log=[]; ['state','seat','peer','hi'].forEach(t=>netOn(t,m=>log.push(t+':'+JSON.stringify(m)))); true";

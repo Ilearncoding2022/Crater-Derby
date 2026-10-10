@@ -554,7 +554,7 @@ $('#start').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if
 // at the foot under everything else on a narrower one, where it comes after the picks. The elements' ring likewise: up in the
 // top-left corner over the first team when wide, under the gallery's cards when not
 const wideMenu=matchMedia('(min-width:1280px)');
-function placeStart(){ const b=$('#start'), r=$('#elRing');
+function placeStart(){ const b=$('#startBox'), r=$('#elRing'); // (Start match with Play over wifi under it)
   if(wideMenu.matches){ $('#menu .top').append(b); $('#menu .top').prepend(r); } else { $('#menu .foot').prepend(b); $('#menu .cards').after(r); } }
 wideMenu.addEventListener('change',placeStart); placeStart();
 $('#rematch').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi: lobby.js)

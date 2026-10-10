@@ -21,7 +21,7 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.42.0</span></h1>
+  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.43.0</button></span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -101,7 +101,7 @@
     </div>
   </details>
   <div class="foot">
-  <button id="start">Start match</button>
+  <div id="startBox"><button id="start">Start match</button><button id="wifiBtn" aria-haspopup="dialog">Play over wifi</button></div>
   <label class="fx"><input type="checkbox" id="fxToggle" checked> Bloom, grading and grain</label>
   <details class="rules"><summary>How to play</summary><p>20 seconds per turn. Wind changes every turn. Each vehicle has two weapons to pick from every turn, plus an ultimate: every 3rd turn of yours earns one shot of it, and you can hold up to 3. Aim by dragging the dial on the arc in front of your gun, or with ↓/↑ (S/W). Terrain blows apart where shells land. On floating ground, anything that falls off is lost. Long flights hit harder, up to 2×, counting from about two seconds after launch (parachute time counts half). Once every vehicle has had 5 turns, Sudden Death begins: every hit does double damage and every turn earns an ultimate charge. Two to four teams play, every one against the others: the teams take turns, each moving its vehicles in order, and blasts hurt teammates too. Every few turns a supply crate parachutes in: drive over it for a repair, a shield, an ultimate charge or a boost. Each match is set at a random time of day: dawn, noon, dusk or night. Last team standing wins. In <b>King of the Hill</b>, two teams fight over the hill in the middle of the map: every vehicle inside the zone round its summit scores at every turn change, 2 points while only its team is in the zone and 1 while both are, and each one still in it at the final whistle (8:00) scores 5 more. A vehicle destroyed sits out its next two turns, then comes back at its base. The zone closes in a little every minute, and from 5:00 Sudden Death's lightning strikes only those outside it. Most points wins; level on points, the team with more health left.</p></details>
   </div>
@@ -139,6 +139,7 @@
     <div class="box">
       <h2 id="pauseTitle">Paused</h2>
       <p id="pauseNote" class="note" hidden></p>
+      <button id="pauseRelink" class="go" hidden>Link again</button>
       <button id="resume" class="go">Resume</button>
       <button id="pauseRestart">Restart match</button>
       <button id="pauseQuit">New game</button>
@@ -160,10 +161,49 @@
   </div>
 </section>
 
+<div id="changelog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="logTitle"><!-- what's new (changelog.js), from the version beside the title -->
+  <div class="box">
+    <div class="logHead"><h2 id="logTitle">What's new</h2><button id="logClose" aria-label="Close">&times;</button></div>
+    <div class="seg" id="logTabs" role="tablist" aria-label="When"><button role="tab" data-tab="this" aria-controls="logList">This week <span class="n"></span></button><button role="tab" data-tab="last" aria-controls="logList">Last week <span class="n"></span></button><button role="tab" data-tab="before" aria-controls="logList" title="Before last week, up to 30 days back">Before <span class="n"></span></button></div>
+    <div id="logList" role="tabpanel" tabindex="0"></div>
+  </div>
+</div>
+
+<div id="wifiBox" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="wifiTitle"><!-- Play over wifi (wifi.js): how to link the two devices -->
+  <div class="box">
+    <div class="logHead"><h2 id="wifiTitle">Play over wifi</h2><button id="wifiClose" class="xBtn" aria-label="Close">&times;</button></div>
+    <div id="wifiPick" class="wifiView">
+      <p class="wifiLead">One match on two devices, each on its own screen. Both must be on the same wifi.</p>
+      <div class="wifiCards">
+        <section class="wifiCard"><h3>Through a computer</h3><p>The easiest: the other device just scans a code with its camera. The game has to be started with <b>Play Crater Derby.bat</b> on a Windows computer with Node.js.</p><div class="wifiBtns"><button id="wifiServer" class="go">Link this device</button></div></section>
+        <section class="wifiCard"><h3>Direct, by camera</h3><p>No server: each device opens the game file and scans the other's code with its own camera (a laptop's webcam too).</p><div class="wifiBtns"><button id="wifiHost" class="go">Show my code</button><button id="wifiJoin">Scan a code</button></div></section>
+      </div>
+    </div>
+    <div id="wifiSteps" class="wifiView" hidden>
+      <ol class="wifiOl">
+        <li>On a Windows computer, open the game's folder and double-click <b>Play Crater Derby.bat</b>. It needs Node.js, free from nodejs.org.</li>
+        <li>The game opens in the browser. Press <b>Play over wifi</b> there, then <b>Link this device</b>.</li>
+        <li>Scan the code it shows with the other device's camera.</li>
+      </ol>
+      <p class="wifiNote">If Windows asks, let Node through the firewall on private networks.</p>
+      <div class="wifiBtns"><button class="wifiBack">Back</button></div>
+    </div>
+    <div id="wifiLink" class="wifiView" hidden>
+      <div class="wifiPair">
+        <figure id="wifiShow" hidden><canvas id="wifiQR" role="img" aria-label="This device's link code"></canvas><figcaption id="wifiShowCap"></figcaption></figure>
+        <figure id="wifiScan" hidden><div class="cam"><video id="wifiCam" playsinline muted></video></div><figcaption id="wifiScanCap"></figcaption></figure>
+      </div>
+      <p id="wifiStatus" class="wifiNote" aria-live="polite"></p>
+      <div class="wifiBtns"><button class="wifiBack">Back</button><button id="wifiRetry" class="go" hidden>Try again</button></div>
+    </div>
+  </div>
+</div>
+
 </div>
 <!-- Classic scripts, not ES modules, so the game still runs when opened straight from disk (file://).
      They share one global scope: each file may use anything from the files above it. -->
 <script src="js/core.js"></script>
+<script src="js/changelog.js"></script>
 <script src="js/affinity.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/skyline.js"></script>
@@ -202,9 +242,12 @@
 <script src="js/vehicles5.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/qr.js"></script>
+<script src="js/jsqr.js"></script>
 <script src="js/net.js"></script>
+<script src="js/rtc.js"></script>
 <script src="js/lobby.js"></script>
 <script src="js/sync.js"></script>
+<script src="js/wifi.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/input.js"></script>
 <script src="js/perf.js"></script>

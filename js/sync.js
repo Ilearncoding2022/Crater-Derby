@@ -168,14 +168,14 @@ const peerOK=()=>net.state==='open'&&net.peer;
 const inMatch=()=>linkedMatch()&&(playing()||resultShown());
 function peerWait(){
   const host=net.role==='host', ok=peerOK();
-  if(!inMatch()){ $('#pauseNote').hidden=true; $('#resume').disabled=false; return; }
+  if(!inMatch()){ $('#pauseNote').hidden=true; $('#pauseRelink').hidden=true; $('#resume').disabled=false; return; }
   if(!ok){ sync.away=true; sync.asked=false; sync.waitReady=false;
     if(playing()&&phase!=='over'&&(!host||phase==='banner'||phase==='aim'||sync.held)&&!paused) setPaused(true,true); }
   else if(sync.away&&host){ sync.away=false; syncResyncSoon(); }
   else if(sync.away&&!sync.asked){ sync.asked=true; netSend('rejoin'); } // (the guest asks too: a dropout too short for the relay to notice never tells the host)
-  const wait=!ok||sync.away||sync.waitReady;
-  $('#pauseNote').hidden=!wait; $('#resume').disabled=wait;
-  $('#pauseNote').textContent=net.why==='replaced'?'This match carries on in another tab of this browser.':net.state!=='open'?'Lost the connection. Trying again\u2026':!net.peer?'Waiting for '+otherName()+'\u2019s device to come back\u2026':'Getting back in step with '+otherName()+'\u2026';
+  const wait=!ok||sync.away||sync.waitReady, relink=net.via==='rtc'&&!net.peer; // (relink: the direct link dropped, and only new codes bring it back)
+  $('#pauseNote').hidden=!wait; $('#resume').disabled=wait; $('#pauseRelink').hidden=!(wait&&relink);
+  $('#pauseNote').textContent=net.why==='replaced'?'This match carries on in another tab of this browser.':relink?'The link with '+otherName()+'\u2019s device dropped. Press Link again here and on that device, and scan the codes again.':net.state!=='open'?'Lost the connection. Trying again\u2026':!net.peer?'Waiting for '+otherName()+'\u2019s device to come back\u2026':'Getting back in step with '+otherName()+'\u2026';
 }
 netOn('peer',peerWait); netOn('state',peerWait); netOn('seat',peerWait);
 // the host, at a turn's end with the guest away: it waits there

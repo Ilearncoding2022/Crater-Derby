@@ -1,6 +1,8 @@
 // Wifi play: serves the game to the local network and relays messages between the two devices in a match.
-// Run on one device (the host): node tools/serve.js [port]   (8080 unless given; the next free port if that one is taken)
-// then open the address it prints on both devices, or scan its QR code with the phone. Nothing to install: plain Node, no packages.
+// Run on one device (the host): node tools/serve.js [port] [--open]   (8080 unless given; the next free port if that one is taken)
+// then open the game on it (--open does that in the default browser, which is what Play Crater Derby.bat runs; with --open, a
+// server of this game already running on that port is used instead of starting another). In the game, Play over wifi shows the
+// code for the other device to scan. Nothing to install: plain Node, no packages.
 //
 // Pages: the game (/ and the files under css/ and js/, nothing else in the folder), and /net/info, which tells a page it was
 // served by this relay and the addresses the other device can use.
@@ -14,8 +16,7 @@
 // A seat whose page has gone is held SEAT_HOLD_MS for it (a reload, a phone waking up), then another page may take it; locked,
 // LOCK_HOLD_MS (a page closed for good doesn't hold it for ever), or until the other seat leaves.
 'use strict';
-const http=require('http'), fs=require('fs'), path=require('path'), os=require('os'), crypto=require('crypto');
-const {qrMatrix}=require('../js/qr.js');
+const http=require('http'), fs=require('fs'), path=require('path'), os=require('os'), crypto=require('crypto'), {exec}=require('child_process');
 
 const ROOT=path.join(__dirname,'..'), PAGE='Crater Derby.html', DIRS=['css','js'];
 const NET_V=1; // the protocol version: a page from another version of the game is turned away
@@ -163,28 +164,36 @@ function free(r){
 setInterval(()=>{ for(const p of pages){ if(!p.ws.alive){ p.ws.end(); continue; } p.ws.alive=false; p.ws.ping(); } },BEAT_MS).unref();
 
 /* ---------- start ---------- */
-let port=+(process.argv[2]||process.env.PORT||8080); const port0=port;
+const args=process.argv.slice(2), OPEN=args.includes('--open');
+let port=+(args.find(a=>/^\d+$/.test(a))||process.env.PORT||8080); const port0=port;
 const urls=()=>lanAddrs().map(a=>'http://'+a.ip+':'+port+'/');
-// a QR code in the terminal, dark on light whatever the terminal's colours, two rows of modules per line of text
-function qrLines(text){
-  const M=qrMatrix(text); if(!M) return [];
-  const n=M.length+4, at=(x,y)=>x>=2&&y>=2&&x<n-2&&y<n-2&&M[y-2][x-2], out=[];
-  for(let y=0;y<n;y+=2){ let s='\x1b[30;107m'; for(let x=0;x<n;x++){ const a=at(x,y), b=y+1<n&&at(x,y+1); s+=a&&b?'█':a?'▀':b?'▄':' '; } out.push('  '+s+'\x1b[0m'); }
-  return out;
+// the game in this computer's default browser
+function openPage(url){
+  const cmd=process.platform==='win32'?'start "" "'+url+'"':process.platform==='darwin'?'open "'+url+'"':'xdg-open "'+url+'"';
+  exec(cmd,e=>{ if(e) console.log('  Open '+url+' in a browser.'); });
 }
-const server=http.createServer(onRequest);
-server.on('upgrade',onUpgrade);
-server.on('error',e=>{
-  if(e.code==='EADDRINUSE'&&port<port0+10){ port++; server.listen(port,'0.0.0.0'); return; }
-  console.error('Could not start: '+e.message); process.exit(1);
-});
-server.listen(port,'0.0.0.0',()=>{
-  const U=urls();
-  console.log('\nCrater Derby over wifi\n');
-  console.log('  On this device:   http://localhost:'+port+'/');
-  if(!U.length) console.log('  No network found: connect to the wifi, then start this again.');
-  else { console.log('  On the other one: '+U[0]); for(const u of U.slice(1)) console.log('                    '+u+'  (if the first doesn\'t open)');
-    console.log('\n  Or scan this with the phone\'s camera:\n'); for(const l of qrLines(U[0])) console.log(l); }
-  console.log('\n  Both devices must be on the same wifi. If the other device can\'t open the page, allow Node through this');
-  console.log('  computer\'s firewall for private networks. Ctrl+C stops the server.\n');
-});
+// whether this game's server already answers on port p (started earlier, its window still open)
+function running(p){ return new Promise(res=>{
+  const req=http.get({host:'127.0.0.1',port:p,path:'/net/info',timeout:1500},r=>{ let b=''; r.on('data',d=>b+=d); r.on('end',()=>{ try{ res(JSON.parse(b).app==='crater-derby'); } catch(e){ res(false); } }); });
+  req.on('error',()=>res(false)); req.on('timeout',()=>{ req.destroy(); res(false); }); }); }
+function start(){
+  const server=http.createServer(onRequest);
+  server.on('upgrade',onUpgrade);
+  server.on('error',e=>{
+    if(e.code==='EADDRINUSE'&&port<port0+10){ port++; server.listen(port,'0.0.0.0'); return; }
+    console.error('Could not start: '+e.message); process.exit(1);
+  });
+  server.listen(port,'0.0.0.0',()=>{
+    const U=urls();
+    console.log('\nCrater Derby over wifi\n');
+    console.log('  On this device:   http://localhost:'+port+'/');
+    if(!U.length) console.log('  No network found: connect to the wifi, then start this again.');
+    else { console.log('  On the other one: '+U[0]); for(const u of U.slice(1)) console.log('                    '+u+'  (if the first doesn\'t open)'); }
+    console.log('\n  In the game, press Play over wifi, then Link this device: it shows a code for the other device to scan.');
+    console.log('  Both devices must be on the same wifi. If the other device can\'t open the page, allow Node through this');
+    console.log('  computer\'s firewall for private networks. '+(OPEN?'Closing this window':'Ctrl+C')+' stops the server.\n');
+    if(OPEN) openPage('http://localhost:'+port+'/');
+  });
+}
+if(OPEN) running(port).then(up=>{ if(!up) return start(); console.log('Crater Derby\'s server is already running: opening the game.'); openPage('http://localhost:'+port+'/'); setTimeout(()=>process.exit(0),500); });
+else start();
