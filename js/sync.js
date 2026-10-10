@@ -159,26 +159,35 @@ function peerWait(){
   if(!inMatch()){ $('#pauseNote').hidden=true; $('#resume').disabled=false; return; }
   if(!ok){ sync.away=true; sync.asked=false; sync.waitReady=false;
     if(playing()&&phase!=='over'&&(!host||phase==='banner'||phase==='aim'||sync.held)&&!paused) setPaused(true,true); }
-  else if(sync.away&&host){ sync.away=false; sync.resync=true; if(paused||!playing()||phase==='over') syncResyncNow(); }
+  else if(sync.away&&host){ sync.away=false; syncResyncSoon(); }
   else if(sync.away&&!sync.asked){ sync.asked=true; netSend('rejoin'); } // (the guest asks too: a dropout too short for the relay to notice never tells the host)
   const wait=!ok||sync.away||sync.waitReady;
   $('#pauseNote').hidden=!wait; $('#resume').disabled=wait;
-  $('#pauseNote').textContent=net.state!=='open'?'Lost the connection. Trying again\u2026':!net.peer?'Waiting for '+otherName()+'\u2019s device to come back\u2026':'Getting back in step with '+otherName()+'\u2026';
+  $('#pauseNote').textContent=net.why==='replaced'?'This match carries on in another tab of this browser.':net.state!=='open'?'Lost the connection. Trying again\u2026':!net.peer?'Waiting for '+otherName()+'\u2019s device to come back\u2026':'Getting back in step with '+otherName()+'\u2026';
 }
 netOn('peer',peerWait); netOn('state',peerWait); netOn('seat',peerWait);
 // the host, at a turn's end with the guest away: it waits there
 function syncHold(){ if(sync.held) return; sync.held=true; setPaused(true,true); peerWait(); }
 function fullSetup(){ return {rules:{mode:setup.mode, teams:setup.teams, teamSize:setup.teamSize, map:Object.assign({},setup.map)},
   teams:[0,1,2,3].map(t=>({t, slots:slotsOf(t), name:t<2?setup.names.player[t]:setup.names.cpu[t]}))}; }
+// whether the host is at a point to put the guest back in step: aiming (or its banner), held or settled at a turn's end, or out of
+// the match's play. A shot in the air or a turn still settling is played out first (the guest, paused, waits), and the guest gets it
+// as that turn's end (update in match.js calls syncResyncNow there): sent at once, it would start the turn that just fired over
+const resyncPoint=()=>!playing()||phase==='over'||sync.held||phase==='banner'||phase==='aim';
+function syncResyncSoon(){
+  sync.resync=true;
+  if(resyncPoint()) syncResyncNow();
+  else if(paused) setPaused(false,true); // (paused by the guest as it went: the host plays the shot out, the guest waits for it)
+}
 function syncResyncNow(){
-  const at=sync.held?'act':!playing()||phase==='over'?'over':'aim';
-  sync.held=false; sync.resync=false; sync.fullNext=true; sync.inQ=[]; sync.inbox=[];
+  const at=sync.held||playing()&&phase==='settle'?'act':!playing()||phase==='over'?'over':'aim'; // (settle: at its end, from update)
+  sync.held=false; sync.resync=false; sync.fullNext=true; sync.inQ=[]; sync.inbox=[]; sync.out=[]; sync.last=''; // (out: this device's own steps are in the snapshot)
   netSend('resync',{at, start:sync.start, setup:fullSetup(), snap:makeSnap()});
   if(playing()&&phase!=='over'){ sync.waitReady=true; if(!paused) setPaused(true,true); }
   if(at==='act'){ phase='settle'; endT=0; settleEnd(); } // (the guest runs the same turn's end)
   peerWait();
 }
-netOn('rejoin',()=>{ if(net.role!=='host'||!inMatch()||sync.waitReady) return; sync.away=false; sync.resync=true; if(paused||!playing()||phase==='over'||phase==='banner'||phase==='aim') syncResyncNow(); });
+netOn('rejoin',()=>{ if(net.role!=='host'||!inMatch()||sync.waitReady) return; sync.away=false; syncResyncSoon(); });
 netOn('ready',()=>{ if(net.role!=='host'||!sync.waitReady) return; sync.waitReady=false; peerWait(); setPaused(false); });
 netOn('resync',m=>{
   if(net.role!=='guest'||!m.start||!Number.isInteger(m.start.seed)) return;
@@ -189,7 +198,7 @@ netOn('resync',m=>{
   unpause(); newMatch({roster:R, seed:m.start.seed, viewH:m.start.viewH, lock:true}); sync.resume=m; // (made again: then syncResume, once it's loaded)
 });
 function syncResume(m){
-  sync.resume=null; sync.inQ=[]; sync.away=false; sync.asked=false; sync.held=false;
+  sync.resume=null; sync.inQ=[]; sync.out=[]; sync.last=''; sync.away=false; sync.asked=false; sync.held=false;
   projectiles=[];
   applySnap(m.snap);
   if(m.at==='act'){ phase='settle'; endT=0; settleEnd(); }

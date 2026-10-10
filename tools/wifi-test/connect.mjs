@@ -1,5 +1,5 @@
 // Two tabs on the relay: served by it, seated, messages both ways, the relay restarted under them (each back in its own seat), the
-// guest's tab reloaded (the same seat), the guest let go, the host leaving; and the page from disk, where wifi play stays off
+// guest's tab duplicated (the two don't fight over its seat) and reloaded (the same seat), the guest let go, the host leaving; and the page from disk, where wifi play stays off
 import {startRelay,browser,check,sleep,finish,noErrors,relayURL,fileURL} from './harness.mjs';
 let relay=await startRelay();
 const br=await browser();
@@ -22,6 +22,14 @@ await sleep(1500); relay=await startRelay();
 check(await H.until("net.state==='open'&&net.role==='host'",12000),'back in its own seat once the relay is back');
 check(await G.until("net.state==='open'&&net.role==='guest'&&net.peer",12000),'and the guest in its own');
 await H.ev("netSend('hi',{from:'host2'})"); check(await G.until("log.some(l=>l.includes('host2'))"),'messages flow again');
+
+// a duplicated tab (Chrome copies its sessionStorage, id and all): the new one takes the seat, the old one stops, no taking it back
+const D=await br.tab(relayURL,null,`try{ sessionStorage.setItem('craterDerby.netId','${idG}'); }catch(e){}`);
+check(await D.ev('net.id')===idG,'a duplicated tab has the same id');
+check(await D.until("net.state==='open'&&net.role==='guest'")&&await G.until("net.state==='full'&&net.why==='replaced'"),'it takes the seat, and the old tab says so');
+await sleep(2500); check(await D.ev("net.state==='open'")&&await G.ev("net.state==='full'"),'and they don\'t take it back from each other');
+await G.ev("$('#netGo').click(); true");
+check(await G.until("net.state==='open'&&net.role==='guest'")&&await D.until("net.state==='full'&&net.why==='replaced'"),'the old tab can link instead');
 
 await G.go(relayURL); check(await G.ev('net.id')===idG,'a reloaded tab keeps its id');
 check(await G.until("net.state==='open'&&net.role==='guest'"),'and gets its seat back');

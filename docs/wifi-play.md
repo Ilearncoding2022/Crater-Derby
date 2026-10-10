@@ -27,9 +27,9 @@ The tests need Chrome, Brave or Edge. Set `CHROME` to the browser's path if it i
 
 | File | Job |
 | --- | --- |
-| `tools/serve.js` | Serves `Crater Derby.html`, `css/` and `js/` only (anything else is a 404), answers `/net/info`, and relays WebSocket messages between two seats, host and guest. Its own WebSocket code, no packages. Prints the LAN address and a terminal QR code. |
+| `tools/serve.js` | Serves `Crater Derby.html`, `css/` and `js/` only (anything else is a 404), answers `/net/info`, and relays WebSocket messages between two seats, host and guest. Its own WebSocket code, no packages. Prints the LAN address and a terminal QR code. A seat whose page went is held 30 s (`SEAT_HOLD_MS`); during a match 10 minutes (`LOCK_HOLD_MS`), or until the other seat leaves. |
 | `js/qr.js` | QR encoder (byte mode, level M, versions 1 to 10). Used by the setup screen and by `serve.js`. |
-| `js/net.js` | The page's connection: `netProbe` (was the page served by the relay?), `netJoin`, `netSend(t,obj)`, `netOn(t,fn)`, `netLeave`. Keeps a seat through dropouts and reloads (tab id in `sessionStorage`), reconnects with backoff, pings every 3 s. |
+| `js/net.js` | The page's connection: `netProbe` (was the page served by the relay?), `netJoin`, `netSend(t,obj)`, `netOn(t,fn)`, `netLeave`. Keeps a seat through dropouts and reloads (tab id in `sessionStorage`), reconnects with backoff, pings every 3 s. A duplicated tab shares the id: the newer one takes the seat, and the older stops (`full`, why `replaced`) with a button to link it instead. |
 | `js/lobby.js` | The shared setup screen and the bar over the teams (`#netBar`). Who owns what: `ownsTeam(t)`, `setsRules()`, `myTeam()`. Linking and unlinking, `lobbyStart`. |
 | `js/sync.js` | The linked match: ownership (`q.remote`), command recording and playback, turn-change snapshots, pause and quit sync, dropouts and resync. |
 | `js/core.js` | `gRand`, `gSeed`, `withSeed`, `seedMix`, `lockOn`, `simT`, `wardNow`: the determinism groundwork. |
@@ -62,8 +62,10 @@ Both devices run the whole match. They stay identical because:
 ### Dropouts (step 5)
 
 - A device that loses the other pauses with a note on the pause menu (`#pauseNote`). The guest stops where it is. The host plays on to a still point first: aiming, or the end of a turn (`syncHold`).
+- When the guest is back, the host puts it back in step only at a still point (`resyncPoint`, `syncResyncSoon`). With a shot in the air or a turn still settling, the host plays it out first (unpausing itself if the guest's pause had stopped it), and the guest, still paused, gets it as that turn's end (`at:'act'`). Sent at once, it would start the turn that had just fired over on the guest.
 - When both are connected again, the host sends `resync`: `{at, start, setup, snap}`, where `at` is `aim`, `act` or `over`, and the snapshot carries every column. A guest still in that match applies it in place. A reloaded guest makes the match again from the seed (`newMatch`, then `syncResume` once it has loaded), and replies `ready`. The host stays paused until then.
 - The guest also sends `rejoin` after its own dropout, since a quick one may never reach the host.
+- A resync drops any commands not yet sent (`sync.out`) on both: the snapshot already holds what they did.
 - A reloaded host has lost the match. On its setup it links again and sends `lobby`, and the guest, still in the match, leaves it with the notice "That match ended on the host's device." `lobbySync` therefore never sends during a match (`lockOn`).
 
 ### Messages
@@ -99,13 +101,13 @@ Each file in `tools/wifi-test/` says at its top what it checks. The shared harne
 
 | Suite | Checks |
 | --- | --- |
-| `relay` | Pages served and refused, seats, relaying, holds, kick, leave, Origin check |
-| `connect` | Two tabs connect, relay restart, reload keeps the seat, page from disk stays offline |
+| `relay` | Pages served and refused, seats, relaying, holds (and a match's hold running out or lifted), kick, leave, Origin check |
+| `connect` | Two tabs connect, relay restart, a duplicated tab doesn't fight over the seat, reload keeps the seat, page from disk stays offline |
 | `setup` | Shared setup both ways, permissions, Start gives the same map, disconnect restores each device's own setup |
 | `determinism` | Same match in two tabs (different sizes, frame rates and `Math.random` seeds) identical at every turn change; `NEG=1` must fail |
 | `match` | Three whole linked matches over the relay: no drift, no full-ground resends, same ending; `DEBUG_DRIFT=1` prints differing map chunks |
 | `menus` | Pause sync, Restart and Rematch (host only), dropout wait, New game together |
-| `dropouts` | Guest reload (host's turn, own turn), guest and host connection cuts, host reload, reload on the results |
+| `dropouts` | Guest reload (host's turn, own turn), guest and host connection cuts, host reload, reload on the results, the guest's phone locked during a shot (back in step at the turn's end, never aiming the turn that fired) |
 | `repair` | Corrupted guest ground is noticed and repaired |
 | `solo` | Unlinked deathmatch and King of the Hill still play to the end |
 
@@ -132,6 +134,7 @@ Gotchas when writing or debugging tests:
 - **A portrait phone as guest** sees the host's world with a lot of plain sky above it, because the world is made for the host's screen shape.
 - **Crates in linked matches** count as landed the moment they drop; only the picture floats down. A vehicle that reaches the spot fast grabs one before it's drawn landing.
 - **A turn under way restarts after a dropout**, from where the host had the vehicle. A shot in the air is played out on the host first.
+- **`match` fails about one run in ten** with a small drift (1 HP, or the ground checksum) at the turn change after the guest's Bulldozer fires Rock Lob. It was there before the review fixes. The turn change's snapshot mends it, but it is a determinism gap to find.
 - **A host reload ends the match.** Continuing it would need the host to keep the match somewhere, for example in `sessionStorage`.
 - **One match per relay, two seats.** More devices (up to four teams), spectators or room codes would need relay and lobby changes.
 - **The relay has no authentication.** It only checks that the WebSocket's Origin matches its host. Anyone on the same network who opens the page can take a free seat. It's meant for a home network.

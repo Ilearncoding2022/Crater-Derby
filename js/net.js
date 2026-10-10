@@ -5,8 +5,8 @@
 // knows this tab by its id (kept for the tab's life, so a reload keeps it too). Messages are JSON objects {t:type,...}:
 // netSend sends one to the other device, netOn(type,fn) hears them, and these from the relay or this file itself:
 //   state  net.state changed: 'off' (not served by the relay), 'idle' (could join; net.why 'kicked' when the host let this seat
-//          go), 'connecting', 'open' (seated), 'lost' (trying again), 'full' (both seats taken, or the relay runs another version
-//          of the game: net.why)
+//          go), 'connecting', 'open' (seated), 'lost' (trying again), 'full' (both seats taken, the relay runs another version
+//          of the game, or another tab of this one took its seat: net.why 'full', 'version', 'replaced')
 //   seat   {role, peer, locked}: seated, as 'host' or 'guest'; peer: the other device is connected
 //   peer   {on}: the other device came or went
 'use strict';
@@ -46,6 +46,9 @@ function netOpen(){
   ws.onmessage=e=>{ if(net.ws!==ws) return; net.heard=performance.now(); let m; try{ m=JSON.parse(e.data); } catch(_){ return; } if(m&&typeof m.t==='string') netHear(m); };
   ws.onclose=e=>{ if(net.ws!==ws) return; net.ws=null; netStopBeat();
     if(e.code===4001){ net.want=false; net.role=null; net.peer=false; netState('idle','kicked'); return; } // the host let this seat go: it stays off
+    // another tab with this one's id took the seat (a duplicated tab copies its sessionStorage): this one stays off, or the two
+    // would take it back from each other for ever
+    if(e.code===4003){ net.want=false; net.role=null; net.peer=false; netState('full','replaced'); return; }
     if(net.state==='full'||!net.want){ if(!net.want&&net.state!=='full') netState('idle'); return; } netRetry(); };
   ws.onerror=()=>{}; // (onclose follows)
 }

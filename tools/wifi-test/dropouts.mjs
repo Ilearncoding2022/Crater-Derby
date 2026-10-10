@@ -1,7 +1,7 @@
 // Dropping out of a linked match and coming back (sync.js): the guest's page reloaded while the host aims and during its own turn,
 // the guest's connection cut while a shot is in the air, the host's connection cut, the host's page reloaded (the match ends, the
-// guest is told), and the guest's page reloaded on the results. Each match after a dropout is played on to the end: it must end the
-// same on both
+// guest is told), the guest's page reloaded on the results, and the guest's phone locked during a shot. Each match after a dropout
+// is played on to the end: it must end the same on both
 import {startRelay,browser,check,sleep,finish,noErrors,relayURL,LAPTOP,PHONE,steppedInit,DRIVER} from './harness.mjs';
 await startRelay({SEAT_HOLD_MS:'60000'});
 const br=await browser();
@@ -75,4 +75,18 @@ await G.ev('location.reload(); true'); await sleep(100); await drive(G);
 check(await until(async()=>await G.ev("phase==='over'"),400),'6: the guest\'s page reloads on the results: it\'s shown the result again');
 check(await G.ev(ending)===res,'6: the same result');
 await H.ev("$('#menuBtn').click(); true"); check(await G.until('onMenu()&&lobby.linked'),'6: New game: both back on the setup');
+// the guest's phone locked while a shot is in the air (it pauses both), and its connection lost: back, the host plays the shot out
+// and puts the guest back in step at that turn's end, never at the start of the turn that already fired
+await linkedMatch(6);
+check(await until(async()=>await H.ev("phase==='flight'")&&await G.ev("phase==='flight'")),'7: a shot in the air on both');
+await G.ev(`window.__T=turnNo; window.__again=false; window.__ats=[];
+  window.__afterStep=()=>{ if(phase==='aim'&&turnNo===__T) __again=true; };
+  const f=syncResume; syncResume=m=>{ __ats.push(m.at); f(m); if(phase==='aim'&&turnNo===__T) __again=true; }; setPaused(true); true`);
+check(await H.until('paused'),'7: the guest\'s phone locks: both paused');
+await G.ev('net.ws.close(); true');
+check(await until(carryingOn,400),'7: its connection lost and back: both carry on');
+check(await G.ev("__ats.length>0&&__ats.every(a=>a==='act')"),'7: put back in step at the turn\'s end ('+await G.ev('__ats.join()')+')');
+check(!await G.ev('__again'),'7: never back to aiming the turn that fired');
+await G.ev('window.__afterStep=null; true');
+await playOut('7');
 noErrors(br); finish();
