@@ -14,8 +14,9 @@ const ELEMS={
 const ELEM_RING=Object.keys(ELEMS);
 const elemBeats=e=>ELEM_RING[(ELEM_RING.indexOf(e)+1)%ELEM_RING.length]; // the element e beats
 const elemBeatenBy=e=>ELEM_RING[(ELEM_RING.indexOf(e)+ELEM_RING.length-1)%ELEM_RING.length]; // the element that beats e
-const VEH_ELEM={water:['frog','shrimp','croc','snowmobile'], fire:['rocket','buggy','dragon','salamander'], steel:['tank','porcupine','mole','halftrack'], sky:['drifter','thunderbird','skunk','yacht'], earth:['mortar','oak','beetle','dozer']};
+const VEH_ELEM={water:['frog','shrimp','croc','snowmobile'], fire:['rocket','buggy','dragon','salamander'], steel:['tank','porcupine','mole','halftrack'], sky:['drifter','thunderbird','skunk','yacht'], earth:['mortar','turtle','beetle','dozer']};
 for(const e in VEH_ELEM) for(const v of VEH_ELEM[e]) VEH[v].el=e;
+for(const v in VEH) if(VEH[v].hidden) VEH[v].el=VEH[VEH[v].form].el; // (a form shares its vehicle's element)
 // 1 + AFF_UP if a's element beats t's, 1 - AFF_DOWN if t's beats a's, else 1 (vehicle types)
 function affinity(a,t){ const ea=VEH[a]?.el, et=VEH[t]?.el; return !ea||!et?1:elemBeats(ea)===et?1+AFF_UP:elemBeats(et)===ea?1-AFF_DOWN:1; }
 // what by's weapons do to vehicle q, as a multiplier: 1 with no attacker (falls, the hazard, the weather), and in the setup

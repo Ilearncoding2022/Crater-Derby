@@ -19,12 +19,11 @@ function dungGroove(pr){
       rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:SCENE.biome.chunks[Math.floor(Math.random()*3)]}); }
 }
 // the Boulder against the vehicles in its way: what's ahead of it is shoved on at its pace (stepShoves in combat.js carries it over any
-// edge), slowing it a little; Deep Roots holds the Treebuchet, and the Boulder stalls against it. Its own Beetle it rolls past
+// edge), slowing it a little. Its own Beetle it rolls past
 function boulderPush(pr){
   const dir=Math.sign(pr.rv)||pr.dir;
   for(const q of players){ if(q.hp<=0||q===pr.owner||q.sunk||q.air||q.towed||!vehHitR(q,pr.x,pr.y,pr.r)) continue;
     if(Math.sign(q.x-pr.x)!==dir) continue; // only what's ahead of it
-    if(VEH[q.type].rooted){ pr.rv*=0.6; if(!pr.saidRooted){ pr.saidRooted=true; tagText(q,'Rooted','#c8ffb0',1.2); } continue; }
     if(!q.shove||q.shove.left<3) q.shove={left:(Math.abs(pr.rv)*4+4)*(VEH[q.type].slide??1),dir}; knockedBy(q,pr.owner); // (into the hazard: its KO, combat.js)
     pr.rv*=0.985; }
 }

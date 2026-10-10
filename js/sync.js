@@ -89,7 +89,7 @@ function mirrorStep(p,dt){
 // a vehicle's own picture and motion, never sent: each device animates it its own way. Its cached sprite (spr: vehicles.js) and
 // its tag's animation (tag*) too: sent, the sprite's record came without its canvas, and the guest's drawing threw at it every frame
 const LOCAL_KEYS=new Set(['remote','odo0','drv','rc0','kt0','antV','ant','muzT','recoil','kick','kickT','hitAt','odo','dustAcc','smokeAcc','deathT','deathSpin',
-  'windN','windT','throwS','flap','bare','curlA','spinA','diveA','droveNow','skiDir','aimTo','spr','tagT','tagHp','tagG','tagHold','tagLift']);
+  'swing','tuckA','morphT','flap','bare','curlA','spinA','diveA','droveNow','skiDir','aimTo','spr','tagT','tagHp','tagG','tagHold','tagLift']);
 // JSON for the match's state: a vehicle or crate as a reference ({$p}, {$c}), a Set as {$s}, numbers JSON can't hold as {$n}; anything
 // else that isn't plain data (a canvas, a function) left out
 function enc(v){

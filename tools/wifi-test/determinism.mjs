@@ -37,7 +37,7 @@ const V=Object.keys(await A.ev('VEH')), anyMap={biome:'random',hills:'random',si
 for(let i=0;i<V.length;i+=4) games.push({setup:{mode:'dm',teams:2,teamSize:2,map:anyMap}, roster:[0,1,2,3].map(j=>({team:j>>1,slot:j&1,type:V[(i+j)%V.length],human:true})), seed:1000+i*7919, viewH:640});
 games.push({setup:{mode:'dm',teams:3,teamSize:2,map:{biome:'snow',hills:0,size:'small',base:'float',layout:'tiers'}},
   roster:['dragon','salamander','mole','skunk','croc','snowmobile'].map((type,j)=>({team:j>>1,slot:j&1,type,human:true})), seed:424242, viewH:700});
-games.push({setup:{mode:'koth',teams:2,teamSize:2,map:{...anyMap,biome:'desert'}}, roster:['tank','yacht','oak','beetle'].map((type,j)=>({team:j>>1,slot:j&1,type,human:true})), seed:777, viewH:600});
+games.push({setup:{mode:'koth',teams:2,teamSize:2,map:{...anyMap,biome:'desert'}}, roster:['tank','yacht','turtle','beetle'].map((type,j)=>({team:j>>1,slot:j&1,type,human:true})), seed:777, viewH:600});
 
 for(const g of process.env.NEG?games.slice(0,1):QUICK?[games[0],games[5],games[6]]:games){
   const a=JSON.parse(await A.ev(`JSON.stringify(__play(${JSON.stringify(g)},1/60,${TURNS}))`)), b=JSON.parse(await B.ev(`JSON.stringify(__play(${JSON.stringify(g)},1/144,${TURNS}))`));

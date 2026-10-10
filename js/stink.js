@@ -82,8 +82,7 @@ function muskStep(pr){
     const s=M.k*(1-(1-MUSK_EDGE)*d/M.R), dir=Math.sign(q.x-o.x)||o.facing;
     damage(q,Math.round(pr.dmg*s*stinkK(q)*(doubleOn?2:1)*affK(o,q)),STINK_TXT,o.x,undefined,o);
     if(q.hp>0) reek(q,o,Math.max(1,Math.round(REEK_DMG*s)));
-    if(VEH[q.type].rooted) tagText(q,'Rooted','#c8ffb0',1.2); // Deep Roots: the musk only hurts
-    else if(!q.air&&!q.towed&&!q.sunk){ q.shove={left:MUSK_PUSH*s*(VEH[q.type].slide??1),dir}; if(s>0.45) tagText(q,'Blown!',BLOW_TXT,1.2); }
+    if(!q.air&&!q.towed&&!q.sunk){ q.shove={left:MUSK_PUSH*s*(VEH[q.type].slide??1),dir}; if(s>0.45) tagText(q,'Blown!',BLOW_TXT,1.2); }
     gasBurst(q.x,q.y-VEH_BOX[q.type].cy,4); }
   if(M.t<MUSK_F) return true;
   cam.hitX=pr.x; settle(); return false;

@@ -6,9 +6,9 @@
 // slots (setup.slots; a random vehicle for 'random' or an empty frame). A computer team (setup.cpu) is computer-driven throughout
 const slotCPU=(t,s)=>setup.cpu[t]||setup.slots[t][s].cpu; // who drives it
 function roster(){
-  const vk=Object.keys(VEH).filter(vehOK), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,teamCap(setup.teams)), R=[]; // (vehOK: none the mode leaves out, koth.js)
+  const vk=PICKS.filter(vehOK), any=()=>vk[Math.floor(Math.random()*vk.length)], n=clamp(setup.teamSize|0,1,teamCap(setup.teams)), R=[]; // (vehOK: none the mode leaves out, koth.js)
   for(const t of teamIds()) for(let s=0;s<n;s++){ const S=setup.slots[t][s];
-    R.push({team:t, slot:s, type:VEH[S.veh]&&vehOK(S.veh)?S.veh:any(), human:!slotCPU(t,s)}); }
+    R.push({team:t, slot:s, type:PICKS.includes(S.veh)&&vehOK(S.veh)?S.veh:any(), human:!slotCPU(t,s)}); }
   return R;
 }
 // o (linked over wifi: lobby.js): roster, the vehicles as the host picked them (else from the menu's slots); seed, the match's (else a
@@ -29,7 +29,7 @@ function newMatch(o){
     return {id:i, team:r.team, slot:r.slot, type:r.type, hp:V.hp, x, y:restY({type:r.type},x), facing:r.team?-1:1, angle:startAim(r.type), moves:V.move,
             isAI:!r.human, aiShots:0, shots:0, dealt:0, kos:0, wpn:0, turns:0, ults:0, name:teamName(r.team), home:x, pts:0, wait:0}; // (home, pts, wait: King of the Hill's base, points and turns to sit out: koth.js)
   });
-  prepArtTops(players.map(q=>q.type)); // how high each one's art reaches at every aim, for its tag (vehicles.js)
+  prepArtTops(players.flatMap(q=>VEH[q.type].form?[q.type,VEH[q.type].form]:[q.type])); // how high each one's art reaches at every aim, for its tag, in either form (vehicles.js)
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; sdZapped=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetLava(); resetSnow(); resetCrates(); caveCrates(); kothReset(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
@@ -59,12 +59,12 @@ function nextTurn(){
   wind=Math.round((gRand()*2-1)*10); sdZapped=false; koth.scored=false;
   for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
   p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
-  p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
-  p.frozeNow=!!p.frozen; p.frozen=false; // (a Frost Mine's snare: snowmobile.js)
+  p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // frozen by a Frost Mine: no driving (or leaping) this turn
+  p.frozeNow=!!p.frozen; p.frozen=false; // (snowmobile.js)
   p.drove=false; // (the computer drives toward an enemy it can't reach once a turn)
   p.mudNow=!!p.mud; p.mud=false; p.mudT=0; // Mud Flick: its aim swings by itself this turn (croc.js)
-  if(VEH[p.type].regrow) heal(p,VEH[p.type].regrow); // the Treebuchet's Regrowth
-  const earned=(doubleOn||p.turns%ULT_EVERY===0)&&p.ults<ULT_MAX; if(earned) p.ults++; // every ULT_EVERY-th turn, or every turn in Sudden Death
+  p.tucked=false; // a Turtle's Withdraw lasts until its own next turn (turtle.js)
+  const earned=!VEH[p.type].form&&(doubleOn||p.turns%ULT_EVERY===0)&&p.ults<ULT_MAX; if(earned) p.ults++; // every ULT_EVERY-th turn, or every turn in Sudden Death (the Turtle's switch needs none: turtle.js)
   if(!armOK(p,p.wpn)) switchArm(p,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); // it keeps last turn's shot, the ultimate too while a charge is left; else the first it can use (hud.js)
   charging=false; power=0; ai=null; clearHolds();
   const stink=[stinkTurn(p),lavaTurn(p),emberTurn(p)].filter(Boolean).join(' · '); // stink clouds age and drift, and they and the reek act on p (stink.js); lava ages and burns (dragon.js); an ember stuck in it burns (salamander.js)
@@ -76,7 +76,7 @@ function nextTurn(){
   const sceneTag=matchT<0.5?(kothOn()?'King of the Hill · ':'')+SCENE.time.label+' '+SCENE.biome.label.toLowerCase()+' · ':'';
   const back=p.backIn?'Back in from its base · ':''; p.backIn=false; // (respawned: koth.js)
   const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
-  const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?(p.frozeNow?'Frozen: no driving this turn':'Snared: no driving this turn'):p.mudNow?'Muddied: the aim swings by itself':(who?'':VEH[p.type].name+' · ')+'aim and fire');
+  const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':formNews(p)?formNews(p):p.snaredNow?(p.frozeNow?'Frozen: no driving this turn':'Snared: no driving this turn'):p.mudNow?'Muddied: the aim swings by itself':(who?'':VEH[p.type].name+' · ')+'aim and fire');
   const mine=linkedMatch()?p.team===myTeam():p.team===soloTeam(); // one player against the computer: your vehicle, or one of your team's the computer drives
   banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+back+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
   setControls(!p.isAI&&!p.remote); updateArms();
@@ -155,16 +155,14 @@ window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears 
 
 function fire(p,pw){
   if(linkedMatch()&&!p.remote) cmdFire(p,pw); // (to the other device, first: sync.js)
+  if(armOf(p).morph){ morph(p); return; } // the Turtle switches form, and its turn goes on: no shot (turtle.js)
   p.lastPower=pw; p.lastWind=wind; p.lastAngle=worldAim(p); p.shots++;
-  const vol=volleyOf(p,pw), W=MUZ[p.type].windup||0;
-  // a wind-up (the Treebuchet's trebuchet): every shell waits in the spoon while the arm whips up, and leaves it, in a puff of dust,
-  // the frame the arm lets go (stepProjectiles; oakArm in vehicles.js counts the same frames down in windT)
-  if(W){ for(const pr of vol){ pr.wait+=W; pr.gun=true; } p.windT=p.windN=W; p.throwS=undefined; }
-  projectiles.push(...vol);
+  if(armOf(p).withdraw) withdraw(p); // the Turtle pulls into its shell: no shot (turtle.js)
+  projectiles.push(...volleyOf(p,pw));
   if(armOf(p).lunge||armOf(p).dive) p.towed=true; // the crocodile rolls itself, the bulldozer dives: nothing else moves it meanwhile (croc.js, dozer.js)
   if(armOf(p).curl) p.curl=true; // curled up in a Shell Roll, nothing hurts it till it's home (dung.js)
   if(armOf(p).ult) p.ults--; // (it stays picked: nextTurn keeps it if a charge is left)
-  if(!W&&!armOf(p).dive){ muzzleBlast(p); p.recoil=6; }
+  if(!armOf(p).dive&&!armOf(p).withdraw){ muzzleBlast(p); p.recoil=6; }
   charging=false; power=0; phase='flight'; acc=0;
   setControls(false); clearHolds(); updateArms();
 }
@@ -202,7 +200,7 @@ function update(dt){
     } else {
       turnT-=dt;
       const k=dt*60;
-      const ad=p.mudNow||armOf(p).lunge||armOf(p).musk?0:(holds.up?1:0)-(holds.down?1:0); // a tap turns the gun one whole degree; held, it turns on smoothly after AIM_WAIT, speeding up
+      const ad=p.mudNow||aimless(armOf(p))?0:(holds.up?1:0)-(holds.down?1:0); // a tap turns the gun one whole degree; held, it turns on smoothly after AIM_WAIT, speeding up
       if(p.mudNow){ p.mudT+=dt; p.angle=mudAim(p,p.mudT); } // muddied: the aim swings by itself (croc.js)
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad,armOf(p)); }

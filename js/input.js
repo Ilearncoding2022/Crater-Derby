@@ -22,7 +22,7 @@ fuelEl.addEventListener('contextmenu',e=>e.preventDefault());
 const touchUI=matchMedia('(pointer:coarse)'), stageEl=$('#stage'), aimSl=$('#aimSlide'), aimTrack=aimSl.querySelector('.track'), aimKnob=aimSl.querySelector('i');
 const moveBtns=[[$('#moveL'),'left'],[$('#moveR'),'right']];
 let slPtr=null, slOff=0;
-const slFree=p=>!(p.mudNow||armOf(p).lunge||armOf(p).musk); // muddied, the aim swings by itself; a Death Roll and Musk Spray take none
+const slFree=p=>!(p.mudNow||aimless(armOf(p))); // muddied, the aim swings by itself; a Death Roll, Musk Spray and the Turtle's take none
 function slideAim(y){
   const p=players[cur], [mn,mx]=aimRange(p.type,armOf(p)), r=aimTrack.getBoundingClientRect(), k=aimKnob.offsetHeight;
   p.angle=Math.round(mn+clamp((r.bottom-k/2-(y+slOff))/Math.max(1,r.height-k),0,1)*(mx-mn));
@@ -108,7 +108,7 @@ const canPan=()=>playing()&&phase!=='over'&&!paused&&!!ground; // the ending: an
 // the aim angle (from the hull) toward world point w from the gun, or null when w is off the dial (a band round the arc, a little past its ends)
 function dialAim(w){
   const p=players[cur], D=aimDial(p), dx=w.x-D.x, dy=w.y-D.y, d=Math.hypot(dx,dy), deg=hullAim(p,Math.atan2(-dy,p.facing*dx)*180/Math.PI);
-  if(p.mudNow||armOf(p).lunge||armOf(p).musk) return null; // muddied, the aim swings by itself; a Death Roll takes no aim (croc.js), nor Musk Spray (stink.js)
+  if(p.mudNow||aimless(armOf(p))) return null; // muddied, the aim swings by itself; a Death Roll takes no aim (croc.js), nor Musk Spray (stink.js), nor the Turtle's (turtle.js)
   if(d<D.R*0.4||d>D.R+Math.max(D.knob*1.6,22*D.px)||deg<D.mn-25||deg>D.mx+25) return null;
   return deg;
 }

@@ -29,7 +29,8 @@ const POW_MIN=0.53, POW_MAX=1.25;
 // hover: floats over the ground instead of riding it (restY), tilting with it like the rest, climbs any slope and takes no fall damage.
 // aim0: the angle it starts a match at (45 if not given).
 // reach: how far its shots carry, as a share of the full distance (1 if not given; spawn() in combat.js).
-// regrow: HP it gets back at the start of each of its turns. rooted: Deep Roots, it can't be dragged (a grapple anchor only hurts).
+// form: the other form it switches to with its ultimate (the Turtle and its Turtle Warrior: turtle.js); hidden: a form only, never in
+// the gallery or picked at random.
 // stinkK: stink clouds and reek hurt it only this much (stink.js); a vehicle's own stink never hurts it.
 // lavaK: likewise another's lava (lava.js); a vehicle's own lava never hurts it.
 // el: its element, set from VEH_ELEM in affinity.js.
@@ -48,7 +49,7 @@ const VEH={
   mortar:{name:'Mortar', hp:220, dmg:28, splash:55, crater:28, wind:1.0, speed:0.95, move:210, w:38, h:14, aimC:67, aimS:23},
   rocket:{name:'Rocket', hp:200, dmg:40, splash:34, crater:16, wind:1.3, speed:1, move:270, w:36, h:12, aimC:30, aimS:30, reach:0.2},
   drifter:{name:'Drifter', hp:160, dmg:48, splash:65, crater:40, wind:1.0, speed:1, move:240, w:32, h:14, hover:true, aimC:50, aimS:70},
-  oak:{name:'Treebuchet', hp:250, dmg:32, splash:55, crater:30, wind:1.3, speed:0.95, move:120, w:42, h:30, aimC:55, aimS:25, regrow:5, rooted:true},
+  turtle:{name:'Turtle', hp:230, dmg:28, splash:52, crater:22, wind:0.8, speed:1, move:130, w:42, h:16, aimC:45, aimS:30, form:'ninja'},
   frog:{name:'Frog', hp:220, dmg:26, splash:45, crater:14, wind:0.8, speed:1, move:220, w:36, h:18, aimC:45, aimS:35},
   skunk:{name:'Skunk', hp:200, dmg:12, splash:40, crater:0, wind:1.2, speed:0.9, move:230, w:32, h:14, aimC:45, aimS:35, stinkK:0.75},
   shrimp:{name:'Pistol Shrimp', hp:170, dmg:44, splash:30, crater:14, wind:0, speed:1, move:200, w:31, h:12, aimC:15, aimS:40, aim0:15},
@@ -62,8 +63,11 @@ const VEH={
   salamander:{name:'Fire Salamander', hp:180, dmg:26, splash:42, crater:14, wind:1.0, speed:1, move:260, w:38, h:10, aimC:45, aimS:30, aim0:35, cling:true, lavaK:0},
   halftrack:{name:'Half-track', hp:220, dmg:28, splash:42, crater:18, wind:0.8, speed:1.1, move:200, w:40, h:16, aimC:90, aimS:90, aim0:30, climb:1.5},
   yacht:{name:'Windsurfer', hp:210, dmg:38, splash:60, crater:24, wind:2.2, speed:1, move:300, w:40, h:14, hover:true, sail:true, aimC:45, aimS:40, aim0:40},
-  dozer:{name:'Bulldozer', hp:245, dmg:38, splash:56, crater:30, wind:0.7, speed:0.95, move:150, w:42, h:16, aimC:50, aimS:25, aim0:45, plow:true, slide:0.5}
+  dozer:{name:'Bulldozer', hp:245, dmg:38, splash:56, crater:30, wind:0.7, speed:0.95, move:150, w:42, h:16, aimC:50, aimS:25, aim0:45, plow:true, slide:0.5},
+  ninja:{name:'Turtle', hp:230, dmg:14, splash:30, crater:0, wind:0.6, speed:1, move:190, w:30, h:30, aimC:50, aimS:30, aim0:50, form:'turtle', hidden:true}
 };
+// the vehicles a player can pick (a form, like the Turtle Warrior, is reached only in a match)
+const PICKS=Object.keys(VEH).filter(v=>!VEH[v].hidden);
 // lowest and highest aim, from the hull: the vehicle's, or weapon A's own where it has one (the Bulldozer's Deep Dig aims down into the ground)
 function aimRange(type,A){ const V=A&&A.aimC!==undefined?A:VEH[type]; return [V.aimC-V.aimS,V.aimC+V.aimS]; }
 // every aim any of type's weapons can take, lowest to highest (its tag's height is measured over all of them: vehicles.js)
@@ -73,8 +77,7 @@ function aimSpan(type){ let a=Infinity, b=-Infinity; for(const A of [null,...ARM
 // on a full store is lost). look: the projectile art (shells.js). Behaviours
 // (combat.js): split (levels), bounce, burst (small bombs thrown out by the blast), thrust (factor), chute, pierce (world units of ground), pellets, salvo, swarm (shell
 // counts), roll, burrow, flare (missiles called in), cloud (lightning strikes), anchor (drags a vehicle it hooks), leap (the vehicle itself
-// is the shell), tongue (a near-straight lash, reach in world units: full charge goes POW_MAX times that), spawn (froglets hatched), tunnel (a root's reach under
-// the ground, likewise; it snares), uproot (throws vehicles up), gas (a soft burst: no fire, no crater), stink (leaves a cloud
+// is the shell), tongue (a near-straight lash, reach in world units: full charge goes POW_MAX times that), spawn (froglets hatched), gas (a soft burst: no fire, no crater), stink (leaves a cloud
 // {w wide, turns it lasts, dmg to a vehicle starting its turn in it, grow: more each turn}), musk (no shell: a burst of musk all round the vehicle, as far as the charge sets, harder the tighter it is; what it reaches is hurt, blown
 // away and reeks: stink.js; the aim plays no part), fan
 // (degrees between pellets), snap (a dead-straight shot: its reach in world units, likewise), peak (a snap hits hardest at the end
@@ -94,7 +97,11 @@ function aimSpan(type){ let a=Infinity, b=-Infinity; for(const A of [null,...ARM
 // fan), cave (it drills a shallow tunnel this long just under the ground, whose roof then falls in), lava (its crater fills with a pool
 // of lava w wide: dragon.js), breath (a cone of fire this long from the jaws, with no drop and no wind; the charge sets how far it
 // reaches), spray (n smaller shells fanned round it, fan degrees apart, three to a side for six, each with its own dmg, splash, crater and lava width; one leaves the gun every gap frames after it, alternating out from the middle), whirl (it loops as it flies, like a point on the rim of a wheel rolling along its arc: yacht.js), blow (how far its burst blows a vehicle away from it, at its middle), airK (what a frame of its flight counts toward the long-flight bonus:
-// a shot flying a shell's arc k times as fast counts k, so it earns what a shell on that arc would). Stats not given come from VEH.
+// a shot flying a shell's arc k times as fast counts k, so it earns what a shell on that arc would), slide (a Carapace Run skids along the ground
+// as far as the charge sets, up to this far; the aim plays no part: bump, what it does to the vehicle it runs into; turtle.js), withdraw
+// (no shot: the Turtle pulls into its shell), morph (the ultimate that switches the vehicle to its other form, VEH form), hop3 (a leap
+// that hops on this many times in all, each landing boring a shaft), vault (a jump straight ahead as far as the charge sets, up to
+// this far, then a staff sweep over sweep units ahead and a blast at its far end). Stats not given come from VEH.
 const ULT_EVERY=3, ULT_MAX=3;
 const ARMS={
   tank:[
@@ -117,10 +124,10 @@ const ARMS={
     {id:'chute',name:'Chute Mine',tip:'Sails with the wind after its apex',look:'mine',chute:true},
     {id:'anchor',name:'Grapple Anchor',tip:'Hooks a vehicle and drags it along, over any edge in the way',look:'anchor',dmg:15,splash:36,crater:0,wind:0.6,anchor:true},
     {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}],
-  oak:[
-    {id:'acorn',name:'Acorn',tip:'A heavy acorn: hard hit, big crater, drifts in wind',look:'acorn'},
-    {id:'snare',name:'Root Snare',tip:'Tunnels under the ground as far as you charge; the vehicle it bursts under can\'t drive next turn',look:'root',dmg:16,splash:40,crater:8,tunnel:2400},
-    {id:'uproot',name:'Uproot',tip:'Giant roots throw anything in reach into the air, to slam back down',look:'seed',ult:true,dmg:30,splash:55,crater:10,uproot:150}],
+  turtle:[
+    {id:'carapace',name:'Carapace Run',tip:'A shell skids along the ground as far as you charge, up to 500: it bumps the first vehicle it meets, then slides 100 back and blows up',look:'carapace',wind:0,slide:500,bump:14},
+    {id:'withdraw',name:'Withdraw',tip:'No shot: it pulls into its shell and takes half damage until its next turn',look:'carapace',dmg:0,splash:0,crater:0,wind:0,withdraw:true},
+    {id:'rise',name:'Warrior Stance',tip:'Stands up as the Turtle Warrior, with two shots of its own, and can still fire one this turn. Then no switching back for its next two turns',look:'carapace',ult:true,morph:true}],
   frog:[
     {id:'flop',name:'Belly Flop',tip:'The frog leaps along the arc and stomps where it lands',look:'frog',leap:true,craterK:0.1},
     {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
@@ -176,12 +183,18 @@ const ARMS={
   dozer:[
     {id:'rock',name:'Rock Lob',tip:'A heavy chunk of rock: hard hit, big crater, drifts a little in wind',look:'rock'},
     {id:'berm',name:'Berm Shot',tip:'A load of earth that heaps up a mound where it lands instead of digging a crater: cover, or a heap on a vehicle',look:'clod',dmg:20,splash:36,crater:0,berm:{w:144,h:48}},
-    {id:'dig',name:'Deep Dig',tip:'Aim down into the ground: the bulldozer dives in as far as you charge, up to 400, and blasts a cave round itself, unhurt; its tunnel stays open behind it',look:'dozer',ult:true,dmg:34,splash:60,crater:28,wind:0,dive:400,aimC:-35,aimS:25}]
+    {id:'dig',name:'Deep Dig',tip:'Aim down into the ground: the bulldozer dives in as far as you charge, up to 400, and blasts a cave round itself, unhurt; its tunnel stays open behind it',look:'dozer',ult:true,dmg:34,splash:60,crater:28,wind:0,dive:400,aimC:-35,aimS:25}],
+  ninja:[
+    {id:'triplehop',name:'Triple Hop',tip:'Leaps along the arc, then hops on twice the same way, each hop shorter: every landing bores a deep shaft and hurts what is right there',look:'ninja',dmg:12,splash:30,crater:0,leap:true,hop3:3,shaft:80},
+    {id:'staff',name:'Staff Leap',tip:'Jumps straight ahead as far as you charge, up to 300, then sweeps its staff over the 150 in front: everything there is hit, teammates too, and the staff\'s far end blows up',look:'ninja',dmg:22,splash:36,crater:16,wind:0,leap:true,vault:300,sweep:150},
+    {id:'tuck',name:'Shell Stance',tip:'Drops back down as the Turtle, with its Carapace Run and Withdraw, and can still fire one this turn. Then no switching back for its next two turns',look:'ninja',ult:true,morph:true}]
 };
 function aimClamp(type,a,A){ const [mn,mx]=aimRange(type,A); return clamp(a,mn,mx); } // an aim held to what the vehicle (with weapon A) can take
 function startAim(type){ return aimClamp(type,VEH[type].aim0??45); } // where its gun points at the start (and in the menu)
 function armOf(p){ return ARMS[p.type][p.wpn||0]; } // the weapon a player has picked
-function ultReady(p){ return p.ults>0; }
+function ultReady(p){ return VEH[p.type].form?formReady(p):p.ults>0; } // (a form switch needs no charge: turtle.js)
+// a weapon that takes no aim: the Death Roll and Shell Roll, Musk Spray, and the Turtle's (turtle.js)
+const aimless=A=>!!(A.lunge||A.musk||A.slide||A.withdraw||A.morph||A.vault);
 function armOK(p,i){ const A=ARMS[p.type][i]; return (!A.ult||ultReady(p))&&!((A.leap||A.dive)&&p.snaredNow); } // a snared (or frozen) frog can't leap, nor a bulldozer dive
 const BLAST_K=1.3; // every blast's reach (damage splash, crater and the explosion drawn over it) is the VEH value times this
 const BURN=42*SHOT_K;
@@ -193,7 +206,7 @@ const VEH_SIZE=0.85, VEH_S=1.95*VEH_SIZE, VEH_A=7;
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
 // top = world units from q.y up to the roof (the health tag floats over it)
 const VEH_BOX=Object.fromEntries(Object.entries({tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},
-  rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:93.5,rx:35,ry:17.8,cy:5.8},oak:{top:98,rx:40,ry:46,cy:40},frog:{top:60,rx:40,ry:30,cy:22},
+  rocket:{top:44,rx:42,ry:26,cy:15},drifter:{top:93.5,rx:35,ry:17.8,cy:5.8},turtle:{top:58,rx:44,ry:26,cy:18},ninja:{top:80,rx:26,ry:38,cy:36},frog:{top:60,rx:40,ry:30,cy:22},
   skunk:{top:67,rx:36,ry:24,cy:16},shrimp:{top:37,rx:36,ry:20,cy:12},thunderbird:{top:77.8,rx:31,ry:28.9,cy:17.9},
   porcupine:{top:62,rx:38,ry:26,cy:18},beetle:{top:60,rx:40,ry:24,cy:16},croc:{top:40,rx:46,ry:18,cy:10},mole:{top:58,rx:42,ry:26,cy:18},
   dragon:{top:54.8,rx:34,ry:17.9,cy:6.9},snowmobile:{top:46,rx:46,ry:20,cy:9},salamander:{top:34,rx:40,ry:17,cy:6},halftrack:{top:50,rx:42,ry:24,cy:13},
@@ -219,9 +232,9 @@ const TONES={
   canvas:{hi:'#fff6df',mid:'#efd6a6',lo:'#c49c66'},
   olive:{hi:'#c3cc74',mid:'#86923f',lo:'#566029'}, sun:{hi:'#ffec8f',mid:'#f6c12d',lo:'#c98912'}, teal:{hi:'#a8e6d2',mid:'#4fa890',lo:'#2c6a61'},
   ivory:{hi:'#ffffff',mid:'#e1e5ec',lo:'#9ba4b7'}, plum:{hi:'#dcb0ee',mid:'#9d63bb',lo:'#62387f'},
-  // living things: foliage (back, base, lit clumps), bark, acorns, frog skin and its spots, throat, leather, and flat ink for mouths and knots
+  // living things: foliage (back, base, lit clumps), bark, frog skin and its spots, throat, leather, and flat ink for mouths and knots
   leaf:{hi:'#b9e27e',mid:'#63a843',lo:'#37703a'}, leafdk:{hi:'#86bd5e',mid:'#4a8a3e',lo:'#2d5a33'}, leaflt:{hi:'#e4f8b4',mid:'#a4d86a',lo:'#7ab552'},
-  bark:{hi:'#b89676',mid:'#7c5c43',lo:'#4b3728'}, acorn:{hi:'#f3cd8c',mid:'#c98f4c',lo:'#8a5a2c'}, seed:{hi:'#9a7150',mid:'#5f412e',lo:'#3b281c'},
+  bark:{hi:'#b89676',mid:'#7c5c43',lo:'#4b3728'},
   frog:{hi:'#d4f08a',mid:'#86c341',lo:'#4a852f'}, spot:{hi:'#6aa23a',mid:'#4d8530',lo:'#386427'}, throat:{hi:'#fffbe0',mid:'#f3e2a0',lo:'#c9ad62'},
   leather:{hi:'#b48154',mid:'#7a5133',lo:'#4a3020'}, ink:{hi:'#2b2233',mid:'#2b2233',lo:'#2b2233'},
   // skunk fur and its stripe, a pink nose; shrimp shell, and the water in its diving helmet
@@ -254,7 +267,12 @@ const TONES={
   sorange:{hi:'#ffc08a',mid:'#ff7424',lo:'#c2430f'}, ice:{hi:'#f4fdff',mid:'#bfe8f8',lo:'#7fb8dc'},
   magma:{hi:'#7a4440',mid:'#3e2024',lo:'#1c0c10'}, magmad:{hi:'#562e2e',mid:'#2c1418',lo:'#12060a'}, ember:{hi:'#ffe08a',mid:'#ff9a2e',lo:'#d0501a'},
   graph:{hi:'#9aa3b4',mid:'#4a5160',lo:'#252932'}, lilac:{hi:'#e8e0ff',mid:'#a58cf0',lo:'#5f48b0'},
-  cat:{hi:'#ffe48a',mid:'#f2aa18',lo:'#a46406'}, stone:{hi:'#e2dccd',mid:'#a29886',lo:'#5e564a'}
+  cat:{hi:'#ffe48a',mid:'#f2aa18',lo:'#a46406'}, stone:{hi:'#e2dccd',mid:'#a29886',lo:'#5e564a'},
+  // the Turtle's khaki skin (and in shade), its ochre shell (dark between the plates, the plates themselves, the rim of small ones),
+  // its cream belly plate, the teal of its scarf, mask and sash, and its bamboo staff
+  tskin:{hi:'#dccf98',mid:'#a1925c',lo:'#625636'}, tskindk:{hi:'#b2a473',mid:'#7e7148',lo:'#4c4229'},
+  tshell:{hi:'#c98a3e',mid:'#9a5e24',lo:'#5e3714'}, scute:{hi:'#ffdc8e',mid:'#eaa94e',lo:'#b8702a'}, tmarg:{hi:'#e6a14e',mid:'#b8722e',lo:'#744417'},
+  tbelly:{hi:'#fff6d8',mid:'#f2d796',lo:'#c79f58'}, tteal:{hi:'#a6f0e2',mid:'#2fb3a0',lo:'#157062'}, bamboo:{hi:'#f7efb0',mid:'#d0c066',lo:'#8f8130'}
 };
 function mixHex(a,b,t){ // blend two #rrggbb colours, t 0..1
   const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), A=p(a), B=p(b);

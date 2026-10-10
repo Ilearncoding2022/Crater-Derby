@@ -102,7 +102,7 @@ function paintKothCore(c,lo,hi,P){
 // the cap along the surface as made (paintTile in terrain.js), in the bedrock's rock instead of the biome's (null: the biome's own)
 function kothCap(P){ if(!koth.core||demoOn) return null; const r=kothRock(P); return {lo:mixHex(r,'#0c0e18',0.3),mid:mixHex(r,'#c8ccdc',0.2),hi:mixHex(r,'#c8ccdc',0.42)}; }
 // a shot underground (its own look hidden there: drawShells), and whether (x, y) is in the ground that can't be dug
-const kothUnder=pr=>pr.dig||pr.cave||pr.burrow>0||pr.tun;
+const kothUnder=pr=>pr.dig||pr.cave||pr.burrow>0;
 const kothInGround=(x,y)=>y>=kothFloorAt(clamp(Math.round(x),0,WORLD_W-1));
 // each step (stepProjectiles): its glowing path through the ground grows while it's in it, and fades out once it's through
 function kothRockTrail(pr){
@@ -177,7 +177,7 @@ function kothNext(){
 function kothRespawn(q){
   Object.assign(q,{hp:VEH[q.type].hp, dead:false, deathT:0, deathSpin:0, sunk:false, sinkT:0, fall:null, shove:null, air:false, towed:false,
     kick:0, kickT:0, quills:0, reek:0, reekBy:null, mud:false, mudNow:false, snared:false, snaredNow:false, frozen:false, frozeNow:false, ember:0, emberBy:null, shield:false, ward:0, bare:0,
-    recoil:0, windT:0, lavaHit:null, tgt:null, lastShot:null, lastLand:null, crateSkip:null, wait:0, backIn:true});
+    recoil:0, tucked:false, lavaHit:null, tgt:null, lastShot:null, lastLand:null, crateSkip:null, wait:0, backIn:true});
   const out=q.team?1:-1; let x=q.home;
   for(let k=0;k<8&&players.some(o=>o!==q&&o.hp>0&&Math.abs(o.x-x)<44);k++) x=clamp(q.home+out*(k+1)*50,60,WORLD_W-60);
   q.x=x; q.y=undefined; q.y=restY(q); q.facing=Math.sign(koth.cx-q.x)||1;
