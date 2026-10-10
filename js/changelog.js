@@ -4,6 +4,9 @@
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.44.1', d:'2026-10-10', t:'Vehicles shown on the joining device', c:[
+    'Wifi play: the device that joins no longer loses sight of the vehicles (and their health tags and the minimap) after the first turn change'
+  ]},
   {v:'0.44.0', d:'2026-10-10', t:'Smoother match start and less lag over wifi', c:[
     'A match no longer freezes on its first banner while the graphics card catches up: the loading screen now waits for it piece by piece',
     'A phone going full screen while a match loads no longer starts play on a map still being repainted',
