@@ -16,6 +16,8 @@ const watch=`(()=>{ window.__dbg=${!!process.env.DEBUG_DRIFT};
   const key=()=>[turnNo,cur,koth.scored,doubleOn,sdZapped].join(':');
   window.__acts=[]; window.__own={}; window.__needs=0; window.__bytes=[];
   if(window.__dbg){ const dm=damage; damage=function(q,n){ __info.push('hurt '+q.id+' by '+n+' in '+phase+' at turn '+turnNo+(paused?' (paused)':'')); return dm.apply(this,arguments); }; }
+  // the picture too: zoomed out on the whole map, two frames (the second draws a still vehicle from its cached sprite), any error kept
+  window.__drawErrs=[]; window.__draws=0; window.__draw=()=>{ try{ setZoom(zoomMin(),true); render(); render(); __draws++; }catch(e){ __drawErrs.push(String(e)); } return true; };
   window.__info=[]; window.__fires={}; const fr=fire; fire=function(p,pw){ if(!(turnNo in __fires)) __fires[turnNo]=__sum(); __info.push(VEH[p.type].name+' fires '+armOf(p).name+(p.remote?' (mirrored)':'')+' at turn '+turnNo); return fr.apply(this,arguments); };
   if(net.role==='host'){ const sa=syncAct; syncAct=function(){ __acts.push(debrisAirborne()?'busy':__sum()); __info.push('-- turn change '+(__acts.length-1)+' (turn '+turnNo+', sudden death '+doubleOn+'/'+sdZapped+')'); return sa.apply(this,arguments); };
     const ns=netSend; netSend=function(t,o){ if(t==='act') __bytes.push(JSON.stringify(o).length); return ns.apply(this,arguments); }; netOn('need',()=>__needs++); }
@@ -25,6 +27,7 @@ const watch=`(()=>{ window.__dbg=${!!process.env.DEBUG_DRIFT};
 for(const T of [H,G]){ await T.ev(DRIVER); await T.ev(watch); }
 const V=Object.keys(await H.ev('VEH')).filter(v=>v!=='dozer');
 const GAMES=QUICK?1:3;
+const DRAW_EVERY=5; // rounds between drawing a frame on each device
 for(let g=0;g<GAMES;g++){
   const pick=i=>V[(g*6+i*7)%V.length], kh=g===2;
   await H.ev(`$('#gameSeg button[data-game=${kh?'koth':'dm'}]').click(); if(!${kh}) $$('#teamsSeg button')[1].click(); $$('#sizeSeg button')[1].click();
@@ -36,7 +39,8 @@ for(let g=0;g<GAMES;g++){
   check(await G.until("playing()&&players.length==="+(kh?4:6)),`match ${g+1}: started on both`);
   await H.ev('__acts=[]; __own={}; __info=[]; __fires={}; true'); await G.ev('__acts=[]; __own={}; __info=[]; __fires={}; true');
   let hp='', gp='', rounds=0;
-  for(;rounds<5000&&!(hp==='over'&&gp==='over');rounds++){ hp=await H.ev('__drive(1/60,30)'); gp=await G.ev('__drive(1/144,72)'); }
+  for(;rounds<5000&&!(hp==='over'&&gp==='over');rounds++){ hp=await H.ev('__drive(1/60,30)'); gp=await G.ev('__drive(1/144,72)');
+    if(rounds%DRAW_EVERY===0){ await H.ev('__draw()'); await G.ev('__draw()'); } }
   const roster=await H.ev("players.map(q=>VEH[q.type].name+(q.isAI?' (AI)':'')).join(', ')");
   check(hp==='over'&&gp==='over',`  ${roster}: played to the end on both`);
   const ha=await H.ev('__acts'), ga=await G.ev('__acts');
@@ -53,6 +57,9 @@ for(let g=0;g<GAMES;g++){
   if(fd.length){ const x=JSON.parse(hf[fd[0]]), y=JSON.parse(gf[fd[0]]); for(const k in x) if(k!=='chunks'&&k!=='busy'&&JSON.stringify(x[k])!==JSON.stringify(y[k])) console.log('      at the shot, turn '+fd[0]+': '+k+' '+JSON.stringify(x[k])+'\n       vs '+JSON.stringify(y[k]));
     if(process.env.DEBUG_DRIFT){ const t=+fd[0], near=l=>{ const m=l.match(/turn (\d+)/); return m&&Math.abs(+m[1]-t)<=2; };
       console.log('      host: '+(await H.ev('__info')).filter(near).join(' | ')+'\n      guest: '+(await G.ev('__info')).filter(near).join(' | ')); } }
+  // drawn now and then on both, the host's sprites made before its snapshots: the guest must draw every vehicle as well as the host
+  for(const [T,who] of [[H,'host'],[G,'guest']]){ const [n,errs]=await T.ev('[__draws,__drawErrs.splice(0)]');
+    check(n>5&&errs.length===0,`  the ${who} drew the match without an error (${n} times)`+(errs.length?' -- '+errs.length+' failed: '+errs[0]:'')); }
   const needs=await H.ev('__needs'); check(needs===0,'  the ground never had to be sent again in full'+(needs?' (it was, '+needs+' times)':''));
   if(diff.length){ const x=JSON.parse(ha[diff[0]]), y=JSON.parse(ga[diff[0]]); if(x.chunks){ console.log('      host when it moved on: '+x.busy+'; map chunks (64 wide) that differ: '+x.chunks.map((v,i)=>v!==y.chunks[i]?i:-1).filter(i=>i>=0).join(',')); delete x.chunks; delete y.chunks; delete x.busy; delete y.busy; } for(const k in x) if(JSON.stringify(x[k])!==JSON.stringify(y[k])) console.log('     ',k,JSON.stringify(x[k]).slice(0,240),'\n       vs',JSON.stringify(y[k]).slice(0,240)); }
   const fin=`JSON.stringify({p:players.map(q=>[Math.round(q.hp),q.dead?1:0]),w:$('#winner').textContent})`;
