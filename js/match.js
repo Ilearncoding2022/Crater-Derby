@@ -57,7 +57,7 @@ function nextTurn(){
   cur=p.id;
   turnNo++; gSeed(seedMix(matchSeed,turnNo)); // every turn's random numbers start afresh (core.js)
   wind=Math.round((gRand()*2-1)*10); sdZapped=false; koth.scored=false;
-  for(const q of players){ q.climb=false; q.knockBy=null; } // a crate's boost lasts the turn it was used in; a knock into the hazard counts as a KO only in the turn it came (combat.js)
+  for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
   p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
   p.frozeNow=!!p.frozen; p.frozen=false; // (a Frost Mine's snare: snowmobile.js)
@@ -68,6 +68,7 @@ function nextTurn(){
   if(!armOK(p,p.wpn)) switchArm(p,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); // it keeps last turn's shot, the ultimate too while a charge is left; else the first it can use (hud.js)
   charging=false; power=0; ai=null; clearHolds();
   const stink=[stinkTurn(p),lavaTurn(p),emberTurn(p)].filter(Boolean).join(' · '); // stink clouds age and drift, and they and the reek act on p (stink.js); lava ages and burns (dragon.js); an ember stuck in it burns (salamander.js)
+  for(const q of players) q.knockBy=null; // a knock into the hazard counts as a KO only in the turn it came (combat.js), and these burns at a turn's start are no knock
   mineTurn(); // Frost Mines wait out their time (snowmobile.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)

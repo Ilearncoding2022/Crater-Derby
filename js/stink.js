@@ -4,7 +4,8 @@
 'use strict';
 
 // A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, twice a round of play with more),
-// sliding STINK_DRIFT world units downwind per unit of wind each time, and settles on whatever ground it drifts over.
+// sliding STINK_DRIFT world units downwind per unit of wind each time (stinkDrift), settling on whatever ground it drifts over and
+// stopping against a wall; over the hazard (no ground under it above the surface: stinkWet) it fades.
 // It hangs about a third of its width high (STINK_H0 to STINK_H1) and hugs the ground under it: at each x it rests on the surface
 // there (stinkFloorAt), sinking into dips (down to STINK_SINK of its height below its floor) and climbing rises; ground rising more
 // than its height is a wall it stops against. A vehicle is in it when its hull is within the cloud's width and it stands no higher
@@ -21,15 +22,24 @@ let stinks=[], stinkN=0, stinkCv=null; // live clouds: {id,x,y,w,h,left,age,dmg,
 
 function resetStinks(){ stinks=[]; }
 const stinkH=w=>clamp(w*0.36,STINK_H0,STINK_H1);
-// the ground a cloud rests on at x: the surface under its old floor (climbing a rise up to its own height), or where it was over open air
-function stinkFloor(x,y,h){ const g=surfAt(x,y-h); return g<Infinity?g:y; }
 // the floor at x of a cloud h high whose own floor is y0: the ground there, held to STINK_SINK times h below y0 (it hangs over deeper
 // holes, and over open air stays level); null where the ground rises more than h over y0 (a wall)
 function stinkFloorAt(x,y0,h){ const g=surfAt(x,y0-h); return !(g<Infinity)?y0:g<y0-h+1?null:Math.min(g,y0+h*STINK_SINK); }
-// the Stink Bomb or Big Stink has burst: its cloud, on the ground under the burst
+// drifts cloud c d along: a few units at a time, settling on the ground as it goes (down slopes, over dips, up rises no taller than
+// itself), and stopping against a wall (stinkFloorAt: null), never landing on the ground on top of it
+function stinkDrift(c,d){
+  const n=Math.ceil(Math.abs(d)/4);
+  for(let i=0;i<n;i++){ const x=c.x+d/n, f=stinkFloorAt(x,c.y,c.h); if(f===null) break; c.x=x; c.y=f; }
+}
+// is cloud c over the hazard: no ground under it above the hazard's surface (hanging over open water, or sunk into it)
+const stinkWet=c=>hazardOn()&&!(surfAt(c.x,c.y-1)<hazardY());
+// the Stink Bomb or Big Stink has burst: its cloud, on the ground under the burst. One that burst on a cave's roof settles in the
+// cave, under the air it came out of (advance in combat.js: pr.roof), not on the ground on top of the rock. Over the hazard it fades
 function addStink(pr){
-  const S=pr.arm.stink, h=stinkH(S.w), g=surfAt(pr.x,pr.y-12), y=g<Infinity&&g-pr.y<200?g:pr.y;
-  stinks.push({id:++stinkN,x:pr.x,y,w:S.w,h,left:S.turns,age:0,dmg:S.dmg,grow:S.grow,owner:pr.owner,dx:pr.x,dy:y,a:0,dying:false});
+  const S=pr.arm.stink, h=stinkH(S.w), o=pr.roof||pr, g=pr.roof?surfAt(o.x,o.y):surfAt(o.x,o.y-12), y=g<Infinity&&g-o.y<200?g:o.y;
+  const c={id:++stinkN,x:o.x,y,w:S.w,h,left:S.turns,age:0,dmg:S.dmg,grow:S.grow,owner:pr.owner,dx:o.x,dy:y,a:0,dying:false};
+  if(stinkWet(c)) c.dying=true;
+  stinks.push(c);
 }
 // the cloud q stands in (at x, y), if any; never one of its own. pad widens every cloud (the computer steers clear by it)
 function stinkAt(q,x=q.x,y=q.y,pad=0){
@@ -89,8 +99,8 @@ function muskFor(p,tgt){
 function stinkTurn(p){
   if(stormTick()) for(const c of stinks){ if(c.dying) continue;
     if(--c.left<=0){ c.dying=true; continue; }
-    c.age++; c.x+=wind*STINK_DRIFT; c.y=stinkFloor(c.x,c.y,c.h);
-    if(c.x<-c.w/2||c.x>WORLD_W+c.w/2||hazardOn()&&c.y>=hazardY()) c.dying=true; } // blown off the map, or over the hazard
+    c.age++; stinkDrift(c,wind*STINK_DRIFT);
+    if(c.x<-c.w/2||c.x>WORLD_W+c.w/2||stinkWet(c)) c.dying=true; } // blown off the map, or over the hazard
   const news=[];
   if(p.hp>0){ const c=stinkAt(p);
     if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }

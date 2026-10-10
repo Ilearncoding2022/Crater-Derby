@@ -1,7 +1,8 @@
 // Fixes from the bug audit of 2026-10-09, each set up in a match opened from disk in headless Chrome (the wifi tests' harness):
 // the computer's Twister and Flame Breath seeing a teammate in their way, crates and ice walls moving with the ground on a resize,
 // what a shell throws out starting in the cave when it goes off on the cave's roof, a knock into the hazard counting as a KO, and a
-// one-on-one King of the Hill draw's title. Run: node tools/test-audit.mjs   (about 15 s)
+// one-on-one King of the Hill draw's title; and the Stink Bomb's cloud (in the cave under a roof it burst on, stopping at a wall, fading
+// over the hazard, its sting no knock for a KO). Run: node tools/test-audit.mjs   (about 20 s)
 import {browser,check,finish,noErrors,fileURL,LAPTOP,steppedInit,DRIVER} from './wifi-test/harness.mjs';
 const br=await browser();
 const T=await br.tab(fileURL,LAPTOP,steppedInit(7));
@@ -104,4 +105,33 @@ const title=await T.ev("koth.pts[0]=koth.pts[1]=3; players.forEach(q=>q.hp=VEH[q
 check(title==='Draw','5: a one-on-one King of the Hill level on points is titled "'+title+'"');
 const dm=await match('dm',2,1,[['tank'],['tank']]).then(()=>T.ev("players.forEach(q=>{ q.hp=0; q.dead=true; }); gameOver(); $('#winner').textContent"));
 check(dm==='Both destroyed','5: a one-on-one deathmatch with both gone is still "'+dm+'"');
+/* 6. the Stink Bomb's cloud: settles in the cave under a roof it burst on, stops against a wall, fades over the hazard, and its
+   turn-start sting is no knock (a vehicle that then drives into the hazard is nobody's KO) */
+await T.ev("setup.map.base='float'; true"); // (floating ground: the hazard under it)
+await match('dm',2,1,[['skunk'],['drifter']]);
+const sk=JSON.parse(await T.ev(`(()=>{
+  const out={}, s=players[0], q=players[1]; s.wpn=0;
+  // a Stink Bomb rising into a cave's roof
+  let spot=null; for(let x=100;x<WORLD_W-100&&!spot;x+=3){ const c=cols[x]; for(let k=0;k+RS<c.length;k+=RS){ const bot=c[k+1], nextTop=c[k+RS]; if(nextTop-bot>40&&bot-c[k]>30){ spot={x,roofBot:bot,floor:nextTop,top:c[k]}; break; } } }
+  if(spot){ resetStinks(); const pr=spawn(s,50); pr.x=pr.px=spot.x; pr.y=pr.py=spot.roofBot+15; pr.vx=0; pr.vy=-6; pr.age=99;
+    let r='fly'; for(let i=0;i<200&&r==='fly';i++) r=advance(pr,0); impact(pr); const c=stinks[0];
+    out.cave={r, y:c&&Math.round(c.y), roof:Math.round(spot.roofBot), floor:Math.round(spot.floor), top:Math.round(spot.top)}; }
+  // a cliff taller than the cloud, 40 downwind of it
+  resetStinks(); const x0=flat(240); for(let x=x0+40;x<=x0+240;x++){ cols[x][0]-=150; syncCol(x); }
+  const h=stinkH(130), c={id:++stinkN,x:x0,y:gAt(x0),w:130,h,left:6,age:0,dmg:10,grow:0,owner:s,dx:x0,dy:gAt(x0),a:1,dying:false}; stinks.push(c);
+  stinkDrift(c,10*STINK_DRIFT); out.wall={x0, wallAt:x0+40, x:Math.round(c.x), floor:Math.round(gAt(x0)), y:Math.round(c.y)};
+  // bursting on the Drifter hovering over open water
+  if(hazardOn()){ let wx=-1; for(let x=200;x<WORLD_W-200;x+=5) if(!(gAt(x)<hazardY())){ wx=x; break; }
+    if(wx>=0){ resetStinks(); q.x=wx; q.y=hazardY()-60; const pr=spawn(s,50); pr.x=q.x; pr.y=q.y-VEH_BOX[q.type].cy; pr.direct=q; impact(pr); out.wet={made:stinks.length, dying:!!stinks[0]&&stinks[0].dying}; } }
+  // a cloud's sting at the start of the Drifter's turn, then the Drifter lost to the hazard on its own
+  resetStinks(); q.x=x0+100; q.y=gAt(q.x)-80; q.y=restY(q,q.x); q.hp=VEH[q.type].hp; q.sunk=false; q.dead=false; s.kos=0; s.hp=VEH[s.type].hp;
+  stinks.push({id:++stinkN,x:q.x,y:q.y,w:600,h:stinkH(600),left:6,age:0,dmg:10,grow:0,owner:s,dx:q.x,dy:q.y,a:1,dying:false});
+  turnTeam=0; nextTurn(); out.sting={turn:cur===q.id, hurt:q.hp<VEH[q.type].hp}; sinkVehicle(q); out.sting.kos=s.kos;
+  return JSON.stringify(out);
+})()`));
+console.log('      stink:',JSON.stringify(sk));
+check(sk.cave&&sk.cave.r==='hit'&&sk.cave.y>sk.cave.roof&&sk.cave.y<=sk.cave.floor+1,'6: a Stink Bomb bursting on a cave\'s roof leaves its cloud in the cave');
+check(sk.wall.x<=sk.wall.wallAt&&sk.wall.y===sk.wall.floor,'6: a drifting cloud stops against a wall taller than itself');
+check(sk.wet&&sk.wet.dying,'6: a cloud made over open water fades');
+check(sk.sting.turn&&sk.sting.hurt&&sk.sting.kos===0,'6: a cloud\'s sting, then drowning on its own: nobody\'s KO');
 noErrors(br); finish();
