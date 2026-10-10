@@ -1,0 +1,188 @@
+// Wifi play: serves the game to the local network and relays messages between the two devices in a match.
+// Run on one device (the host): node tools/serve.js [port]   (8080 unless given; the next free port if that one is taken)
+// then open the address it prints on both devices, or scan its QR code with the phone. Nothing to install: plain Node, no packages.
+//
+// Pages: the game (/ and the files under css/ and js/, nothing else in the folder), and /net/info, which tells a page it was
+// served by this relay and the addresses the other device can use.
+// Messages: one WebSocket per page at /ws, JSON text frames {t:type,...}. Two seats, host and guest. A page sends
+// {t:'hello',id,v,role} first: id is its own (kept for the tab's life, so a reload or a dropped connection gets its seat back), v the
+// protocol version, role the seat it last had, if any (after the relay itself restarts it has forgotten its seats: each page asks
+// for its old one back, whichever comes first, and gets it while it's free). The relay answers {t:'seat',role,peer} (peer: the other seat is connected), or {t:'full',why} and closes.
+// After that every message is passed to the other seat as it is, except the relay's own: ping (answered with pong), leave (gives
+// the seat up), lock (on: a match is under way, so both seats are held for their pages however long they're away; host only) and
+// kick (frees the guest's seat; host only). The relay sends {t:'peer',on} as the other seat's page comes and goes.
+// A seat whose page has gone is held SEAT_HOLD_MS for it (a reload, a phone waking up), then another page may take it, unless locked.
+'use strict';
+const http=require('http'), fs=require('fs'), path=require('path'), os=require('os'), crypto=require('crypto');
+const {qrMatrix}=require('../js/qr.js');
+
+const ROOT=path.join(__dirname,'..'), PAGE='Crater Derby.html', DIRS=['css','js'];
+const NET_V=1; // the protocol version: a page from another version of the game is turned away
+const SEAT_HOLD_MS=+process.env.SEAT_HOLD_MS||30000, BEAT_MS=5000, MSG_MAX=16<<20; // seat held for a page that went; heartbeat; biggest message
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json',
+  '.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
+
+/* ---------- addresses ---------- */
+// this device's IPv4 addresses on its networks, the likeliest wifi one first: adapters named like wifi, then home ranges (192.168,
+// 10, 172.16-31), and virtual adapters (WSL, Hyper-V, VirtualBox, VPNs) last. Link-local (169.254) ones can't be reached.
+function lanAddrs(){
+  const virt=/vethernet|virtualbox|vmware|wsl|docker|hyper-v|loopback|bluetooth|tailscale|zerotier|vpn|tun|tap/i, wifi=/wi-?fi|wlan|wireless|^en0$/i, out=[];
+  for(const [name,list] of Object.entries(os.networkInterfaces())) for(const a of list||[]){
+    if(a.internal||(a.family!=='IPv4'&&a.family!==4)||a.address.startsWith('169.254.')) continue;
+    const home=/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address);
+    out.push({ip:a.address, name, rank:(virt.test(name)?20:0)+(wifi.test(name)?0:5)+(home?0:2)}); }
+  return out.sort((a,b)=>a.rank-b.rank);
+}
+
+/* ---------- pages ---------- */
+// a request's file, or null when it isn't one the game is made of
+function fileFor(url){
+  let p; try{ p=decodeURIComponent(new URL(url,'http://x').pathname); } catch(e){ return null; }
+  if(p==='/') return path.join(ROOT,PAGE);
+  const parts=p.split('/').filter(Boolean);
+  if(parts.length<2||!DIRS.includes(parts[0])||parts.some(s=>s==='..'||s==='.'||s.startsWith('.')||s.includes('\\')||s.includes('\0'))) return null;
+  const f=path.join(ROOT,...parts);
+  return f.startsWith(path.join(ROOT,parts[0])+path.sep)?f:null;
+}
+function onRequest(req,res){
+  const send=(code,type,body)=>{ res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'}); res.end(req.method==='HEAD'?undefined:body); };
+  if(req.method!=='GET'&&req.method!=='HEAD') return send(405,'text/plain','Method not allowed');
+  if(req.url.split('?')[0]==='/net/info') return send(200,MIME['.json'],JSON.stringify({app:'crater-derby',v:NET_V,urls:urls()}));
+  const f=fileFor(req.url);
+  if(!f) return send(404,'text/plain','Not found');
+  fs.readFile(f,(err,data)=>{ if(err) send(404,'text/plain','Not found'); else send(200,MIME[path.extname(f).toLowerCase()]||'application/octet-stream',data); });
+}
+
+/* ---------- WebSocket (RFC 6455) ---------- */
+// One page's socket: frames in (masked, as browsers send them; fragments joined), text frames out. onText gets each message.
+class Sock{
+  constructor(sock,onText,onClose){
+    this.sock=sock; this.buf=Buffer.alloc(0); this.frag=null; this.alive=true; this.open=true; this.onText=onText; this.onClose=onClose;
+    sock.setNoDelay(true);
+    sock.on('data',d=>this.data(d)); sock.on('error',()=>this.end()); sock.on('close',()=>this.end());
+  }
+  data(d){
+    this.buf=this.buf.length?Buffer.concat([this.buf,d]):d;
+    while(this.open){
+      const b=this.buf; if(b.length<2) return;
+      const fin=(b[0]&0x80)!==0, op=b[0]&0x0f, masked=(b[1]&0x80)!==0; let len=b[1]&0x7f, off=2;
+      if(len===126){ if(b.length<4) return; len=b.readUInt16BE(2); off=4; }
+      else if(len===127){ if(b.length<10) return; if(b.readUInt32BE(2)!==0) return this.close(1009); len=b.readUInt32BE(6); off=10; }
+      if(!masked) return this.close(1002);
+      if(len>MSG_MAX) return this.close(1009);
+      if(b.length<off+4+len) return;
+      const mask=b.subarray(off,off+4), body=Buffer.from(b.subarray(off+4,off+4+len));
+      for(let i=0;i<body.length;i++) body[i]^=mask[i&3];
+      this.buf=b.subarray(off+4+len);
+      if(op===0x8){ this.close(1000); return; }
+      if(op===0x9){ this.frame(0xA,body); continue; }
+      if(op===0xA){ this.alive=true; continue; }
+      if(op===0x1||op===0x2){ if(this.frag) return this.close(1002); if(fin) this.message(body); else this.frag={parts:[body],n:body.length}; continue; }
+      if(op===0x0){ const F=this.frag; if(!F) return this.close(1002); F.parts.push(body); F.n+=body.length; if(F.n>MSG_MAX) return this.close(1009);
+        if(fin){ this.frag=null; this.message(Buffer.concat(F.parts)); } continue; }
+      return this.close(1002);
+    }
+  }
+  message(body){ this.alive=true; this.onText(body.toString('utf8')); }
+  frame(op,body){
+    if(!this.open) return; const n=body.length; let h;
+    if(n<126) h=Buffer.from([0x80|op,n]);
+    else if(n<65536){ h=Buffer.alloc(4); h[0]=0x80|op; h[1]=126; h.writeUInt16BE(n,2); }
+    else { h=Buffer.alloc(10); h[0]=0x80|op; h[1]=127; h.writeUInt32BE(0,2); h.writeUInt32BE(n,6); }
+    this.sock.write(Buffer.concat([h,body]));
+  }
+  send(text){ this.frame(0x1,Buffer.from(text,'utf8')); }
+  ping(){ this.frame(0x9,Buffer.alloc(0)); }
+  close(code,why=''){ if(!this.open) return; const b=Buffer.alloc(2+Buffer.byteLength(why)); b.writeUInt16BE(code,0); b.write(why,2);
+    this.frame(0x8,b); this.sock.end(); this.end(); }
+  end(){ if(!this.open) return; this.open=false; this.sock.destroy(); this.onClose(); }
+}
+function onUpgrade(req,sock){
+  const key=req.headers['sec-websocket-key'], origin=req.headers.origin;
+  // only this game's own pages: another site open in a browser on the network can't take a seat (its Origin is its own)
+  let sameOrigin=true; if(origin){ try{ sameOrigin=new URL(origin).host===req.headers.host; } catch(e){ sameOrigin=false; } }
+  if(req.url.split('?')[0]!=='/ws'||!key||String(req.headers.upgrade).toLowerCase()!=='websocket'||!sameOrigin){
+    sock.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return; }
+  const accept=crypto.createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');
+  const page={ws:null, role:null, id:null, from:req.socket.remoteAddress};
+  page.ws=new Sock(sock,t=>onText(page,t),()=>onGone(page)); pages.add(page);
+}
+
+/* ---------- seats ---------- */
+const seats={host:null, guest:null}; // {id, page (null while it's away), goneAt}
+let locked=false; const pages=new Set();
+const other=r=>r==='host'?'guest':'host';
+const tell=(page,o)=>{ if(page&&page.ws.open) page.ws.send(JSON.stringify(o)); };
+const seatPage=r=>seats[r]&&seats[r].page;
+function log(...a){ console.log(new Date().toTimeString().slice(0,8),...a); }
+function onText(page,text){
+  let m; try{ m=JSON.parse(text); } catch(e){ return; }
+  if(!m||typeof m.t!=='string') return;
+  if(m.t==='ping'){ tell(page,{t:'pong'}); return; }
+  if(!page.role){ if(m.t==='hello') hello(page,m); return; } // nothing else until it has a seat
+  const r=page.role;
+  if(m.t==='hello') return;
+  if(m.t==='leave'){ free(r); return; }
+  if(m.t==='lock'){ if(r==='host'){ locked=!!m.on; log(locked?'Match started: seats held':'Match over: seats free'); } return; }
+  if(m.t==='kick'){ if(r==='host'&&seats.guest){ const g=seats.guest.page; free('guest'); if(g) g.ws.close(4001,'kicked'); } return; }
+  const to=seatPage(other(r)); if(to&&to.ws.open) to.ws.send(text); // everything else, to the other device as it is
+}
+function hello(page,m){
+  if(m.v!==NET_V){ tell(page,{t:'full',why:'version'}); page.ws.close(4000,'version'); return; }
+  const id=String(m.id||'').slice(0,64); if(!id){ page.ws.close(1002); return; }
+  const now=Date.now();
+  let r=['host','guest'].find(k=>seats[k]&&seats[k].id===id); // its own seat back
+  const open=k=>!seats[k]||!seats[k].page&&!locked&&now-seats[k].goneAt>SEAT_HOLD_MS;
+  if(!r&&(m.role==='host'||m.role==='guest')&&!seats[m.role]) r=m.role; // the seat it had before the relay restarted
+  if(!r) r=['host','guest'].find(open);
+  if(!r){ tell(page,{t:'full',why:'full'}); page.ws.close(4002,'full'); log('Turned away',page.from,'(both seats taken)'); return; }
+  const S=seats[r];
+  if(S&&S.id===id&&S.page&&S.page!==page){ const old=S.page; old.role=null; old.ws.close(4003,'replaced'); } // the same tab on a new connection: the old one goes
+  const back=!!(S&&S.id===id);
+  seats[r]={id, page, goneAt:0}; page.role=r; page.id=id;
+  const p=seatPage(other(r));
+  tell(page,{t:'seat', role:r, peer:!!p, locked});
+  tell(p,{t:'peer', on:true});
+  log((back?'Back: ':'Joined: ')+r,page.from);
+}
+function onGone(page){
+  pages.delete(page);
+  const r=page.role; if(!r||!seats[r]||seats[r].page!==page) return;
+  seats[r].page=null; seats[r].goneAt=Date.now(); page.role=null;
+  tell(seatPage(other(r)),{t:'peer', on:false});
+  log('Gone: '+r,page.from);
+}
+function free(r){
+  const S=seats[r]; if(!S) return; seats[r]=null; if(r==='host') locked=false;
+  if(S.page){ S.page.role=null; } tell(seatPage(other(r)),{t:'peer', on:false}); log('Left: '+r);
+}
+// every BEAT_MS a ping to each page: one that hasn't answered since the last is gone (a phone asleep or off the wifi)
+setInterval(()=>{ for(const p of pages){ if(!p.ws.alive){ p.ws.end(); continue; } p.ws.alive=false; p.ws.ping(); } },BEAT_MS).unref();
+
+/* ---------- start ---------- */
+let port=+(process.argv[2]||process.env.PORT||8080); const port0=port;
+const urls=()=>lanAddrs().map(a=>'http://'+a.ip+':'+port+'/');
+// a QR code in the terminal, dark on light whatever the terminal's colours, two rows of modules per line of text
+function qrLines(text){
+  const M=qrMatrix(text); if(!M) return [];
+  const n=M.length+4, at=(x,y)=>x>=2&&y>=2&&x<n-2&&y<n-2&&M[y-2][x-2], out=[];
+  for(let y=0;y<n;y+=2){ let s='\x1b[30;107m'; for(let x=0;x<n;x++){ const a=at(x,y), b=y+1<n&&at(x,y+1); s+=a&&b?'█':a?'▀':b?'▄':' '; } out.push('  '+s+'\x1b[0m'); }
+  return out;
+}
+const server=http.createServer(onRequest);
+server.on('upgrade',onUpgrade);
+server.on('error',e=>{
+  if(e.code==='EADDRINUSE'&&port<port0+10){ port++; server.listen(port,'0.0.0.0'); return; }
+  console.error('Could not start: '+e.message); process.exit(1);
+});
+server.listen(port,'0.0.0.0',()=>{
+  const U=urls();
+  console.log('\nCrater Derby over wifi\n');
+  console.log('  On this device:   http://localhost:'+port+'/');
+  if(!U.length) console.log('  No network found: connect to the wifi, then start this again.');
+  else { console.log('  On the other one: '+U[0]); for(const u of U.slice(1)) console.log('                    '+u+'  (if the first doesn\'t open)');
+    console.log('\n  Or scan this with the phone\'s camera:\n'); for(const l of qrLines(U[0])) console.log(l); }
+  console.log('\n  Both devices must be on the same wifi. If the other device can\'t open the page, allow Node through this');
+  console.log('  computer\'s firewall for private networks. Ctrl+C stops the server.\n');
+});

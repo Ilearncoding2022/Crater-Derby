@@ -41,12 +41,12 @@ const stormRound=()=>Math.floor(stormTurn()/stormHalf()); // weather ticks so fa
 const stormTick=()=>{ const T=stormTurn(), h=stormHalf(); return Math.floor(T/h)>Math.floor((T-1)/h); }; // this turn change ages, drifts and forms weather (every turn in 1v1)
 const liveStorms=()=>storms.filter(c=>!c.dying);
 function newStorm(kind,x,w){
-  const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(Math.random()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:Math.random()<0.5?-1:1,ph:Math.random()*100,bigT:0.3,sn:0,strike:null};
+  const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(gRand()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:gRand()<0.5?-1:1,ph:Math.random()*100,bigT:0.3,sn:0,strike:null};
   storms.push(c); return c;
 }
 // somewhere on the map clear of every living vehicle, or null if nowhere is (a tiny or crowded map)
 function stormSpot(w){
-  for(let i=0;i<30;i++){ const x=w/2+20+Math.random()*(WORLD_W-w-40);
+  for(let i=0;i<30;i++){ const x=w/2+20+gRand()*(WORLD_W-w-40);
     if(players.every(q=>q.hp<=0||Math.abs(q.x-x)>=WX_CLEAR+w/2)) return x; }
   return null;
 }
@@ -59,8 +59,8 @@ function stormsTurn(p){
       if(--c.left<=0){ c.dying=true; continue; }
       c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
     if(stormRound()>WX_T0) for(const kind of ['bolt','cyclone']){
-      if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
-      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
+      if(storms.some(c=>c.kind===kind&&!c.dying)||gRand()>=WX_P) continue;
+      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+gRand()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
       if(x!==null){ newStorm(kind,x,w); news.push(kind==='cyclone'?'A cyclone forms':'Lightning storm rolls in'); } }
   }
   p.inBolt=0; stormVehicle(p); updateStormHud();

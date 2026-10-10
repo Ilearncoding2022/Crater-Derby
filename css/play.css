@@ -93,6 +93,7 @@
 #pauseMenu h2{margin:0 0 4px;font-size:30px;font-weight:700}
 #pauseMenu button{padding:13px;font-size:17px;font-weight:600;background:rgba(255,255,255,.14);color:#fff}
 #pauseMenu button.go{background:var(--fire);color:var(--firetext)}
+#pauseMenu .note{margin:-4px 0 4px;font-size:15px;line-height:1.4;color:rgba(255,255,255,.85)} #pauseMenu .note[hidden],#pauseMenu button[hidden]{display:none} /* (wifi play: waiting for the other device, sync.js) */
 #pauseMenu p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.6)}
 #pauseMenu .elRing{margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)} /* the elements' ring (affinity.js, styled in menu.css) */
 #pauseMenu .elDisc{fill:rgba(255,255,255,.12);stroke:rgba(255,255,255,.22)}

@@ -272,7 +272,8 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   .vehicles{grid-template-areas:". hint ." "t0 cards t1" "t0 . t1";grid-template-rows:auto auto 1fr;row-gap:8px} /* (the last row takes up the teams' extra height) */
   .gallery{display:contents}
   .galBar{grid-area:hint} .cards{grid-area:cards}
-  .top{display:grid;grid-template-areas:"ring title ." "ring setup start";row-gap:16px;align-items:start}
+  .top{display:grid;grid-template-areas:"ring title ." "ring setup start" ". net .";row-gap:16px;align-items:start}
+  .top #netBar{grid-area:net;justify-self:center}
   /* the elements' ring in the top-left corner over the first team (moved there by menu.js): out of the rows' sizing, as tall as the
      title and setup row and on down through the empty corner over the first team's panel */
   .top{position:relative}
@@ -291,6 +292,25 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   #teamsL .frame:not(.empty) .who{right:auto;left:8px}
 }
 @media (min-width:1500px){ .card canvas.veh{height:92px} }
+/* wifi play (lobby.js): a bar under the setup row saying how the link stands, with the address and QR code for the other device
+   while the host waits; linked, it has a green ring, this device's team panel a ring in its colour, and what this device can't
+   change (the guest's rules, the other device's team) is greyed or read-only */
+.netBar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;width:100%;max-width:560px;padding:12px 14px;border-radius:16px;background:var(--panel2)}
+.netBar[hidden],#netQR[hidden],.netBtns button[hidden]{display:none}
+.netBar.linked{box-shadow:inset 0 0 0 2px var(--p3)}
+.netBar.qr{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"qr text" "qr btns";align-items:start;align-content:center}
+.netBar.qr #netQR{grid-area:qr;align-self:center} .netBar.qr .netText{grid-area:text} .netBar.qr .netBtns{grid-area:btns}
+#netQR{flex:none;border-radius:8px}
+.netText{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.netText b{font-size:16px;font-weight:600}
+.netText span{font-size:14px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.netBtns{display:flex;flex-wrap:wrap;gap:8px}
+.netBtns button{padding:9px 14px;font-size:15px;font-weight:500;border-radius:12px;background:var(--panel)}
+.netBtns #netGo{background:var(--fire);color:var(--firetext)}
+.netRo{opacity:.55}
+.team.mine{box-shadow:inset 0 0 0 2px var(--tc)}
+.team h3 button.tname.ro{cursor:default} .team h3 button.tname.ro::after{content:none} .team h3 button.tname.ro:hover{background:transparent}
+.team .drv:disabled{opacity:1;cursor:default}
 </style>
 <style>/* css/play.css */
 /* Match screen: HUD, battlefield stage, turn banner, pause button and menu, zoom and full-screen buttons, weapon chips, the move buttons with the fuel gauge of moves left, and Fire */
@@ -388,6 +408,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 #pauseMenu h2{margin:0 0 4px;font-size:30px;font-weight:700}
 #pauseMenu button{padding:13px;font-size:17px;font-weight:600;background:rgba(255,255,255,.14);color:#fff}
 #pauseMenu button.go{background:var(--fire);color:var(--firetext)}
+#pauseMenu .note{margin:-4px 0 4px;font-size:15px;line-height:1.4;color:rgba(255,255,255,.85)} #pauseMenu .note[hidden],#pauseMenu button[hidden]{display:none} /* (wifi play: waiting for the other device, sync.js) */
 #pauseMenu p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.6)}
 #pauseMenu .elRing{margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)} /* the elements' ring (affinity.js, styled in menu.css) */
 #pauseMenu .elDisc{fill:rgba(255,255,255,.12);stroke:rgba(255,255,255,.22)}
@@ -637,7 +658,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.40.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.41.0</span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -653,6 +674,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   </div>
   <p class="setupCap" id="setupCap" aria-live="polite"></p>
   </div>
+  <div id="netBar" class="netBar" hidden aria-live="polite"><canvas id="netQR" hidden role="img" aria-label="QR code of the address to open on the other device"></canvas><div class="netText"><b id="netTitle"></b><span id="netSub"></span></div><div class="netBtns"><button id="netGo" hidden></button><button id="netOff" hidden></button></div></div>
   </div>
   <div class="vehicles">
     <div class="teamCol" id="teamsL"><div class="team" id="team0" data-team="0"></div><div class="team hidden" id="team2" data-team="2"></div></div>
@@ -753,6 +775,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   <div id="pauseMenu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
     <div class="box">
       <h2 id="pauseTitle">Paused</h2>
+      <p id="pauseNote" class="note" hidden></p>
       <button id="resume" class="go">Resume</button>
       <button id="pauseRestart">Restart match</button>
       <button id="pauseQuit">New game</button>
@@ -1079,6 +1102,24 @@ const defaultTeamName=t=>{ const C=cpuTeams(); return setup.cpu[t]?(C.length>1?'
 const teamName=t=>setup.names[setup.cpu[t]?'cpu':'player'][t]||defaultTeamName(t);
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // (a typed name going into markup)
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
+// The match's own random numbers: gRand() (0 up to 1, like Math.random) draws from a seeded sequence, so two devices playing one match
+// over wifi (lobby.js) draw the same ones. The map is generated with Math.random standing in for it (withSeed), and every turn starts
+// the sequence afresh from the match's seed and the turn's number (nextTurn). What only the eye sees (particles, smoke, the sky's
+// details) stays on Math.random, so however much of it a device draws, the sequence doesn't shift. Anything that changes the match
+// (wind, weather, crates, where shells and the soil they throw go) draws from gRand, and never under a condition only one device has
+// (reduced motion, the camera, how busy the screen is).
+// lockOn: a match linked over wifi. Its moving parts (shells, shoves, falls, soil-carrying chunks) all step on one fixed clock, 60 a
+// second, counted from the shot (update), so both devices take the same steps whatever their screens' rates; the camera plays no
+// part (airstrikes come down from a height of their own), and the world isn't stretched when the stage changes shape (resize)
+let gState=1, matchSeed=1, turnNo=0, lockOn=false;
+// simT: the fixed clock's own time, counted in its steps (simStep), for what lasts a moment within a turn (a crate shield's grace,
+// wardNow): the match clock (matchT) goes by each device's frames, and a hit could fall either side of a moment's end on two devices
+let simT=0; const wardNow=()=>lockOn?simT:matchT;
+function gSeed(s){ gState=s>>>0; }
+function gRand(){ let t=gState=(gState+0x6D2B79F5)>>>0; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; } // (mulberry32)
+const seedMix=(a,b)=>{ let h=Math.imul((a^0x9E3779B9)>>>0,0x85EBCA6B)^Math.imul(b+1,0xC2B2AE35); h^=h>>>16; h=Math.imul(h,0x7FEB352D); h^=h>>>15; return h>>>0; };
+const newSeed=()=>Math.floor(Math.random()*4294967296)>>>0;
+function withSeed(s,fn){ const keep=Math.random; gSeed(s); Math.random=gRand; try{ return fn(); } finally{ Math.random=keep; } }
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
 const holds={left:false,right:false,up:false,down:false}, holdPtr={};
 const AIM_WAIT=0.3; let aimHeld=-1; // seconds before a held aim button or key turns the gun smoothly; how long it's been held (-1: not)
@@ -1826,8 +1867,8 @@ function layoutWithSpawns(lv,n){
   if(!xs){ how='any'; xs=anySpawns(L,WORLD_W,n); }
   return {L,xs,how};
 }
-function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
-  const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale; hazD=HAZ_D;
+function genTerrain(n=2,H){ // n: how many vehicles need a start point (every team's); H: the view height to make it for (linked over wifi, the host's), else this stage's
+  const r=$('#stage').getBoundingClientRect(); worldH=viewH=H>0?H:r.height/scale; hazD=HAZ_D; terra.H0=viewH;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   // King of the Hill has a map of its own, always the same size: the hill and the teams' bases on its shoulders (koth.js)
   const kh=kothOn(); let L, xs, how='strict';
@@ -1877,7 +1918,7 @@ function heapRest(q){ const ny=restY(q); if(clearOver(q,ny)) return ny; const g=
 // the height difference per unit of x across x-d..x+d, on the surfaces under height y (0 where either side has nothing under it)
 function slopeAt(x,y,d=3){ const s=(surfAt(x+d,y)-surfAt(x-d,y))/(2*d); return Math.abs(s)<Infinity?s:0; }
 // after column x's runs change: refresh the top surface cache
-function syncCol(x){ const c=cols[x]; ground[x]=c.length?c[0]:Infinity; pile[x]=c.length?c[2]:0; }
+function syncCol(x){ if(sync.colsHit) sync.colsHit.add(x); const c=cols[x]; ground[x]=c.length?c[0]:Infinity; pile[x]=c.length?c[2]:0; } // (sync.colsHit: the columns changed since the host last sent them, linked over wifi: sync.js)
 // a vehicle's y at x: on the ground under it, or for a hovering one (the Drifter), clear of the highest ground under its
 // gondola and propeller (out to HOVER_W either side), so a slope never cuts into it. It finds the ground from where its
 // wheels (or gondola) are now, so ground above it never catches it; one not placed yet goes on the topmost. Infinity over nothing
@@ -1972,17 +2013,21 @@ function crumble(runs){
   for(const [x,t] of runs){ const c=cols[x]; for(let k=0;k<c.length;k+=RS) if(c[k]===t){ c.splice(k,RS); break; } syncCol(x); x0=Math.min(x0,x); x1=Math.max(x1,x); }
   const ch=SCENE.biome.chunks;
   for(let i=0;i<runs.length;i+=4){ const [x,t,b]=runs[i];
-    particles.push({x,y:t+Math.random()*(b-t),vx:(Math.random()*2-1)*0.8,vy:Math.random()*0.6,life:1.2,s:2+Math.random()*3,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(b-t)*2});
+    particles.push({x,y:t+gRand()*(b-t),vx:(gRand()*2-1)*0.8,vy:gRand()*0.6,life:1.2,s:2+gRand()*3, // (they carry soil: core.js)
+     kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(b-t)*2,did:++depN});
     if(i%12===0) effects.push({kind:'smoke',x,y:t,r:5+Math.random()*4,vx:0,vy:-0.3,life:0.9,max:1.1}); }
   scrubProps((x0+x1)/2,(x1-x0)/2+6); shake=Math.max(shake,reduceMotion?0:3);
   markTerrain(x0-TILE_M,x1+TILE_M);
 }
 // Shares the latest crater's spoil among its flying chunks, by size and by how near the rim each should land (a ballistic
 // guess on flat ground), so most of it heaps just outside the rim. Far-flung ones get too little to count and fade as before.
+// depN numbers the chunks carrying soil, in the order they're made: the same on two devices playing one match over wifi, so a turn's
+// snapshot can say which of them the host still has in the air (sync.js)
+let depN=0;
 function spreadDebris(list,R){
   if(!pile||!lastDug||!list.length) return;
   const wt=list.map(q=>{ const t=Math.max(0,-q.vy)/0.16, d=Math.abs(q.vx*t+wind*0.001*t*t)/R; return q.s*Math.exp(-(((d-1.4)/0.9)**2)); }), sum=wt.reduce((a,b)=>a+b,0)||1;
-  list.forEach((q,i)=>{ const a=lastDug*SPOIL*wt[i]/sum; if(a>=1.5) q.dep=a; });
+  list.forEach((q,i)=>{ const a=lastDug*SPOIL*wt[i]/sum; if(a>=1.5){ q.dep=a; q.did=++depN; } });
   lastDug=0;
 }
 // a chunk landed at (x,y): heap about area a on the ground there in a smooth mound that levels off at PILE_MAX, and lift any
@@ -2729,7 +2774,7 @@ function resize(){
   if(canvas.width!==w) canvas.width=w; if(canvas.height!==h0) canvas.height=h0;
   scale=r.width/VIEW_W; // css px per world unit: the stage shows VIEW_W units across, and the camera scrolls the rest
   const h=r.height/scale;
-  if(!ground) worldH=viewH=h; else if(Math.abs(h-viewH)>0.5){ const k=h/viewH; viewH=h; remapHeight(worldH*k); } // a world grown taller than the view keeps its share
+  if(!ground) worldH=viewH=h; else if(Math.abs(h-viewH)>0.5){ const k=h/viewH; viewH=h; if(!lockOn) remapHeight(worldH*k); } // a world grown taller than the view keeps its share (linked over wifi it stays as made, the same on both devices: the camera shows more or less of it)
   terrainDirty=true; markGeo(); terrainVer++; // paintTerrain sees what changed: the world's height (all of it, now) or only the density (a tile a frame)
 }
 // the stage changed shape mid-match (rotation, address bar): stretch the world vertically to h, as much as the view changed
@@ -2941,8 +2986,8 @@ function blastPuffs(x,y,R,n,o={}){
 function blastDebris(x,y,R,o={}){
   const k=R/30, n0=particles.length, B=SCENE.biome, clods=o.clods||(B.vegCap?[B.soil.base,B.soil.mid,B.soil.deep]:B.chunks), sp=o.sp||1;
   for(let i=0;i<Math.round((Math.round(14*k)+6)*(o.n??1));i++){
-    const ang=-Math.PI/2+(Math.random()*2-1)*1.1, v=(4+Math.random()*7*k)*sp;
-    particles.push({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
+    const ang=-Math.PI/2+(gRand()*2-1)*1.1, v=(4+gRand()*7*k)*sp, s=3+gRand()*5*k; // (some carry soil, so where they go is the match's: core.js)
+    particles.push({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,life:0.7+Math.random()*0.8,s,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
       c:clods[Math.floor(Math.random()*clods.length)]});
   }
   spreadDebris(particles.slice(n0),R); // chunks tagged dep land as loose soil
@@ -2979,21 +3024,33 @@ function flutter(q,dt,k){
   if(q.x<0||q.x>=WORLD_W||q.y>worldH+10||hazardOn()&&q.y>hazardY()) q.life=0;
   else if(q.vy>0&&solidAt(q.x,q.y+1)){ q.y=surfAt(q.x,q.y+1)-1; q.landed=1; q.life=1+Math.random()*0.8; }
 }
+// a bit falling under gravity and the wind, k frames' worth: one carrying soil heaps it where it lands (deposit), any other bounces and
+// fades, or sticks (hard: splinters, shards; stick: goo, hits.js)
+function fallBit(q,k,dt){
+  q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
+  if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
+  if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; return; } // swallowed by the hazard
+  if((q.kind==='dirt'||q.hard) && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy);
+    if(q.stick){ q.stuck=true; q.life=Math.max(q.life,1.2+Math.random()*0.8); return; }
+    q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; }
+}
+// linked over wifi: one fixed step of the chunks carrying soil (simStep in combat.js; tickEffects leaves them be)
+function stepDebris(){ for(const q of particles) if(q.dep) fallBit(q,1,1/60); }
+// linked over wifi, the host at a turn's end (sync.js): soil still in the air lands at once, so the next turn starts from the ground
+// as it will be. Left falling, it would land during the next turn's aiming, which takes a different number of steps on each device,
+// and so before the next shot's crater on one and after it on the other
+function landDebris(){ for(let i=0;i<1200&&particles.some(q=>q.dep);i++) stepDebris(); for(const q of particles) q.dep=0; }
 // advances everything that is only for looks; runs every frame regardless of phase
 function tickEffects(dt){
   const t0=performance.now()/1000;
   const k=dt*60;
   for(const q of particles){ if(q.stuck){ q.life-=dt; continue; } // goo lying where it splatted (hits.js)
+    if(q.dep&&lockOn) continue; // (linked over wifi, chunks carrying soil step on the match's fixed clock: stepDebris)
     if(q.kind==='confetti'||q.kind==='plume'||q.kind==='blade'||q.fl){ flutter(q,dt,k); continue; }
     if(q.kind==='flame'){ q.vx*=Math.pow(0.93,k); q.vy=q.vy*Math.pow(0.93,k)-0.06*k; q.x+=q.vx*k; q.y+=q.vy*k; q.s*=Math.pow(1.025,k); q.life-=dt; // a lick of the Dragon's breath (dragon.js)
       if(q.x>=0&&q.x<WORLD_W&&solidAt(q.x,q.y)) q.life=Math.min(q.life,0.05); continue; }
     if(q.rise){ q.vy=Math.max(-1.4,q.vy-0.05*k); q.vx*=Math.pow(0.92,k); q.x+=(q.vx+Math.sin(t0*7+q.ph)*0.3)*k; q.y+=q.vy*k; q.life-=dt; continue; } // a bubble wobbling up (hits.js)
-    q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k; // (plume: the Phoenix's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
-    if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
-    if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; continue; } // swallowed by the hazard
-    if((q.kind==='dirt'||q.hard) && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy);
-      if(q.stick){ q.stuck=true; q.life=Math.max(q.life,1.2+Math.random()*0.8); continue; } // (hard: splinters, shards; stick: goo, hits.js)
-      q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
+    fallBit(q,k,dt); } // (plume: the Phoenix's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
   particles=particles.filter(q=>q.life>0);
   for(const e of effects){ if(e.delay>0){ e.delay-=dt; continue; } e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
   effects=effects.filter(e=>e.life>0);
@@ -3455,11 +3512,11 @@ function stepProjectiles(){
     }
     if(r==='call'&&pr.arm.glacier){ blastPuffs(pr.x,pr.y-14,16,3,{col:['#eef8ff','#a8d4ee'],r:5,up:0.7,vx:0.5,life:2.2,stagger:0.3}); next.push(glacierOf(pr)); continue; } // Glacier Drop's block comes down on it (snowmobile.js)
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
-      const top=cam.y-viewH/(2*cam.z), A=pr.arm;
+      const top=lockOn?Infinity:cam.y-viewH/(2*cam.z), A=pr.arm; // (linked over wifi, never the camera's: core.js)
       blastPuffs(pr.x,pr.y-14,16,3,{col:FLARE_SMOKE,r:5,up:0.7,vx:0.5,life:2.2,stagger:0.3}); // its red marker smoke drifts on up over the spot
-      for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
+      for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(gRand()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
         next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
-          bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(Math.random()*2-1)*0.6,vy:7*SHOT_K}); }
+          bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(gRand()*2-1)*0.6,vy:7*SHOT_K}); }
       continue;
     }
     if(r==='zap'){ stormStrike(pr); next.push(pr); continue; }
@@ -3532,7 +3589,7 @@ function impact(pr){
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=pr.arm.mud?(d<sp?base:0):base*Math.max(0,1-d/sp); // (mud: the same to all it splashes)
-    const warded=q.shield||q.ward>matchT; // (a shield soaks the mud too)
+    const warded=q.shield||q.ward>wardNow(); // (a shield soaks the mud too)
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
     if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult*affK(pr.owner,q)),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.mud&&!warded) muddy(q); // muddied (croc.js)
@@ -3575,7 +3632,7 @@ function hook(pr,reach,k){
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
 function stormStrike(pr){
-  const gx=clamp(pr.x+(Math.random()*2-1)*10,0,WORLD_W-1), gy=gSky(gx), y0=pr.y+12, pts=[[pr.x,y0]];
+  const gx=clamp(pr.x+(gRand()*2-1)*10,0,WORLD_W-1), gy=gSky(gx), y0=pr.y+12, pts=[[pr.x,y0]];
   for(let y=y0;;){ y=Math.min(gy,y+10+Math.random()*12); const u=(y-y0)/Math.max(1,gy-y0); pts.push([pr.x+(gx-pr.x)*u+(y<gy?(Math.random()*2-1)*9:0),y]); if(y>=gy) break; }
   effects.push({kind:'zap',pts,life:0.28,max:0.28}); pr.cloud.flash=1;
   if(!(gAt(gx)<Infinity)) hazardSplash(gx,1.5); // it strikes the hazard
@@ -3659,6 +3716,9 @@ function shove(q,f,R,dir){
   if(f<=0.05||q.sunk||q.air||VEH[q.type].rooted) return;
   q.shove={left:Math.min(45,(10+20*f)*clamp(R/34,0.5,1.6))*(VEH[q.type].slide??1),dir}; // (skis slide further, a bulldozer less: VEH slide)
 }
+// one step of the fixed clock in a match linked over wifi (update in match.js), a 60th of a second: shoves, falls, the soil in the
+// air, running lava, mines going off, crates coming down and King of the Hill's zone closing in
+function simStep(){ const s=1/60; simT+=s; stepShoves(s); stepFalls(s); stepDebris(); tickLava(s); tickMines(s); tickCrates(s); tickKoth(s); }
 function stepShoves(dt){
   const k=Math.min(3,dt*60);
   for(const q of players){ const s=q.shove; if(!s) continue;
@@ -3723,12 +3783,12 @@ const stormRound=()=>Math.floor(stormTurn()/stormHalf()); // weather ticks so fa
 const stormTick=()=>{ const T=stormTurn(), h=stormHalf(); return Math.floor(T/h)>Math.floor((T-1)/h); }; // this turn change ages, drifts and forms weather (every turn in 1v1)
 const liveStorms=()=>storms.filter(c=>!c.dying);
 function newStorm(kind,x,w){
-  const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(Math.random()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:Math.random()<0.5?-1:1,ph:Math.random()*100,bigT:0.3,sn:0,strike:null};
+  const c={id:++stormN,kind,x,w,left:WX_LIFE[0]+Math.floor(gRand()*(WX_LIFE[1]-WX_LIFE[0]+1)),dx:x,a:0,dying:false,sp:gRand()<0.5?-1:1,ph:Math.random()*100,bigT:0.3,sn:0,strike:null};
   storms.push(c); return c;
 }
 // somewhere on the map clear of every living vehicle, or null if nowhere is (a tiny or crowded map)
 function stormSpot(w){
-  for(let i=0;i<30;i++){ const x=w/2+20+Math.random()*(WORLD_W-w-40);
+  for(let i=0;i<30;i++){ const x=w/2+20+gRand()*(WORLD_W-w-40);
     if(players.every(q=>q.hp<=0||Math.abs(q.x-x)>=WX_CLEAR+w/2)) return x; }
   return null;
 }
@@ -3741,8 +3801,8 @@ function stormsTurn(p){
       if(--c.left<=0){ c.dying=true; continue; }
       c.x+=wind*WX_DRIFT; if(c.x<-c.w/2||c.x>WORLD_W+c.w/2) c.dying=true; } // blown off the map
     if(stormRound()>WX_T0) for(const kind of ['bolt','cyclone']){
-      if(storms.some(c=>c.kind===kind&&!c.dying)||Math.random()>=WX_P) continue;
-      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+Math.random()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
+      if(storms.some(c=>c.kind===kind&&!c.dying)||gRand()>=WX_P) continue;
+      const w=kind==='bolt'?BOLT_W:Math.round(CYC_W[0]+gRand()*(CYC_W[1]-CYC_W[0])), x=stormSpot(w);
       if(x!==null){ newStorm(kind,x,w); news.push(kind==='cyclone'?'A cyclone forms':'Lightning storm rolls in'); } }
   }
   p.inBolt=0; stormVehicle(p); updateStormHud();
@@ -4468,7 +4528,7 @@ function resetCrates(){ crates=[]; }
 // CRATE_MAX dropped ones
 function caveCrates(){ const ks=Object.keys(CRATE_KINDS);
   for(const v of terra.caves) if(v.crate){ const {x,y}=v.crate;
-    crates.push({id:++crateN, kind:ks[Math.floor(Math.random()*ks.length)], x, y, x0:x, x1:x, y0:y, land:y, chute:false, vy:0, ph:Math.random()*6, gone:false, cave:true}); } }
+    crates.push({id:++crateN, kind:ks[Math.floor(gRand()*ks.length)], x, y, x0:x, x1:x, y0:y, land:y, chute:false, vy:0, ph:Math.random()*6, gone:false, cave:true}); } }
 // at each turn change (nextTurn, after the weather): one drops when due. Returns the banner's news ('' for none)
 function cratesTurn(){
   if(!stormTick()) return '';
@@ -4479,7 +4539,7 @@ function cratesTurn(){
 // safe ground to land on: the topmost surface at x, clear of the hazard and the map's ends, fairly flat, and apart from other crates
 // and from the vehicles (so nobody gets one for nothing)
 function crateSpot(){
-  for(let i=0;i<40;i++){ const x=80+Math.random()*(WORLD_W-160), g=gAt(x);
+  for(let i=0;i<40;i++){ const x=80+gRand()*(WORLD_W-160), g=gAt(x);
     if(!(g<Infinity)||hazardOn()&&g>hazardY()-30||!(Math.abs(gAt(x-CRATE_S)-gAt(x+CRATE_S))<14)) continue;
     if(crates.some(c=>Math.abs(c.x1-x)<90)||players.some(q=>q.hp>0&&Math.abs(q.x-x)<120)) continue;
     return {x,g}; }
@@ -4489,7 +4549,10 @@ function crateSpot(){
 function dropCrate(kind){
   const s=crateSpot(); if(!s) return null; const ks=Object.keys(CRATE_KINDS);
   const x0=clamp(s.x-wind*CRATE_DRIFT,CRATE_S,WORLD_W-CRATE_S);
-  const c={id:++crateN, kind:kind||ks[Math.floor(Math.random()*ks.length)], x:x0, y:CRATE_TOP, x0, x1:s.x, y0:CRATE_TOP, land:s.g, chute:true, vy:0, ph:Math.random()*6, gone:false};
+  const c={id:++crateN, kind:kind||ks[Math.floor(gRand()*ks.length)], x:x0, y:CRATE_TOP, x0, x1:s.x, y0:CRATE_TOP, land:s.g, chute:true, vy:0, ph:Math.random()*6, gone:false};
+  // linked over wifi (core.js: lockOn) it's down at once, where it was aimed, and only the picture floats down (c.fall): how far a crate
+  // had fallen when someone reached it would be each device's own timing, and they could disagree on who got it
+  if(lockOn) Object.assign(c,{x:s.x, y:s.g, chute:false, fall:{x:x0, y:CRATE_TOP}});
   crates.push(c); return c;
 }
 // the top of the ground under a crate standing (or falling) at y; Infinity over open air
@@ -4502,6 +4565,7 @@ function tickCrates(dt){
       if(c.y>=f){ c.y=f; c.chute=false; groundPuff(c.x,f,6); } }
     else if(f>c.y+0.5){ c.vy+=900*dt; c.y=Math.min(f,c.y+c.vy*dt); if(c.y>=f){ c.vy=0; groundPuff(c.x,f,5); } } // its ground blown away: it drops
     else if(f<c.y){ c.y=f; c.vy=0; } // soil heaped over it: it sits on the heap
+    if(c.fall){ const F=c.fall; F.y=Math.min(c.y,F.y+CRATE_FALL*dt); F.x=c.x0+(c.x-c.x0)*clamp((F.y-c.y0)/Math.max(1,c.y-c.y0),0,1); if(F.y>=c.y){ c.fall=null; groundPuff(c.x,c.y,6); } } // (only the picture)
     if(hazardOn()&&c.y>=hazardY()-4){ hazardSplash(c.x,0.8); c.gone=true; } // lost to the hazard
     else if(c.y>worldH+60) c.gone=true;
   }
@@ -4539,9 +4603,9 @@ function boost(q){ q.moves+=VEH[q.type].move*CRATE_MOVE; q.climb=true; }
 // called first thing by damage (combat.js): true when a shield soaks it. The first hit breaks the shield; for SHIELD_GRACE after,
 // the rest of that hit is soaked too, and each piece of it holds that on a little longer, so a grinding roller is soaked whole
 function shieldBlocks(q){
-  if(q.ward>matchT){ q.ward=Math.max(q.ward,matchT+SHIELD_HOLD); return true; }
+  if(q.ward>wardNow()){ q.ward=Math.max(q.ward,wardNow()+SHIELD_HOLD); return true; } // (wardNow: the match's time, linked over wifi its fixed clock's: core.js)
   if(!q.shield) return false;
-  q.shield=false; q.ward=matchT+SHIELD_GRACE;
+  q.shield=false; q.ward=wardNow()+SHIELD_GRACE;
   const y=q.y-VEH_BOX[q.type].cy; tagText(q,'Blocked','#c8ecff',1.2,0);
   effects.push({kind:'flash',x:q.x,y,r:shieldR(q)+12,life:0.3,max:0.3,lit:true});
   for(let i=0;i<18;i++){ const a=i/18*6.283, r=shieldR(q); particles.push({x:q.x+Math.cos(a)*r,y:y+Math.sin(a)*r,vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,life:0.4+Math.random()*0.3,s:2+Math.random()*2,kind:'spark',c:i%2?'#c8ecff':'#45b8f5'}); }
@@ -4573,7 +4637,7 @@ function drawShield(q,t,ink){
 function crateFor(p){
   const V=VEH[p.type], useful=c=>c.kind==='repair'?p.hp<V.hp-8:c.kind==='shield'?!p.shield:c.kind==='ult'?p.ults<ULT_MAX:true;
   let best=null;
-  for(const c of crates){ if(c.gone||c.chute||c===p.crateSkip||!useful(c)) continue;
+  for(const c of crates){ if(c.gone||c.chute||c.fall||c===p.crateSkip||!useful(c)) continue; // (c.fall: seen still floating down, linked over wifi)
     const dist=Math.abs(c.x-p.x), dir=Math.sign(c.x-p.x)||p.facing; if(dist>p.moves-4||best&&dist>=best.dist) continue;
     let y=p.y, ok=true; const climb=V.hover||p.climb;
     for(let d=8;d<dist+8&&ok;d+=8){ const x=p.x+dir*Math.min(d,dist), g=restY({type:p.type,y},x);
@@ -4587,11 +4651,11 @@ function crateFor(p){
 // the wind; landed, a soft glow to find it by. Drawn behind the vehicles
 function drawCrates(t,glows,ink){
   const [v0,v1]=viewSpan();
-  for(const c of crates){ if(c.x<v0-120||c.x>v1+120) continue;
-    const K=CRATE_KINDS[c.kind], S=CRATE_S, cy=c.y-S;
-    ctx.save(); ctx.translate(c.x,cy);
-    if(c.chute){ const sw=reduceMotion?0:Math.sin(t*1.7+c.ph)*0.12; ctx.translate(0,-S); ctx.rotate(sw-wind*0.015); ctx.translate(0,S); drawChute(K,ink); }
-    else if(!reduceMotion){ const k=0.5+0.5*Math.sin(t*2.4+c.ph); glows.push({x:c.x,y:cy,r:34+k*10,c:K.glow,a:0.35+0.25*k}); }
+  for(const c of crates){ const x=c.fall?c.fall.x:c.x, y=c.fall?c.fall.y:c.y; if(x<v0-120||x>v1+120) continue; // (c.fall: the picture of one still floating down, linked over wifi)
+    const K=CRATE_KINDS[c.kind], S=CRATE_S, cy=y-S;
+    ctx.save(); ctx.translate(x,cy);
+    if(c.chute||c.fall){ const sw=reduceMotion?0:Math.sin(t*1.7+c.ph)*0.12; ctx.translate(0,-S); ctx.rotate(sw-wind*0.015); ctx.translate(0,S); drawChute(K,ink); }
+    else if(!reduceMotion){ const k=0.5+0.5*Math.sin(t*2.4+c.ph); glows.push({x,y:cy,r:34+k*10,c:K.glow,a:0.35+0.25*k}); }
     drawCrateBox(K,c.kind,ink);
     ctx.restore(); }
 }
@@ -5221,8 +5285,9 @@ function caveIn(pr){
   markTerrain(xa-TILE_M,xb+TILE_M);
   const ch=SCENE.biome.chunks;
   for(let x=xa;x<=xb;x+=6){ const p=at(x);
-    particles.push({x,y:p[2]+Math.random()*(p[1]-p[2]),vx:(Math.random()*2-1)*0.8,vy:Math.random()*0.6,life:1.2,s:2+Math.random()*3,kind:'dirt',rot:Math.random()*6,
-      spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(p[1]-p[2])*6*0.25});
+    particles.push({x,y:p[2]+gRand()*(p[1]-p[2]),vx:(gRand()*2-1)*0.8,vy:gRand()*0.6,life:1.2,s:2+gRand()*3, // (they carry soil: core.js)
+     kind:'dirt',rot:Math.random()*6,
+      spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(p[1]-p[2])*6*0.25,did:++depN});
     if(x%24<6) effects.push({kind:'smoke',x,y:p[2]-4,r:6+Math.random()*5,vx:0,vy:-0.4,life:1.2,max:1.4}); }
   const f=Math.min(1,pr.air*AIR_RATE/T_MAX), mult=(doubleOn?2:1)*(1+f);
   for(const q of players){ if(q.hp<=0||q.sunk) continue; const b=VEH_BOX[q.type];
@@ -5478,7 +5543,7 @@ function blastMines(pr,splash){
 function mineTurn(){ if(stormTick()) for(const m of mines) if(--m.left<=0){ m.gone=true; puff(m.x,m.y-3,'#eaf8ff',5); } mines=mines.filter(m=>!m.gone); }
 // frozen: no driving on its next turn (a snare, nextTurn), nor any more this turn if it's the one moving. A shield keeps the frost off
 function freeze(q){
-  if(q.shield||q.ward>matchT||q.hp<=0) return;
+  if(q.shield||q.ward>wardNow()||q.hp<=0) return;
   q.snared=true; q.frozen=true; if(q===players[cur]){ q.moves=0; q.shove=null; }
   tagText(q,'Frozen',ICE_TXT,1.4);
 }
@@ -5486,7 +5551,7 @@ function freeze(q){
 /* ---------- Glacier Drop ---------- */
 // the flare has burnt down (stepProjectiles): the block comes down from above the view, straight onto it
 function glacierOf(pr){
-  const top=cam.y-viewH/(2*cam.z), y=Math.min(top,gSky(pr.x)-400)-60;
+  const top=lockOn?Infinity:cam.y-viewH/(2*cam.z), y=Math.min(top,gSky(pr.x)-400)-60; // (linked over wifi, never the camera's: core.js)
   return {x:pr.x,y,px:pr.x,py:y,owner:pr.owner,arm:pr.arm,look:'glacier',block:true,missile:true,piece:true, // (missile: it never plants as a flare does)
     dmg:pr.dmg,splash:pr.splash,crater:0,windF:0,splits:0,r:14,age:OWN_AGE,air:pr.air,
     trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:1,gun:false,vx:0,vy:GLACIER_V};
@@ -5601,7 +5666,7 @@ const FIRE_TXT='#ff9a2e';
 // stuck with an ember (impact in combat.js): it burns at the start of its next EMBER_TURNS turns (a fresh one starts them over). A
 // shield keeps it off; a vehicle no fire hurts shrugs it off
 function stickEmber(q,by){
-  if(q.shield||q.ward>matchT||q.hp<=0||lavaK(q)===0) return;
+  if(q.shield||q.ward>wardNow()||q.hp<=0||lavaK(q)===0) return;
   if(!(q.ember>0)) tagText(q,'Burning',FIRE_TXT,1.4);
   q.ember=EMBER_TURNS; q.emberBy=by;
 }
@@ -6249,7 +6314,7 @@ function drawSplats(ink){
 // so planAI is a generator that the match loop advances a few milliseconds per frame during the turn banner.
 const AI_BUDGET_MS=3;
 let planner=null;
-function startAI(p){ planner=p.isAI?planAI(p):null; }
+function startAI(p){ planner=p.isAI&&!p.remote?planAI(p):null; } // (remote: its own device thinks for it: sync.js)
 function thinkAI(){
   if(!planner||players[cur].shove) return; // (it plans from where it stops: a Snowmobile's glide, or a knock, carries it on first)
   const end=performance.now()+AI_BUDGET_MS;
@@ -6662,14 +6727,18 @@ function roster(){
     R.push({team:t, slot:s, type:VEH[S.veh]&&vehOK(S.veh)?S.veh:any(), human:!slotCPU(t,s)}); }
   return R;
 }
-function newMatch(){
+// o (linked over wifi: lobby.js): roster, the vehicles as the host picked them (else from the menu's slots); seed, the match's (else a
+// new one); viewH, the view height the host's map was made for (else this stage's); lock, the match runs on the fixed clock (lockOn)
+function newMatch(o){
   unpause(); showScreen('play');
   // the HUD filled in (as it will be in a moment) before the stage is measured: empty on the first match, it was shorter, and that
   // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized. The last map is
   // dropped first (ground null), so a HUD taller or shorter than last match's never stretches it, with these unplaced vehicles on it
-  const R=roster(); players=R.map((r,i)=>({id:i, team:r.team, slot:r.slot, type:r.type, hp:VEH[r.type].hp, wpn:0, turns:0, ults:0})); cur=0;
+  matchSeed=o&&Number.isInteger(o.seed)?o.seed>>>0:newSeed(); turnNo=0; simT=0; depN=0; lockOn=!!(o&&o.lock);
+  const R=o&&Array.isArray(o.roster)?o.roster:roster(); players=R.map((r,i)=>({id:i, team:r.team, slot:r.slot, type:r.type, hp:VEH[r.type].hp, wpn:0, turns:0, ults:0})); cur=0;
   updateArms(); updateHud(); ground=null; resize();
-  genTerrain(R.length);
+  withSeed(matchSeed,()=>genTerrain(R.length,o&&o.viewH)); gSeed(seedMix(matchSeed,0xFFFF)); // (the same map for the same seed and height)
+  if(lockOn) resize(); // this stage's own view of that world, not stretched to it (viewport.js)
   const xs=terra.spawns; // one start point per vehicle (pickSpawns in terrain.js); with one each, team 0 starts on the left
   players=R.map((r,i)=>{
     const V=VEH[r.type], x=xs[i];
@@ -6680,10 +6749,11 @@ function newMatch(){
   projectiles=[]; particles=[]; texts=[]; effects=[]; shake=0; slowT=0; hitStopT=0; killCam=null; cam.bump=0; cam.y=worldH-viewH/2; cam.z=1; setZoom(cam.zu); overWin=null; overT=0; acc=0; matchT=0; doubleOn=false; sdZapped=false; charging=false; power=0; ai=null;
   clearHolds(); resetPerfWatch(); clearProps(players); resetStorms(); resetStinks(); resetLava(); resetSnow(); resetCrates(); caveCrates(); kothReset(); // no prop stands where a vehicle starts
   for(const q of players) faceFoe(q); // every vehicle starts facing its nearest enemy, then keeps whichever way it last faced
-  turnTeam=Math.floor(Math.random()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; // (nextTurn hands the turn to the next team, so any may open)
+  turnTeam=Math.floor(gRand()*setup.teams); teamAt.fill(0); teamFell.fill(null); fallN=0; // (nextTurn hands the turn to the next team, so any may open)
   $('#dbl').classList.remove('on','near'); setControls(false); updateHud();
   // the map's ground, its skies and the tags' art are built behind a progress bar first (loading.js); the first turn starts once
   // they are (update), opening on whoever moves first
+  syncStart(R); // (linked over wifi: which vehicles this device plays: sync.js)
   phase='loading'; snapCamera(); startLoading();
 }
 // a vehicle as the banner names it: with teams, its kind and slot number (as on its tag), and (AI) when the computer drives it for a player
@@ -6694,14 +6764,15 @@ function vehLabel(p){
 function nextTurn(){
   // the next team still in it moves (the match is over before fewer than two are left), with its next living vehicle in slot order
   // (King of the Hill: no team is ever out, and a vehicle destroyed sits out a turn, then comes back at its base: kothNext)
-  let p;
+  let p; syncTurn();
   if(kothOn()) p=kothNext();
   else { for(let k=1;k<=setup.teams;k++){ const t=(turnTeam+k)%setup.teams; if(teamAlive(t)){ turnTeam=t; break; } }
     const T=players.filter(q=>q.team===turnTeam);
     p=T[0]; for(let k=0;k<T.length;k++){ const q=T[(teamAt[turnTeam]+k)%T.length]; if(q.hp>0){ p=q; break; } }
     teamAt[turnTeam]=(p.slot+1)%T.length; }
   cur=p.id;
-  wind=Math.round((Math.random()*2-1)*10); sdZapped=false; koth.scored=false;
+  turnNo++; gSeed(seedMix(matchSeed,turnNo)); // every turn's random numbers start afresh (core.js)
+  wind=Math.round((gRand()*2-1)*10); sdZapped=false; koth.scored=false;
   for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
   p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
@@ -6721,9 +6792,9 @@ function nextTurn(){
   const back=p.backIn?'Back in from its base · ':''; p.backIn=false; // (respawned: koth.js)
   const ult=ARMS[p.type][2], who=setup.teamSize>1?vehLabel(p)+' · ':'';
   const news=who+(stink?stink+' · ':'')+(earned?'Ultimate charged: '+ult.name+' ('+p.ults+'/'+ULT_MAX+')':p.snaredNow?(p.frozeNow?'Frozen: no driving this turn':'Snared: no driving this turn'):p.mudNow?'Muddied: the aim swings by itself':(who?'':VEH[p.type].name+' · ')+'aim and fire');
-  const mine=p.team===soloTeam(); // one player against the computer: your vehicle, or one of your team's the computer drives
+  const mine=linkedMatch()?p.team===myTeam():p.team===soloTeam(); // one player against the computer: your vehicle, or one of your team's the computer drives
   banner(mine?(p.isAI?'Your team':'Your turn'):p.name+"'s turn", sceneTag+back+(storm?storm+' · ':'')+(drop?drop+' · ':'')+news);
-  setControls(!p.isAI); updateArms();
+  setControls(!p.isAI&&!p.remote); updateArms();
   startAI(p); // starts thinking during the banner
   lastShotTick(p); // its last shot's power, and the wind it was fired in, on the Fire gauge (hud.js)
   updateHud();
@@ -6744,13 +6815,14 @@ function driveStep(p,dir,k){
   const ny=restY(p,nx); if(!clearOver(p,ny)) return false; // not up through the roof over it: a cave's end wall stops even a climber (terrain.js)
   p.x=nx; if(ny-p.y>FALL_STEP) startFall(p); else p.y=ny; p.moves=Math.max(0,p.moves-step*cost*(plowed?DOZE_COST:1)); p.odo=(p.odo||0)+dir*step; p.droveNow=true;
   if(lavas.length) lavaDrive(p); // driving into lava burns (dragon.js)
+  if(lockOn){ crateTouch(); tickMines(0); } // (linked over wifi, a crate or a mine it drives onto counts at this very step, as the other device plays the steps back several to a frame: sync.js)
   return true;
 }
 function faceFoe(q){ const o=nearestFoe(q); if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
-function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ drawPreviews(); drawMapView(); placeShots(); demoKick(); } } // (a shot film a match interrupted starts over: demo.js)
+function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ lockOn=false; drawPreviews(); drawMapView(); placeShots(); demoKick(); lobbyShown(); } } // (a shot film a match interrupted starts over: demo.js)
 function playing(){ return !$('#play').classList.contains('hidden'); }
-function canAct(){ return phase==='aim' && !players[cur].isAI && !paused && !players[cur].fall; }
+function canAct(){ return phase==='aim' && !players[cur].isAI && !players[cur].remote && !paused && !players[cur].fall; } // (remote: played on the other device, sync.js)
 
 /* ---------- full screen ---------- */
 // Mostly for phones, where the browser's bars eat the battlefield: the button in the stage's top-right corner toggles it,
@@ -6771,9 +6843,13 @@ $('#start').addEventListener('click',()=>{ if(matchMedia('(pointer:coarse)').mat
 // A charge the player was holding is dropped; the computer's carries on where it was. Esc or P toggles it (input.js),
 // and hiding the tab pauses too.
 let paused=false, pausedAt=0, pauseRedraw=false;
-function setPaused(on){
+// linked over wifi, pausing pauses both devices (fromNet: the other one did), and the match won't go on while the other is away (sync.js)
+function setPaused(on,fromNet){
   if(on===paused||on&&(!playing()||phase==='over')) return;
+  if(!on&&linkedMatch()&&!(peerOK()&&!sync.away&&!sync.waitReady)) return;
   paused=on; $('#pauseMenu').classList.toggle('hidden',!on);
+  if(!fromNet&&linkedMatch()) netSend('pause',{on});
+  $('#pauseRestart').hidden=linkedMatch()&&net.role!=='host'; // (the host restarts both)
   if(on){
     pausedAt=performance.now(); clearHolds();
     if(charging&&!players[cur].isAI){ charging=false; power=0; }
@@ -6787,12 +6863,13 @@ function setPaused(on){
 function unpause(){ paused=false; $('#pauseMenu').classList.add('hidden'); } // leaving the match: nothing to shift
 $('#pauseBtn').addEventListener('click',()=>setPaused(true));
 $('#resume').addEventListener('click',()=>setPaused(false));
-$('#pauseRestart').addEventListener('click',()=>{ unpause(); newMatch(); });
-$('#pauseQuit').addEventListener('click',()=>{ unpause(); newGame(); });
+$('#pauseRestart').addEventListener('click',()=>{ if(linkedMatch()){ if(net.role==='host') lobbyStart(); return; } unpause(); newMatch(); });
+$('#pauseQuit').addEventListener('click',()=>{ if(linkedMatch()) netSend('quit'); unpause(); newGame(); }); // (linked: both go back to the setup)
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused(true); });
 window.addEventListener('resize',()=>{ pauseRedraw=true; }); // a resize clears the canvas: draw the frozen frame again
 
 function fire(p,pw){
+  if(linkedMatch()&&!p.remote) cmdFire(p,pw); // (to the other device, first: sync.js)
   p.lastPower=pw; p.lastWind=wind; p.lastAngle=worldAim(p); p.shots++;
   const vol=volleyOf(p,pw), W=MUZ[p.type].windup||0;
   // a wind-up (the Treebuchet's trebuchet): every shell waits in the spoon while the arm whips up, and leaves it, in a puff of dust,
@@ -6808,23 +6885,27 @@ function fire(p,pw){
 }
 
 function update(dt){
-  if(phase==='loading'){ if(loadStep()){ nextTurn(); snapCamera(); resetPerfWatch(); } tickHud(players[cur]); return; } // loaded: the first turn (loading.js; the slow loading frames never count as slow: main.js)
+  if(phase==='loading'){ if(loadStep()){ if(sync.resume) syncResume(sync.resume); else nextTurn(); snapCamera(); resetPerfWatch(); } tickHud(players[cur]); return; } // loaded: the first turn (loading.js; the slow loading frames never count as slow: main.js)
+  if(linkedMatch()){ syncPump(); if(net.role==='host'&&sync.resync&&peerOK()&&(phase==='banner'||phase==='aim')) syncResyncNow(); } // (linked over wifi: what the other device sent, in order, and a device back after dropping out put back in step: sync.js)
   const p=players[cur];
+  if(p.remote) mirrorStep(p); // (played on the other device: what it did, played back)
   if(phase!=='over') matchT+=dt;
-  stepShoves(dt); stepFalls(dt); // vehicles knocked back, falling or sinking (combat.js)
-  if(p.isAI && (phase==='banner'||phase==='aim')) thinkAI();
+  if(!lockOn){ stepShoves(dt); stepFalls(dt); } // vehicles knocked back, falling or sinking (combat.js)
+  else { acc+=dt; for(let n=0;acc>=1/60&&n<8;n++){ acc-=1/60; if(phase==='flight') stepProjectiles(); simStep(); } } // linked over wifi: one fixed clock for all of it (core.js)
+  if(p.isAI && !p.remote && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
     bannerT-=dt;
     if(bannerT<=0){ phase='aim'; turnT=TURN_S; }
   } else if(phase==='aim'){
     if(p.hp<=0){ charging=false; setControls(false); clearHolds(); phase='settle'; endT=1.2; } // it drove into the hazard: the turn, and likely the match, is over
+    else if(p.remote) turnT-=dt; // (its owner says when its time is up)
     else if(p.isAI){
-      if(ai&&ai.pass){ ai.t+=dt; if(ai.t>0.8){ ai=null; setControls(false); banner('Turn passed',p.name+' has nobody to shoot at',1100); phase='settle'; endT=0.6; } } // (planAI)
+      if(ai&&ai.pass){ ai.t+=dt; if(ai.t>0.8){ ai=null; cmdSkip('pass'); setControls(false); banner('Turn passed',p.name+' has nobody to shoot at',1100); phase='settle'; endT=0.6; } } // (planAI)
       else if(ai&&ai.drive){ // out of reach (or too close, or in a stink cloud): it drives toward its target (or away, or out), then thinks again from there (planAI)
         ai.t+=dt; if(ai.t>0.4){
           const go=ai.crate?!ai.crate.gone&&aiCanDrive(p,ai.drive,false,true):ai.hill?Math.abs(p.x-koth.cx)>ai.stop&&aiCanDrive(p,ai.drive,false,false,true):(!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD)||lavaAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape);
           if(go&&ai.hill&&(p.fall||p.shove)){} // (dropped into a crater on the way up the hill: it drives on once it lands)
-          else if(go&&driveStep(p,ai.drive,dt*60)) stormVehicle(p);
+          else if(go&&netDrive(p,ai.drive,dt*60)) stormVehicle(p);
           else { if(ai.crate) p.crateSkip=ai.crate; if(!ai.crate||!ai.crate.gone) p.drove=true; ai=null; startAI(p); } } // (with the crate claimed, it may still drive on)
       } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
@@ -6840,39 +6921,47 @@ function update(dt){
       if(!ad) aimHeld=-1;
       else if(aimHeld<0){ aimHeld=0; p.angle=aimClamp(p.type,Math.round(p.angle)+ad,armOf(p)); }
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt,armOf(p)); }
-      if((holds.left||holds.right) && !charging) driveStep(p,holds.left?-1:1,k);
+      if((holds.left||holds.right) && !charging) netDrive(p,holds.left?-1:1,k);
       if(charging&&dragPtr===null) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100; // (a drag sets it: input.js)
       stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
-      if(turnT<=0){ charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
+      if(turnT<=0){ cmdSkip('time'); charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
     }
   } else if(phase==='flight'){
-    acc+=dt; let n=0;
-    while(acc>=1/60 && n<8){ acc-=1/60; stepProjectiles(); n++; }
+    if(!lockOn){ acc+=dt; let n=0;
+    while(acc>=1/60 && n<8){ acc-=1/60; stepProjectiles(); n++; } }
     if(projectiles.length===0){ phase='settle'; endT=0.7; }
   } else if(phase==='settle'){
     endT-=dt;
     const falling=players.some(q=>q.fall||q.shove); // the next shot aims on the final ground, once everything has landed
     if(endT<=0 && (endT<-1.5&&!falling || !debrisAirborne()&&!falling || endT<-8)){
-      noteFalls(); const kh=kothOn();
-      // King of the Hill: no team is ever out; the zone closing in if a minute has passed, points for it at every turn change (a moment
-      // to read them, if any), then the final whistle once KOTH_T has passed, its bonus, and the result (koth.js)
-      if(kh&&koth.final) gameOver();
-      else if(kh&&!koth.scored&&kothClose()) endT=KOTH_SHRINK+0.3; // (a minute gone: the zone closes in, then the points: koth.js)
-      else if(kh&&!koth.scored){ koth.scored=true; const any=kothScore(); if(matchT>=KOTH_T){ kothFinal(); endT=2.4; } else endT=any?0.6:0; }
-      else if(!kh&&aliveTeams().length<2) gameOver(); // all but one team wiped out (or every one: a draw)
-      else if(!doubleOn && sdLeft().due){ // every vehicle still in it has had its DOUBLE_TURNS turns, or the clock has passed SD_T: Sudden Death
-        doubleOn=true; $('#dbl').classList.add('on'); updateStormHud(); // (rain sweeps in: storms.js)
-        if(kh) banner('Sudden Death','Lightning strikes everyone outside the zone at every turn · every hit counts twice · an ultimate charge every turn',2600);
-        else banner('Sudden Death','Every hit counts twice · an ultimate charge every turn · lightning strikes everyone at every turn',2600);
-        endT=2.6; } // (then its first lightning, once it's read)
-      else if(doubleOn && !sdZapped){ sdZapped=true; sdStrike(); endT=0.9; } // Sudden Death's lightning hits every vehicle, then the turn passes (or the match ends) once it's done
-      else nextTurn();
+      // linked over wifi only the host decides, sending the match as it stands; the guest takes that on and does the same (sync.js)
+      // (the guest away, the host waits here for it; back, it gets everything first: sync.js)
+      if(!linkedMatch()) settleEnd();
+      else if(net.role==='host'){ if(!peerOK()) syncHold(); else { landDebris(); if(sync.resync) syncResyncNow(); else { syncAct(); settleEnd(); } } }
     }
   } else if(phase==='over') tickEnding(dt);
   // a Snowmobile that stops driving glides on (snowmobile.js)
-  if(VEH[p.type].skis){ if(p.droveNow) p.skiDir=p.facing; else if(p.skiDir){ startGlide(p,p.skiDir); p.skiDir=0; } p.droveNow=false; }
-  tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickMines(dt); tickCrates(dt); tickKoth(dt);
+  if(VEH[p.type].skis&&!p.remote){ if(p.droveNow) p.skiDir=p.facing; else if(p.skiDir){ startGlide(p,p.skiDir); cmdPush({k:'g',d:p.skiDir}); p.skiDir=0; } p.droveNow=false; }
+  tickEffects(dt); tickStorms(dt); tickStinks(dt); if(!lockOn){ tickLava(dt); tickMines(dt); tickCrates(dt); tickKoth(dt); } // (linked over wifi, the ones that change the match step on its fixed clock: simStep)
   tickHud(p); artTick(); // (one step of the tags' art measured a frame: vehicles.js)
+  cmdFlush(false); // (linked over wifi: what this device's vehicle did, to the other: sync.js)
+}
+// the turn has settled: what comes next. King of the Hill: no team is ever out; the zone closing in if a minute has passed, points
+// for it at every turn change (a moment to read them, if any), then the final whistle once KOTH_T has passed, its bonus, and the
+// result (koth.js). Each step that waits (endT) comes back here once it's done
+function settleEnd(){
+  noteFalls(); const kh=kothOn();
+  if(kh&&koth.final) gameOver();
+  else if(kh&&!koth.scored&&kothClose()) endT=KOTH_SHRINK+0.3; // (a minute gone: the zone closes in, then the points: koth.js)
+  else if(kh&&!koth.scored){ koth.scored=true; const any=kothScore(); if(matchT>=KOTH_T){ kothFinal(); endT=2.4; } else endT=any?0.6:0; }
+  else if(!kh&&aliveTeams().length<2) gameOver(); // all but one team wiped out (or every one: a draw)
+  else if(!doubleOn && sdLeft().due){ // every vehicle still in it has had its DOUBLE_TURNS turns, or the clock has passed SD_T: Sudden Death
+    doubleOn=true; $('#dbl').classList.add('on'); updateStormHud(); // (rain sweeps in: storms.js)
+    if(kh) banner('Sudden Death','Lightning strikes everyone outside the zone at every turn · every hit counts twice · an ultimate charge every turn',2600);
+    else banner('Sudden Death','Every hit counts twice · an ultimate charge every turn · lightning strikes everyone at every turn',2600);
+    endT=2.6; } // (then its first lightning, once it's read)
+  else if(doubleOn && !sdZapped){ sdZapped=true; sdStrike(); endT=0.9; } // Sudden Death's lightning hits every vehicle, then the turn passes (or the match ends) once it's done
+  else nextTurn();
 }
 // how far off Sudden Death is: seconds left on the clock, and the most turns any vehicle still in it has to start (due: either has run out;
 // in King of the Hill only the clock, as vehicles come back)
@@ -6893,7 +6982,7 @@ function gameOver(){
   overPlace=kh?teamIds().map(t=>wt===null||t===wt?1:2):teamIds().map(t=>1+teamIds().filter(u=>fellRank(u)>fellRank(t)).length);
   const mine=wt===null?[]:players.filter(q=>q.team===wt), up=mine.filter(q=>q.hp>0), w=overWin=wt===null?null:up.length?up:mine; // (a winner on points may have nobody up at the whistle)
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title=wt===null?(setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):teamName(wt)==='You'?'You win':teamName(wt)+' wins';
+  const title=wt===null?(setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):(linkedMatch()?wt===myTeam():teamName(wt)==='You')?'You win':teamName(wt)+' wins';
   $('#winner').textContent=$('#winner').dataset.t=title;
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   if(kh){ const P=koth.pts, lead=wt===null?P[0]:P[wt], other=wt===null?P[1]:P[1-wt];
@@ -6934,7 +7023,7 @@ function confetti(w,n){
     particles.push({kind:'confetti',x:w.x+(Math.random()*2-1)*(reduceMotion?70:8),y:w.y-(reduceMotion?80+Math.random()*60:60),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:9,s:(2.4+Math.random()*1.4)*z,rib:Math.random()<0.3,c:c[0],b:c[1],
       rot:Math.random()*6,spin:reduceMotion?0:(Math.random()*2-1)*0.2,fp:Math.random()*6,fsp:reduceMotion?0:0.1+Math.random()*0.16,ph:Math.random()*6}); }
 }
-function showResults(){ showScreen('over'); openResult(); }
+function showResults(){ showScreen('over'); openResult(); $('#rematch').hidden=lobby.linked&&net.role!=='host'; } // (linked over wifi, the host's Rematch starts both)
 function skipEnding(e){ if(phase==='over'&&playing()&&!e.repeat) showResults(); }
 window.addEventListener('pointerdown',skipEnding); window.addEventListener('keydown',skipEnding);
 </script>
@@ -10136,6 +10225,524 @@ function playShots(){
     R.hold=0; if(reduceMotion){ R.once=false; R.k=R.film.hit; } else R.k=0; drawShot(R); }
 }
 </script>
+<script>/* js/qr.js */
+// QR codes for wifi play: the address the other device opens, drawn on the setup screen (drawQR) and printed by tools/serve.js
+// in its terminal (qrMatrix). Byte mode, error correction level M, the smallest version from 1 to 10 the text fits (up to 213
+// bytes of UTF-8), the mask chosen by the standard's penalty rules. A classic script in the browser, a module under Node.
+'use strict';
+
+const QR_ECC=[0,10,16,26,18,24,16,18,22,22,26], QR_BLOCKS=[0,1,1,1,2,2,4,4,4,5,5]; // level M, per version: error codewords per block, blocks
+// a square of booleans (true: dark), size 17+4*version, without the quiet zone round it; null if the text is too long
+function qrMatrix(text){
+  const bytes=Array.from(new TextEncoder().encode(text));
+  const raw=v=>{ let r=(16*v+128)*v+64; if(v>=2){ const n=Math.floor(v/7)+2; r-=(25*n-10)*n-55; if(v>=7) r-=36; } return r; }; // data modules
+  const dataCw=v=>Math.floor(raw(v)/8)-QR_ECC[v]*QR_BLOCKS[v];
+  let ver=1; for(;ver<=10;ver++) if(4+(ver<10?8:16)+bytes.length*8<=dataCw(ver)*8) break;
+  if(ver>10) return null;
+  // the bit stream: byte mode, the count, the bytes, a terminator, then pad bytes
+  const bits=[], put=(v,n)=>{ for(let i=n-1;i>=0;i--) bits.push(v>>>i&1); };
+  put(4,4); put(bytes.length,ver<10?8:16); for(const b of bytes) put(b,8);
+  const cap=dataCw(ver)*8; put(0,Math.min(4,cap-bits.length)); put(0,(8-bits.length%8)%8);
+  for(let p=0xEC;bits.length<cap;p^=0xEC^0x11) put(p,8);
+  const data=[]; for(let i=0;i<bits.length;i+=8){ let b=0; for(let j=0;j<8;j++) b=b<<1|bits[i+j]; data.push(b); }
+  // Reed-Solomon error codewords per block (GF(256), polynomial 0x11D), the blocks' codewords interleaved
+  const mul=(x,y)=>{ let z=0; for(let i=7;i>=0;i--){ z=(z<<1)^((z>>>7)*0x11D); z^=(y>>>i&1)*x; } return z; };
+  const ne=QR_ECC[ver], div=Array(ne).fill(0); div[ne-1]=1;
+  for(let i=0,root=1;i<ne;i++){ for(let j=0;j<ne;j++){ div[j]=mul(div[j],root); if(j+1<ne) div[j]^=div[j+1]; } root=mul(root,2); }
+  const rem=d=>{ const r=Array(ne).fill(0); for(const b of d){ const f=b^r.shift(); r.push(0); for(let i=0;i<ne;i++) r[i]^=mul(div[i],f); } return r; };
+  const nb=QR_BLOCKS[ver], total=Math.floor(raw(ver)/8), nShort=nb-total%nb, shortLen=Math.floor(total/nb), blocks=[];
+  for(let i=0,k=0;i<nb;i++){ const d=data.slice(k,k+shortLen-ne+(i<nShort?0:1)); k+=d.length; const e=rem(d); if(i<nShort) d.push(0); blocks.push(d.concat(e)); }
+  const cw=[]; for(let i=0;i<blocks[0].length;i++) for(let j=0;j<nb;j++) if(i!==shortLen-ne||j>=nShort) cw.push(blocks[j][i]);
+  // the function patterns: finders, timing, alignment, the version (7 and up), and room kept for the format bits
+  const N=17+4*ver, M=Array.from({length:N},()=>Array(N).fill(false)), F=Array.from({length:N},()=>Array(N).fill(false));
+  const set=(x,y,d)=>{ M[y][x]=d; F[y][x]=true; };
+  for(let i=0;i<N;i++){ set(6,i,i%2===0); set(i,6,i%2===0); }
+  for(const [cx,cy] of [[3,3],[N-4,3],[3,N-4]]) for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){ const x=cx+dx, y=cy+dy, d=Math.max(Math.abs(dx),Math.abs(dy));
+    if(x>=0&&x<N&&y>=0&&y<N) set(x,y,d!==2&&d!==4); }
+  if(ver>1){ const n=Math.floor(ver/7)+2, step=Math.ceil((ver*4+4)/(n*2-2))*2, al=[6]; for(let p=N-7;al.length<n;p-=step) al.splice(1,0,p);
+    for(let i=0;i<n;i++) for(let j=0;j<n;j++){ if(i===0&&j===0||i===0&&j===n-1||i===n-1&&j===0) continue;
+      for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) set(al[i]+dx,al[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1); } }
+  if(ver>=7){ let r=ver; for(let i=0;i<12;i++) r=(r<<1)^((r>>>11)*0x1F25); const b=ver<<12|r;
+    for(let i=0;i<18;i++){ const d=(b>>>i&1)===1, a=N-11+i%3, c=Math.floor(i/3); set(a,c,d); set(c,a,d); } }
+  const format=mask=>{ const d=0<<3|mask; let r=d; for(let i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537); const b=(d<<10|r)^0x5412, g=i=>(b>>>i&1)===1; // (level M's bits are 00)
+    for(let i=0;i<=5;i++) set(8,i,g(i)); set(8,7,g(6)); set(8,8,g(7)); set(7,8,g(8)); for(let i=9;i<15;i++) set(14-i,8,g(i));
+    for(let i=0;i<8;i++) set(N-1-i,8,g(i)); for(let i=8;i<15;i++) set(8,N-15+i,g(i)); set(8,N-8,true); };
+  format(0);
+  // the codewords, zigzagging up and down column pairs from the right
+  for(let right=N-1,i=0;right>=1;right-=2){ if(right===6) right=5;
+    for(let v=0;v<N;v++) for(let j=0;j<2;j++){ const x=right-j, y=(right+1&2)===0?N-1-v:v;
+      if(!F[y][x]&&i<cw.length*8){ M[y][x]=(cw[i>>>3]>>>7-(i&7)&1)===1; i++; } } }
+  // each mask tried; the one with the lowest penalty kept
+  const MASKS=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,
+    (x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+  const apply=k=>{ for(let y=0;y<N;y++) for(let x=0;x<N;x++) if(!F[y][x]&&MASKS[k](x,y)) M[y][x]=!M[y][x]; };
+  const FIND=[[1,0,1,1,1,0,1,0,0,0,0],[0,0,0,0,1,0,1,1,1,0,1]];
+  const penalty=()=>{ let p=0, dark=0;
+    for(let pass=0;pass<2;pass++) for(let a=0;a<N;a++){ const at=b=>pass?M[b][a]:M[a][b];
+      for(let b=0,run=0;b<=N;b++){ if(b<N&&b>0&&at(b)===at(b-1)) run++; else { if(run>=5) p+=run-2; run=1; } } // 5 alike in a row: 3, and 1 more for each past 5
+      for(let b=0;b+11<=N;b++) for(const f of FIND) if(f.every((v,k)=>at(b+k)===(v===1))){ p+=40; } }
+    for(let y=0;y<N;y++) for(let x=0;x<N;x++){ if(M[y][x]) dark++; if(x<N-1&&y<N-1){ const c=M[y][x]; if(M[y][x+1]===c&&M[y+1][x]===c&&M[y+1][x+1]===c) p+=3; } }
+    return p+10*(Math.ceil(Math.abs(dark*20-N*N*10)/(N*N))-1); };
+  let best=0, low=Infinity;
+  for(let k=0;k<8;k++){ apply(k); format(k); const p=penalty(); if(p<low){ low=p; best=k; } apply(k); } // (a mask applied twice undoes itself)
+  apply(best); format(best);
+  return M;
+}
+// text as a QR code on canvas cv, px css pixels square or a little under (whole device pixels per module), with its quiet zone, in ink on paper
+function drawQR(cv,text,px,ink='#000',paper='#fff'){
+  const M=qrMatrix(text); if(!M) return false;
+  const n=M.length+8, dpr=typeof devicePixelRatio==='number'?devicePixelRatio:1, k=Math.max(1,Math.floor(px*dpr/n));
+  cv.width=cv.height=n*k; cv.style.width=cv.style.height=n*k/dpr+'px';
+  const c=cv.getContext('2d'); c.fillStyle=paper; c.fillRect(0,0,n*k,n*k); c.fillStyle=ink;
+  for(let y=0;y<M.length;y++) for(let x=0;x<M.length;x++) if(M[y][x]) c.fillRect((x+4)*k,(y+4)*k,k,k);
+  return true;
+}
+if(typeof module==='object'&&module.exports) module.exports={qrMatrix};
+</script>
+<script>/* js/net.js */
+// Wifi play's connection to the relay (tools/serve.js), which passes messages between the two devices in a match. netProbe finds
+// out whether this page came from the relay at all (opened from disk, or the single-file build, it didn't, and wifi play stays
+// off). netJoin takes a seat, host or guest, and keeps it: a dropped connection (a phone asleep, the wifi gone for a moment) is
+// tried again on its own, sooner and sooner after the page comes back into view, and the relay hands the same seat back, as it
+// knows this tab by its id (kept for the tab's life, so a reload keeps it too). Messages are JSON objects {t:type,...}:
+// netSend sends one to the other device, netOn(type,fn) hears them, and these from the relay or this file itself:
+//   state  net.state changed: 'off' (not served by the relay), 'idle' (could join; net.why 'kicked' when the host let this seat
+//          go), 'connecting', 'open' (seated), 'lost' (trying again), 'full' (both seats taken, or the relay runs another version
+//          of the game: net.why)
+//   seat   {role, peer, locked}: seated, as 'host' or 'guest'; peer: the other device is connected
+//   peer   {on}: the other device came or went
+'use strict';
+
+const NET_V=1, NET_ID_KEY='craterDerby.netId';
+const NET_PING_MS=3000, NET_DEAD_MS=9000, NET_RETRY=[300,600,1200,2500,5000]; // a ping to the relay; silence that long means the connection is dead; waits before each try again
+const net={state:'off', why:'', role:null, peer:false, locked:false, urls:[], id:'', want:false, ws:null, tries:0, heard:0, timer:0, beat:0, fns:{}};
+// this tab's id: random, kept in sessionStorage (the tab's own, through reloads); a fresh one each time if storage is blocked
+net.id=(()=>{ let id=''; try{ id=sessionStorage.getItem(NET_ID_KEY)||''; } catch(e){}
+  if(!/^[0-9a-f]{32}$/.test(id)){ const b=new Uint8Array(16); crypto.getRandomValues(b); id=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+    try{ sessionStorage.setItem(NET_ID_KEY,id); } catch(e){} }
+  return id; })();
+
+function netOn(t,fn){ (net.fns[t]||(net.fns[t]=[])).push(fn); }
+function netEmit(t,m){ for(const fn of net.fns[t]||[]){ try{ fn(m); } catch(e){ console.error(e); } } }
+function netState(s,why=''){ if(net.state===s&&net.why===why) return; net.state=s; net.why=why; netEmit('state',{state:s,why}); }
+// whether the page came from the relay: true once it has answered (with the addresses the other device can use: net.urls)
+async function netProbe(){
+  if(!/^https?:$/.test(location.protocol)) return false;
+  try{
+    const ac=new AbortController(), to=setTimeout(()=>ac.abort(),2500);
+    const r=await fetch('/net/info',{cache:'no-store',signal:ac.signal}); clearTimeout(to);
+    const j=r.ok?await r.json():null; if(!j||j.app!=='crater-derby') return false;
+    net.urls=Array.isArray(j.urls)?j.urls:[]; if(net.state==='off') netState('idle');
+    return true;
+  } catch(e){ return false; }
+}
+// take a seat and keep it until netLeave
+function netJoin(){ if(net.state==='off'||net.state==='full') return; net.want=true; net.tries=0; netOpen(); }
+function netOpen(){
+  clearTimeout(net.timer); net.timer=0;
+  if(!net.want||net.ws) return;
+  netState(net.role?'lost':'connecting');
+  let ws; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws'); } catch(e){ netRetry(); return; }
+  net.ws=ws; net.heard=performance.now();
+  ws.onopen=()=>{ net.heard=performance.now(); ws.send(JSON.stringify({t:'hello',id:net.id,v:NET_V,role:net.role})); }; // (role: the seat it had, should the relay have restarted since)
+  ws.onmessage=e=>{ if(net.ws!==ws) return; net.heard=performance.now(); let m; try{ m=JSON.parse(e.data); } catch(_){ return; } if(m&&typeof m.t==='string') netHear(m); };
+  ws.onclose=e=>{ if(net.ws!==ws) return; net.ws=null; netStopBeat();
+    if(e.code===4001){ net.want=false; net.role=null; net.peer=false; netState('idle','kicked'); return; } // the host let this seat go: it stays off
+    if(net.state==='full'||!net.want){ if(!net.want&&net.state!=='full') netState('idle'); return; } netRetry(); };
+  ws.onerror=()=>{}; // (onclose follows)
+}
+function netHear(m){
+  if(m.t==='pong') return;
+  if(m.t==='seat'){ net.role=m.role; net.peer=!!m.peer; net.locked=!!m.locked; net.tries=0; netState('open'); netStartBeat(); }
+  else if(m.t==='peer') net.peer=!!m.on;
+  else if(m.t==='full'){ net.want=false; netState('full',m.why==='version'?'version':'full'); }
+  netEmit(m.t,m);
+}
+function netRetry(){
+  if(!net.want) return;
+  if(net.state!=='lost'&&net.state!=='connecting') netState(net.role?'lost':'connecting');
+  const ms=NET_RETRY[Math.min(net.tries++,NET_RETRY.length-1)]; clearTimeout(net.timer); net.timer=setTimeout(netOpen,ms);
+}
+// a ping every NET_PING_MS; after NET_DEAD_MS without a word from the relay the connection is given up and opened again (a socket
+// on a phone that slept, or a wifi that dropped, can stay "open" long after it stopped carrying anything)
+function netStartBeat(){ netStopBeat(); net.beat=setInterval(()=>{ const ws=net.ws; if(!ws) return;
+  if(performance.now()-net.heard>NET_DEAD_MS){ net.ws=null; netStopBeat(); try{ ws.close(); } catch(e){} netRetry(); return; }
+  if(ws.readyState===1) ws.send('{"t":"ping"}'); },NET_PING_MS); }
+function netStopBeat(){ clearInterval(net.beat); net.beat=0; }
+// to the other device (or a relay command: leave, lock, kick); false when it couldn't go (not seated: the other device's resync
+// on rejoining makes up for it)
+function netSend(t,o){ const ws=net.ws; if(!ws||ws.readyState!==1||net.state!=='open') return false; ws.send(JSON.stringify(Object.assign({t},o))); return true; }
+// give the seat up and stay off
+function netLeave(){ net.want=false; clearTimeout(net.timer); netSend('leave'); const ws=net.ws; net.ws=null; netStopBeat(); if(ws) try{ ws.close(); } catch(e){}
+  net.role=null; net.peer=false; if(net.state!=='off') netState('idle'); }
+// back in view: a dropped connection is tried again at once, not after the wait
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&net.want&&!net.ws){ net.tries=0; netOpen(); } });
+window.addEventListener('online',()=>{ if(net.want&&!net.ws){ net.tries=0; netOpen(); } });
+</script>
+<script>/* js/lobby.js */
+// Wifi play's setup screen: two devices linked through the relay (net.js) share one setup. The host (the first device to join)
+// sets the game: the mode, the number of teams and their size, the battlefield, and the vehicles and names of its own team (0) and
+// of any computer teams (2 and 3). The guest picks its own team's (1). Each sends the part it owns whenever it changes, and the
+// other shows it, greyed where it can't be touched. Only the host can start the match.
+// Linking: the host links once the guest is connected and the host is on the setup screen, and sends its part; the guest links on
+// receiving that, and answers with its part (the host's Start waits for it). A device keeps a copy of its own setup from before it
+// linked and gets it back on unlinking (the guest's first team's picks and name become its team's while linked). Unlinking: either
+// side's Disconnect, or the host leaving. A device that only dropped out stays linked, and the other waits for it.
+// The bar over the teams (#netBar) says how things stand: the address and QR code for the other device, linking, linked, waiting.
+'use strict';
+
+const NET_STAY_KEY='craterDerby.netStay'; // 'off': this tab chose to play on its own (kept through reloads, for the tab's life)
+const lobby={linked:false, keep:null, sent:'', peerLinked:false, pending:null, unlinkLater:false, notice:''}; // notice: why the last match ended, said on the bar until the next starts
+// the team this device plays, linked: the host team 0, the guest team 1
+const myTeam=()=>lobby.linked?(net.role==='host'?0:1):-1;
+// whether this device may change team t's picks and name, and the game's rules (always, unlinked)
+const ownsTeam=t=>!lobby.linked||(net.role==='host'?t!==1:t===1);
+const setsRules=()=>!lobby.linked||net.role==='host';
+const onMenu=()=>!$('#menu').classList.contains('hidden');
+
+/* ---------- what each side sends ---------- */
+const slotsOf=t=>setup.slots[t].map(S=>({veh:S.veh, cpu:!!S.cpu}));
+function lobbyPart(){
+  if(net.role==='host') return {t:'lobby', rules:{mode:setup.mode, teams:setup.teams, teamSize:setup.teamSize, map:Object.assign({},setup.map)},
+    teams:[0,2,3].map(t=>({t, slots:slotsOf(t), name:t?setup.names.cpu[t]:setup.names.player[0]}))};
+  return {t:'picks', slots:slotsOf(1), name:setup.names.player[1]};
+}
+// sends this device's part if it changed since it last went (showPicks and showMapView call it after every change)
+function lobbySync(){
+  if(!lobby.linked||lockOn||net.state!=='open'||!net.peer) return; // (not during a match: the guest would take it for the host's page reloaded)
+  const m=lobbyPart(), s=JSON.stringify(m); if(s===lobby.sent) return;
+  if(netSend(m.t,m)) lobby.sent=s;
+}
+// what comes in is checked: only known vehicles, modes, sizes and map options, names cut to length
+const cleanVeh=v=>v==='random'||(typeof v==='string'&&Object.prototype.hasOwnProperty.call(VEH,v))?v:null;
+const cleanName=n=>typeof n==='string'?n.replace(/\s+/g,' ').trim().slice(0,TEAM_NAME_MAX):'';
+function putSlots(t,a){ setup.slots[t].forEach((S,s)=>{ const o=Array.isArray(a)?a[s]:null; S.veh=cleanVeh(o?.veh); S.cpu=!!o?.cpu; }); } // (into the same objects: the frames' handlers hold them)
+function lobbyApply(m){
+  const R=m.rules||{};
+  if(R.mode==='dm'||R.mode==='koth') setup.mode=R.mode;
+  if([2,3,4].includes(R.teams)) setup.teams=setup.mode==='koth'?2:R.teams;
+  if(Number.isInteger(R.teamSize)) setup.teamSize=clamp(R.teamSize,1,teamCap(setup.teams));
+  for(const k in MAP_OPTS){ const v=R.map?.[k]; if(v==='random'||MAP_OPTS[k].includes(v)) setup.map[k]=v; }
+  for(const T of Array.isArray(m.teams)?m.teams:[]) if([0,2,3].includes(T?.t)){ putSlots(T.t,T.slots); setup.names[T.t?'cpu':'player'][T.t]=cleanName(T.name); }
+  markOut(); showPicks(); syncMapUI(); showMapView();
+}
+// a resync's setup (sync.js): the host's rules and every team's picks and names, this device's own team's included
+function lobbyApplyAll(S){
+  if(!S) return; lobbyApply({rules:S.rules, teams:(S.teams||[]).filter(T=>T&&T.t!==1)});
+  const T=(S.teams||[]).find(T=>T&&T.t===1); if(T){ putSlots(1,T.slots); setup.names.player[1]=cleanName(T.name); showPicks(); }
+}
+// the battlefield's buttons and hills slider showing setup.map (after it was set from outside: the host's, or the setup restored)
+function syncMapUI(){
+  $$('#mapOpts .seg[data-key]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(setup.map[s.dataset.key]))));
+  if(setup.map.hills!=='random') $('#hills').value=setup.map.hills;
+  setHills(setup.map.hills);
+}
+
+/* ---------- linking ---------- */
+function linkLobby(){
+  if(lobby.linked) return;
+  const c=JSON.parse(JSON.stringify({mode:setup.mode, teams:setup.teams, teamSize:setup.teamSize, cpu:setup.cpu, slots:setup.slots, map:setup.map, names:setup.names}));
+  lobby.keep=c; lobby.linked=true; lobby.sent=''; lobby.peerLinked=false;
+  if(net.role==='guest'){ putSlots(1,c.slots[0]); setup.names.player[1]=c.names.player[0]; } // its own picks come along to its team
+  setup.cpu=setup.cpu.map((_,t)=>t>1); // the two devices' teams are played by people, any others by the computer
+}
+function unlinkLobby(){
+  if(!lobby.linked) return;
+  if(playing()){ lobby.unlinkLater=true; return; } // (not under a match: back on the setup screen, lobbyShown)
+  const c=lobby.keep; lobby.linked=false; lobby.keep=null; lobby.peerLinked=false; lobby.pending=null; lobby.unlinkLater=false;
+  setup.mode=c.mode; setup.teams=c.teams; setup.teamSize=c.teamSize; setup.cpu=c.cpu; Object.assign(setup.map,c.map);
+  setup.slots.forEach((_,t)=>putSlots(t,c.slots[t])); for(const k of ['player','cpu']) setup.names[k].forEach((_,t)=>{ setup.names[k][t]=c.names[k][t]; });
+  markOut(); showPicks(); syncMapUI(); showMapView();
+}
+// the host links when the guest is there and the host is on the setup screen (not in a match of its own)
+function lobbyCheck(){
+  if(net.role==='host'&&net.state==='open'&&net.peer&&!lobby.linked&&onMenu()){ linkLobby(); showPicks(); netSend('lock',{on:false}); } // (a seat held for a match this page no longer has, let go)
+  lobbySync(); lobbyShow();
+}
+// back on the setup screen (match.js showScreen): the match's seats freed, anything that waited for it done
+function lobbyShown(){
+  if(lobby.unlinkLater){ lobby.unlinkLater=false; unlinkLobby(); }
+  if(lobby.linked&&net.role==='host') netSend('lock',{on:false});
+  const m=lobby.pending; lobby.pending=null; if(m) lobbyHearSetup(m);
+  lobbyCheck();
+}
+function lobbyHearSetup(m){
+  if(net.role!=='guest') return;
+  // the host on its setup while this device is still in their match: its page was reloaded, or it left while this one was away
+  if(lobby.linked&&lockOn&&(playing()||resultShown())){ if(playing()&&phase!=='over') lobby.notice='That match ended on the host\u2019s device.'; unpause(); newGame(); }
+  if(!onMenu()){ lobby.pending=m; return; } // (in a match of its own: links once it's back)
+  linkLobby(); lobbyApply(m); lobbySync(); lobbyShow();
+}
+netOn('lobby',lobbyHearSetup);
+netOn('picks',m=>{ if(!lobby.linked||net.role!=='host') return; putSlots(1,m.slots); setup.names.player[1]=cleanName(m.name); lobby.peerLinked=true; markOut(); showPicks(); lobbyShow(); });
+netOn('bye',()=>{ unlinkLobby(); lobbyShow(); }); // the other device disconnected on purpose
+netOn('seat',()=>{ lobby.sent=''; lobbyCheck(); });
+netOn('peer',m=>{ lobby.sent=''; if(!m.on&&!lockOn) lobby.peerLinked=false; lobbyCheck(); }); // (in a match it waits for the other device: sync.js)
+netOn('state',s=>{ if(s.state==='idle'||s.state==='full'||s.state==='off') unlinkLobby(); lobbyShow(); });
+
+/* ---------- starting ---------- */
+// a roster (match.js) as it came from the host: every slot of every team once, in order, a known vehicle in each; null if not
+function cleanRoster(R){
+  const n=setup.teams*setup.teamSize; if(!Array.isArray(R)||R.length!==n) return null;
+  const out=R.map((r,i)=>({team:Math.floor(i/setup.teamSize), slot:i%setup.teamSize, type:r?.type, human:!!r?.human}));
+  return out.every((r,i)=>R[i].team===r.team&&R[i].slot===r.slot&&Object.prototype.hasOwnProperty.call(VEH,r.type))?out:null;
+}
+function lobbyStart(){
+  if(!lobby.linked||net.role!=='host'||!net.peer||!lobby.peerLinked) return;
+  lobby.notice=''; const R=roster(); newMatch({roster:R, lock:true}); // (the map made for this stage: its seed and height go to the guest)
+  netSend('lock',{on:true}); netSend('start',{roster:R, seed:matchSeed, viewH:terra.H0});
+}
+netOn('start',m=>{ if(!lobby.linked||net.role!=='guest') return; const R=cleanRoster(m.roster); // (from the setup, or a restart or rematch)
+  if(R&&Number.isInteger(m.seed)&&m.seed>=0&&Number.isFinite(m.viewH)&&m.viewH>=100&&m.viewH<=10000){ lobby.notice=''; unpause(); } else return; newMatch({roster:R, seed:m.seed, viewH:m.viewH, lock:true}); });
+
+/* ---------- the bar ---------- */
+const otherName=()=>net.role==='host'?'Player 2':'the host';
+function lobbyShow(){
+  const bar=$('#netBar'), st=net.state, host=net.role==='host';
+  bar.hidden=st==='off';
+  // the rules' controls: only the host's while linked (the guest sees them greyed); the presets mean nothing linked
+  for(const el of [$('#gameSeg'),$('#menu .countRow'),$('#mapOpts .opts')]){ el.inert=!setsRules(); el.classList.toggle('netRo',!setsRules()); }
+  const start=$('#start');
+  start.disabled=lobby.linked&&!(host&&net.state==='open'&&net.peer&&lobby.peerLinked);
+  start.textContent=lobby.linked&&!host?'The host starts the match':'Start match';
+  if(st==='off') return;
+  let title='', sub='', qr=false, go=null, off=null;
+  const btn=(label,fn)=>({label,fn});
+  if(st==='full'){ title='This server is in use'; sub=net.why==='version'?'It runs another version of the game: reload this page.':'Two devices are already linked on it.';
+    go=btn('Try again',()=>{ netState('idle'); joinNet(); }); }
+  else if(st==='idle'){ title='Play over wifi'; sub=net.why==='kicked'?'The host disconnected this device.':'Link this device with another on the same wifi, for a match between the two.';
+    go=btn('Link a device',joinNet); }
+  else if(st==='connecting'){ title='Linking…'; sub='Reaching the server.'; off=btn('Play on this device only',playAlone); }
+  else if(st==='lost'){ title='Connection lost'; sub='Trying to reach the server again…'; off=btn('Play on this device only',playAlone); }
+  else if(lobby.linked&&net.peer&&(host?lobby.peerLinked:true)){
+    title=host?'Linked with Player 2':'Linked with the host';
+    sub=host?'You set the game and pick your team, Player 2 picks theirs. Start when you\'re both ready.':'The host sets the game and starts the match. Pick your team\'s vehicles.';
+    off=btn('Disconnect',disconnect); }
+  else if(lobby.linked&&!net.peer){ title=(host?'Player 2':'The host')+' dropped out'; sub='Waiting for that device to come back…'; off=btn('Stop waiting',disconnect); }
+  else if(lobby.linked||net.peer){ title='Linking…'; sub=host?'Player 2 is connected. Waiting for its setup screen.':'Waiting for the host\'s setup screen.'; off=btn('Play on this device only',playAlone); }
+  else if(host){ qr=net.urls.length>0; title='Waiting for the other device';
+    sub=net.urls.length?'Open '+net.urls[0]+' on it, or scan this code with its camera. Both must be on the same wifi.'+(net.urls.length>1?' Other addresses to try: '+net.urls.slice(1).join(', ')+'.':'')
+      :'The server\'s computer isn\'t on a network. Connect it to the wifi and restart the server.';
+    off=btn('Play on this device only',playAlone); }
+  else { title='Waiting for a host'; sub='The device that set up the match left. The next device to open the page will host.'; off=btn('Play on this device only',playAlone); }
+  if(lobby.notice) sub=lobby.notice+' '+sub;
+  $('#netTitle').textContent=title; $('#netSub').textContent=sub;
+  const cv=$('#netQR'); cv.hidden=!qr; if(qr&&cv.dataset.u!==net.urls[0]){ drawQR(cv,net.urls[0],132); cv.dataset.u=net.urls[0]; }
+  for(const [el,b] of [[$('#netGo'),go],[$('#netOff'),off]]){ el.hidden=!b; if(b){ el.textContent=b.label; el.onclick=b.fn; } }
+  bar.classList.toggle('linked',lobby.linked&&net.peer); bar.classList.toggle('qr',qr);
+}
+function joinNet(){ try{ sessionStorage.removeItem(NET_STAY_KEY); } catch(e){} netJoin(); lobbyShow(); }
+function playAlone(){ try{ sessionStorage.setItem(NET_STAY_KEY,'off'); } catch(e){} if(lobby.linked) netSend('bye'); netLeave(); unlinkLobby(); lobbyShow(); }
+// the host lets Player 2 go (its seat is free for another device) and waits again; the guest leaves
+function disconnect(){ netSend('bye'); unlinkLobby(); if(net.role==='host') netSend('kick'); else { try{ sessionStorage.setItem(NET_STAY_KEY,'off'); } catch(e){} netLeave(); } lobbyShow(); }
+
+// served by the relay: join at once (unless this tab chose to play on its own)
+document.addEventListener('DOMContentLoaded',()=>{ netProbe().then(ok=>{ let stay=''; try{ stay=sessionStorage.getItem(NET_STAY_KEY)||''; } catch(e){}
+  if(ok&&stay!=='off') netJoin(); lobbyShow(); }); });
+</script>
+<script>/* js/sync.js */
+// Wifi play's match (lobby.js links the two devices, net.js carries the messages). Both devices run the whole match from one seed on
+// one fixed clock (core.js: lockOn), and each vehicle is played on the device that owns it: the host's team and the computer's teams on
+// the host, the guest's team (its AI slots too) on the guest. The other device mirrors it (q.remote).
+// While a vehicle has its turn, its owner sends what it does, every CMD_MS, in order ('cmd'): each drive step that did anything, with
+// the exact frame's worth it drove (so the mirror drives the very same path through the same lava, storms, crates and heaps of soil),
+// a Snowmobile's glide, the aim, weapon and charge as they change (for the picture), the shot (fired from exactly where the owner's
+// vehicle stood, as it aimed: any drift is mended there), or the turn lost (time's up, nobody to shoot at). The mirror plays them back.
+// Turn changes are the host's alone ('act'): once the host's turn has settled it sends a snapshot of the match (every vehicle, the
+// weather, clouds, lava, mines, ice, crates, diamonds, the clock and the turn order, and the ground's columns changed since the last
+// one), and the guest takes it on and runs the very same turn change (settleEnd in match.js). A checksum of the whole ground comes with
+// it: should the guest's still differ, the host sends all of it with the next one. Messages wait in order (sync.inbox) until the
+// device has caught up: loaded, and on the same turn.
+'use strict';
+
+const CMD_MS=50;
+const sync={out:[], sent:0, last:'', inQ:[], inbox:[], colsHit:null, fullNext:false, start:null, away:false, resync:false, held:false, waitReady:false, resume:null};
+const devOf=t=>t===1?'guest':'host';
+const linkedMatch=()=>lockOn&&lobby.linked;
+// a new match (newMatch): who plays which vehicle here, and nothing left over from the last one
+// (R: its roster, kept with its seed and map height, to make it again on a device that comes back: syncResyncNow)
+function syncStart(R){
+  for(const q of players) q.remote=linkedMatch()&&devOf(q.team)!==net.role;
+  Object.assign(sync,{out:[], sent:0, last:'', inQ:[], inbox:[], colsHit:linkedMatch()&&net.role==='host'?new Set():null, fullNext:false,
+    start:{roster:R, seed:matchSeed, viewH:terra.H0}, away:false, resync:false, held:false, waitReady:false, resume:null});
+}
+
+/* ---------- the owner's side ---------- */
+// p driving one step (driveStep in match.js), noted for the mirror when it moved or turned
+// (with where it ended up: the mirror lands there whatever else it found on the way, a crate picked up a moment sooner or later
+// changing how far it could go)
+function netDrive(p,dir,k){ const f0=p.facing, ok=driveStep(p,dir,k); if(linkedMatch()&&!p.remote&&(ok||p.facing!==f0)) sync.out.push({k:'d',d:dir,s:k,x:p.x,y:p.y,m:p.moves,f:p.facing}); return ok; }
+function cmdPush(c){ if(linkedMatch()) sync.out.push(c); }
+// the shot, from where it stands as it is now (fire in match.js, before it changes anything)
+function cmdFire(p,pw){ cmdPush({k:'f',pw,a:p.angle,w:p.wpn,x:p.x,y:p.y,fa:p.facing,mv:p.moves,u:p.ults}); cmdFlush(true); }
+function cmdSkip(why){ cmdPush({k:'x',why}); cmdFlush(true); }
+// sends what's waiting, every CMD_MS (or now), with the aim, weapon and charge if they changed since last time
+function cmdFlush(now){
+  if(!linkedMatch()) return;
+  const t=performance.now(); if(!now&&t-sync.sent<CMD_MS) return;
+  const p=players[cur];
+  if(p&&!p.remote&&phase==='aim'){ const st=[p.angle.toFixed(2),p.wpn,charging?1:0,Math.round(power)].join(); if(st!==sync.last){ sync.last=st; sync.out.push({k:'s',a:p.angle,w:p.wpn,c:charging?1:0,p:power}); } }
+  if(!sync.out.length) return;
+  netSend('cmd',{n:turnNo,c:sync.out}); sync.out=[]; sync.sent=t;
+}
+
+// a new turn (nextTurn): nothing of the last one's left waiting, and the new one's aim goes out from the start
+function syncTurn(){ sync.inQ=[]; sync.last=''; }
+
+/* ---------- the mirror's side ---------- */
+// plays back what the owner did, in order, as far as it can now: a drive step waits while the vehicle is falling or knocked back
+// (the owner couldn't drive then either), the shot and the turn lost wait for the aim
+function mirrorStep(p){
+  const Q=sync.inQ;
+  if(phase==='banner'&&Q.length){ phase='aim'; turnT=TURN_S; } // the owner is aiming already
+  while(Q.length){ const c=Q[0];
+    if(c.k==='d'){ if(phase!=='aim'||p.fall||p.shove&&!p.shove.glide) return; Q.shift(); driveStep(p,c.d,c.s); Object.assign(p,{x:c.x,y:c.y,moves:c.m,facing:c.f}); stormVehicle(p); continue; }
+    if(c.k==='g'){ if(p.fall) return; Q.shift(); startGlide(p,c.d); continue; }
+    if(c.k==='s'){ Q.shift(); if(phase!=='aim') continue; if(p.wpn!==c.w&&armOK(p,c.w)) switchArm(p,c.w); p.angle=c.a; charging=!!c.c; power=c.p; updateArms(); continue; }
+    if(phase!=='aim') return;
+    Q.shift();
+    if(c.k==='f'){ Object.assign(p,{ults:c.u,wpn:c.w,angle:c.a,x:c.x,y:c.y,facing:c.fa,moves:c.mv}); fire(p,c.pw); continue; }
+    if(c.k==='x'){ charging=false; power=0; setControls(false);
+      if(c.why==='pass'){ banner('Turn passed',p.name+' has nobody to shoot at',1100); phase='settle'; endT=0.6; }
+      else { banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; } }
+  }
+}
+
+/* ---------- snapshots ---------- */
+// a vehicle's own picture and motion, never sent: each device animates it its own way
+const LOCAL_KEYS=new Set(['remote','odo0','drv','rc0','kt0','antV','ant','muzT','recoil','kick','kickT','hitAt','odo','dustAcc','smokeAcc','deathT','deathSpin',
+  'windN','windT','throwS','flap','bare','curlA','spinA','diveA','droveNow','skiDir']);
+// JSON for the match's state: a vehicle or crate as a reference ({$p}, {$c}), a Set as {$s}, numbers JSON can't hold as {$n}; anything
+// else that isn't plain data (a canvas, a function) left out
+function enc(v){
+  if(typeof v==='number') return Number.isFinite(v)?v:{$n:String(v)};
+  if(v===null||typeof v!=='object') return typeof v==='function'?undefined:v;
+  if(players.includes(v)) return {$p:v.id};
+  if(crates.includes(v)) return {$c:v.id};
+  if(v instanceof Set) return {$s:[...v].map(enc)};
+  if(Array.isArray(v)||ArrayBuffer.isView(v)) return Array.from(v,x=>{ const e=enc(x); return e===undefined?null:e; });
+  if(Object.getPrototypeOf(v)!==Object.prototype) return undefined;
+  const o={}; for(const k in v){ const e=enc(v[k]); if(e!==undefined) o[k]=e; } return o;
+}
+// an object's own fields, encoded (a crate itself, not a reference to it)
+const encOwn=o=>{ const r={}; for(const k in o){ const e=enc(o[k]); if(e!==undefined) r[k]=e; } return r; };
+function dec(v){
+  if(v===null||typeof v!=='object') return v;
+  if(Array.isArray(v)) return v.map(dec);
+  if('$n' in v) return Number(v.$n);
+  if('$p' in v) return players[v.$p];
+  if('$c' in v) return crates.find(c=>c.id===v.$c)||null;
+  if('$s' in v) return new Set(v.$s.map(dec));
+  const o={}; for(const k in v) o[k]=dec(v[k]); return o;
+}
+const encRun=v=>Number.isFinite(v)?v:v===Infinity?'I':v===-Infinity?'-I':'N';
+const decRun=v=>typeof v==='number'?v:v==='I'?Infinity:v==='-I'?-Infinity:NaN;
+// a checksum of the whole ground, every run of every column
+function colsSum(){ let h=2166136261; for(const c of cols){ h=Math.imul(h^c.length,16777619); for(const v of c){ const n=Number.isFinite(v)?Math.round(v*64):v===Infinity?2e9:-3; h=Math.imul(h^n,16777619); } } return h>>>0; }
+function makeSnap(){
+  const xs=sync.fullNext?cols.map((_,x)=>x):[...(sync.colsHit||[])].sort((a,b)=>a-b); sync.fullNext=false; if(sync.colsHit) sync.colsHit.clear();
+  const P=players.map(q=>{ const o={}; for(const k in q){ if(LOCAL_KEYS.has(k)) continue; const e=enc(q[k]); if(e!==undefined) o[k]=e; } return o; });
+  return {turnNo, matchT, simT, depN, air:particles.filter(q=>q.dep).map(q=>q.did), cur, wind, turnTeam, teamAt:[...teamAt], teamFell:[...teamFell], fallN, doubleOn, sdZapped, gState,
+    koth:{zw:koth.zw, zwTo:koth.zwTo, pts:[...koth.pts], scored:koth.scored, final:koth.final, tie:koth.tie},
+    ns:[stormN,stinkN,lavaN,mineN,crateN], players:P, crates:crates.map(encOwn), storms:enc(storms.map(c=>({...c,strike:null}))), stinks:enc(stinks), lavas:enc(lavas),
+    mines:enc(mines), iceWalls:enc(iceWalls), diamonds:enc(diamonds), cols:xs.map(x=>[x,...cols[x].map(encRun)]), cs:colsSum()};
+}
+function applySnap(S){
+  turnNo=S.turnNo; matchT=S.matchT; simT=S.simT; cur=S.cur;
+  // soil still in the air on the host lands here too, once; any other this device has in the air the host's ground already has
+  const air=new Set(S.air); for(const q of particles) if(q.dep&&!air.has(q.did)) q.dep=0; depN=Math.max(depN,S.depN);
+  wind=S.wind; turnTeam=S.turnTeam; S.teamAt.forEach((v,i)=>{ teamAt[i]=v; }); S.teamFell.forEach((v,i)=>{ teamFell[i]=v; });
+  fallN=S.fallN; doubleOn=S.doubleOn; sdZapped=S.sdZapped; gState=S.gState; Object.assign(koth,S.koth);
+  [stormN,stinkN,lavaN,mineN,crateN]=S.ns;
+  crates=dec(S.crates); // (first: the vehicles may refer to one)
+  S.players.forEach((h,i)=>{ const q=players[i]; for(const k of Object.keys(q)) if(!(k in h)&&!LOCAL_KEYS.has(k)) delete q[k]; for(const k in h) q[k]=dec(h[k]); });
+  storms=dec(S.storms); stinks=dec(S.stinks); lavas=dec(S.lavas); mines=dec(S.mines); iceWalls=dec(S.iceWalls); diamonds=dec(S.diamonds);
+  let a=Infinity, b=-Infinity;
+  for(const [x,...runs] of S.cols){ cols[x]=runs.map(decRun); syncCol(x); a=Math.min(a,x); b=Math.max(b,x); }
+  if(a<=b){ markTerrain(a-TILE_M,b+TILE_M); gTop=ground.reduce((m,v)=>Math.min(m,v),worldH); }
+  $('#dbl').classList.toggle('on',doubleOn); updateStormHud(); updateHud(); updateArms();
+  if(colsSum()!==S.cs){ netSend('need',{what:'cols'}); console.warn('wifi play: the ground differs from the host\'s; asking for all of it'); }
+}
+// the host: its turn has settled (update in match.js): the match as it stands, for the guest to take on before the same turn change
+function syncAct(){ netSend('act',{snap:makeSnap()}); }
+function applyAct(m){
+  if(phase==='flight') projectiles=[]; // (still flying here: the host has seen it land)
+  applySnap(m.snap); phase='settle'; endT=0; settleEnd();
+}
+
+/* ---------- messages, in order ---------- */
+// what has come in, taken in order as far as this device has got: a turn's commands once it's on that turn, a turn change once its
+// own turn has got that far (loaded, on the same turn). Called every frame of a match (update)
+function syncPump(){
+  const B=sync.inbox;
+  while(B.length){ const m=B[0];
+    if(m.t==='cmd'){ if(m.n<turnNo){ B.shift(); continue; } if(m.n>turnNo||phase==='loading') return; B.shift(); const p=players[cur]; if(p&&p.remote) sync.inQ.push(...m.c); continue; }
+    if(m.t==='act'){ if(phase==='loading'||m.snap.turnNo>turnNo) return; B.shift(); if(m.snap.turnNo===turnNo) applyAct(m); continue; }
+    B.shift();
+  }
+}
+for(const t of ['cmd','act']) netOn(t,m=>{ if(linkedMatch()) sync.inbox.push(m); });
+netOn('need',()=>{ if(linkedMatch()&&net.role==='host') sync.fullNext=true; });
+// pausing pauses both; leaving the match takes both back to the setup
+netOn('pause',m=>{ if(linkedMatch()&&playing()) setPaused(!!m.on,true); });
+netOn('quit',()=>{ if(!lobby.linked) return; unpause(); if(playing()||resultShown()) newGame(); });
+/* ---------- dropping out and coming back ---------- */
+// The other device gone (or this one cut off) mid-match (sync.away). The guest stops where it is: it will be put back in step. The
+// host plays on to a point where nothing is moving (aiming, or the end of a turn: syncHold) and waits there, on the pause menu.
+// Once both are connected again the host sends everything ('resync', syncResyncNow): the match's setup, how it was started (seed,
+// roster, map height) and the match as it stands with all its ground, and where it stands ('aim': a turn under way, which starts
+// over for that vehicle from where it is; 'act': a turn's end, which both then run; 'over': the result). The guest, if it's still in
+// that match, takes it on at once; if not (its page was reloaded), it makes the match again from the seed behind the loading screen
+// first (syncResume runs once it's loaded). It says 'ready', and the host carries on. A host whose page was reloaded has lost the
+// match: it's back on the setup, and the guest, hearing its setup, leaves the match too (lobby.js)
+const peerOK=()=>net.state==='open'&&net.peer;
+const inMatch=()=>linkedMatch()&&(playing()||resultShown());
+function peerWait(){
+  const host=net.role==='host', ok=peerOK();
+  if(!inMatch()){ $('#pauseNote').hidden=true; $('#resume').disabled=false; return; }
+  if(!ok){ sync.away=true; sync.asked=false; sync.waitReady=false;
+    if(playing()&&phase!=='over'&&(!host||phase==='banner'||phase==='aim'||sync.held)&&!paused) setPaused(true,true); }
+  else if(sync.away&&host){ sync.away=false; sync.resync=true; if(paused||!playing()||phase==='over') syncResyncNow(); }
+  else if(sync.away&&!sync.asked){ sync.asked=true; netSend('rejoin'); } // (the guest asks too: a dropout too short for the relay to notice never tells the host)
+  const wait=!ok||sync.away||sync.waitReady;
+  $('#pauseNote').hidden=!wait; $('#resume').disabled=wait;
+  $('#pauseNote').textContent=net.state!=='open'?'Lost the connection. Trying again\u2026':!net.peer?'Waiting for '+otherName()+'\u2019s device to come back\u2026':'Getting back in step with '+otherName()+'\u2026';
+}
+netOn('peer',peerWait); netOn('state',peerWait); netOn('seat',peerWait);
+// the host, at a turn's end with the guest away: it waits there
+function syncHold(){ if(sync.held) return; sync.held=true; setPaused(true,true); peerWait(); }
+function fullSetup(){ return {rules:{mode:setup.mode, teams:setup.teams, teamSize:setup.teamSize, map:Object.assign({},setup.map)},
+  teams:[0,1,2,3].map(t=>({t, slots:slotsOf(t), name:t<2?setup.names.player[t]:setup.names.cpu[t]}))}; }
+function syncResyncNow(){
+  const at=sync.held?'act':!playing()||phase==='over'?'over':'aim';
+  sync.held=false; sync.resync=false; sync.fullNext=true; sync.inQ=[]; sync.inbox=[];
+  netSend('resync',{at, start:sync.start, setup:fullSetup(), snap:makeSnap()});
+  if(playing()&&phase!=='over'){ sync.waitReady=true; if(!paused) setPaused(true,true); }
+  if(at==='act'){ phase='settle'; endT=0; settleEnd(); } // (the guest runs the same turn's end)
+  peerWait();
+}
+netOn('rejoin',()=>{ if(net.role!=='host'||!inMatch()||sync.waitReady) return; sync.away=false; sync.resync=true; if(paused||!playing()||phase==='over'||phase==='banner'||phase==='aim') syncResyncNow(); });
+netOn('ready',()=>{ if(net.role!=='host'||!sync.waitReady) return; sync.waitReady=false; peerWait(); setPaused(false); });
+netOn('resync',m=>{
+  if(net.role!=='guest'||!m.start||!Number.isInteger(m.start.seed)) return;
+  const R=Array.isArray(m.start.roster)?m.start.roster:null; if(!R) return;
+  if(!lobby.linked) linkLobby(); lobbyApplyAll(m.setup); // (the match's setup: this device's own picks come back with its team)
+  const same=lockOn&&playing()&&phase!=='loading'&&matchSeed===m.start.seed;
+  if(same){ sync.inbox=[]; syncResume(m); return; }
+  unpause(); newMatch({roster:R, seed:m.start.seed, viewH:m.start.viewH, lock:true}); sync.resume=m; // (made again: then syncResume, once it's loaded)
+});
+function syncResume(m){
+  sync.resume=null; sync.inQ=[]; sync.away=false; sync.asked=false; sync.held=false;
+  projectiles=[];
+  applySnap(m.snap);
+  if(m.at==='act'){ phase='settle'; endT=0; settleEnd(); }
+  else if(m.at==='over'){ projectiles=[]; gameOver(); }
+  else { const p=players[cur]; phase='aim'; turnT=TURN_S; bannerT=0; charging=false; power=0; ai=null; clearHolds();
+    setControls(!p.isAI&&!p.remote); startAI(p); updateArms(); lastShotTick(p);
+    banner('Back in step',(p.team===myTeam()?(p.isAI?'Your team':'Your turn'):p.name+"'s turn")+' \u00b7 carrying on',1200); }
+  updateHud(); snapCamera(); unpause(); peerWait(); netSend('ready');
+}
+</script>
 <script>/* js/menu.js */
 // Setup menu: the teams' frames and the vehicle gallery they are filled from by dragging, the map options and their preview, plus the results screen's picture of the teams
 'use strict';
@@ -10313,42 +10920,43 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreview
 // match can start any time: a frame still empty then gets a random vehicle (roster in match.js).
 // Dragging runs on pointer events, so touch works too. Hovering over a card or focusing it shows its details (#vehInfo); tapping it
 // (or Enter) opens its shots under its row (demo.js).
-const slotTag=t=>t===soloTeam()?'You':'P'+(t+1); // a player team's frame's driver
+const slotTag=t=>t===soloTeam()||lobby.linked&&t===myTeam()?'You':'P'+(t+1); // a player team's frame's driver
 const vehName=v=>v==='random'?'Random':VEH[v].name;
 function buildTeams(){
   for(let t=0;t<TEAMS_MAX;t++) $('#team'+t).innerHTML='<h3><b></b><button class="tname" title="Tap to rename"></button><button class="drv"></button><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
     `<div class="frame" data-s="${s}"><i>${s+1}</i><canvas class="veh" aria-hidden="true"></canvas><span class="what"></span><button class="who"></button></div>`).join('');
   $$('.team .frame').forEach(f=>{ const t=+f.closest('.team').dataset.team, s=+f.dataset.s, S=setup.slots[t][s];
-    f.querySelector('.who').addEventListener('click',()=>{ if(!setup.cpu[t]){ S.cpu=!S.cpu; showPicks(); } });
-    f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
+    f.querySelector('.who').addEventListener('click',()=>{ if(!setup.cpu[t]&&ownsTeam(t)){ S.cpu=!S.cpu; showPicks(); } });
+    f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')&&ownsTeam(t)) dragStart(e,S.veh,{t,s}); }); }); // (linked over wifi, only this device's own teams: lobby.js)
   for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t);
     T.querySelector('.tname').addEventListener('click',()=>renameTeam(t));
-    T.querySelector('.drv').addEventListener('click',()=>{ setup.cpu[t]=!setup.cpu[t]; showPicks(); });
-    T.querySelector('.rndAll').addEventListener('click',()=>{ randomTeam(t); showPicks(); }); }
+    T.querySelector('.drv').addEventListener('click',()=>{ if(lobby.linked) return; setup.cpu[t]=!setup.cpu[t]; showPicks(); });
+    T.querySelector('.rndAll').addEventListener('click',()=>{ if(!ownsTeam(t)) return; randomTeam(t); showPicks(); }); }
 }
 function randomTeam(t){
   const k=Object.keys(VEH).filter(vehOK); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
   setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; });
 }
-$('#rndBoth').addEventListener('click',()=>{ for(const t of teamIds()) randomTeam(t); showPicks(); });
+$('#rndBoth').addEventListener('click',()=>{ for(const t of teamIds()) if(ownsTeam(t)) randomTeam(t); showPicks(); });
 function showPicks(){
   const n=setup.teamSize; showSetupRow();
   for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t), nb=T.querySelector('button.tname'), cpuTeam=setup.cpu[t]; T.classList.toggle('solo',n===1);
     T.classList.toggle('hidden',t>=setup.teams);
-    if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+': rename'); } // (being renamed, it's an input for now)
-    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'AI':'Player'; d.classList.toggle('cpu',cpuTeam);
-    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the AI drives it':': players drive it')); d.title='Who drives this team: tap to switch';
-    T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
+    const own=ownsTeam(t); T.classList.toggle('mine',lobby.linked&&t===myTeam()); T.classList.toggle('theirs',!own); // (linked over wifi: lobby.js)
+    if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+(own?': rename':'')); nb.classList.toggle('ro',!own); } // (being renamed, it's an input for now)
+    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'AI':!lobby.linked?'Player':t===myTeam()?'This device':'Other device'; d.classList.toggle('cpu',cpuTeam); d.disabled=lobby.linked;
+    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the AI drives it':': players drive it')); d.title=lobby.linked?(cpuTeam?'The AI drives it':t===myTeam()?'Played on this device':'Played on the other device'):'Who drives this team: tap to switch';
+    T.querySelector('.rndAll').disabled=!own; T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
       const wh=f.querySelector('.what'), e=VEH[S.veh]?.el; // its name, its element just before it (on the picture's side)
       if(what){ wh.innerHTML=(e?`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`:'')+'<span class="nm"></span>'; wh.querySelector('.nm').textContent=what; }
       else wh.innerHTML='Drag a vehicle here<small>Left empty: a random one</small>';
       f.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+(what||'empty'));
-      const w=f.querySelector('.who'); w.textContent=cpu?'AI':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam;
+      const w=f.querySelector('.who'); w.textContent=cpu?'AI':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam||!own;
       w.setAttribute('aria-label',cpu?'The AI drives it':'A player drives it'); w.title=cpuTeam?'The AI drives its whole team':'Who drives it: tap to switch'; }); }
-  $('#rndBoth').textContent=setup.teams>2?'Random all for every team':'Random all for both teams';
-  paintFrames();
+  $('#rndBoth').textContent=lobby.linked?(teamIds().filter(ownsTeam).length>1?'Random all for my teams':'Random all for my team'):setup.teams>2?'Random all for every team':'Random all for both teams';
+  paintFrames(); lobbySync(); // (linked over wifi, this device's part to the other: lobby.js)
 }
 function paintFrames(){
   $$('.team:not(.hidden) .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
@@ -10362,12 +10970,13 @@ function showSetupRow(){
   const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]), kh=setup.mode==='koth';
   $$('#gameSeg button').forEach(b=>{ const on=b.dataset.game===setup.mode; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
   $('#mapOpts').classList.toggle('koth',kh);
+  $('#modeSeg').classList.toggle('hidden',lobby.linked); // (linked over wifi the teams' drivers are set: lobby.js)
   $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
   $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=kh&&+b.dataset.n>2; b.title=b.disabled?'King of the Hill is two teams':''; });
   $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n; b.classList.toggle('on',k<=setup.teamSize); b.setAttribute('aria-pressed',k===setup.teamSize);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
-  const g=$('#gameSeg button.on'), p=$('#modeSeg button.on');
+  const g=$('#gameSeg button.on'), p=lobby.linked?null:$('#modeSeg button.on');
   $('#setupCap').textContent=g.textContent+': '+g.title.toLowerCase()+'.'+(p?' '+p.title+'.':'');
 }
 // A team's name: tap it to type a new one. Enter or tapping away keeps it, Esc drops it, and left empty (or as the default) it goes
@@ -10378,14 +10987,14 @@ try{ const s=JSON.parse(localStorage.getItem(NAMES_KEY)), get=(a,t)=>Array.isArr
   if(s?.player||s?.cpu) for(const k of ['player','cpu']) setup.names[k]=setup.names[k].map((_,t)=>get(s[k],t));
   else if(s){ setup.names.player=setup.names.player.map((_,t)=>get(s.hotseat,t)||(t?'':get(s.ai,0))); setup.names.cpu[1]=get(s.ai,1); } } catch(e){}
 function renameTeam(t){
-  const H=$(`#team${t} h3`), btn=H.querySelector('button.tname'); if(!btn) return;
+  const H=$(`#team${t} h3`), btn=H.querySelector('button.tname'); if(!btn||!ownsTeam(t)) return;
   const inp=document.createElement('input'); inp.className='tname'; inp.maxLength=TEAM_NAME_MAX; inp.value=teamName(t);
   inp.setAttribute('aria-label','Name for '+teamName(t)); inp.setAttribute('enterkeyhint','done'); inp.autocomplete='off'; inp.spellcheck=false;
   btn.replaceWith(inp); inp.focus(); inp.select();
   let done=false;
   const end=(keep,refocus)=>{ if(done) return; done=true;
     if(keep){ const v=inp.value.trim().replace(/\s+/g,' '); setup.names[setup.cpu[t]?'cpu':'player'][t]=v===defaultTeamName(t)?'':v;
-      try{ localStorage.setItem(NAMES_KEY,JSON.stringify(setup.names)); } catch(e){} }
+      if(!lobby.linked) try{ localStorage.setItem(NAMES_KEY,JSON.stringify(setup.names)); } catch(e){} } // (linked, the names are the match's: lobby.js)
     inp.replaceWith(btn); showPicks(); if(refocus) btn.focus(); };
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); end(true,true); } else if(e.key==='Escape'){ e.preventDefault(); end(false,true); } });
   inp.addEventListener('blur',()=>end(true,false));
@@ -10417,6 +11026,7 @@ function dragEnd(e,drop){
   D.ghost.remove(); document.body.classList.remove('dragging'); $$('.frame.over,.frame.lifted').forEach(f=>f.classList.remove('over','lifted'));
   if(!drop) return;
   const at=frameAt(e.clientX,e.clientY), A=D.from&&setup.slots[D.from.t][D.from.s];
+  if(at&&!ownsTeam(at.t)){ showPicks(); return; } // (the other device's team, linked over wifi: lobby.js)
   if(at){ const B=setup.slots[at.t][at.s]; if(A&&A!==B) A.veh=B.veh; B.veh=D.veh; } // from a frame onto another: the two swap
   else if(A) A.veh=null; // off the frames: emptied
   showPicks();
@@ -10509,13 +11119,14 @@ $('#menu').addEventListener('scroll',hideInfo);
 
 // the presets set every team's Player / AI switch: all players (Human versus Human), or the first team's players against the AI's other teams (Human versus AI)
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
+  if(lobby.linked) return;
   setup.cpu=setup.cpu.map((_,t)=>b.dataset.mode==='ai'&&t>0); showPicks();
 }));
 // The game mode: Deathmatch or King of the Hill (koth.js), remembered in this browser. King of the Hill is two teams, so it drops
 // to two, and Deathmatch goes back to however many there were
 const GAME_KEY='craterDerby.gameMode'; let dmTeams=setup.teams;
 function setGame(m){
-  if(m===setup.mode) return;
+  if(m===setup.mode||!setsRules()) return;
   if(m==='koth'){ dmTeams=setup.teams; setup.teams=2; } else setup.teams=dmTeams;
   setup.mode=m; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams));
   try{ localStorage.setItem(GAME_KEY,m); } catch(e){}
@@ -10526,12 +11137,12 @@ try{ if(localStorage.getItem(GAME_KEY)==='koth'){ setup.mode='koth'; setup.teams
 markOut();
 // more teams cap the team size (TEAM_CAP), so a bigger one drops to it; either can grow the map (MAP_CROWD vehicles in all)
 $$('#teamsSeg button').forEach(b=>b.addEventListener('click',()=>{
-  if(b.disabled) return; setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
+  if(b.disabled||!setsRules()) return; setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
 }));
 // a tank picked: that many a team. Pointing at one shows how many it would light
 $$('#sizeSeg img').forEach(i=>{ i.src=vehThumb('tank',1); });
 $$('#sizeSeg button').forEach(b=>{
-  b.addEventListener('click',()=>{ if(b.disabled) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView(); });
+  b.addEventListener('click',()=>{ if(b.disabled||!setsRules()) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView(); });
   b.addEventListener('pointerenter',()=>{ if(!b.disabled) $$('#sizeSeg button').forEach(o=>o.classList.toggle('pre',+o.dataset.n<=+b.dataset.n)); }); });
 $('#sizeSeg').addEventListener('pointerleave',()=>$$('#sizeSeg button.pre').forEach(o=>o.classList.remove('pre')));
 buildTeams(); showPicks();
@@ -10539,6 +11150,7 @@ buildTeams(); showPicks();
 /* ---------- map options ---------- */
 // a ground (or Random) and the rest, and the hills slider, whose own Random button it switches off when moved
 $$('#mapOpts .seg[data-key]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  if(!setsRules()) return;
   setup.map[s.dataset.key]=b.dataset.v; s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); showMapView();
 })));
 function setHills(v){
@@ -10546,8 +11158,8 @@ function setHills(v){
   $('#hillsRnd').classList.toggle('on',rnd); $('.slider').classList.toggle('rand',rnd);
   $('#hillsName').textContent=name; $('#hills').setAttribute('aria-valuetext',name); showMapView();
 }
-['click','input'].forEach(e=>$('#hills').addEventListener(e,()=>setHills(+$('#hills').value)));
-$('#hillsRnd').addEventListener('click',()=>setHills('random'));
+['click','input'].forEach(e=>$('#hills').addEventListener(e,()=>{ if(setsRules()) setHills(+$('#hills').value); else syncMapUI(); }));
+$('#hillsRnd').addEventListener('click',()=>{ if(setsRules()) setHills('random'); });
 
 /* ---------- map preview ---------- */
 // A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
@@ -10575,7 +11187,7 @@ function showMapView(shuffle){
   $('#mapTag').textContent=(rnd?'Random, e.g. ':'')+names;
   $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(rnd?'random, for example ':'')+names);
-  drawMapView();
+  drawMapView(); lobbySync();
 }
 // the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
 function mapSummary(){
@@ -10683,7 +11295,7 @@ setInterval(()=>{ if(!reduceMotion&&mapShown.rnd.length&&!$('#menu').classList.c
 showMapView();
 
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
-$('#start').addEventListener('click',newMatch);
+$('#start').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi, the host starts both: lobby.js)
 // Start match: up in the top-right corner over the second team on a wide screen (where the teams sit beside the gallery: menu.css),
 // at the foot under everything else on a narrower one, where it comes after the picks. The elements' ring likewise: up in the
 // top-left corner over the first team when wide, under the gallery's cards when not
@@ -10691,8 +11303,8 @@ const wideMenu=matchMedia('(min-width:1280px)');
 function placeStart(){ const b=$('#start'), r=$('#elRing');
   if(wideMenu.matches){ $('#menu .top').append(b); $('#menu .top').prepend(r); } else { $('#menu .foot').prepend(b); $('#menu .cards').after(r); } }
 wideMenu.addEventListener('change',placeStart); placeStart();
-$('#rematch').addEventListener('click',newMatch);
-$('#menuBtn').addEventListener('click',newGame);
+$('#rematch').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi: lobby.js)
+$('#menuBtn').addEventListener('click',()=>{ if(lobby.linked) netSend('quit'); newGame(); }); // (linked: both back to the setup)
 </script>
 <script>/* js/input.js */
 // Touch, mouse and keyboard controls for aiming (keys or the aim dial), moving (keys or the fuel gauge), firing and pausing, plus looking around the battlefield (drag, wheel, minimap, zoom)

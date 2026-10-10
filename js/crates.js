@@ -23,7 +23,7 @@ function resetCrates(){ crates=[]; }
 // CRATE_MAX dropped ones
 function caveCrates(){ const ks=Object.keys(CRATE_KINDS);
   for(const v of terra.caves) if(v.crate){ const {x,y}=v.crate;
-    crates.push({id:++crateN, kind:ks[Math.floor(Math.random()*ks.length)], x, y, x0:x, x1:x, y0:y, land:y, chute:false, vy:0, ph:Math.random()*6, gone:false, cave:true}); } }
+    crates.push({id:++crateN, kind:ks[Math.floor(gRand()*ks.length)], x, y, x0:x, x1:x, y0:y, land:y, chute:false, vy:0, ph:Math.random()*6, gone:false, cave:true}); } }
 // at each turn change (nextTurn, after the weather): one drops when due. Returns the banner's news ('' for none)
 function cratesTurn(){
   if(!stormTick()) return '';
@@ -34,7 +34,7 @@ function cratesTurn(){
 // safe ground to land on: the topmost surface at x, clear of the hazard and the map's ends, fairly flat, and apart from other crates
 // and from the vehicles (so nobody gets one for nothing)
 function crateSpot(){
-  for(let i=0;i<40;i++){ const x=80+Math.random()*(WORLD_W-160), g=gAt(x);
+  for(let i=0;i<40;i++){ const x=80+gRand()*(WORLD_W-160), g=gAt(x);
     if(!(g<Infinity)||hazardOn()&&g>hazardY()-30||!(Math.abs(gAt(x-CRATE_S)-gAt(x+CRATE_S))<14)) continue;
     if(crates.some(c=>Math.abs(c.x1-x)<90)||players.some(q=>q.hp>0&&Math.abs(q.x-x)<120)) continue;
     return {x,g}; }
@@ -44,7 +44,10 @@ function crateSpot(){
 function dropCrate(kind){
   const s=crateSpot(); if(!s) return null; const ks=Object.keys(CRATE_KINDS);
   const x0=clamp(s.x-wind*CRATE_DRIFT,CRATE_S,WORLD_W-CRATE_S);
-  const c={id:++crateN, kind:kind||ks[Math.floor(Math.random()*ks.length)], x:x0, y:CRATE_TOP, x0, x1:s.x, y0:CRATE_TOP, land:s.g, chute:true, vy:0, ph:Math.random()*6, gone:false};
+  const c={id:++crateN, kind:kind||ks[Math.floor(gRand()*ks.length)], x:x0, y:CRATE_TOP, x0, x1:s.x, y0:CRATE_TOP, land:s.g, chute:true, vy:0, ph:Math.random()*6, gone:false};
+  // linked over wifi (core.js: lockOn) it's down at once, where it was aimed, and only the picture floats down (c.fall): how far a crate
+  // had fallen when someone reached it would be each device's own timing, and they could disagree on who got it
+  if(lockOn) Object.assign(c,{x:s.x, y:s.g, chute:false, fall:{x:x0, y:CRATE_TOP}});
   crates.push(c); return c;
 }
 // the top of the ground under a crate standing (or falling) at y; Infinity over open air
@@ -57,6 +60,7 @@ function tickCrates(dt){
       if(c.y>=f){ c.y=f; c.chute=false; groundPuff(c.x,f,6); } }
     else if(f>c.y+0.5){ c.vy+=900*dt; c.y=Math.min(f,c.y+c.vy*dt); if(c.y>=f){ c.vy=0; groundPuff(c.x,f,5); } } // its ground blown away: it drops
     else if(f<c.y){ c.y=f; c.vy=0; } // soil heaped over it: it sits on the heap
+    if(c.fall){ const F=c.fall; F.y=Math.min(c.y,F.y+CRATE_FALL*dt); F.x=c.x0+(c.x-c.x0)*clamp((F.y-c.y0)/Math.max(1,c.y-c.y0),0,1); if(F.y>=c.y){ c.fall=null; groundPuff(c.x,c.y,6); } } // (only the picture)
     if(hazardOn()&&c.y>=hazardY()-4){ hazardSplash(c.x,0.8); c.gone=true; } // lost to the hazard
     else if(c.y>worldH+60) c.gone=true;
   }
@@ -94,9 +98,9 @@ function boost(q){ q.moves+=VEH[q.type].move*CRATE_MOVE; q.climb=true; }
 // called first thing by damage (combat.js): true when a shield soaks it. The first hit breaks the shield; for SHIELD_GRACE after,
 // the rest of that hit is soaked too, and each piece of it holds that on a little longer, so a grinding roller is soaked whole
 function shieldBlocks(q){
-  if(q.ward>matchT){ q.ward=Math.max(q.ward,matchT+SHIELD_HOLD); return true; }
+  if(q.ward>wardNow()){ q.ward=Math.max(q.ward,wardNow()+SHIELD_HOLD); return true; } // (wardNow: the match's time, linked over wifi its fixed clock's: core.js)
   if(!q.shield) return false;
-  q.shield=false; q.ward=matchT+SHIELD_GRACE;
+  q.shield=false; q.ward=wardNow()+SHIELD_GRACE;
   const y=q.y-VEH_BOX[q.type].cy; tagText(q,'Blocked','#c8ecff',1.2,0);
   effects.push({kind:'flash',x:q.x,y,r:shieldR(q)+12,life:0.3,max:0.3,lit:true});
   for(let i=0;i<18;i++){ const a=i/18*6.283, r=shieldR(q); particles.push({x:q.x+Math.cos(a)*r,y:y+Math.sin(a)*r,vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,life:0.4+Math.random()*0.3,s:2+Math.random()*2,kind:'spark',c:i%2?'#c8ecff':'#45b8f5'}); }
@@ -128,7 +132,7 @@ function drawShield(q,t,ink){
 function crateFor(p){
   const V=VEH[p.type], useful=c=>c.kind==='repair'?p.hp<V.hp-8:c.kind==='shield'?!p.shield:c.kind==='ult'?p.ults<ULT_MAX:true;
   let best=null;
-  for(const c of crates){ if(c.gone||c.chute||c===p.crateSkip||!useful(c)) continue;
+  for(const c of crates){ if(c.gone||c.chute||c.fall||c===p.crateSkip||!useful(c)) continue; // (c.fall: seen still floating down, linked over wifi)
     const dist=Math.abs(c.x-p.x), dir=Math.sign(c.x-p.x)||p.facing; if(dist>p.moves-4||best&&dist>=best.dist) continue;
     let y=p.y, ok=true; const climb=V.hover||p.climb;
     for(let d=8;d<dist+8&&ok;d+=8){ const x=p.x+dir*Math.min(d,dist), g=restY({type:p.type,y},x);
@@ -142,11 +146,11 @@ function crateFor(p){
 // the wind; landed, a soft glow to find it by. Drawn behind the vehicles
 function drawCrates(t,glows,ink){
   const [v0,v1]=viewSpan();
-  for(const c of crates){ if(c.x<v0-120||c.x>v1+120) continue;
-    const K=CRATE_KINDS[c.kind], S=CRATE_S, cy=c.y-S;
-    ctx.save(); ctx.translate(c.x,cy);
-    if(c.chute){ const sw=reduceMotion?0:Math.sin(t*1.7+c.ph)*0.12; ctx.translate(0,-S); ctx.rotate(sw-wind*0.015); ctx.translate(0,S); drawChute(K,ink); }
-    else if(!reduceMotion){ const k=0.5+0.5*Math.sin(t*2.4+c.ph); glows.push({x:c.x,y:cy,r:34+k*10,c:K.glow,a:0.35+0.25*k}); }
+  for(const c of crates){ const x=c.fall?c.fall.x:c.x, y=c.fall?c.fall.y:c.y; if(x<v0-120||x>v1+120) continue; // (c.fall: the picture of one still floating down, linked over wifi)
+    const K=CRATE_KINDS[c.kind], S=CRATE_S, cy=y-S;
+    ctx.save(); ctx.translate(x,cy);
+    if(c.chute||c.fall){ const sw=reduceMotion?0:Math.sin(t*1.7+c.ph)*0.12; ctx.translate(0,-S); ctx.rotate(sw-wind*0.015); ctx.translate(0,S); drawChute(K,ink); }
+    else if(!reduceMotion){ const k=0.5+0.5*Math.sin(t*2.4+c.ph); glows.push({x,y:cy,r:34+k*10,c:K.glow,a:0.35+0.25*k}); }
     drawCrateBox(K,c.kind,ink);
     ctx.restore(); }
 }

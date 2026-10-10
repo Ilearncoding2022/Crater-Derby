@@ -174,42 +174,43 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawPreview
 // match can start any time: a frame still empty then gets a random vehicle (roster in match.js).
 // Dragging runs on pointer events, so touch works too. Hovering over a card or focusing it shows its details (#vehInfo); tapping it
 // (or Enter) opens its shots under its row (demo.js).
-const slotTag=t=>t===soloTeam()?'You':'P'+(t+1); // a player team's frame's driver
+const slotTag=t=>t===soloTeam()||lobby.linked&&t===myTeam()?'You':'P'+(t+1); // a player team's frame's driver
 const vehName=v=>v==='random'?'Random':VEH[v].name;
 function buildTeams(){
   for(let t=0;t<TEAMS_MAX;t++) $('#team'+t).innerHTML='<h3><b></b><button class="tname" title="Tap to rename"></button><button class="drv"></button><button class="rndAll">Random all</button></h3>'+Array.from({length:TEAM_MAX},(_,s)=>
     `<div class="frame" data-s="${s}"><i>${s+1}</i><canvas class="veh" aria-hidden="true"></canvas><span class="what"></span><button class="who"></button></div>`).join('');
   $$('.team .frame').forEach(f=>{ const t=+f.closest('.team').dataset.team, s=+f.dataset.s, S=setup.slots[t][s];
-    f.querySelector('.who').addEventListener('click',()=>{ if(!setup.cpu[t]){ S.cpu=!S.cpu; showPicks(); } });
-    f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')) dragStart(e,S.veh,{t,s}); }); });
+    f.querySelector('.who').addEventListener('click',()=>{ if(!setup.cpu[t]&&ownsTeam(t)){ S.cpu=!S.cpu; showPicks(); } });
+    f.addEventListener('pointerdown',e=>{ if(S.veh&&!e.target.closest('.who')&&ownsTeam(t)) dragStart(e,S.veh,{t,s}); }); }); // (linked over wifi, only this device's own teams: lobby.js)
   for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t);
     T.querySelector('.tname').addEventListener('click',()=>renameTeam(t));
-    T.querySelector('.drv').addEventListener('click',()=>{ setup.cpu[t]=!setup.cpu[t]; showPicks(); });
-    T.querySelector('.rndAll').addEventListener('click',()=>{ randomTeam(t); showPicks(); }); }
+    T.querySelector('.drv').addEventListener('click',()=>{ if(lobby.linked) return; setup.cpu[t]=!setup.cpu[t]; showPicks(); });
+    T.querySelector('.rndAll').addEventListener('click',()=>{ if(!ownsTeam(t)) return; randomTeam(t); showPicks(); }); }
 }
 function randomTeam(t){
   const k=Object.keys(VEH).filter(vehOK); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
   setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; });
 }
-$('#rndBoth').addEventListener('click',()=>{ for(const t of teamIds()) randomTeam(t); showPicks(); });
+$('#rndBoth').addEventListener('click',()=>{ for(const t of teamIds()) if(ownsTeam(t)) randomTeam(t); showPicks(); });
 function showPicks(){
   const n=setup.teamSize; showSetupRow();
   for(let t=0;t<TEAMS_MAX;t++){ const T=$('#team'+t), nb=T.querySelector('button.tname'), cpuTeam=setup.cpu[t]; T.classList.toggle('solo',n===1);
     T.classList.toggle('hidden',t>=setup.teams);
-    if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+': rename'); } // (being renamed, it's an input for now)
-    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'AI':'Player'; d.classList.toggle('cpu',cpuTeam);
-    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the AI drives it':': players drive it')); d.title='Who drives this team: tap to switch';
-    T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
+    const own=ownsTeam(t); T.classList.toggle('mine',lobby.linked&&t===myTeam()); T.classList.toggle('theirs',!own); // (linked over wifi: lobby.js)
+    if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+(own?': rename':'')); nb.classList.toggle('ro',!own); } // (being renamed, it's an input for now)
+    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'AI':!lobby.linked?'Player':t===myTeam()?'This device':'Other device'; d.classList.toggle('cpu',cpuTeam); d.disabled=lobby.linked;
+    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the AI drives it':': players drive it')); d.title=lobby.linked?(cpuTeam?'The AI drives it':t===myTeam()?'Played on this device':'Played on the other device'):'Who drives this team: tap to switch';
+    T.querySelector('.rndAll').disabled=!own; T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
       const wh=f.querySelector('.what'), e=VEH[S.veh]?.el; // its name, its element just before it (on the picture's side)
       if(what){ wh.innerHTML=(e?`<span class="el" title="${ELEMS[e].name}">${elemSvg(e,20)}</span>`:'')+'<span class="nm"></span>'; wh.querySelector('.nm').textContent=what; }
       else wh.innerHTML='Drag a vehicle here<small>Left empty: a random one</small>';
       f.setAttribute('aria-label',teamName(t)+(n>1?' vehicle '+(s+1):'')+': '+(what||'empty'));
-      const w=f.querySelector('.who'); w.textContent=cpu?'AI':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam;
+      const w=f.querySelector('.who'); w.textContent=cpu?'AI':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam||!own;
       w.setAttribute('aria-label',cpu?'The AI drives it':'A player drives it'); w.title=cpuTeam?'The AI drives its whole team':'Who drives it: tap to switch'; }); }
-  $('#rndBoth').textContent=setup.teams>2?'Random all for every team':'Random all for both teams';
-  paintFrames();
+  $('#rndBoth').textContent=lobby.linked?(teamIds().filter(ownsTeam).length>1?'Random all for my teams':'Random all for my team'):setup.teams>2?'Random all for every team':'Random all for both teams';
+  paintFrames(); lobbySync(); // (linked over wifi, this device's part to the other: lobby.js)
 }
 function paintFrames(){
   $$('.team:not(.hidden) .frame:not(.hidden)').forEach(f=>{ const t=+f.closest('.team').dataset.team, S=setup.slots[t][+f.dataset.s], cv=f.querySelector('canvas');
@@ -223,12 +224,13 @@ function showSetupRow(){
   const N=setup.teams, cap=teamCap(N), allP=teamIds().every(t=>!setup.cpu[t]), vs=!setup.cpu[0]&&teamIds().every(t=>!t||setup.cpu[t]), kh=setup.mode==='koth';
   $$('#gameSeg button').forEach(b=>{ const on=b.dataset.game===setup.mode; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
   $('#mapOpts').classList.toggle('koth',kh);
+  $('#modeSeg').classList.toggle('hidden',lobby.linked); // (linked over wifi the teams' drivers are set: lobby.js)
   $$('#modeSeg button').forEach(b=>{ const on=b.dataset.mode==='hotseat'?allP:vs; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
   $$('#teamsSeg button').forEach(b=>{ const on=+b.dataset.n===N; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     b.disabled=kh&&+b.dataset.n>2; b.title=b.disabled?'King of the Hill is two teams':''; });
   $$('#sizeSeg button').forEach(b=>{ const k=+b.dataset.n; b.classList.toggle('on',k<=setup.teamSize); b.setAttribute('aria-pressed',k===setup.teamSize);
     b.disabled=k>cap; b.title=k>cap?'Up to '+cap+' a team with '+N+' teams':''; });
-  const g=$('#gameSeg button.on'), p=$('#modeSeg button.on');
+  const g=$('#gameSeg button.on'), p=lobby.linked?null:$('#modeSeg button.on');
   $('#setupCap').textContent=g.textContent+': '+g.title.toLowerCase()+'.'+(p?' '+p.title+'.':'');
 }
 // A team's name: tap it to type a new one. Enter or tapping away keeps it, Esc drops it, and left empty (or as the default) it goes
@@ -239,14 +241,14 @@ try{ const s=JSON.parse(localStorage.getItem(NAMES_KEY)), get=(a,t)=>Array.isArr
   if(s?.player||s?.cpu) for(const k of ['player','cpu']) setup.names[k]=setup.names[k].map((_,t)=>get(s[k],t));
   else if(s){ setup.names.player=setup.names.player.map((_,t)=>get(s.hotseat,t)||(t?'':get(s.ai,0))); setup.names.cpu[1]=get(s.ai,1); } } catch(e){}
 function renameTeam(t){
-  const H=$(`#team${t} h3`), btn=H.querySelector('button.tname'); if(!btn) return;
+  const H=$(`#team${t} h3`), btn=H.querySelector('button.tname'); if(!btn||!ownsTeam(t)) return;
   const inp=document.createElement('input'); inp.className='tname'; inp.maxLength=TEAM_NAME_MAX; inp.value=teamName(t);
   inp.setAttribute('aria-label','Name for '+teamName(t)); inp.setAttribute('enterkeyhint','done'); inp.autocomplete='off'; inp.spellcheck=false;
   btn.replaceWith(inp); inp.focus(); inp.select();
   let done=false;
   const end=(keep,refocus)=>{ if(done) return; done=true;
     if(keep){ const v=inp.value.trim().replace(/\s+/g,' '); setup.names[setup.cpu[t]?'cpu':'player'][t]=v===defaultTeamName(t)?'':v;
-      try{ localStorage.setItem(NAMES_KEY,JSON.stringify(setup.names)); } catch(e){} }
+      if(!lobby.linked) try{ localStorage.setItem(NAMES_KEY,JSON.stringify(setup.names)); } catch(e){} } // (linked, the names are the match's: lobby.js)
     inp.replaceWith(btn); showPicks(); if(refocus) btn.focus(); };
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); end(true,true); } else if(e.key==='Escape'){ e.preventDefault(); end(false,true); } });
   inp.addEventListener('blur',()=>end(true,false));
@@ -278,6 +280,7 @@ function dragEnd(e,drop){
   D.ghost.remove(); document.body.classList.remove('dragging'); $$('.frame.over,.frame.lifted').forEach(f=>f.classList.remove('over','lifted'));
   if(!drop) return;
   const at=frameAt(e.clientX,e.clientY), A=D.from&&setup.slots[D.from.t][D.from.s];
+  if(at&&!ownsTeam(at.t)){ showPicks(); return; } // (the other device's team, linked over wifi: lobby.js)
   if(at){ const B=setup.slots[at.t][at.s]; if(A&&A!==B) A.veh=B.veh; B.veh=D.veh; } // from a frame onto another: the two swap
   else if(A) A.veh=null; // off the frames: emptied
   showPicks();
@@ -370,13 +373,14 @@ $('#menu').addEventListener('scroll',hideInfo);
 
 // the presets set every team's Player / AI switch: all players (Human versus Human), or the first team's players against the AI's other teams (Human versus AI)
 $$('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
+  if(lobby.linked) return;
   setup.cpu=setup.cpu.map((_,t)=>b.dataset.mode==='ai'&&t>0); showPicks();
 }));
 // The game mode: Deathmatch or King of the Hill (koth.js), remembered in this browser. King of the Hill is two teams, so it drops
 // to two, and Deathmatch goes back to however many there were
 const GAME_KEY='craterDerby.gameMode'; let dmTeams=setup.teams;
 function setGame(m){
-  if(m===setup.mode) return;
+  if(m===setup.mode||!setsRules()) return;
   if(m==='koth'){ dmTeams=setup.teams; setup.teams=2; } else setup.teams=dmTeams;
   setup.mode=m; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams));
   try{ localStorage.setItem(GAME_KEY,m); } catch(e){}
@@ -387,12 +391,12 @@ try{ if(localStorage.getItem(GAME_KEY)==='koth'){ setup.mode='koth'; setup.teams
 markOut();
 // more teams cap the team size (TEAM_CAP), so a bigger one drops to it; either can grow the map (MAP_CROWD vehicles in all)
 $$('#teamsSeg button').forEach(b=>b.addEventListener('click',()=>{
-  if(b.disabled) return; setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
+  if(b.disabled||!setsRules()) return; setup.teams=+b.dataset.n; setup.teamSize=Math.min(setup.teamSize,teamCap(setup.teams)); showPicks(); showMapView();
 }));
 // a tank picked: that many a team. Pointing at one shows how many it would light
 $$('#sizeSeg img').forEach(i=>{ i.src=vehThumb('tank',1); });
 $$('#sizeSeg button').forEach(b=>{
-  b.addEventListener('click',()=>{ if(b.disabled) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView(); });
+  b.addEventListener('click',()=>{ if(b.disabled||!setsRules()) return; setup.teamSize=+b.dataset.n; showPicks(); showMapView(); });
   b.addEventListener('pointerenter',()=>{ if(!b.disabled) $$('#sizeSeg button').forEach(o=>o.classList.toggle('pre',+o.dataset.n<=+b.dataset.n)); }); });
 $('#sizeSeg').addEventListener('pointerleave',()=>$$('#sizeSeg button.pre').forEach(o=>o.classList.remove('pre')));
 buildTeams(); showPicks();
@@ -400,6 +404,7 @@ buildTeams(); showPicks();
 /* ---------- map options ---------- */
 // a ground (or Random) and the rest, and the hills slider, whose own Random button it switches off when moved
 $$('#mapOpts .seg[data-key]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  if(!setsRules()) return;
   setup.map[s.dataset.key]=b.dataset.v; s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); showMapView();
 })));
 function setHills(v){
@@ -407,8 +412,8 @@ function setHills(v){
   $('#hillsRnd').classList.toggle('on',rnd); $('.slider').classList.toggle('rand',rnd);
   $('#hillsName').textContent=name; $('#hills').setAttribute('aria-valuetext',name); showMapView();
 }
-['click','input'].forEach(e=>$('#hills').addEventListener(e,()=>setHills(+$('#hills').value)));
-$('#hillsRnd').addEventListener('click',()=>setHills('random'));
+['click','input'].forEach(e=>$('#hills').addEventListener(e,()=>{ if(setsRules()) setHills(+$('#hills').value); else syncMapUI(); }));
+$('#hillsRnd').addEventListener('click',()=>{ if(setsRules()) setHills('random'); });
 
 /* ---------- map preview ---------- */
 // A small painting of the battlefield the options make: sky, sun or moon, clouds, far hills, then the ground in the chosen
@@ -436,7 +441,7 @@ function showMapView(shuffle){
   $('#mapTag').textContent=(rnd?'Random, e.g. ':'')+names;
   $('#mapSum').textContent=mapSummary();
   $('#mapView').setAttribute('aria-label','Map preview: '+(rnd?'random, for example ':'')+names);
-  drawMapView();
+  drawMapView(); lobbySync();
 }
 // the Battlefield dropdown's one line, closed: what's been picked, and whether the rest is random
 function mapSummary(){
@@ -544,7 +549,7 @@ setInterval(()=>{ if(!reduceMotion&&mapShown.rnd.length&&!$('#menu').classList.c
 showMapView();
 
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
-$('#start').addEventListener('click',newMatch);
+$('#start').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi, the host starts both: lobby.js)
 // Start match: up in the top-right corner over the second team on a wide screen (where the teams sit beside the gallery: menu.css),
 // at the foot under everything else on a narrower one, where it comes after the picks. The elements' ring likewise: up in the
 // top-left corner over the first team when wide, under the gallery's cards when not
@@ -552,5 +557,5 @@ const wideMenu=matchMedia('(min-width:1280px)');
 function placeStart(){ const b=$('#start'), r=$('#elRing');
   if(wideMenu.matches){ $('#menu .top').append(b); $('#menu .top').prepend(r); } else { $('#menu .foot').prepend(b); $('#menu .cards').after(r); } }
 wideMenu.addEventListener('change',placeStart); placeStart();
-$('#rematch').addEventListener('click',newMatch);
-$('#menuBtn').addEventListener('click',newGame);
+$('#rematch').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi: lobby.js)
+$('#menuBtn').addEventListener('click',()=>{ if(lobby.linked) netSend('quit'); newGame(); }); // (linked: both back to the setup)

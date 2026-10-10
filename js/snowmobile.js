@@ -70,7 +70,7 @@ function blastMines(pr,splash){
 function mineTurn(){ if(stormTick()) for(const m of mines) if(--m.left<=0){ m.gone=true; puff(m.x,m.y-3,'#eaf8ff',5); } mines=mines.filter(m=>!m.gone); }
 // frozen: no driving on its next turn (a snare, nextTurn), nor any more this turn if it's the one moving. A shield keeps the frost off
 function freeze(q){
-  if(q.shield||q.ward>matchT||q.hp<=0) return;
+  if(q.shield||q.ward>wardNow()||q.hp<=0) return;
   q.snared=true; q.frozen=true; if(q===players[cur]){ q.moves=0; q.shove=null; }
   tagText(q,'Frozen',ICE_TXT,1.4);
 }
@@ -78,7 +78,7 @@ function freeze(q){
 /* ---------- Glacier Drop ---------- */
 // the flare has burnt down (stepProjectiles): the block comes down from above the view, straight onto it
 function glacierOf(pr){
-  const top=cam.y-viewH/(2*cam.z), y=Math.min(top,gSky(pr.x)-400)-60;
+  const top=lockOn?Infinity:cam.y-viewH/(2*cam.z), y=Math.min(top,gSky(pr.x)-400)-60; // (linked over wifi, never the camera's: core.js)
   return {x:pr.x,y,px:pr.x,py:y,owner:pr.owner,arm:pr.arm,look:'glacier',block:true,missile:true,piece:true, // (missile: it never plants as a flare does)
     dmg:pr.dmg,splash:pr.splash,crater:0,windF:0,splits:0,r:14,age:OWN_AGE,air:pr.air,
     trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:1,gun:false,vx:0,vy:GLACIER_V};

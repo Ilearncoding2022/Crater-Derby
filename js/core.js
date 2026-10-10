@@ -299,6 +299,24 @@ const defaultTeamName=t=>{ const C=cpuTeams(); return setup.cpu[t]?(C.length>1?'
 const teamName=t=>setup.names[setup.cpu[t]?'cpu':'player'][t]||defaultTeamName(t);
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // (a typed name going into markup)
 let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shake=0, acc=0;
+// The match's own random numbers: gRand() (0 up to 1, like Math.random) draws from a seeded sequence, so two devices playing one match
+// over wifi (lobby.js) draw the same ones. The map is generated with Math.random standing in for it (withSeed), and every turn starts
+// the sequence afresh from the match's seed and the turn's number (nextTurn). What only the eye sees (particles, smoke, the sky's
+// details) stays on Math.random, so however much of it a device draws, the sequence doesn't shift. Anything that changes the match
+// (wind, weather, crates, where shells and the soil they throw go) draws from gRand, and never under a condition only one device has
+// (reduced motion, the camera, how busy the screen is).
+// lockOn: a match linked over wifi. Its moving parts (shells, shoves, falls, soil-carrying chunks) all step on one fixed clock, 60 a
+// second, counted from the shot (update), so both devices take the same steps whatever their screens' rates; the camera plays no
+// part (airstrikes come down from a height of their own), and the world isn't stretched when the stage changes shape (resize)
+let gState=1, matchSeed=1, turnNo=0, lockOn=false;
+// simT: the fixed clock's own time, counted in its steps (simStep), for what lasts a moment within a turn (a crate shield's grace,
+// wardNow): the match clock (matchT) goes by each device's frames, and a hit could fall either side of a moment's end on two devices
+let simT=0; const wardNow=()=>lockOn?simT:matchT;
+function gSeed(s){ gState=s>>>0; }
+function gRand(){ let t=gState=(gState+0x6D2B79F5)>>>0; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; } // (mulberry32)
+const seedMix=(a,b)=>{ let h=Math.imul((a^0x9E3779B9)>>>0,0x85EBCA6B)^Math.imul(b+1,0xC2B2AE35); h^=h>>>16; h=Math.imul(h,0x7FEB352D); h^=h>>>15; return h>>>0; };
+const newSeed=()=>Math.floor(Math.random()*4294967296)>>>0;
+function withSeed(s,fn){ const keep=Math.random; gSeed(s); Math.random=gRand; try{ return fn(); } finally{ Math.random=keep; } }
 let charging=false, chargeStart=0, power=0, ai=null, bannerT=0, endT=0;
 const holds={left:false,right:false,up:false,down:false}, holdPtr={};
 const AIM_WAIT=0.3; let aimHeld=-1; // seconds before a held aim button or key turns the gun smoothly; how long it's been held (-1: not)

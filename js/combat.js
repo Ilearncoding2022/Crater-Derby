@@ -444,11 +444,11 @@ function stepProjectiles(){
     }
     if(r==='call'&&pr.arm.glacier){ blastPuffs(pr.x,pr.y-14,16,3,{col:['#eef8ff','#a8d4ee'],r:5,up:0.7,vx:0.5,life:2.2,stagger:0.3}); next.push(glacierOf(pr)); continue; } // Glacier Drop's block comes down on it (snowmobile.js)
     if(r==='call'){ // the flare burns down: missiles drop in from above the view, spread round it, one after another
-      const top=cam.y-viewH/(2*cam.z), A=pr.arm;
+      const top=lockOn?Infinity:cam.y-viewH/(2*cam.z), A=pr.arm; // (linked over wifi, never the camera's: core.js)
       blastPuffs(pr.x,pr.y-14,16,3,{col:FLARE_SMOKE,r:5,up:0.7,vx:0.5,life:2.2,stagger:0.3}); // its red marker smoke drifts on up over the spot
-      for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(Math.random()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
+      for(let i=0;i<A.flare;i++){ const x=pr.x+(i-(A.flare-1)/2)*60+(gRand()*2-1)*12, y=Math.min(top,gSky(x)-400)-60-i*25;
         next.push({x,y,px:x,py:y,owner:pr.owner,arm:A,look:'missile',missile:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:5,age:OWN_AGE,air:pr.air,trail:[],
-          bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(Math.random()*2-1)*0.6,vy:7*SHOT_K}); }
+          bounces:0,chute:false,burn:9999,thrust:0.12,pierce:0,wait:1+i*7,gun:false,vx:(gRand()*2-1)*0.6,vy:7*SHOT_K}); }
       continue;
     }
     if(r==='zap'){ stormStrike(pr); next.push(pr); continue; }
@@ -521,7 +521,7 @@ function impact(pr){
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=pr.arm.mud?(d<sp?base:0):base*Math.max(0,1-d/sp); // (mud: the same to all it splashes)
-    const warded=q.shield||q.ward>matchT; // (a shield soaks the mud too)
+    const warded=q.shield||q.ward>wardNow(); // (a shield soaks the mud too)
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
     if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult*affK(pr.owner,q)),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.mud&&!warded) muddy(q); // muddied (croc.js)
@@ -564,7 +564,7 @@ function hook(pr,reach,k){
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
 function stormStrike(pr){
-  const gx=clamp(pr.x+(Math.random()*2-1)*10,0,WORLD_W-1), gy=gSky(gx), y0=pr.y+12, pts=[[pr.x,y0]];
+  const gx=clamp(pr.x+(gRand()*2-1)*10,0,WORLD_W-1), gy=gSky(gx), y0=pr.y+12, pts=[[pr.x,y0]];
   for(let y=y0;;){ y=Math.min(gy,y+10+Math.random()*12); const u=(y-y0)/Math.max(1,gy-y0); pts.push([pr.x+(gx-pr.x)*u+(y<gy?(Math.random()*2-1)*9:0),y]); if(y>=gy) break; }
   effects.push({kind:'zap',pts,life:0.28,max:0.28}); pr.cloud.flash=1;
   if(!(gAt(gx)<Infinity)) hazardSplash(gx,1.5); // it strikes the hazard
@@ -648,6 +648,9 @@ function shove(q,f,R,dir){
   if(f<=0.05||q.sunk||q.air||VEH[q.type].rooted) return;
   q.shove={left:Math.min(45,(10+20*f)*clamp(R/34,0.5,1.6))*(VEH[q.type].slide??1),dir}; // (skis slide further, a bulldozer less: VEH slide)
 }
+// one step of the fixed clock in a match linked over wifi (update in match.js), a 60th of a second: shoves, falls, the soil in the
+// air, running lava, mines going off, crates coming down and King of the Hill's zone closing in
+function simStep(){ const s=1/60; simT+=s; stepShoves(s); stepFalls(s); stepDebris(); tickLava(s); tickMines(s); tickCrates(s); tickKoth(s); }
 function stepShoves(dt){
   const k=Math.min(3,dt*60);
   for(const q of players){ const s=q.shove; if(!s) continue;

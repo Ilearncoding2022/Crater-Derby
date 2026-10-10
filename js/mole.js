@@ -106,8 +106,9 @@ function caveIn(pr){
   markTerrain(xa-TILE_M,xb+TILE_M);
   const ch=SCENE.biome.chunks;
   for(let x=xa;x<=xb;x+=6){ const p=at(x);
-    particles.push({x,y:p[2]+Math.random()*(p[1]-p[2]),vx:(Math.random()*2-1)*0.8,vy:Math.random()*0.6,life:1.2,s:2+Math.random()*3,kind:'dirt',rot:Math.random()*6,
-      spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(p[1]-p[2])*6*0.25});
+    particles.push({x,y:p[2]+gRand()*(p[1]-p[2]),vx:(gRand()*2-1)*0.8,vy:gRand()*0.6,life:1.2,s:2+gRand()*3, // (they carry soil: core.js)
+     kind:'dirt',rot:Math.random()*6,
+      spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(p[1]-p[2])*6*0.25,did:++depN});
     if(x%24<6) effects.push({kind:'smoke',x,y:p[2]-4,r:6+Math.random()*5,vx:0,vy:-0.4,life:1.2,max:1.4}); }
   const f=Math.min(1,pr.air*AIR_RATE/T_MAX), mult=(doubleOn?2:1)*(1+f);
   for(const q of players){ if(q.hp<=0||q.sunk) continue; const b=VEH_BOX[q.type];

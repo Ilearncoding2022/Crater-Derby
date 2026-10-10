@@ -2,13 +2,15 @@
 
 Turn-based artillery in the browser. Aim, charge, mind the wind.
 
-Up to four teams share one phone (or one keyboard), any of them played by people or by the computer, one vehicle a side or teams of up to four. Every shell blows a crater in the ground, the wind changes every turn, and in **Deathmatch** the last team standing wins; in **King of the Hill**, two teams fight for the summit of one big hill, scoring for every turn they hold it.
+Up to four teams share one phone (or one keyboard), or two devices on the same wifi each play their own team ([Play over wifi](#play-over-wifi)), any of them played by people or by the computer, one vehicle a side or teams of up to four. Every shell blows a crater in the ground, the wind changes every turn, and in **Deathmatch** the last team standing wins; in **King of the Hill**, two teams fight for the summit of one big hill, scoring for every turn they hold it.
 
 ## Play
 
 Open `Crater Derby.html` in a browser. There's no build step, no server and no install.
 
 To play on a phone without a server, run `node tools/build-single.js`. It writes `dist/Crater Derby.html`, one self-contained file with the styles, scripts and font inlined, that plays offline. Copy it to the phone and open it in the browser.
+
+To play one match on two devices, each on its own screen, see [Play over wifi](#play-over-wifi).
 
 | Action | Touch / mouse | Keyboard |
 | --- | --- | --- |
@@ -47,6 +49,20 @@ Everything in the air is affected but the Frog's tongue and the Dragon's Flame B
 Any vehicle that touches a crate claims it, and it works at once: driving over it, landing a leap on it, being knocked into it, or having one land on it. Shells pass straight through crates, and they never run out, but a crate whose ground is blown away falls, and on a floating map one that drops into the hazard is lost. The computer drives to a crate it can reach that turn (and would use) before it does anything else.
 
 **Big hits:** a hit for 50 or more, or one carrying a long-flight bonus of 1.8× or more, freezes the game for a split second with a punch of the camera. A vehicle knocked out gets a kill cam: the game drops to quarter speed for a second and a half while the camera closes in on the wreck between letterbox bars (tap or press a key to skip it). With reduced motion set on the device, neither happens.
+
+## Play over wifi
+
+Two devices on the same wifi can play one match together, each on its own screen: a laptop and a phone, two phones, any mix. One computer runs a small server; the other device only needs a browser.
+
+1. On a computer, run `node tools/serve.js` (plain Node, nothing to install). It prints the address to open and a QR code. If port 8080 is taken it uses the next free one.
+2. Open that address on whichever device should host. The first device to open it hosts, and its setup screen shows the address and the QR code while it waits.
+3. On the other device, scan the QR code with the camera, or type the address. It links to the host at once.
+4. The host sets the game: the mode, the teams, how many vehicles a team and the battlefield, and the vehicles of its own team and of any computer teams. The other device picks its own team's vehicles and name. Each sees the other's picks as they change.
+5. The host presses **Start match**, and the match starts on both.
+
+Each device plays its own team, the AI slots on it included, and the host plays the computer teams. Both see every move, shot and crater. Pausing on either device pauses both. Only the host can restart or rematch, and **New game** takes both back to the shared setup. If a device drops out (the wifi drops, the phone sleeps, the page is reloaded) the other waits, and once it's back the match picks up where it was. Reloading the host's page ends that match, and both go back to the setup. **Disconnect** on the bar over the teams unlinks the two devices, and **Play on this device only** keeps a device out of it.
+
+If the other device can't open the page, allow Node through the computer's firewall for private networks, and check that both are on the same wifi (a guest network often keeps devices apart). Wifi play needs the page the server serves; opened from disk, or as the single-file build, the game plays on one device as ever.
 
 ## King of the Hill
 
@@ -147,6 +163,10 @@ The **Battlefield** dropdown on the setup screen (one line when closed, listing 
 ## Code layout
 
 King of the Hill lives in `js/koth.js` (its map, the zone, points, respawning and its drawing); the rest of the game asks `kothOn()` at the few places it differs.
+
+Wifi play: `tools/serve.js` serves the game and passes messages between the two pages (its own WebSocket code, no packages). In the page, `js/net.js` keeps the connection, `js/lobby.js` the shared setup and its bar, `js/sync.js` the linked match, and `js/qr.js` draws the QR codes. Both devices run the whole match from one seed: the map is made with `withSeed`, and everything that changes the match draws from `gRand` (both in `js/core.js`) while effects keep `Math.random`. In a linked match (`lockOn`) shells, falls, soil, lava, mines and crates all step on one fixed clock, 60 steps a second. Each vehicle is played on the device that owns it and mirrored on the other, and only the host ends a turn, sending a snapshot the guest takes on. So anything new that changes the match must draw from `gRand`, never under a condition only one device has (reduced motion, the camera, how busy the screen is), and must step on the fixed clock in a linked match.
+
+`node tools/test-wifi.mjs` runs the wifi play tests in `tools/wifi-test/` in headless Chrome (about a minute; `--quick` for shorter matches, or name the tests to run). Each file says at its top what it checks. How it all fits together, the rules for keeping new gameplay in step on both devices, and what's still open are in `docs/wifi-play.md`.
 
 ```
 Crater Derby.html   page markup; loads everything below
