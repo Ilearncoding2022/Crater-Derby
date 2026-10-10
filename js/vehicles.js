@@ -67,7 +67,7 @@ function smoothP(pts,sharp){ const p=new Path2D(), n=pts.length, S=new Set(sharp
 // a curving taper along pts from w0 wide to a point (a horn, a claw, a flame): its outline and the index of its tip
 function taperOf(pts,w0,n=4){ const t=tubeOf(pts,u=>w0*(1-u)+0.05,n); return {out:t.out,tip:t.sp.length}; }
 // each vehicle's own paint (wreck debris flies off in it)
-const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',oak:'leaf',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino',croc:'croc',mole:'rust',dragon:'dragon',
+const PAINT={tank:'olive',buggy:'sun',mortar:'teal',rocket:'ivory',drifter:'wood',turtle:'tshell',ninja:'tteal',frog:'frog',skunk:'fur',shrimp:'shrimp',thunderbird:'gold',porcupine:'pfur',beetle:'rhino',croc:'croc',mole:'rust',dragon:'dragon',
   snowmobile:'sorange',salamander:'magma',halftrack:'graph',yacht:'lilac',dozer:'cat'};
 // lamp brightness 0..1 from the clock: previews, reduced motion and wrecks hold steady (wrecks draw them dark anyway)
 const lampL=(q,f)=>q.preview||reduceMotion||q.dead?1:f;
@@ -220,64 +220,6 @@ function vehicleParts(q,phi,t){
     gun(12.9,-12.2,[[-1.6,7,4.2,'gun'],[3,4.2,5,'brass'],[6.6,10.6,6.4,'brass']],10.6);
     line([[-11.4,-8.6],[-11.4,-6.4]],0.6,'wood',{ow:1.2}); part(polyP([[-12.4,-6.6],[-10.4,-6.6],[-9.3,-3.6],[-10,-1.8],[-12.8,-1.8],[-13.5,-3.6]]),'canvas',-6.6,-1.8); // sandbag
     moveParts(P,new DOMMatrix().translate(0,HOVER_DROP.drifter)); // (the whole airship, nearer the ground)
-  } else if(q.type==='oak'){
-    // the oak is a trebuchet: an old tree on a timber sled, its crown leaning out over the front, with a rope-lashed limb pivoted
-    // in a fork at the back as the throwing arm. Cocked, the arm lies back on a forked rest, its carved spoon holding an acorn; a
-    // sack of stones hangs off its short end. When it throws, see oakArm
-    const cartWheel=(x,y,r)=>{ P.push({p:circP(x,y,r),tone:'gun',y0:y-r,y1:y+r,gnd:true}); // iron tyre, wooden felloe and spokes, brass hub
-      P.push({p:circP(x,y,r*0.8),tone:'wood',y0:y-r*0.8,y1:y+r*0.8,gnd:true,det:true,rim:{x,y,r:r*0.8,n:8,rot:roll/r}});
-      P.push({p:circP(x,y,r*0.24),tone:'brass',y0:y-r*0.24,y1:y+r*0.24,gnd:true,det:true}); };
-    // a leafy mass: n round bumps set round an ellipse, each bulging out about b, so it keeps one outline
-    const scallop=(cx,cy,rx,ry,n,b,ph=0)=>{ const p=new Path2D();
-      for(let i=0;i<=n;i++){ const a=ph+i/n*2*Math.PI, x=cx+Math.cos(a)*rx, y=cy+Math.sin(a)*ry;
-        if(!i){ p.moveTo(x,y); continue; }
-        const m=ph+(i-0.5)/n*2*Math.PI, k=b*(1+0.35*Math.sin(i*2.7+ph*5)); p.quadraticCurveTo(cx+Math.cos(m)*(rx+2*k),cy+Math.sin(m)*(ry+2*k),x,y); }
-      p.closePath(); return p; };
-    const A=oakArm(q,phi), [ax,ay]=OAK_PV;
-    const lw=sway(1.1,0,0.5)+A.shake, bx=18.6+sway(1.7,1,0.5); // the crown sways (and shudders as the arm hits its stop), the lantern swings
-    part(scallop(7+lw*0.6,-37,14.6,8.4,11,1.5,0.3),'leafdk',-47.8,-26.2); // back of the crown, in shade
-    // the sled: a heavy beam with its sawn end at the front, on iron-shod wheels
-    part(rrP(-23,-6.4,46,5.6,1.6),'wood',-6.4,-0.8,{side:true}); seam([-22.6,-3.6],[22.6,-3.6]); bolts([-20,-15,-5,5,15,20].map(x=>[x,-5]));
-    part(ellP(22.6,-3.6,1.8,2.9),'wood',-6.5,-0.7,{det:true}); part(ellP(22.6,-3.6,0.9,1.5),'acorn',-5.1,-2.1,{det:true});
-    cartWheel(-13,2.6,6.4); cartWheel(13,2.6,6.4);
-    // the arm's rest at the back: a forked stick lashed to the beam
-    line([[-21,-6.4],[-21.4,-14.4]],1.5,'bark'); line([[-21.4,-14],[-23.4,-16.6]],1,'bark'); line([[-21.4,-14],[-19.8,-16.8]],1,'bark');
-    part(rrP(-22.5,-9.6,2.4,1.4,0.4),'canvas',-9.6,-8.2,{det:true});
-    // the gnarled trunk, leaning forward, and the short back limb whose fork holds the arm's axle
-    shape(limbPts([[-8,-5],[-8.6,-13],[-7,-21],[-2,-27],[4,-31]],10,4.2),'bark',{side:true,gl:[-12,-12]});
-    shape(limbPts([[-8.4,-17],[-10.6,-21.4],[-12,-26]],4.8,2.6),'bark');
-    seam([-10.6,-7],[-11,-13],[-9.6,-19]); seam([-5.6,-8],[-5.2,-14],[-3.8,-19.4]); part(ellP(-5.4,-11.6,0.9,1.3),'ink',-12.9,-10.3,{det:true});
-    line([[-12.6,-6],[-16,-5.6],[-18,-2.6]],1.5,'bark'); line([[-4,-6],[-0.4,-5.6],[1.2,-2.6]],1.2,'bark'); line([[-8.4,-6],[-9,-2.8]],1,'bark'); // roots over the beam
-    // the ratchet quadrant round the axle, and its brass pin set at the release (it moves round as the Treebuchet aims)
-    const quad=new Path2D(); quad.arc(ax,ay,6.6,OAK_COCK-0.12,OAK_STOP+0.12); quad.arc(ax,ay,4.6,OAK_STOP+0.12,OAK_COCK-0.12,true); quad.closePath();
-    part(quad,'gun',ay-6.6,ay+6.6,{det:true});
-    const pin=[ax+Math.cos(A.rel)*5.6,ay+Math.sin(A.rel)*5.6]; part(circP(pin[0],pin[1],1),'brass',pin[1]-1,pin[1]+1,{det:true});
-    // the lantern's branch, out under the front of the crown
-    line([[1,-28.6],[9,-28.8],[15,-28],[18.4,-27]],1.3,'bark');
-    // front of the crown, lit, with lighter leaf clumps and acorns hanging under it
-    const F=scallop(6+lw,-35.4,12,7.2,10,1.4,0.9); part(F,'leaf',-44.6,-26.4,{side:true,gl:[-0.6,-41]});
-    for(const [x,y,r] of [[0,-37.6,3.2],[8,-40.4,3.6],[14,-35.6,2.8]]) part(scallop(x+lw,y,r,r*0.62,5,0.55,0.4),'leaflt',y-r,y+r*0.7,{det:true,clip:F});
-    for(const [x,y] of [[1.4,-28],[11.6,-28.4]]){ const X=x+lw; part(ellP(X,y+2,1.5,2),'acorn',y,y+4,{det:true}); part(ellP(X,y+0.5,1.9,1.1),'bark',y-0.6,y+1.6,{det:true}); }
-    line([[18.4,-27],[bx,-24.6]],0.5,'gun',{ow:1.1}); // the lantern on its chain
-    part(rrP(bx-1.2,-24.8,2.4,1,0.3),'brass',-24.8,-23.8); lamp(bx,-22.3,1.5,lampL(q,0.8+0.2*Math.sin(t*2.6+q.id))); part(rrP(bx-1.1,-21,2.2,1,0.3),'brass',-21,-20);
-    // the counterweight: a sack of stones on a rope from the arm's short end, always hanging straight down
-    const ca=Math.cos(A.a), sa=Math.sin(A.a), sx=ax-ca*5.2, sy=ay-sa*5.2;
-    line([[sx,sy],[sx,sy+2.6]],0.6,'canvas',{ow:1}); part(ellP(sx,sy+4.6,2.3,2.5),'canvas',sy+2.1,sy+7.1); P.push({seam:[[sx-1.2,sy+3],[sx,sy+3.6],[sx+1.2,sy+3]]});
-    // the arm, in its own frame turned by A.a: the bough, rope lashings, an iron band on the short end, and the carved spoon
-    // near its tip, opening toward +v (the way the tip swings), so at the release it faces the aim
-    const R=at(ax,ay,A.a), seg=(s0,s1,w,tone,r)=>P.push({p:segP(ax,ay,A.a,s0,s1,w,0,r),tone,flat:true,ang:A.a});
-    seg(-5.8,20.6,3.8,'bark',1.8); seg(-5.8,-3.8,4.4,'gun',0.6); seg(-1.4,1.6,4.6,'canvas',0.6); seg(7.6,9.2,4.3,'canvas',0.5);
-    const cup=new Path2D(); cup.moveTo(15.8,5.6); cup.bezierCurveTo(15.8,1.2,17.8,0.2,19.5,0.2); cup.bezierCurveTo(21.2,0.2,23.2,1.2,23.2,5.6); cup.closePath();
-    const cupT=moved(cup,R); P.push({p:cupT,tone:'wood',flat:true,ang:A.a}); P.push({p:moved(rrP(15,2.4,9,1.4,0.4),R),tone:'gun',flat:true,ang:A.a,det:true,clip:cupT}); // iron band
-    P.push({p:moved(ellP(19.5,5.6,3.9,1.1),R),tone:'wood',flat:true,ang:A.a}); P.push({p:moved(ellP(19.5,5.6,2.9,0.6),R),tone:'seed',flat:true,ang:A.a,det:true}); // its rim and dark hollow
-    if(A.nut>0){ const k=A.nut, [nu,nv]=OAK_NUT; // the acorn in the spoon, cap outward (a new one grows in after each throw)
-      P.push({p:moved(ellP(nu,nv-2.6*(1-k),2.2*k,2.6*k),R),tone:'acorn',flat:true,ang:A.a,det:true});
-      P.push({p:moved(ellP(nu,nv+1.9*k-2.6*(1-k),2.5*k,1.3*k),R),tone:'bark',flat:true,ang:A.a,det:true}); }
-    P.push({p:gearP(ax,ay,3.4,9,A.a),tone:'brass',y0:ay-3.4,y1:ay+3.4}); part(circP(ax,ay,1.2),'gun',ay-1.2,ay+1.2,{det:true}); // the axle's ratchet turns with the arm
-    // the shell leaves from the acorn's place in the spoon at the release, along the aim. The aim dial rings that point, not the
-    // axle: the shooting line starts there, so the dial's knob always sits on it (dial: its centre and reach, gunPivot). The point
-    // swings round the axle as the Treebuchet aims, and the dial goes with it
-    const [tx,ty]=turn(ax,ay,A.rel,[OAK_NUT])[0]; P.gun={x:ax,y:ay,tx,ty,phi,dial:{x:tx,y:ty,len:15}}; // (len: the old Oak's bough, so its ring is as big as before)
   } else if(q.type==='frog'){
     // a chunky bullfrog sitting on its haunches, in brass flying goggles and a leather girth strap. It has no gun (it leaps
     // itself), so its eyes follow the aim. Sketched small, drawn K times bigger about the ground
@@ -806,30 +748,6 @@ const BIRD_LIFT=6; // how far the Phoenix (and the Dragon) hovers over where it 
 const HOVER_DROP={drifter:3.3,thunderbird:4.2,dragon:15};
 // how far a wreck settles as it dies, in local units: a hoverer's sinks to the ground (the Dragon's coil is drawn on it already)
 const wreckDrop=q=>VEH[q.type].hover?7-(q.type==='dragon'?0:HOVER_DROP[q.type]||0):3;
-// The Treebuchet's trebuchet arm (local units and radians, facing right; an angle is the long end's direction): its axle in the back
-// fork, the angle it lies cocked at on its rest, the angle its stop catches it at, nearly upright, and the acorn's place in the
-// spoon in the arm's own frame. A spoon swinging round the axle throws square to the arm, so the arm lets go at the aim less a
-// quarter turn: there the spoon faces, and moves, along the aim
-const OAK_PV=[-11,-23.4], OAK_COCK=Math.atan2(7.2,-10.6)-2*Math.PI, OAK_STOP=-1.4, OAK_NUT=[19.5,6.2];
-const OAK_HOLD=0.9, OAK_WIND=1.1, OAK_GROW=0.35; // seconds: on its stop before it is wound back, winding back, a new acorn growing in
-// where the arm is now: a (its angle), rel (its angle at the release, for this aim), nut (0..1: the acorn in the spoon), shake
-// (the crown's shudder when the arm hits its stop). Firing (fire, match.js) holds the shell in the spoon for MUZ.oak.windup frames
-// while the arm whips up from cocked (q.windT counts them down with the shell's own wait, stepProjectiles); the frame the shell
-// leaves, q.throwS starts counting seconds (tickEffects). The arm swings on into its stop at the speed it let go, bounces, rests,
-// and is wound back down
-function oakArm(q,phi){
-  const c=OAK_COCK, rel=phi-Math.PI/2, still={a:c,rel,nut:1,shake:0};
-  if(q.preview||q.dead) return still;
-  if(q.windT>0){ const u=clamp((q.windN-q.windT+acc*60)/q.windN,0,1); return {a:c+(rel-c)*u*u,rel,nut:1,shake:0}; }
-  const s=q.throwS; if(s===undefined) return still;
-  const w=2*(rel-c)*60/(q.windN||1), T1=clamp(2*(OAK_STOP-rel)/w,0.06,0.3), r0=T1+OAK_HOLD, r1=r0+OAK_WIND, tau=s-T1; // w: its speed at the release
-  let a;
-  if(s<T1){ const x=s/T1; a=rel+(OAK_STOP-rel)*(1-(1-x)*(1-x)); }
-  else if(s<r0) a=OAK_STOP-(reduceMotion?0:0.2*Math.exp(-5*tau)*Math.abs(Math.sin(11*tau)));
-  else { const y=clamp((s-r0)/OAK_WIND,0,1); a=OAK_STOP+(c-OAK_STOP)*y*y*(3-2*y); }
-  const g=clamp((s-r1)/OAK_GROW,0,1), shake=tau>0&&!reduceMotion?0.9*Math.exp(-4*tau)*Math.sin(22*tau):0;
-  return {a,rel,nut:g?Math.min(1,g*(1+0.25*Math.sin(Math.PI*g))):0,shake};
-}
 // Vehicles drawn smaller than they were sketched: every part scaled by k about the ground line (local y 9), gun and all.
 // Outline weights stay as they are, like the rest
 const ART_K={skunk:0.85,shrimp:0.85};
@@ -850,15 +768,15 @@ function moveParts(P,M){
 
 // muzzle flash per vehicle: t = seconds on screen (2-3 frames), L/W = starburst length/width, n = spikes,
 // smoke = puffs, rise = extra lift for them, glow = bloom flash radius; the rocket's backblast leaves the rear of the launcher instead.
-// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does; the Treebuchet's trebuchet throws
-// with no flash, only a puff of dust off the spoon
+// gas: no flash at all, only green puffs (the skunk's tail); the shrimp's snap flashes, as a real one does; the Turtle throws and leaps
+// with no flash, only a puff of dust
 const MUZ={
   tank:{t:0.06,L:15,W:9,n:7,smoke:4,sr:5,rise:0,glow:16},
   buggy:{t:0.04,L:8,W:5,n:5,smoke:2,sr:3,rise:0,glow:10},
   mortar:{t:0.06,L:17,W:6.5,n:6,smoke:5,sr:4.5,rise:0.6,glow:15},
   rocket:{t:0.07,L:13,W:7,n:6,smoke:5,sr:4.5,rise:0.3,glow:16,back:true},
   drifter:{t:0.04,L:6,W:5.5,n:6,smoke:2,sr:3,rise:0.2,glow:9},
-  oak:{t:0.06,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true,windup:10}, // windup: frames the shell waits in the spoon while the arm whips up (oakArm)
+  turtle:{t:0.05,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true}, ninja:{t:0.05,L:0,W:0,n:0,smoke:3,sr:3.5,rise:0.3,glow:0,dust:true}, // dust: a puff off its feet
   frog:{t:0.04,L:6,W:5,n:5,smoke:2,sr:3,rise:0,glow:8},
   skunk:{t:0.05,L:0,W:0,n:0,smoke:4,sr:4.5,rise:0.4,glow:0,gas:true},
   shrimp:{t:0.05,L:11,W:8,n:8,smoke:2,sr:3,rise:0.2,glow:14},
@@ -918,7 +836,7 @@ function muzzleTip(q,front){
   return {x:m.x, y:m.y, dx:s*q.facing*Math.cos(a), dy:-s*Math.sin(a)};
 }
 // world position of the gun's pivot, and how far out its tip reaches (the aim dial rings it: render.js), or the dial's own
-// centre and reach where the gun says (the Treebuchet's trebuchet: its dial rings the spoon's release point, where its shots start)
+// centre and reach where the gun says (gun.dial)
 function gunPivot(q){ const {g,at}=gunAt(q), d=g.dial, o=d?at(d.x,d.y):at(g.x,g.y); o.len=VEH_S*(d?d.len:Math.hypot(g.tx-g.x,g.ty-g.y)); return o; }
 // flat cel starburst in lamp tones, pointing along +x; k shrinks it as the flash dies, odd frames turn it half a spike
 function drawBurst(M,k,ink,odd){
@@ -1080,7 +998,6 @@ function dcCel(p,tn,o){
 // bob, wing beats, a propeller) is drawn again LIVE_HZ times a second, each vehicle at its own moment, so a crowd of eight costs
 // about two vehicles a frame. While the zoom is changing every vehicle draws directly: a sprite redrawn every frame only adds a copy
 const WRECK_STILL=1.6, LIVE_HZ=15, LIVE_HZ_K={thunderbird:24,drifter:24,dragon:24}; // seconds; redraws a second (the busiest idlers more)
-const OAK_ANIM=0.3+OAK_HOLD+OAK_WIND+OAK_GROW; // seconds after a throw the trebuchet arm keeps moving (oakArm)
 const VEH_PAD=6, VEH_CULL=40; // local units round the sprite (bob, outlines, lamp glow); round the off-screen test (recoil, kick, muzzle flash)
 // the world rect [x0,y0,x1,y1] a still vehicle paints: the die-cast window turned with the hull (and a wreck's roll) and its shadows
 function vehRect(q,pad=VEH_PAD){
@@ -1097,7 +1014,7 @@ function drawVehicle(q,t){
   const M=ctx.getTransform();
   if(!M.b&&!M.c){ const r=vehRect(q,VEH_CULL); if(M.a*r[2]+M.e<0||M.a*r[0]+M.e>canvas.width||M.d*r[3]+M.f<0||M.d*r[1]+M.f>canvas.height) return; } // out of view
   const still=!(q.kickT>0)&&!q.air&&!q.fall&&!q.sunk&&!q.shove&&!q.towed&&!(t-q.hitAt<0.12)&&!(q.recoil>0.05)&&!(q.muzT>0);
-  const idle=q.dead?q.deathT>=WRECK_STILL:!q.drv&&!(q.windT>0)&&!(q.throwS!==undefined&&q.throwS<OAK_ANIM)&&!(q===players[cur]&&(phase==='aim'||phase==='banner'));
+  const idle=q.dead?q.deathT>=WRECK_STILL:!q.drv&&!turtleBusy(q)&&!(q===players[cur]&&(phase==='aim'||phase==='banner'));
   if(still&&idle&&drawSprite(q,t,M)) return;
   drawVehicleNow(q,t);
 }
@@ -1183,14 +1100,6 @@ function drawVehicleNow(q,t){
   ctx.restore();
   ctx.restore();
 }
-// roots curling up round a snared vehicle's base (Root Snare): it can't drive on its next turn
-function drawSnare(q,t,ink){
-  const b=VEH_BOX[q.type], gy=restY(q)+8, w=b.rx*0.9, sw=reduceMotion?0:Math.sin(t*2+q.id)*0.6; if(!(gy<Infinity)) return;
-  ctx.lineCap='round'; ctx.lineJoin='round';
-  for(const pass of [0,1]) for(let k=0;k<5;k++){ const x=q.x+(k-2)*w*0.45, h=12+((k*7)%3)*5, s=k%2?1:-1;
-    ctx.strokeStyle=pass?TONES.bark.mid:ink; ctx.lineWidth=pass?2.2:2.2+OW*2; ctx.beginPath(); ctx.moveTo(x,gy+2);
-    ctx.quadraticCurveTo(x+s*6,gy-h*0.5,x+s*(2+sw),gy-h); ctx.stroke(); }
-}
 const roll=q=>(q.odo||0)*q.facing;
 // track cleats: ticks set round the belt's outline (see beltP), scrolled by the distance rolled
 function treadCleats(B,s,c){
@@ -1204,7 +1113,7 @@ function treadCleats(B,s,c){
   ctx.stroke();
 }
 // suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,oak:0.3,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8,croc:0.6,mole:0.5,dragon:0.06,snowmobile:0.7,salamander:0.5,halftrack:0.6,yacht:0.06,dozer:0.35};
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,turtle:0.3,ninja:0.9,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8,croc:0.6,mole:0.5,dragon:0.06,snowmobile:0.7,salamander:0.5,halftrack:0.6,yacht:0.06,dozer:0.35};
 const WHIPS=new Set(['buggy','tank','snowmobile','halftrack']); // the vehicles with a whip antenna (or a flag on one) on a spring (driveTick)
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback.
@@ -1212,6 +1121,7 @@ const WHIPS=new Set(['buggy','tank','snowmobile','halftrack']); // the vehicles 
 // and a little faster in wind
 function driveTick(q,d,dt){
   q.drv=d?Math.min(1,(q.drv||0)+dt*10):Math.max(0,(q.drv||0)-dt*6);
+  turtleTick(q,dt); // the Turtle's staff swing, its switch and its Withdraw, easing (turtle.js)
   if(q.type==='porcupine'&&q.bare>0&&q!==players[cur]) q.bare=Math.max(0,q.bare-dt*0.25); // its back quills grow back while it waits
   if((q.type==='thunderbird'||q.type==='dragon')&&!q.dead){ const mine=q===players[cur]&&phase!=='over'; q.flap=((q.flap||0)+dt*2*Math.PI*(1+(mine?0.6:0)+q.drv*1.1+Math.abs(wind)*0.06))%(2*Math.PI*1000); }
   if(!WHIPS.has(q.type)) return;

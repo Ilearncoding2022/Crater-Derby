@@ -37,9 +37,9 @@ Five elements, three vehicles each at 15, four at 20. Each element **beats one**
 | Fire | Rocket, Buggy, Dragon, Fire Salamander | both fire rockets off a burning engine; it breathes fire and leaves lava; a newt of living lava that sets the ground burning | 200, 180, 190, 180 | full |
 | Steel | Tank, Porcupine, Drill Mole, Half-track | armour and points: the Sabot bores through, quills pierce and stick, a steel drill bores tunnels; an armoured carrier's guns and rockets | 240, 210, 230, 220 | full |
 | Sky | Drifter, Phoenix, Skunk, Windsurfer | they fly, or their shots ride the wind (the Skunk's clouds drift with it); a Windsurfer sailing on the wind, its kites, balls of air and twisters riding it | 160, 200, 200, 210 | full |
-| Earth | Mortar, Treebuchet, Dung Beetle, Bulldozer | pits, roots and grooves: they all work the ground; a blade that moves it, mounds of it and a dive through it | 220, 250, 220, 245 | full |
+| Earth | Mortar, Turtle, Dung Beetle, Bulldozer | pits, shafts and grooves: they all work the ground; a shell skidding along it and hops that bore into it; a blade that moves it, mounds of it and a dive through it | 220, 230, 220, 245 | full |
 
-The ring is ordered so the frailest element (Sky, 193 HP on average) beats the toughest (Earth, 234 and the Treebuchet's Regrowth), rather than the other way round, which would pile one weakness on another.
+The ring is ordered so the frailest element (Sky, 193 HP on average) beats the toughest (Earth, 229, and the Turtle's Withdraw), rather than the other way round, which would pile one weakness on another.
 
 **The next three vehicles** then go to Water, Fire and Steel, one each (built as Wave 4: the Crocodile, the Dragon and the Drill Mole; the options first weighed were):
 
@@ -101,7 +101,7 @@ As built:
 ## Balance to watch
 
 - **Sky's frailty:** the Drifter (160 HP) loses to Steel, which has the Tank's Triple Salvo. It now needs 6 hits to sink the Tank while the Tank needs 4 (5 each before). If it suffers, drop the penalty (keep the +10% edge only). If counters barely register in play, raise the edge to +15% before raising the penalty.
-- **The Treebuchet:** Earth's toughest member, but its Regrowth heals the same against everyone. Watch whether Sky players can keep it down.
+- **The Turtle** (replaced the Treebuchet on 2026-10-10): its Withdraw halves what it takes until its next turn, against everyone alike. Watch whether Sky players can keep it down.
 - **Many-hit shots:** the Buggy, Porcupine and Skunk need many hits, so ±10% moves them by two or three (the Tank against the Skunk goes from 6 - 20 to 5 - 22). Those duels were lopsided already; watch that they don't feel hopeless.
-- **Skunk clouds:** stink lingers and hurts whoever starts a turn inside, so a Sky Skunk's cloud hits Earth vehicles 10% harder (10 a turn becomes 11) for several turns, and Steel vehicles 10% softer (9). That may be strong against a slow Treebuchet sitting in it.
+- **Skunk clouds:** stink lingers and hurts whoever starts a turn inside, so a Sky Skunk's cloud hits Earth vehicles 10% harder (10 a turn becomes 11) for several turns, and Steel vehicles 10% softer (9). That may be strong against a slow Turtle sitting in it.
 - **Random with Sky and Earth at three each:** until the 15 are in, those two turn up more often. A fair shake per element (pick an element, then a vehicle) would even it out.

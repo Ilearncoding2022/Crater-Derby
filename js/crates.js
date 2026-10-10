@@ -87,6 +87,7 @@ function claimCrate(c,q){
   for(let i=0;i<8;i++){ const a=-Math.PI/2+(Math.random()*2-1)*1.2, sp=2+Math.random()*3; particles.push({x:c.x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.8+Math.random()*0.5,s:2.5+Math.random()*3,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.4,c:TONES.wood.mid}); }
   if(c.kind==='repair'){ if(q.hp<VEH[q.type].hp) heal(q,CRATE_HEAL); else tagText(q,'Full health','#c9f7d6',1.2,0); }
   else if(c.kind==='shield'){ q.shield=true; q.shieldT=0; tagText(q,'Shield','#c8ecff',1.3,0); }
+  else if(c.kind==='ult'&&VEH[q.type].form){ if(!formReady(q)){ q.formAt=undefined; tagText(q,'Switch ready','#ffe08a',1.3,0); } else tagText(q,'Switch ready already','#fff0bf',1.2,0); if(q===players[cur]) updateArms(); } // (the Turtle: its switch is ready at once, turtle.js)
   else if(c.kind==='ult'){ if(q.ults<ULT_MAX){ q.ults++; tagText(q,'Ultimate +1','#ffe08a',1.3,0); } else tagText(q,'Ultimate full','#fff0bf',1.2,0); if(q===players[cur]) updateArms(); }
   else if(c.kind==='boost'){ const now=q===players[cur]&&(phase==='banner'||phase==='aim');
     if(now) boost(q); else q.boostNext=true; tagText(q,now?'Boost!':'Boost next turn','#ffd0c2',1.3,0); }
@@ -130,7 +131,7 @@ function drawShield(q,t,ink){
 // a crate p can drive to this turn and would use, the nearest first: on its own ground (no drop it would fall down, no slope it
 // can't climb, clear of the hazard), within its movement. {c, dir} or null
 function crateFor(p){
-  const V=VEH[p.type], useful=c=>c.kind==='repair'?p.hp<V.hp-8:c.kind==='shield'?!p.shield:c.kind==='ult'?p.ults<ULT_MAX:true;
+  const V=VEH[p.type], useful=c=>c.kind==='repair'?p.hp<V.hp-8:c.kind==='shield'?!p.shield:c.kind==='ult'?(V.form?!formReady(p):p.ults<ULT_MAX):true;
   let best=null;
   for(const c of crates){ if(c.gone||c.chute||c.fall||c===p.crateSkip||!useful(c)) continue; // (c.fall: seen still floating down, linked over wifi)
     const dist=Math.abs(c.x-p.x), dir=Math.sign(c.x-p.x)||p.facing; if(dist>p.moves-4||best&&dist>=best.dist) continue;

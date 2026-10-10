@@ -45,9 +45,9 @@ function flySim(p,pr,w,vs){
     if(r==='hit'||r==='call'||r==='hatch') return at({x:pr.x,y:pr.y,kind:r});
     if(r==='zap') return at({x:pr.x,y:gSky(pr.x)});
     if(pr.tw){ for(const q of vs) if(q!==p&&!caught.includes(q)&&twisterCatches(pr,q)){ caught.push(q); if(!twHit) twHit={x:q.x,y:q.y-VEH_BOX[q.type].cy,hit:q}; } continue; } // a Twister: every vehicle on its run (yacht.js)
-    if(pr.cloud||pr.tun||pr.dig||pr.cave||pr.dive) continue;
+    if(pr.cloud||pr.dig||pr.cave||pr.dive) continue;
     if(pr.skipT>0) pr.skipT--;
-    for(const q of vs){ if(q===p&&(pr.age<=OWN_AGE||pr.arm.leap||pr.arm.lunge)||q===pr.skipQ&&pr.skipT>0) continue;
+    for(const q of vs){ if(q===p&&(pr.age<=OWN_AGE||pr.arm.leap||pr.arm.lunge||pr.arm.slide)||q===pr.skipQ&&pr.skipT>0) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(!vehHit(q,c.x,c.y)) continue;
       if(pr.arm.cave&&!pr.cave){ const g=surfAt(c.x,c.y); if(g<Infinity){ pr.x=c.x; pr.y=g+2; startCave(pr); break; } } // a Cave-In tunnels on from under it (mole.js)
       if(pr.hopsLeft>0){ const b=VEH_BOX[q.type]; pr.x=c.x; pr.y=c.y; hopOff(pr,q.y-b.cy-b.ry); pr.skipQ=q; pr.skipT=24; break; } // a Water Bomb hops on off it, to burst further on (croc.js)
@@ -79,7 +79,7 @@ function hurtsTeam(p,l,selfOk){
   if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
   if(l.arcs&&l.arcs.some(q=>q.team===p.team)) return true; // Ball Lightning arcing to a teammate (never its own Phoenix)
   if(l.caught&&l.caught.some(q=>q.team===p.team&&!(selfOk&&q===p))) return true; // a Twister's run or Flame Breath's cone catching a teammate
-  const A=ARMS[p.type][p.wpn], R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!(A.leap||A.dive); // (Deep Dig's cave never hurts the bulldozer)
+  const A=ARMS[p.type][p.wpn], R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!(A.leap||A.dive||A.slide); // (Deep Dig's cave never hurts the bulldozer, nor a Carapace Run the Turtle)
   const Rp=A.stink?(l.splash||0)*1.5+40:R; // (a Skunk's own cloud never hurts it: for itself, only the burst counts. stink.js)
   return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<(q===p?Rp:R));
 }
@@ -104,6 +104,7 @@ function aiCanDrive(p,dir,away,escape,hill){
 const AI_ULT=0.55, AI_ULT_SD=0.85;
 function pickArm(p){
   const tgt=targetOf(p), R=Math.random, uk=doubleOn?AI_ULT_SD:AI_ULT;
+  if(VEH[p.type].form) return turtleArm(p,tgt); // the Turtle, either form (turtle.js)
   if(p.type==='croc'){ if(ultReady(p)&&lungeFor(p,tgt)!==null&&R()<Math.max(0.8,uk)) return 2; return !tgt.mud&&R()<0.3?1:0; } // the roll only when it can reach; mud now and then
   if(p.type==='dozer'&&ultReady(p)) return Math.abs(tgt.x-p.x)<420&&R()<Math.max(0.8,uk)?2:R()<0.2?1:0; // Deep Dig only with the target near (planAI checks it reaches)
   if(ultReady(p)&&R()<uk) return 2;
@@ -123,7 +124,6 @@ function pickArm(p){
   if(p.type==='halftrack') return Math.abs(tgt.x-p.x)<950&&R()<0.6?1:0; // the MG within its reach
   if(p.type==='yacht') return R()<0.35?1:0; // the Gust Ball now and then
   if(p.type==='dozer') return R()<0.2?1:0; // a berm now and then
-  if(p.type==='oak') return ['buggy','frog','drifter'].includes(tgt.type)&&R()<0.5||R()<0.15?1:0; // the snare mostly for things that move a lot
   return R()<0.35?1:0;
 }
 // is there an edge past tgt, within a grapple anchor's drag (the way p shoots, stopping at a wall as the drag does), with nothing
@@ -227,6 +227,15 @@ function* planAI(p){
   if(ARMS[p.type][p.wpn].musk){ const pw=muskFor(p,tgt);
     if(pw!==null){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(0,8)),t:0,charging:false}; }
     p.wpn=0; updateArms(); }
+  // the Turtle: its switch and its Withdraw take no aim at all (it thinks again once it has switched: morph in turtle.js); a Carapace
+  // Run only how far, when it reaches the target along the ground (else up as the Warrior if it can); a Staff Leap only how far,
+  // when its sweep reaches the target (else the Triple Hop)
+  { const A=ARMS[p.type][p.wpn];
+    if(A.slide){ const s=slideFor(p,tgt); if(s){ p.facing=s.dir; p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,s.pw+rnd(0,6)),t:0,charging:false}; }
+      if(armOK(p,2)){ p.wpn=2; updateArms(); } }
+    else if(A.vault){ const pw=staffFor(p,tgt); if(pw!==null){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:clamp(pw+rnd(-4,4),2,AI_PW),t:0,charging:false}; }
+      p.wpn=0; updateArms(); }
+    if(ARMS[p.type][p.wpn].morph||ARMS[p.type][p.wpn].withdraw){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:rnd(15,30),t:0,charging:false}; } }
   // Deep Dig: only where its cave reaches the target (dozer.js)
   if(ARMS[p.type][p.wpn].dive){ const b=yield* solve(tgt,okLand,5,false,selfOk); if(!b||b.e>AI_HIT*0.8){ p.wpn=0; updateArms(); } }
   rng();
@@ -266,10 +275,15 @@ function* planAI(p){
   fit({a:Math.round(ang),w:pw});
   // it never leaps where it would land near a drop or in the hazard (blunders included): the nearest safe leap instead, or with
   // none, the tongue. And never fires where it would hurt its own side (as it reads the wind): the nearest safe shot instead
-  if(leap()){ const l=sim(ang,pw,perceived); if(flown) yield;
-    if(!l||!safeLand(l)){ let b=yield* solve(tgt,safeLand);
-      if(!b){ p.wpn=ARMS[p.type].findIndex((A,i)=>!A.leap&&armOK(p,i)); if(p.wpn<0) p.wpn=0; updateArms(); b=yield* solve(tgt,()=>true); }
-      if(b) fit(b); } }
+  // (a Turtle Warrior's Triple Hop carries on twice past where it first lands, so any wind error grows: it wants a safe landing whichever
+  // way the wind it misread really blows, and with none, it hops on the spot: turtle.js)
+  const hops=!!ARMS[p.type][p.wpn].hop3;
+  function* landsSafe(a,w){ for(const wd of hops?new Set([perceived,perceived-3,perceived+3,0,-perceived]):[perceived]){ const l=sim(a,w,wd); if(flown) yield; if(!l||!safeLand(l)) return false; } return true; }
+  if(leap()&&!(yield* landsSafe(ang,pw))){ let b=null;
+    for(const c of yield* solve(tgt,safeLand,5,true)) if(yield* landsSafe(c.a,c.w)){ b=c; break; }
+    if(!b&&hops) b={a:mx,w:12};
+    if(!b){ p.wpn=ARMS[p.type].findIndex((A,i)=>!A.leap&&armOK(p,i)); if(p.wpn<0) p.wpn=0; updateArms(); b=yield* solve(tgt,()=>true); }
+    if(b) fit(b); }
   // not safe: its next best shots at this target, then at the others it looked at; with none safe, it takes its chances
   if(!(yield* safe(ang,pw))) search: for(const t of [tgt,...others.filter(o=>o!==tgt&&o.hp>0)]){ face(t);
     for(const b of yield* solve(t,okLand,5,true,selfOk)) if(yield* safe(b.a,b.w)){ fit(b); tgt=p.tgt=t; break search; } }

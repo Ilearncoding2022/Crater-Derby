@@ -19,7 +19,7 @@ const DEMO_SETUP={
   bouncer:{d:560}, roller:{d:520,ground:'down'}, buster:{d:560},
   booster:{d:600}, swarm:{d:560}, airstrike:{d:600},
   chute:{d:640,wind:5}, anchor:{d:460,ground:'ledge'}, storm:{d:540,wind:3},
-  acorn:{d:620}, snare:{d:540}, uproot:{d:460},
+  carapace:{d:380}, withdraw:{d:560}, rise:{d:420}, triplehop:{d:420}, staff:{d:260},
   flop:{d:500}, tongue:{d:340,ground:'up'}, spawn:{d:520},
   stink:{d:560,wind:3,linger:1}, musk:{d:180}, bigstink:{d:560,wind:2,linger:1.2},
   snap:{d:600}, jets:{d:560,ground:'hill'}, boil:{d:560,ground:'hill'},
@@ -88,6 +88,10 @@ function demoReset(){
 }
 
 /* ---------- damage ---------- */
+// the rows of a vehicle's panel, each [type, weapon]: its three, or for a vehicle with another form (the Turtle) its own two, the
+// other form's two, then its ultimate (the switch); and each row's tag
+const galleryShots=type=>{ const F=VEH[type].form; return F?[[type,0],[type,1],[F,0],[F,1],[type,2]]:[[type,0],[type,1],[type,2]]; };
+const shotTag=(type,k)=>VEH[type].form?['Main shot','Second shot','Warrior: main','Warrior: second','Ultimate'][k]:SHOT_TAGS[k];
 // the most a weapon's long-flight bonus can add (0..1): flown at full power at every aim it can take over a wide flat world, with
 // impact counting each piece's flight where it does its work (and doing nothing else). A tongue that reaches nothing never does,
 // so then the longest any piece flew counts. No yield while impact is swapped out: a match could start in between
@@ -110,6 +114,11 @@ function* flightCap(type,i){
 // than its flight bonus builds, so its best is close in, unbonused
 function shotDamage(type,i,f){
   const A=ARMS[type][i], V=VEH[type], d=A.mine?MINE_DMG:A.dmg??V.dmg, r=Math.round; // (a Frost Mine: its sting)
+  if(A.withdraw) return 'Half damage taken';
+  if(A.morph) return 'Switches form';
+  if(A.slide) return 'DMG: '+A.bump+' bump + '+r(d)+' blast'; // (the Turtle's: turtle.js)
+  if(A.vault) return 'DMG: '+r(d)+' sweep + '+STAFF_END.dmg+' blast';
+  if(A.hop3) return 'DMG: '+r(d)+'-'+r(d*1.5)+', x '+A.hop3;
   if(A.pellets||A.mine||A.twister||A.musk||A.lunge) f=0; // (a mine's sting, a twister's throws and a roll don't earn the long-flight bonus)
   let lo=d, hi=d*(1+f);
   if(A.peak) lo=d*SNAP_MIN;
@@ -130,6 +139,9 @@ function* demoAim(p,tgt,A){
   const [mn,mx]=aimRange(p.type,A), S=A.snap, ty=tgt.y-VEH_BOX[tgt.type].cy, a0=Math.max(mn,A.dive?mn:-35), a1=Math.min(mx,80), vs=players.filter(q=>q.hp>0);
   let best={a:startAim(p.type),pw:60,e:Infinity};
   if(A.musk){ const pw=muskFor(p,tgt); return {a:best.a,pw:pw===null?100:Math.min(100,pw+5),e:0}; } // Musk Spray: no aim, only how far (stink.js)
+  if(A.morph||A.withdraw) return {a:best.a,pw:20,e:0}; // the Turtle's switch and Withdraw: no shot at all (turtle.js)
+  if(A.slide){ const s=slideFor(p,tgt); return {a:best.a,pw:s?Math.min(100,s.pw+8):100,e:s?0:Infinity}; } // a Carapace Run: only how far
+  if(A.vault){ const pw=staffFor(p,tgt); return {a:best.a,pw:pw??100,e:pw===null?Infinity:0}; } // a Staff Leap: only how far
   if(A.curl){ const far=players.filter(q=>q.team!==p.team).reduce((m,q)=>Math.abs(q.x-p.x)>Math.abs(m.x-p.x)?q:m,tgt), pw=curlFor(p,far); return {a:best.a,pw:pw===null?100:Math.min(100,pw+4),e:pw===null?Infinity:0}; } // a Shell Roll: through them all, then home (dung.js)
   const take=(a,pw)=>{ const save=p.angle; p.angle=a; const pr=spawn(p,pw,A); p.angle=save; pr.splits=0;
     const l=flySim(p,pr,wind,vs); if(!l) return;
@@ -172,18 +184,18 @@ function* filmShot(type,i){
     players=[p,...T]; players.forEach((q,k)=>{ q.id=k; }); demoReset(); p.wpn=i; p.ults=A.ult?1:0;
     aim=yield* demoAim(p,T[0],A); if(aim.e<60) break; }
   p.angle=aim.a; demoT=0; demoCam(true);
-  const pics=[], hp0=T.map(q=>q.hp); let f=0, next=0, chargeAt=-1, hit=-1;
+  const pics=[], hp0=T.map(q=>q.hp); let f=0, next=0, chargeAt=-1, hit=-1, firedAt=-1;
   for(;;){
     if(phase==='aim'){
       if(chargeAt<0&&f>=DEMO.AIM_F){ charging=true; chargeStart=performance.now(); chargeAt=f; }
-      if(chargeAt>=0&&(f-chargeAt)/60*1000>=aim.pw/100*CHARGE_MS) fire(p,aim.pw); }
+      if(firedAt<0&&chargeAt>=0&&(f-chargeAt)/60*1000>=aim.pw/100*CHARGE_MS){ firedAt=f; fire(p,aim.pw); } } // (once: a switch's turn goes on)
     const dt=1/60;
     if(phase==='settle'){ matchT+=dt; stepShoves(dt); stepFalls(dt); endT-=dt; tickEffects(dt); tickStorms(dt); tickStinks(dt); tickLava(dt); tickMines(dt); tickCrates(dt); } // (update's own settle would start the next turn)
     else update(dt);
     cam.bump*=Math.exp(-6*dt); f++; demoT=f/60;
     if(hit<0&&T.some((q,k)=>q.hp<hp0[k])) hit=pics.length;
     if(f>=next){ next+=60/DEMO.FPS; demoCam(false); render(); pics.push(demoPic()); yield; }
-    if(phase==='settle'&&endT<=-(S.linger||0)&&!players.some(q=>q.fall||q.shove)&&!debrisAirborne()||f>DEMO.MAX_S*60) break;
+    if(phase==='settle'&&endT<=-(S.linger||0)&&!players.some(q=>q.fall||q.shove)&&!debrisAirborne()||f>DEMO.MAX_S*60||phase==='aim'&&firedAt>=0&&f-firedAt>75) break;
   }
   const blobs=(yield Promise.all(pics)).filter(Boolean);
   const imgs=blobs.map(b=>{ const im=new Image(); im.src=URL.createObjectURL(b); return im; });
@@ -191,9 +203,9 @@ function* filmShot(type,i){
   return {pics:imgs,hit:hit<0?imgs.length>>1:Math.min(hit,imgs.length-1)};
 }
 function* filmVehicle(type){
-  const C=demoCache[type]||(demoCache[type]={cap:null,films:[]});
-  if(!C.cap){ const cap=[]; for(let i=0;i<3;i++) cap[i]=yield* flightCap(type,i); C.cap=cap; shotsText(type); }
-  for(let i=0;i<3;i++) if(!C.films[i]){ C.films[i]=yield* filmShot(type,i); shotsReady(type,i); }
+  const C=demoCache[type]||(demoCache[type]={cap:null,films:[]}), R=galleryShots(type);
+  if(!C.cap){ const cap=[]; for(let k=0;k<R.length;k++) cap[k]=yield* flightCap(...R[k]); C.cap=cap; shotsText(type); }
+  for(let k=0;k<R.length;k++) if(!C.films[k]){ C.films[k]=yield* filmShot(...R[k]); shotsReady(type,k); }
 }
 // The job in hand: {type, gen, wait: a promise it's waiting on, val: what that gave}. Each slice runs it for SLICE_MS on the game's
 // own clock (render and the charge read performance.now) with teams of one (the tags), and puts all that back after
@@ -230,18 +242,18 @@ function openShots(card){
   const was=shotsCard; shotsCard?.classList.remove('on'); shotsCard?.setAttribute('aria-expanded','false');
   shotsCard=card; shotsFor=type; card.classList.add('on'); card.setAttribute('aria-expanded','true');
   shotsEl.setAttribute('aria-label',VEH[type].name+"'s shots");
-  shotsEl.innerHTML='<div class="shotsIn"><div class="shotsBox">'+ARMS[type].map((A,i)=>
-    `<div class="shot${A.ult?'':' half'}"><div class="film"><canvas width="${DEMO.W}" height="${DEMO.H}" role="img" aria-label="${A.name}: ${A.tip}"></canvas><span class="wait">Filming…</span></div>`+
-    `<div class="txt"><h4>${A.name}<em class="${A.ult?'ult':''}">${SHOT_TAGS[i]}</em><b class="dmg"></b></h4><p>${A.tip}</p></div></div>`).join('')+'</div></div>';
+  shotsEl.innerHTML='<div class="shotsIn"><div class="shotsBox">'+galleryShots(type).map(([t,i],k)=>{ const A=ARMS[t][i];
+    return `<div class="shot${A.ult?'':' half'}"><div class="film"><canvas width="${DEMO.W}" height="${DEMO.H}" role="img" aria-label="${A.name}: ${A.tip}"></canvas><span class="wait">Filming…</span></div>`+
+    `<div class="txt"><h4>${A.name}<em class="${A.ult?'ult':''}">${shotTag(type,k)}</em><b class="dmg"></b></h4><p>${A.tip}</p></div></div>`; }).join('')+'</div></div>';
   const sameRow=was&&shotsEl.isConnected&&Math.abs(was.offsetTop-card.offsetTop)<4;
   if(!sameRow) shotsEl.classList.remove('open');
   placeShots();
   shotsRows=Array.from(shotsEl.querySelectorAll('.shot'),(el,i)=>{ const R={el,cv:el.querySelector('canvas'),k:0,hold:0,once:false};
     R.cv.addEventListener('click',()=>{ if(reduceMotion){ R.once=true; R.k=0; } }); return R; });
-  shotsText(type); for(let i=0;i<3;i++) if(demoCache[type]?.films[i]) shotsReady(type,i);
+  shotsText(type); galleryShots(type).forEach((_,k)=>{ if(demoCache[type]?.films[k]) shotsReady(type,k); });
   if(!sameRow) requestAnimationFrame(()=>requestAnimationFrame(()=>{ shotsEl.classList.add('open'); setTimeout(()=>shotsEl.scrollIntoView({block:'nearest',behavior:reduceMotion?'auto':'smooth'}),300); }));
   if(!shotsTimer) shotsTimer=setInterval(playShots,1000/DEMO.FPS);
-  if(demoJob?.type!==type){ const C=demoCache[type]; demoJob=C&&C.cap&&C.films.filter(Boolean).length===3?null:{type,gen:null}; }
+  if(demoJob?.type!==type){ const C=demoCache[type]; demoJob=C&&C.cap&&C.films.filter(Boolean).length===galleryShots(type).length?null:{type,gen:null}; }
   demoKick();
 }
 function closeShots(){
@@ -260,7 +272,7 @@ window.addEventListener('resize',placeShots);
 // the damage, at the end of each shot's title row, once the long-flight bonus has been measured
 function shotsText(type){
   if(shotsFor!==type) return; const C=demoCache[type];
-  shotsRows.forEach((R,i)=>{ R.el.querySelector('.dmg').textContent=C?.cap?shotDamage(type,i,C.cap[i]):'DMG: …'; });
+  const G=galleryShots(type); shotsRows.forEach((R,k)=>{ R.el.querySelector('.dmg').textContent=C?.cap?shotDamage(...G[k],C.cap[k]):'DMG: …'; });
 }
 function shotsReady(type,i){
   if(shotsFor!==type||!shotsRows[i]) return; const R=shotsRows[i], F=demoCache[type].films[i];

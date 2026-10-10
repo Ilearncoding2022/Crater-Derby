@@ -1,10 +1,10 @@
 # New vehicles
 
-Where the roster is heading: what has been built, the rules a new vehicle follows, the options for the last Wave 2 slot, Wave 3, Wave 4 and Wave 5.
+Where the roster is heading: what has been built, the rules a new vehicle follows, the options for the last Wave 2 slot, Wave 3, Wave 4, Wave 5 and the Turtle.
 
 ## Where things stand
 
-- **Wave 1 (shipped):** the **Oak** (renamed the Treebuchet on 2026-10-07; its id is still `oak`) and the **Frog**. Their rules are in the Vehicles and Weapons tables in the [README](../README.md).
+- **Wave 1 (shipped):** the **Oak** (renamed the Treebuchet on 2026-10-07, replaced by the Turtle on 2026-10-10: see The Turtle below) and the **Frog**. Their rules are in the Vehicles and Weapons tables in the [README](../README.md).
 - **Wave 2 (in progress):** three animals, one for each role below. The **Skunk** (slot 2) and the **Pistol Shrimp** (slot 3) are built, and their rules are in the README. Slot 1, the trapper, is still open: the Spider or the Octopus below.
 - **Wave 3 (in progress):** three animals that each take on an existing play style, with a twist. All three are built: the **Thunderbird** (like the Drifter: the wind), the **Porcupine** (like the Rocket: cluster shots) and the **Dung Beetle** (like the Mortar: rolling shots). See Wave 3 below.
 - **Wave 4 (built):** the last three, bringing the roster to 15 with three vehicles per element: the **Crocodile** (Water), the **Drill Mole** (Steel, a machine) and the **Dragon** (Fire). Their rules are in the README; the design and the code notes are in Wave 4 below.
@@ -395,9 +395,52 @@ To watch:
 - **The Frost Mine and Deep Dig** are about control and position; the computer barely uses Deep Dig (only with the target within 420), so its value with people playing is untested.
 - **The Bulldozer's plowing** lets it cut notches into steep ground a step at a time; it can't tunnel into a cliff taller than 30, but a long run of short steps can be flattened.
 
+## The Turtle (built; replaced the Treebuchet)
+
+On 2026-10-10 the Treebuchet left the roster and the **Turtle** took its Earth slot, so every element still has four. The Treebuchet's
+own rules went with it: Regrowth, Deep Roots (and every check against it in the Grapple Anchor, the Death Roll, the Boulder, the Gust
+Ball, the Twister and Musk Spray), Root Snare's tunnel and its snare, Uproot's throw, and the trebuchet arm's wind-up. The snare itself
+stays, for the Frost Mine's freeze.
+
+- **Look:** a desert tortoise (picked from three designs, all with a ninja-turtle warrior form): a high ochre shell of rounded plates
+  with growth rings, column legs, a short neck and a round, friendly head, a teal scarf. The Turtle Warrior stands up on two legs with
+  its shell on its back, in a teal mask and sash, rounded steel pads and a bamboo staff. Both are cel-shaded like the Dragon
+  (`ART5.turtle`, `ART5.ninja` in `js/turtle.js`).
+- **Two forms, two vehicle types:** `turtle` and `ninja` in `VEH` and `ARMS` (`ninja` is `hidden`: never in the gallery or picked at
+  random; `PICKS` lists the ones that are). Switching sets `p.type`, so the art, hit box, moves and weapons all follow, and wifi play
+  sends it with the rest of the vehicle. Both forms have 230 HP, so the health bar carries over.
+- **The ultimate is the switch (`morph`):** no charge. It fires nothing and the turn goes on in the new form (`fire` returns early),
+  then it's locked for the vehicle's next `FORM_LOCK` (2) turns (`p.formAt`, `formReady`). An Ultimate crate unlocks it at once. The
+  computer thinks again after switching.
+- **Carapace Run** (`slide`): no aim. It skids the way the Turtle faces, 150 to 500 units by the charge; the first vehicle it touches
+  takes a 14 bump and the shell turns back (`slideWork`); it then slides 100 back and blows up (28). Its own Turtle is never hurt.
+- **Withdraw** (`withdraw`): no shot; `p.tucked` halves all damage (`TUCK_K`, in `damage()`) until its next turn.
+- **Triple Hop** (`leap`, `hop3`): the Frog's leap, then two more hops on the same way at 60% and 42% of its speed (`HOP3_K`). Each
+  landing bores a shaft straight down (80, never closer than 18 to the bottom of floating ground) and does 12 to what's right there
+  (18 to a vehicle landed on). The Warrior steps clear of its last shaft (`stepClear`).
+- **Staff Leap** (`leap`, `vault`): no aim; a jump straight ahead, 40 to 300 by the charge, then a sweep of 22 over the 150 units in
+  front (teammates too) and an 18 blast at the staff's far end (`STAFF_END`).
+
+### The Turtle balance so far
+
+Computer against computer, one-on-one against each of the 19 others from both sides (38 matches a round), the numbers retuned between
+rounds:
+
+| Settings | Won |
+| --- | --- |
+| First (230 HP, blast 30, hop 14, sweep 24) | 14 of 38, then 19 of 38, after fixing the computer hopping into the hazard |
+| The computer's hops made wind-safe | 28, 23, 28 and 20 of 38 (65%) |
+| Hop 12, sweep 20, 220 HP | 17 and 15 of 38 (42%) |
+| Final: 230 HP, blast 28, hop 12, sweep 22 | 16 and 21 of 38 (49%) |
+
+- **The Warrior does most of the damage** (about 3,600 in a round against about 250 from the Carapace Run): the computer stands up
+  early and stays up. The Carapace Run only bumps; its blast lands 100 short of what it hit, so it pays mostly when something stands
+  behind the first vehicle, or near the wall it turned at.
+- **A Triple Hop's shafts can trap a vehicle** standing over one (80 deep, 16 wide). Watch whether that feels unfair.
+- **Rounds vary a lot:** the computer's thinking yields by time, so the same seed can play out differently. One round moves the rate by
+  about 10 points.
+
 ## Wave 1 balance to watch
 
 - **Frogspawn** carries the clutch's long-flight bonus into all four froglets: 76 damage to an Oak in testing, against 56 before the bonus. That test was one on one, before teams; re-test with more targets on the field.
-- **Root Snare** travels underground, so it never earns the long-flight bonus; its value is the snare.
-- **Regrowth** is 5 HP a turn. Double damage once every vehicle has had 5 turns limits how long an Oak can drag a match out.
 - The computer's Frog doesn't choose where to land yet: it flops at its target.

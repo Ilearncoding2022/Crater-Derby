@@ -37,7 +37,7 @@ function render(){
   drawStorms(t,glows,ink); // lightning columns and cyclones (storms.js)
   drawCrates(t,glows,ink); // supply crates, landed or on their way down (crates.js)
   // vehicles, then the blast light on their facing sides
-  for(const q of players){ drawVehicle(q,t); if(!q.dead&&!q.air&&(q.snared&&!q.frozen||q.snaredNow&&!q.frozeNow&&q===players[cur])) drawSnare(q,t,ink);
+  for(const q of players){ drawVehicle(q,t);
     if(!q.dead&&!q.air&&(q.frozen||q.frozeNow&&q===players[cur])) drawFrost(q,t,ink); if(!q.dead&&q.ember>0) drawStuckEmbers(q,t,glows); if(!q.dead&&q.reek>0) drawReek(q,t,ink); if(!q.dead&&q.quills>0) drawStuckQuills(q,ink); if(!q.dead&&(q.mud||q.mudNow)) drawMud(q,t,ink); drawShield(q,t,ink); }
   if(lights) vehicleLight(lights,t);
   drawStinks(t,ink); // stink clouds hanging over the ground, see-through (stink.js)
@@ -47,6 +47,7 @@ function render(){
   const p=players[cur];
   if(phase==='aim' && p.hp>0&&armOf(p).lunge) drawRollReach(p,ink); // a Death Roll: how far along the ground it will roll, instead of the dial
   else if(phase==='aim' && p.hp>0&&armOf(p).musk) drawMuskReach(p,ink); // Musk Spray: how far round the Skunk it will spread (stink.js)
+  else if(phase==='aim' && p.hp>0&&aimless(armOf(p))) drawTurtleReach(p,ink); // the Turtle's: how far its shell will skid or it will jump, or no aim at all (turtle.js)
   else if(phase==='aim' && p.hp>0){
     const D=aimDial(p); drawDialArc(p,D,ink);
     if(armOf(p).dive) drawDiveReach(p,ink); else { // (Deep Dig: its dive's path, dozer.js)

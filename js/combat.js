@@ -1,4 +1,4 @@
-// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags, the frog's leap, tongue and froglets, the oak's roots, the skunk's gas, the shrimp's straight snaps, the thunderbird's gust and lightning, the porcupine's quills, the dung beetle's growing balls and boulder, the crocodile's hops and roll, the drill mole's tunnels, the dragon's breath and Dragonfire's fan of fireballs), hit detection, blast damage, healing and fall damage
+// Shells: launch, flight physics and each weapon's tricks (piercing, pellets, salvos, small bombs, rolling and grinding, burrowing, airstrikes, storm clouds, anchor drags, the frog's leap, tongue and froglets, the skunk's gas, the shrimp's straight snaps, the thunderbird's gust and lightning, the porcupine's quills, the dung beetle's growing balls and boulder, the crocodile's hops and roll, the drill mole's tunnels, the dragon's breath and Dragonfire's fan of fireballs), hit detection, blast damage, healing and fall damage
 'use strict';
 
 /* ---------- shooting ---------- */
@@ -43,7 +43,9 @@ function spawn(p,pw,A=armOf(p),o={}){
   if(A.dive) startDive(pr,p,A,f,a); // the Bulldozer itself dives into the ground (dozer.js)
   if(A.breath){ const ux=p.facing*Math.cos(a), uy=-Math.sin(a); pr.r=3; pr.vx=ux*BREATH_V; pr.vy=uy*BREATH_V; pr.breath={reach:A.breath*clamp(f,0.15,1),x0:m.x,y0:m.y,ux,uy,d:0,hit:new Set()}; } // a cone of fire (dragon.js)
   if(A.musk) muskOf(pr,p,f); // a burst of musk all round the Skunk (stink.js)
-  if(A.tunnel){ const x=clamp(p.x+p.facing*30,4,WORLD_W-4); pr.x=pr.px=x; pr.y=pr.py=surfAt(x,p.y+8)+TUN_D; pr.vx=pr.vy=0; pr.tun={left:Math.max(80,A.tunnel*f*POW_MAX),dir:p.facing}; }
+  if(A.slide) startSlide(pr,p,A,f); // a Carapace Run, skidding off along the ground (turtle.js)
+  if(A.hop3) pr.hop3={left:A.hop3-1,vx:pr.vx,vy:pr.vy}; // a Triple Hop: the hops after this leap go as it did, each slower (turtle.js)
+  if(A.vault) startVault(pr,p,A,f); // a Staff Leap: a jump straight ahead (turtle.js)
   return pr;
 }
 // is there ground over (x, y) below height top? A shell that meets ground carries on (hops, bounces, rolls, burrows, hatches) from
@@ -59,6 +61,7 @@ function weaveStep(pr){
 // everything one trigger pull puts in the air: a fan of pellets, a salvo or a swarm leaving one after another, or a single shell
 function volleyOf(p,pw){
   const A=armOf(p), piece=v=>{ for(const pr of v) pr.piece=true; return v; }; // pieces: a charged one's bolt is smaller (storms.js)
+  if(A.withdraw) return []; // the Turtle pulling into its shell fires nothing (turtle.js)
   if(A.pellets) return piece([-2,-1,0,1,2].map(i=>spawn(p,pw,A,{da:i*(A.fan||4)})));
   if(A.quills) return piece(Array.from({length:A.quills},(_,i)=>spawn(p,pw,A,{da:(i-(A.quills-1)/2)*A.fan})));
   if(A.salvo) return piece([0.94,1,1.06].map((pk,i)=>spawn(p,pw,A,{pk,wait:i*16})));
@@ -83,8 +86,6 @@ const FLARE_F=60, STORM_H=200, STORM_W=0.12, STORM_T0=50, STORM_DT=50; // airstr
 const TOW_D=130, TOW_V=2.2*SHOT_K; // grapple anchor: how far it drags a vehicle it hooks (before the long-flight bonus), and how fast
 const TONGUE_V=9*SHOT_K; // tongue lash: its speed, whatever the charge
 const HOP_VX=1.9, HOP_VY=5.2, HOP_REST=6, HOPS=8; // froglets: each hop's speed out and up (about 60 along, 40 high), the pause between hops, hops before they pop
-const TUN_V=11, TUN_D=14; // root snare: how fast it tunnels along the ground, and how deep under it
-const SNARE_W=0.8; // root snare: it snares a vehicle whose hull (VEH_BOX rx) is within this share of the burst
 // Twin Jets: how far each stream swings out from the arc they share (world units), the frames of one weave (out, back across
 // the other, out the other side and back), and the frames they take to open out from the claw
 const JET_W=68, JET_T=48, JET_RAMP=14;
@@ -117,7 +118,7 @@ function advance(pr,w=wind){
   if(pr.cloud) return stormStep(pr,w);
   if(pr.tow) return towStep(pr);
   if(pr.toss) return tossStep(pr);
-  if(pr.tun) return tunnelStep(pr);
+  if(pr.slide) return slideStep(pr); // a Carapace Run (turtle.js)
   if(pr.hop) return hopStep(pr);
   if(pr.lunge) return lungeStep(pr); // a Death Roll (croc.js)
   if(pr.breath) return breathStep(pr); // Flame Breath (dragon.js)
@@ -177,6 +178,7 @@ function advance(pr,w=wind){
   if(under){
     if(!pr.arm.dig&&!pr.arm.cave&&roofed(qx,qy,surfAt(pr.x,pr.y))){ pr.roof={x:qx,y:qy}; return 'hit'; } // into a cave's wall or roof: it goes off there (roof: the air it came from, outAt)
     if(pr.hopsLeft>0){ hopOff(pr); return 'fly'; } // a Water Bomb hops on (croc.js)
+    if(pr.hop3&&pr.hop3.left>0){ hop3Off(pr); return 'fly'; } // the Turtle Warrior hops on (turtle.js)
     if(pr.arm.dig&&!pr.rivet){ startDig(pr); return 'fly'; } // a Drill Charge starts its U (mole.js)
     if(pr.arm.cave){ startCave(pr); return 'fly'; } // a Cave-In starts its tunnel (mole.js)
     if(pr.arm.twister&&!pr.tw){ startTwister(pr,w); return 'fly'; } // a Twister touches down (yacht.js)
@@ -323,10 +325,9 @@ function towStep(pr){
   if(done) q.towed=false;
   return done?'towed':'fly';
 }
-// Uproot's throw: the vehicle flies straight up and drops back where it stood, slamming down for UPROOT_SLAM (a balloon just sinks;
-// a Drill Mole's toss lands soft). Under a roof (a cave's, a floating island's) it goes up only until it bangs into it (cap: its q.y
+// a throw (a Drill Charge breaking out under a vehicle: tossUp in mole.js): the vehicle flies straight up and drops back where it stood,
+// landing unhurt (a balloon just sinks). Under a roof (a cave's, a floating island's) it goes up only until it bangs into it (cap: its q.y
 // then, from the lowest underside over its middle and either side), then drops
-const UPROOT_SLAM=24;
 function tossStep(pr){
   const t=pr.toss, q=t.q; pr.px=pr.x; pr.py=pr.y;
   if(t.cap===undefined){ const w=VEH_BOX[q.type].rx*0.6; t.cap=Math.max(ceilAt(q.x-w,q.y+8),ceilAt(q.x,q.y+8),ceilAt(q.x+w,q.y+8))+VEH_BOX[q.type].top; }
@@ -334,18 +335,8 @@ function tossStep(pr){
   if(t.vy<0&&q.y<t.cap){ q.y=Math.min(t.cap,q.y-t.vy); t.vy=0; groundPuff(q.x,q.y-VEH_BOX[q.type].top,6); shake=Math.max(shake,reduceMotion?0:3); } // (never pushed down by a roof it already reached)
   pr.x=q.x; pr.y=q.y;
   const gy=restY(q);
-  if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; if(!t.soft&&q.hp>0&&!VEH[q.type].hover) damage(q,Math.round(UPROOT_SLAM*(doubleOn?2:1)*affK(pr.owner,q)),'#ffe08a',undefined,undefined,pr.owner); groundPuff(q.x,surfAt(q.x,q.y+8),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
+  if(t.vy>0&&q.y>=gy){ q.y=gy; q.air=false; groundPuff(q.x,surfAt(q.x,q.y+8),8); shake=Math.max(shake,reduceMotion?0:5); return 'towed'; }
   if(hazardOn()&&q.y+8>=hazardY()){ sinkVehicle(q); return 'towed'; } // its ground was blasted away under it
-  return 'fly';
-}
-// Root Snare underground: it follows the surface at TUN_D deep, measuring its reach along the ground, and bursts up where it runs out
-function tunnelStep(pr){
-  const t=pr.tun, s=slopeAt(pr.x,pr.y), step=Math.min(TUN_V,t.left); // it follows the surface of the ground it's in
-  pr.px=pr.x; pr.py=pr.y; pr.x+=t.dir*step/Math.sqrt(1+s*s); t.left-=step;
-  if(pr.x<4||pr.x>WORLD_W-4){ pr.x=clamp(pr.x,4,WORLD_W-4); t.left=0; }
-  const g=surfAt(pr.x,pr.y); if(!(g<Infinity)){ pr.x=pr.px; pr.y=pr.py-TUN_D; pr.tun=null; return 'hit'; } // the ground ends: it bursts at the edge
-  pr.y=g+TUN_D;
-  if(t.left<=0||diamondAt(pr.x,pr.y)){ pr.y=g; pr.tun=null; return 'hit'; } // (a diamond stops it: it bursts over it)
   return 'fly';
 }
 // a froglet: short hops along the ground toward the enemy, a pause on each landing. Ground too steep to hop onto turns it back.
@@ -378,15 +369,6 @@ function hatch(pr){
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;
 }
-// Uproot: roots throw every other vehicle within reach up k times UPROOT high (rooted or not)
-function heave(pr,reach,k){
-  const out=[];
-  for(const q of players){ if(q===pr.owner||q.hp<=0||q.air) continue;
-    if(Math.max(0,Math.abs(q.x-pr.x)-12)>reach) continue;
-    q.air=true; q.shove=null; knockedBy(q,pr.owner); out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
-      bounces:0,chute:false,burn:0,pierce:0,wait:4,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*pr.arm.uproot*k*(VEH[q.type].slide??1))}}); }
-  return out;
-}
 // the frog comes down from its leap: where the shell landed, or beside the vehicle it flopped onto
 function land(pr){
   const o=pr.owner, q=pr.direct; let x=pr.x;
@@ -402,14 +384,12 @@ function nearOnPath(pr,qx,qy){
 }
 function stepProjectiles(){
   const next=[];
-  for(const q of players) if(q.windT>0) q.windT--; // a trebuchet arm whipping up, in step with its shell's wait (fire, match.js)
   for(const pr of projectiles){
     if(pr.skyBolt&&pr.wait<=0){ skyStrike(pr); continue; } // a charged shell's bolt comes down (storms.js)
     if(pr.chain){ if(chainStep(pr)) next.push(pr); continue; } // Chain Lightning jumping on downwind (thunder.js)
     if(pr.musk){ if(muskStep(pr)) next.push(pr); continue; } // Musk Spray spreading round the Skunk (stink.js)
     if(pr.wait>0){ // a salvo's or swarm's later shell, still in the gun (it leaves from wherever the gun is now), or a missile not yet called in
-      if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner);
-        if(MUZ[pr.owner.type].windup) pr.owner.throwS=-1; else pr.owner.recoil=6; } // a trebuchet doesn't kick (that would shift the spoon off the shell it just let go): its arm swings on instead (oakArm)
+      if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
       next.push(pr); continue; }
     const r=advance(pr);
     if(pr.skipT>0) pr.skipT--; // a Water Bomb just bounced off a hull, clearing it
@@ -426,9 +406,10 @@ function stepProjectiles(){
     if(pr.charged&&pr.age%3===0) particles.push({x:pr.x+(Math.random()*2-1)*5,y:pr.y+(Math.random()*2-1)*5,vx:(Math.random()*2-1)*1.5,vy:(Math.random()*2-1)*1.5,life:0.2,s:1.6,kind:'spark',c:'#a9c4ff'});
     if(pr.charged&&!pr.bolted&&pr.stuck>0){ pr.bolted=true; next.push(chargeBolt(pr)); } // a charged flare brings its bolt down where it plants
     if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
-    if(pr.tun&&pr.age%3===0) groundPuff(pr.x,surfAt(pr.x,pr.y),2); // soil cracks over the root as it tunnels
+    if(pr.slide) slideWork(pr,r); // a Carapace Run bumps what it meets and turns back (turtle.js)
+    if(pr.thump){ pr.thump=false; hopLand(pr,null,false); } // a Triple Hop lands and hops on (turtle.js)
     kothRockTrail(pr); // its glowing path through King of the Hill's ground (koth.js)
-    if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.tun||pr.hop||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
+    if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.slide||pr.hop||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades
     else if(pr.whirl&&pr.whirl.n){ const W=pr.whirl; for(let i=1;i<=W.n;i++) pr.trail.push({x:W.xs[i],y:W.ys[i]}); if(pr.trail.length>WHIRL_TRAIL) pr.trail.splice(0,pr.trail.length-WHIRL_TRAIL); } // a Gust Ball's coil, every point of its loops
     else { pr.trail.push({x:pr.x,y:pr.y}); if(pr.trail.length>14) pr.trail.shift(); }
     if(pr.bounced){ pr.bounced=false; puff(pr.x,pr.y,'#c9a97a',6); }
@@ -468,7 +449,7 @@ function stepProjectiles(){
     let hit=r==='hit';
     if(pr.safe>0) pr.safe--; // a small bomb clearing the vehicle its parent struck
     if(pr.rolling&&!hit&&!pr.arm.grow){ grind(pr,pr.arm.boulder?BOULDER_DPS:ROLL_DPS); if(pr.arm.boulder) boulderPush(pr); } // a Roller rolls on through vehicles; a Boulder shoves them
-    else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.tun&&!pr.lunge&&!pr.breath&&!pr.dig&&!pr.cave&&!pr.dive&&!pr.tw&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0||q===pr.skipQ&&pr.skipT>0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
+    else if(!hit&&!pr.stuck&&!pr.cloud&&!pr.tow&&!pr.toss&&!pr.slide&&!pr.lunge&&!pr.breath&&!pr.dig&&!pr.cave&&!pr.dive&&!pr.tw&&!(pr.safe>0)) for(const q of players){ if(q.hp<=0||q===pr.skipQ&&pr.skipT>0) continue; if(q===pr.owner&&(pr.age<OWN_AGE||pr.arm.leap||pr.froglet)) continue;
       const c=pr.rolling?{x:pr.x+Math.sign(pr.rv)*pr.r*0.8,y:pr.y}:nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); // (a growing ball bursts on what it rolls into, its front first)
       if(vehHit(q,c.x,c.y)){ if(!pr.rolling){ pr.x=c.x; pr.y=c.y; } pr.direct=q; hit=true; break; } }
     // a Water Bomb with hops left bounces off a hull it meets, splashing it, and hops on (croc.js)
@@ -478,13 +459,13 @@ function stepProjectiles(){
     // a Twister that strikes a vehicle touches down under it, and has it at once (yacht.js)
     if(hit&&r!=='hit'&&pr.arm.twister&&!pr.tw){ pr.direct=null; startTwister(pr,wind); next.push(pr); continue; }
     // a Drill Charge breaking out under a vehicle hits it from below and throws it up a little (mole.js)
-    if(hit&&pr.dig){ const q=digVictim(pr); if(q){ pr.direct=q; if(!VEH[q.type].rooted) next.push(tossUp(q,pr)); } }
+    if(hit&&pr.dig){ const q=digVictim(pr); if(q){ pr.direct=q; next.push(tossUp(q,pr)); } }
     // a flare that finds a vehicle plants at its feet: the missiles do the damage
     if(hit&&pr.arm.flare&&!pr.missile){ pr.stuck=FLARE_F; pr.h=Math.atan2(pr.vy,pr.vx); pr.y=plantY(pr); pr.vx=pr.vy=0; pr.burn=0; next.push(pr); continue; }
     if(pr.charged&&!pr.bolted&&(hit||r==='hatch')){ pr.bolted=true; next.push(chargeBolt(pr)); } // it lands charged: its bolt follows
     if(r==='hatch'||hit&&pr.arm.spawn&&!pr.froglet){ cam.hitX=pr.x; next.push(...hatch(pr)); continue; } // the clutch hatches, even on a vehicle
     if(hit&&pr.arm.leap) land(pr);
-    if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); if(pr.heave) next.push(...pr.heave); // a hooked anchor stays to drag
+    if(hit){ impact(pr); if(pr.arm.burst&&!pr.small) next.push(...burstOf(pr)); if(pr.tow) next.push(pr); // a hooked anchor stays to drag
       if(pr.chainNext) next.push(pr.chainNext); // Chain Lightning's jumps follow its strike
       if(pr.arm.burr&&!pr.quill) next.push(...burrOf(pr)); // a Burr Bomb throws out its ring of quills (quills.js)
       if(pr.arm.shards&&!pr.shard) next.push(...shardsOf(pr)); // an Icicle Lance shatters into shards (snowmobile.js)
@@ -496,6 +477,7 @@ function stepProjectiles(){
 function impact(pr){
   if(pr.owner.isAI&&!pr.owner.lastLand){ pr.owner.lastLand={x:pr.x,y:pr.y}; }
   if(pr.cave){ caveIn(pr); settle(); return; } // a Cave-In's roof falls in (mole.js)
+  if(pr.arm.hop3||pr.arm.vault){ turtleImpact(pr); settle(); return; } // the Turtle Warrior lands: its last hop, or its staff sweep (turtle.js)
   if(pr.arm.mine){ plantMine(pr); settle(); return; } // a Frost Mine waits where it lands (snowmobile.js)
   const f=Math.min(1,pr.air*AIR_RATE/T_MAX), gk=pr.arm.grow?growK(pr):1; // gk: how much a Dung Beetle's ball has grown (dung.js)
   const dmgM=(1+f)*(1+0.75*(gk-1)), radM=BLAST_K*(1+0.5*f)*(0.6+0.4*gk);
@@ -521,7 +503,7 @@ function impact(pr){
   const base=pr.arm.pellets&&!pr.missile?pr.dmg*clamp(1.25-Math.hypot(pr.x-pr.x0,pr.y-pr.y0)/PELLET_FADE,0.3,1):pr.arm.peak?pr.dmg*snapK:pr.dmg;
   let hurt=null, most=0; // the vehicle it hurt most, if any: its multiplier labels only show if it hurt something, and over that one
   for(const q of players){
-    if(q.hp<=0||(pr.arm.leap||pr.arm.dive)&&q===pr.owner) continue; // the frog's stomp never hurts the frog, nor Deep Dig's cave the bulldozer
+    if(q.hp<=0||(pr.arm.leap||pr.arm.dive||pr.arm.slide)&&q===pr.owner) continue; // the frog's stomp never hurts the frog, nor Deep Dig's cave the bulldozer, nor its own Carapace Run the Turtle
     // from the hull, not the origin; a shell that struck the body itself does full damage to it, even high on a tall vehicle
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=pr.arm.mud?(d<sp?base:0):base*Math.max(0,1-d/sp); // (mud: the same to all it splashes)
@@ -539,22 +521,14 @@ function impact(pr){
   if(hurt&&(f>0.15||gk>1.15)) tagText(hurt,(gk>1.15?'Rolled ':'')+'x'+dmgM.toFixed(1),'#c8ffb0',1.2); // over the vehicle it hurt most
   if(hurt&&pr.arm.peak) tagText(hurt,u>0.95?'Full snap!':'x'+snapK.toFixed(1),u>0.95?'#ffe08a':'#bfe9ff',1.2);
   if(pr.arm.anchor) hook(pr,splash,1+0.5*f);
-  if(pr.arm.tunnel) snare(pr);
   if(pr.arm.stink) addStink(pr); // the cloud stays on the field (stink.js)
   if(pr.arm.lava) addLava(pr.x,pr.y,(pr.lavaW??pr.arm.lava.w)*(1+0.3*f),pr.owner); // the crater fills with lava (dragon.js; lavaW: a small Dragonfire fireball's)
   if(pr.arm.fire) addLava(pr.x,pr.y,pr.arm.fire.w*(1+0.3*f),pr.owner,true); // the ground burns (salamander.js)
   if(pr.arm.berm) heapUp(pr.x,pr.y,pr.arm.berm.w*(1+0.3*f),pr.arm.berm.h*(1+0.3*f)); // a mound of earth (dozer.js)
   if(pr.block) iceWall(pr.x,pr.y); // Glacier Drop's block stays, a wall of ice (snowmobile.js)
   if(pr.arm.chain&&!pr.chain) pr.chainNext=chainOf(pr); // Chain Lightning: its jumps come next (thunder.js)
-  if(pr.arm.uproot&&!pr.toss){ pr.heave=heave(pr,splash,1+0.5*f); for(const dx of [-16,0,16]) groundPuff(pr.x+dx,surfAt(pr.x+dx,pr.y),5); } // soil bursting round the roots
   if(mines.length) blastMines(pr,splash); // the other side's Frost Mines it reaches shatter (snowmobile.js)
   settle();
-}
-// Root Snare bursting up: the vehicle right over it can't drive (or leap) on its next turn
-function snare(pr){
-  for(const q of players){ if(q===pr.owner||q.hp<=0) continue;
-    if(Math.abs(q.x-pr.x)>VEH_BOX[q.type].rx*SNARE_W) continue;
-    q.snared=true; tagText(q,'Snared','#c8ffb0',1.4); }
 }
 // a grapple anchor catches the enemy it struck, or the nearest one its blast reaches, to drag it k times TOW_D along its flight
 function hook(pr,reach,k){
@@ -562,7 +536,6 @@ function hook(pr,reach,k){
   for(const o of players){ if(o===pr.owner||o.hp<=0) continue;
     const d=o===pr.direct?0:Math.max(0,Math.hypot(pr.x-o.x,pr.y-o.y)-12); if(d<qd){ q=o; qd=d; } }
   if(!q) return;
-  if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
   pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k*(VEH[q.type].slide??1),ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null; knockedBy(q,pr.owner);
   pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
@@ -593,6 +566,7 @@ function damage(q,amt,color,bx,tx,by){
   if(q.curl) return; // curled up in a Shell Roll, nothing touches it (dung.js)
   knockedBy(q,by);
   if(shieldBlocks(q)) return; // a crate's shield soaks it, and whatever else lands in the same moment (crates.js)
+  if(q.tucked) amt=Math.max(1,Math.round(amt*TUCK_K)); // a Turtle withdrawn into its shell takes less (turtle.js)
   if(amt>=HIT_STOP_DMG) hitStop(); // a big hit lands hard (viewport.js)
   if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
   q.hp=Math.max(0,q.hp-amt);
@@ -615,7 +589,7 @@ function killVehicle(q){
   for(let i=0;i<10;i++) particles.push({x:q.x,y:q.y-6,vx:(Math.random()*2-1)*5,vy:-Math.random()*6,life:0.4+Math.random()*0.4,s:2+Math.random()*3,kind:'spark',c:'#ffd166'});
   shake=Math.max(shake,reduceMotion?0:9);
 }
-// the Treebuchet's Regrowth, at the start of its turn
+// a supply crate's repair (crates.js): amt back, no more than its full health
 function heal(q,amt){
   const n=Math.min(amt,VEH[q.type].hp-q.hp); if(n<=0||q.hp<=0) return;
   q.hp+=n; tagText(q,'+'+n,'#9dffb0',1.1,0); updateHud();
@@ -651,10 +625,10 @@ function stepFalls(dt){
 // Blast knockback: a shove away from the blast, f of the way from 10 to 30 world units (f: 1 for a direct hit, falling off to 0 at
 // the edge of the splash), scaled by the blast's size and never past 45. It slides the vehicle along the ground at SHOVE_V a
 // frame, stopped by the world's edge or ground too steep to be pushed up, and carries it on over any edge it reaches (it falls,
-// drifting on as it goes). Deep Roots holds the Treebuchet where it stands
+// drifting on as it goes)
 const SHOVE_V=2.4;
 function shove(q,f,R,dir){
-  if(f<=0.05||q.sunk||q.air||VEH[q.type].rooted) return;
+  if(f<=0.05||q.sunk||q.air) return;
   q.shove={left:Math.min(45,(10+20*f)*clamp(R/34,0.5,1.6))*(VEH[q.type].slide??1),dir}; // (skis slide further, a bulldozer less: VEH slide)
 }
 // one step of the fixed clock in a match linked over wifi (update in match.js), a 60th of a second: shoves, falls, the soil in the

@@ -188,7 +188,7 @@ function buildTeams(){
     T.querySelector('.rndAll').addEventListener('click',()=>{ if(!ownsTeam(t)) return; randomTeam(t); showPicks(); }); }
 }
 function randomTeam(t){
-  const k=Object.keys(VEH).filter(vehOK); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
+  const k=PICKS.filter(vehOK); for(let i=k.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [k[i],k[j]]=[k[j],k[i]]; } // shuffled, so no two alike
   setup.slots[t].slice(0,setup.teamSize).forEach((S,s)=>{ S.veh=k[s]; });
 }
 $('#rndBoth').addEventListener('click',()=>{ for(const t of teamIds()) if(ownsTeam(t)) randomTeam(t); showPicks(); });
@@ -303,7 +303,7 @@ let rates=null;
 function vehRates(){
   if(rates) return rates;
   const raw={}; rates={};
-  for(const v in VEH){ const V=VEH[v], A={...V,...ARMS[v][0]}, n=A.pellets||A.quills||A.salvo||A.swarm||3**(A.split||0);
+  for(const v of PICKS){ const V=VEH[v], A={...V,...ARMS[v][0]}, n=A.pellets||A.quills||A.salvo||A.swarm||3**(A.split||0);
     const drift=A.snap?0:A.wind*(A.chute?2:1)*(A.thrust?0.7:1)/A.speed;
     raw[v]={hp:V.hp, mob:V.move, aim:-Math.sqrt(drift),
       dmg:(A.dmg*Math.sqrt(n)*(1+A.splash/200)+(A.burst||0)*A.dmg*BURST_DMG/2)*(A.grow?1+(GROW_MAX-1)*0.375:1)+(A.stink?.dmg||0)+(A.hops||0)*HOP_DMG/2+(A.lava?LAVA_DMG:0)}; }
