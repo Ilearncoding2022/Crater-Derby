@@ -21,7 +21,7 @@
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.46.0</button></span></h1>
+  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.47.0</button></span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -176,9 +176,9 @@
   <div class="box">
     <div class="logHead"><h2 id="wifiTitle">Play over wifi</h2><button id="wifiClose" class="xBtn" aria-label="Close">&times;</button></div>
     <div id="wifiPick" class="wifiView">
-      <p class="wifiLead">One match on two devices, each on its own screen. Both must be on the same wifi.</p>
+      <p class="wifiLead">One match on two devices, each on its own screen. They must be on the same wifi.</p>
       <div class="wifiCards">
-        <section class="wifiCard"><h3>Through a computer</h3><p>The easiest: the other device just scans a code with its camera. The game has to be started with <b>Play Crater Derby.bat</b> on a Windows computer with Node.js.</p><div class="wifiBtns"><button id="wifiServer" class="go">Link this device</button></div></section>
+        <section class="wifiCard"><h3>Through a computer</h3><p>The easiest: the other device just scans a code with its camera. The game has to be started with <b>Play Crater Derby.bat</b> on a Windows computer with Node.js.</p><p id="wifiServeNote" hidden><b>Host only</b>: this device runs the match and shows it, and two other devices play each other.</p><div class="wifiBtns"><button id="wifiServer" class="go">Link this device</button><button id="wifiServe" hidden>Host only</button></div></section>
         <section class="wifiCard"><h3>Direct, by camera</h3><p>No server: each device opens the game file and scans the other's code with its own camera (a laptop's webcam too).</p><div class="wifiBtns"><button id="wifiHost" class="go">Show my code</button><button id="wifiJoin">Scan a code</button></div></section>
       </div>
     </div>
@@ -188,6 +188,7 @@
         <li>The game opens in the browser. Press <b>Play over wifi</b> there, then <b>Link this device</b>.</li>
         <li>Scan the code it shows with the other device's camera.</li>
       </ol>
+      <p class="wifiNote">For a computer that only shows the match while two other devices play, double-click <b>Host Crater Derby.bat</b> instead, and scan its code with both of them.</p>
       <p class="wifiNote">If Windows asks, let Node through the firewall on private networks.</p>
       <div class="wifiBtns"><button class="wifiBack">Back</button></div>
     </div>

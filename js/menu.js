@@ -198,8 +198,9 @@ function showPicks(){
     T.classList.toggle('hidden',t>=setup.teams);
     const own=ownsTeam(t); T.classList.toggle('mine',lobby.linked&&t===myTeam()); T.classList.toggle('theirs',!own); // (linked over wifi: lobby.js)
     if(nb){ nb.textContent=teamName(t); nb.setAttribute('aria-label',teamName(t)+(own?': rename':'')); nb.classList.toggle('ro',!own); } // (being renamed, it's an input for now)
-    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'AI':!lobby.linked?'Player':t===myTeam()?'This device':'Other device'; d.classList.toggle('cpu',cpuTeam); d.disabled=lobby.linked;
-    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the AI drives it':': players drive it')); d.title=lobby.linked?(cpuTeam?'The AI drives it':t===myTeam()?'Played on this device':'Played on the other device'):'Who drives this team: tap to switch';
+    const devName=serving()?seatName(teamDev(t)):'the other device'; // (with a server: Player 1's or Player 2's)
+    const d=T.querySelector('.drv'); d.textContent=cpuTeam?'AI':!lobby.linked?'Player':t===myTeam()?'This device':serving()?devName:'Other device'; d.classList.toggle('cpu',cpuTeam); d.disabled=lobby.linked;
+    d.setAttribute('aria-label',teamName(t)+(cpuTeam?': the AI drives it':': players drive it')); d.title=lobby.linked?(cpuTeam?'The AI drives it':t===myTeam()?'Played on this device':'Played on '+devName+(serving()?'’s device':'')):'Who drives this team: tap to switch';
     T.querySelector('.rndAll').disabled=!own; T.querySelector('.rndAll').setAttribute('aria-label','Random vehicles for '+teamName(t)+(n>1?"'s whole team":''));
     T.querySelectorAll('.frame').forEach(f=>{ const s=+f.dataset.s, S=setup.slots[t][s], cpu=slotCPU(t,s), what=S.veh?vehName(S.veh):'';
       f.classList.toggle('hidden',s>=n); f.classList.toggle('empty',!S.veh);
@@ -210,6 +211,7 @@ function showPicks(){
       const w=f.querySelector('.who'); w.textContent=cpu?'AI':slotTag(t); w.classList.toggle('cpu',cpu); w.disabled=cpuTeam||!own;
       w.setAttribute('aria-label',cpu?'The AI drives it':'A player drives it'); w.title=cpuTeam?'The AI drives its whole team':'Who drives it: tap to switch'; }); }
   $('#rndBoth').textContent=lobby.linked?(teamIds().filter(ownsTeam).length>1?'Random all for my teams':'Random all for my team'):setup.teams>2?'Random all for every team':'Random all for both teams';
+  $('#rndBoth').hidden=lobby.linked&&!teamIds().some(ownsTeam); // (a server's: it has no team)
   paintFrames(); lobbySync(); // (linked over wifi, this device's part to the other: lobby.js)
 }
 function paintFrames(){
@@ -549,7 +551,7 @@ setInterval(()=>{ if(!reduceMotion&&mapShown.rnd.length&&!$('#menu').classList.c
 showMapView();
 
 $('#fxToggle').addEventListener('change',e=>{ FX.post=e.target.checked; });
-$('#start').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi, the host starts both: lobby.js)
+$('#start').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(serving()) lobbyReady(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi, the host starts both; with a server, it's a player's Ready: lobby.js)
 // Start match: up in the top-right corner over the second team on a wide screen (where the teams sit beside the gallery: menu.css),
 // at the foot under everything else on a narrower one, where it comes after the picks. The elements' ring likewise: up in the
 // top-left corner over the first team when wide, under the gallery's cards when not
@@ -557,5 +559,5 @@ const wideMenu=matchMedia('(min-width:1280px)');
 function placeStart(){ const b=$('#startBox'), r=$('#elRing'); // (Start match with Play over wifi under it)
   if(wideMenu.matches){ $('#menu .top').append(b); $('#menu .top').prepend(r); } else { $('#menu .foot').prepend(b); $('#menu .cards').after(r); } }
 wideMenu.addEventListener('change',placeStart); placeStart();
-$('#rematch').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi: lobby.js)
+$('#rematch').addEventListener('click',()=>{ if(!lobby.linked) newMatch(); else if(serving()) lobbyAgain(); else if(net.role==='host') lobbyStart(); }); // (linked over wifi: lobby.js)
 $('#menuBtn').addEventListener('click',()=>{ if(lobby.linked) netSend('quit'); newGame(); }); // (linked: both back to the setup)

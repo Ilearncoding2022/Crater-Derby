@@ -4,6 +4,15 @@
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.47.0', d:'2026-10-10', t:'A computer that only hosts', c:[
+    'Wifi play: a computer can now host a match without playing in it, showing the whole match on its screen while two other devices play each other',
+    'Start it with Host Crater Derby.bat, or Play over wifi then Host only in a game Play Crater Derby.bat opened',
+    'Both players scan the code on its screen: the first is Player 1, the second Player 2',
+    'Either player sets the game and the computer teams, each picks their own team, and the match starts once both press Ready',
+    'Rematch and Restart match start once both players have asked for them',
+    'If a player drops out, the other two wait for them to come back',
+    'Fixed: Play Crater Derby.bat always said Node.js was missing, even when it was installed'
+  ]},
   {v:'0.46.0', d:'2026-10-10', t:'The Turtle replaces the Treebuchet', c:[
     'A new Earth vehicle: the Turtle, a desert tortoise in a teal scarf, takes the Treebuchet\'s place',
     'Carapace Run: a shell skids along the ground as far as you charge, bumps the first vehicle it meets, slides back 100 and blows up',

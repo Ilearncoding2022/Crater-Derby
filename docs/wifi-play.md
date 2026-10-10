@@ -1,12 +1,14 @@
 # Wifi play: handoff
 
-How two devices play one match over the same wifi, where the code is, how it's tested, what's still open, and the rules to keep when changing the game. Released in v0.41.0 (branch `wifi-play`); the Play over wifi button, the launcher and the direct link added after v0.42.0. Written so a later session can pick it up cold.
+How two devices (or a server and two players) play one match over the same wifi, where the code is, how it's tested, what's still open, and the rules to keep when changing the game. Released in v0.41.0 (branch `wifi-play`); the Play over wifi button, the launcher and the direct link added after v0.42.0. Written so a later session can pick it up cold.
 
 ## Status
 
 - Done: the relay, linking, the shared setup screen, the match replicated between two devices, dropouts and rejoining, and the test suite. Then (2026-10-10): a **Play over wifi** button under Start match with two ways to link, through the relay or a **direct link** (WebRTC, no server, codes scanned by the devices' cameras), and `Play Crater Derby.bat` to start the relay.
 - Tested only in headless Chrome, two tabs on one laptop (the direct link with fake cameras). **Not yet tried on a real phone.** That is the first thing to do next (checklist below).
-- Two devices only: host and guest. Teams 3 and 4, if any, are computer teams played on the host.
+- Two devices: host and guest. Teams 3 and 4, if any, are computer teams played on the host.
+- Or (2026-10-10) **Host only**: a server device that plays no team, runs the match and shows it, and two players' devices (see [Host only](#host-only-a-server-and-two-players)). Tested in headless Chrome with three tabs (`serve` test). Through the relay only; the direct link stays two devices.
+- Fixed on the way (2026-10-10): `Play Crater Derby.bat` checked for Node with `where node >/dev/null`, which cmd can't open, so it always said Node wasn't installed. Now `>nul`.
 
 ## Running it
 
@@ -14,6 +16,7 @@ How two devices play one match over the same wifi, where the code is, how it's t
 Play Crater Derby.bat          # Windows: node tools/serve.js --open, or the game from its file without Node
 node tools/serve.js            # on the computer: prints the addresses (port 8080, or the next free one)
 node tools/serve.js --open     # and opens the game in the default browser; just opens it if a relay already answers there
+Host Crater Derby.bat          # Windows: node tools/serve.js --serve, the game opened as the server only (?serve)
 node tools/test-wifi.mjs       # every wifi test, headless Chrome, about a minute
 node tools/test-wifi.mjs --quick
 node tools/test-wifi.mjs match dropouts
@@ -87,15 +90,28 @@ Both devices run the whole match. They stay identical because:
 
 | Message | Direction | Meaning |
 | --- | --- | --- |
-| `hello {id, v, role}` | page to relay | Take a seat (`role`: the one it had, after a relay restart) |
-| `seat {role, peer, locked}`, `peer {on}`, `full {why}`, `pong` | relay to page | Seated; the other device came or went; turned away; keepalive |
-| `ping`, `leave`, `lock {on}`, `kick` | page to relay | Keepalive; give up the seat; seats held during a match (host); free the guest's seat (host) |
-| `lobby {rules, teams}` / `picks {slots, name}` | host to guest / guest to host | Each side's part of the setup |
-| `bye`, `start {roster, seed, viewH}` | either / host | Disconnect on purpose; start (also used for restart and rematch) |
-| `cmd {n, c, at}` | owner to mirror | The current turn's commands, and how far the owner's clock has got |
+| `hello {id, v, role, serve}` | page to relay | Take a seat (`role`: the one it had, after a relay restart; `serve`: the host's, as a server) |
+| `seat {role, peer, peers, locked, serve}`, `peer {role, on, serve}`, `full {why}`, `pong` | relay to page | Seated (`peers`: the other seats here); another device came or went; turned away (`why` `full`, `version`, `hosted`); keepalive |
+| `ping`, `leave`, `lock {on}`, `kick` | page to relay | Keepalive; give up the seat; seats held during a match (host); free the guests' seats (host) |
+| `lobby {rules, teams, rv?, ready?}` / `picks {slots, name, ready?, rv?}` | host to guests / guest to host | Each side's part of the setup (with a server, `lobby` carries every team, the rules' version and both Readys) |
+| `rules {rules, teams}` | player to server | With a server: a player changed the rules or the computer's teams |
+| `bye`, `start {roster, seed, viewH}` | any / host | Disconnect on purpose; start (also used for restart and rematch) |
+| `again` | player | With a server: this player asks for a rematch or restart |
+| `cmd {n, c, at}` | owner to mirrors | The current turn's commands, and how far the owner's clock has got |
 | `act {snap}`, `need` | host / guest | Turn change; "my ground differs, send all of it" |
-| `pause {on}`, `quit` | either | Pause both; back to the setup |
+| `pause {on}`, `quit` | any | Pause all; back to the setup |
 | `resync`, `ready`, `rejoin` | host / guest / guest | Dropout recovery |
+
+The relay passes every page's message to every other seat, adding `from` (the sender's seat, last, so a page can't claim another's). It never passes on its own types (`seat`, `peer`, `full`, `pong`). Over the direct link `from` is missing, and `netHear` fills in the other of host and guest.
+
+### Host only: a server and two players
+
+- **Seats.** A page that says `serve` in its `hello` takes the host's seat as a server (turned away, `why:'hosted'`, if another device holds it), and the relay opens a third seat, `guest2`. While a server holds the host's seat, other pages only ever get `guest` or `guest2`. A server leaving (`leave`, or `free`) lets both guests go (4001, as a kick), and the relay goes back to two seats. `net.serve` says a server is in use; `net.peers` holds the other seats here and `net.peer` is true only with every seat a match needs (`netNeeds`).
+- **Who plays what.** `teamDev(t)` (lobby.js): with a server, Player 1 (`guest`) plays team 0, Player 2 (`guest2`) team 1, and the server the computer's teams. `myTeam()` is -1 on the server. `devOf` in sync.js is `teamDev`, so the server mirrors both players' vehicles, and each player mirrors the other's and the computer's. Everything about who decides the match stays as with a host: the server alone ends turns (`syncAct`), snapshots, resyncs and runs the computer.
+- **Setup.** The server links on its own setup at once (`lobbyCheck`) and keeps the one copy. Either player may change the rules and the computer's teams (`setsRules`, `ownsTeam(t>1)`) and sends them as `rules`, but only when it changed them itself: taking the server's `lobby` on counts as sent (`lobby.sent.rules`, set in `lobbyApply`, never cleared by `resend`), so nothing echoes back. A real change bumps `lobby.rv` on the server and clears both Readys. A player's Start is its Ready (`lobbyReady`). Its `picks` carry `ready` and the `rv` they were said under, and a Ready under older rules doesn't count. When both are ready on its setup, the server starts the match (`lobbyGo` → `lobbyStart`).
+- **Rematch, restart.** Each player's Rematch (results) and Restart match (pause menu) sends `again` (`lobbyAgain`). The other player's buttons say so (`againShow`), and the server starts once it has both. The server's own Rematch and Restart are hidden.
+- **Dropouts.** Either player gone pauses all three (the other player stops where it is, like a guest). The server's `resync` goes to both players, and it waits for `ready` from each (`sync.waitReady` is a Set of seats). A player's `bye` (Play on this device only, Disconnect) mid-match takes everyone back to the setup with a notice, and the rest stay linked.
+- **Starting it.** `Host Crater Derby.bat` (`serve.js --serve` opens `/?serve`), or Play over wifi → **Host only** (`#wifiServe`, shown on a page the relay served). `craterDerby.netStay` is `'serve'` so a reload links as the server again.
 
 ## Rules for changing the game
 
@@ -125,6 +141,7 @@ Each file in `tools/wifi-test/` says at its top what it checks. The shared harne
 | `dropouts` | Guest reload (host's turn, own turn), guest and host connection cuts, host reload, reload on the results, the guest's phone locked during a shot (back in step at the turn's end, never aiming the turn that fired), the guest cut off on its own turn (it keeps the time it had left) |
 | `repair` | Corrupted guest ground is noticed and repaired |
 | `direct` | The direct link between two pages from disk, each tab's camera a canvas the test holds the other's QR code up to: codes for every kind of address, linking through the box, a long message in parts, a whole match, the link dropping mid-match and Link again on both, the guest's page reloaded mid-match, Disconnect |
+| `serve` | Host only: the relay's seats with a server (raw sockets: `hosted`, `guest2`, no third seat without one, `from` added and not forgeable, the server leaving lets both go), then a server and two phones: the shared setup (either player's rules, each one's team, the server read-only), Ready and its reset, whole matches compared on all three at every turn change and shot, Rematch asked by both, a player's page reloaded mid-match, a player leaving mid-match, Stop hosting, Host only from the box and through a reload |
 | `solo` | Unlinked deathmatch and King of the Hill still play to the end |
 
 Gotchas when writing or debugging tests:
@@ -154,7 +171,8 @@ Gotchas when writing or debugging tests:
 - **A turn under way restarts after a dropout**, from where the host had the vehicle, with the time the host had left on it (8 s at least: `RESUME_TURN_S`). A shot in the air is played out on the host first.
 - **Drift found and fixed (2026-10-10):** `match` used to fail about one run in ten, often after the guest's Bulldozer fired Rock Lob. There were three causes, none to do with Rock Lob itself. A plow that cut the ground on a step that then failed wasn't recorded (`plowN`). Lightning-column zaps were checked at different moments by owner and mirror (`netStorm`, `z`). And the mirror ran its own clock while aiming (the `at` marks). With all three fixed, 25 runs in a row came out identical at every shot and every turn change.
 - **A host reload ends the match.** Continuing it would need the host to keep the match somewhere, for example in `sessionStorage`.
-- **One match per relay, two seats.** More devices (up to four teams), spectators or room codes would need relay and lobby changes.
+- **One match per relay, two seats (three with a server).** More players (up to four teams), extra spectators or room codes would need relay and lobby changes.
+- **A server's screen sets the world's height**, as a host's does: phones held upright see the laptop-shaped world with plenty of sky.
 - **The relay has no authentication.** It only checks that the WebSocket's Origin matches its host. Anyone on the same network who opens the page can take a free seat. It's meant for a home network.
 - **Snapshots** are 2 to 100 KB per turn change, and a full-ground resync is about 250 to 300 KB. Fine on wifi.
 - **The Google font** needs internet on the phone. Without it, the menu falls back to a system font.
@@ -176,3 +194,4 @@ The user's choices for this feature were made at the start of the work (2026-10-
 - Later (2026-10-10): a Play over wifi button under Start match opening a box with two cards, through a computer (with a `.bat` launcher that starts the relay as needed) and direct by camera (WebRTC, the single file copied to each device, both devices scanning each other's QR code). Pages from the relay link only when asked.
 - Both return to the setup together after a match.
 - Local prediction for the guest's own driving: the owner drives at once, and the other device follows.
+- Host only (asked 2026-10-10): the server is a big-screen spectator that runs the match; either phone sets the rules (latest change wins) and both press Ready; exactly two players plus computer teams; the old Host and play stays. My defaults: a server reload loses the match (as a host's does), a player leaving on purpose ends the match for all, sound plays on all three, the server can pause but not change the rules.

@@ -87,7 +87,7 @@
 .frame.empty .what small{display:block;font-size:12px;opacity:.85}
 .frame.over{border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 14%,var(--panel))}
 .frame.lifted canvas.veh{opacity:.3}
-#rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */
+#rndBoth{align-self:center;justify-self:center;padding:7px 16px;font-size:14px;font-weight:500;border-radius:10px;background:var(--panel)} /* over the gallery */ #rndBoth[hidden]{visibility:hidden} /* (a server has no team: wifi play) */
 /* over the gallery: how its cards are arranged (A to Z, or by element: menu.js) on the left, Random all for both teams in the middle */
 .galBar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
 #sortSeg{justify-self:start;padding:3px;gap:3px;border-radius:12px}

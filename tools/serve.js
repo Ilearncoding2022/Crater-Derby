@@ -1,20 +1,26 @@
-// Wifi play: serves the game to the local network and relays messages between the two devices in a match.
-// Run on one device (the host): node tools/serve.js [port] [--open]   (8080 unless given; the next free port if that one is taken)
-// then open the game on it (--open does that in the default browser, which is what Play Crater Derby.bat runs; with --open, a
-// server of this game already running on that port is used instead of starting another). In the game, Play over wifi shows the
-// code for the other device to scan. Nothing to install: plain Node, no packages.
+// Wifi play: serves the game to the local network and relays messages between the devices in a match.
+// Run on one device (the host): node tools/serve.js [port] [--open] [--serve]   (8080 unless given; the next free port if that one
+// is taken) then open the game on it (--open does that in the default browser, which is what Play Crater Derby.bat runs; with
+// --open, a server of this game already running on that port is used instead of starting another; --serve opens it as the server
+// only, for two other devices to play on: Host Crater Derby.bat). In the game, Play over wifi shows the code for the other devices
+// to scan. Nothing to install: plain Node, no packages.
 //
 // Pages: the game (/ and the files under css/ and js/, nothing else in the folder), and /net/info, which tells a page it was
 // served by this relay and the addresses the other device can use.
-// Messages: one WebSocket per page at /ws, JSON text frames {t:type,...}. Two seats, host and guest. A page sends
-// {t:'hello',id,v,role} first: id is its own (kept for the tab's life, so a reload or a dropped connection gets its seat back), v the
-// protocol version, role the seat it last had, if any (after the relay itself restarts it has forgotten its seats: each page asks
-// for its old one back, whichever comes first, and gets it while it's free). The relay answers {t:'seat',role,peer} (peer: the other seat is connected), or {t:'full',why} and closes.
-// After that every message is passed to the other seat as it is, except the relay's own: ping (answered with pong), leave (gives
-// the seat up), lock (on: a match is under way, so both seats are held longer for their pages; host only) and
-// kick (frees the guest's seat; host only). The relay sends {t:'peer',on} as the other seat's page comes and goes.
+// Messages: one WebSocket per page at /ws, JSON text frames {t:type,...}. Seats: host and guest; and a second guest (guest2) when
+// the host only serves (Host only: a device that runs the match and shows it, but plays no team, for two other devices to play on).
+// A page sends {t:'hello',id,v,role,serve} first: id is its own (kept for the tab's life, so a reload or a dropped connection gets
+// its seat back), v the protocol version, role the seat it last had, if any (after the relay itself restarts it has forgotten its
+// seats: each page asks for its old one back, whichever comes first, and gets it while it's free), serve: it wants the host's seat,
+// to serve (turned away, why 'hosted', if another device hosts). While a server holds the host's seat, the other pages only ever get
+// the guests' seats. The relay answers {t:'seat',role,peer,peers,locked,serve} (peer: another seat is connected; peers: which), or
+// {t:'full',why} and closes.
+// After that every message is passed to every other seat as it is, with from (the sender's seat) added, except the relay's own:
+// ping (answered with pong), leave (gives the seat up), lock (on: a match is under way, so the seats are held longer for their
+// pages; host only) and kick (frees the guests' seats; host only). The relay sends {t:'peer',role,on,serve} as another seat's page
+// comes and goes.
 // A seat whose page has gone is held SEAT_HOLD_MS for it (a reload, a phone waking up), then another page may take it; locked,
-// LOCK_HOLD_MS (a page closed for good doesn't hold it for ever), or until the other seat leaves.
+// LOCK_HOLD_MS (a page closed for good doesn't hold it for ever), or until another seat leaves. A server leaving lets its guests go.
 'use strict';
 const http=require('http'), fs=require('fs'), path=require('path'), os=require('os'), crypto=require('crypto'), {exec}=require('child_process');
 
@@ -113,58 +119,71 @@ function onUpgrade(req,sock){
 }
 
 /* ---------- seats ---------- */
-const seats={host:null, guest:null}; // {id, page (null while it's away), goneAt}
-let locked=false; const pages=new Set();
-const other=r=>r==='host'?'guest':'host';
+const ROLES=['host','guest','guest2'];
+const seats={host:null, guest:null, guest2:null}; // {id, page (null while it's away), goneAt}
+let locked=false, serve=false; const pages=new Set(); // serve: the host's seat holds a server that plays no team, and guest2 is open
 const tell=(page,o)=>{ if(page&&page.ws.open) page.ws.send(JSON.stringify(o)); };
 const seatPage=r=>seats[r]&&seats[r].page;
+const others=r=>ROLES.filter(k=>k!==r&&seatPage(k)); // the other seats whose pages are here
 function log(...a){ console.log(new Date().toTimeString().slice(0,8),...a); }
 function onText(page,text){
   let m; try{ m=JSON.parse(text); } catch(e){ return; }
-  if(!m||typeof m.t!=='string') return;
+  if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.t!=='string') return;
   if(m.t==='ping'){ tell(page,{t:'pong'}); return; }
   if(!page.role){ if(m.t==='hello') hello(page,m); return; } // nothing else until it has a seat
   const r=page.role;
   if(m.t==='hello') return;
   if(m.t==='leave'){ free(r); return; }
   if(m.t==='lock'){ if(r==='host'){ locked=!!m.on; log(locked?'Match started: seats held':'Match over: seats free'); } return; }
-  if(m.t==='kick'){ if(r==='host'&&seats.guest){ const g=seats.guest.page; free('guest'); if(g) g.ws.close(4001,'kicked'); } return; }
-  const to=seatPage(other(r)); if(to&&to.ws.open) to.ws.send(text); // everything else, to the other device as it is
+  if(m.t==='kick'){ if(r==='host') for(const g of ['guest','guest2']) letGo(g); return; }
+  if(m.t==='seat'||m.t==='peer'||m.t==='full'||m.t==='pong') return; // (the relay's own word: never passed on from a page)
+  // everything else, to the other devices as it is, saying whose it is (last, so it's the relay's word that counts)
+  const out=text.trimEnd().replace(/\}$/,',"from":"'+r+'"}');
+  for(const k of others(r)){ const to=seatPage(k); if(to.ws.open) to.ws.send(out); }
 }
 function hello(page,m){
   if(m.v!==NET_V){ tell(page,{t:'full',why:'version'}); page.ws.close(4000,'version'); return; }
   const id=String(m.id||'').slice(0,64); if(!id){ page.ws.close(1002); return; }
-  const now=Date.now();
-  let r=['host','guest'].find(k=>seats[k]&&seats[k].id===id); // its own seat back
+  const now=Date.now(), wantServe=m.serve===true;
+  let r=ROLES.find(k=>seats[k]&&seats[k].id===id); // its own seat back
   const open=k=>!seats[k]||!seats[k].page&&now-seats[k].goneAt>(locked?LOCK_HOLD_MS:SEAT_HOLD_MS);
-  if(!r&&(m.role==='host'||m.role==='guest')&&!seats[m.role]) r=m.role; // the seat it had before the relay restarted
-  if(!r) r=['host','guest'].find(open);
-  if(!r){ tell(page,{t:'full',why:'full'}); page.ws.close(4002,'full'); log('Turned away',page.from,'(both seats taken)'); return; }
+  if(!r&&ROLES.includes(m.role)&&!seats[m.role]&&(m.role!=='host'||wantServe||!serve)) r=m.role; // the seat it had before the relay restarted
+  if(wantServe&&r!=='host'){
+    if(!r&&open('host')) r='host';
+    else { tell(page,{t:'full',why:'hosted'}); page.ws.close(4002,'hosted'); log('Turned away',page.from,'(another device hosts)'); return; } }
+  if(!r) r=(serve?['guest','guest2']:['host','guest']).find(open); // (with a server, never its seat)
+  if(!r){ tell(page,{t:'full',why:'full'}); page.ws.close(4002,'full'); log('Turned away',page.from,'(all seats taken)'); return; }
   const S=seats[r];
   if(S&&S.id===id&&S.page&&S.page!==page){ const old=S.page; old.role=null; old.ws.close(4003,'replaced'); } // the same tab on a new connection: the old one goes
   const back=!!(S&&S.id===id);
   seats[r]={id, page, goneAt:0}; page.role=r; page.id=id;
-  const p=seatPage(other(r));
-  tell(page,{t:'seat', role:r, peer:!!p, locked});
-  tell(p,{t:'peer', on:true});
+  if(r==='host'&&serve!==wantServe){ serve=wantServe; log(serve?'Serving: this device runs the match for two others':'Hosting'); if(!serve) letGo('guest2'); }
+  const ps=others(r);
+  tell(page,{t:'seat', role:r, peer:ps.length>0, peers:ps, locked, serve});
+  for(const k of ps) tell(seatPage(k),{t:'peer', role:r, on:true, serve});
   log((back?'Back: ':'Joined: ')+r,page.from);
 }
 function onGone(page){
   pages.delete(page);
   const r=page.role; if(!r||!seats[r]||seats[r].page!==page) return;
   seats[r].page=null; seats[r].goneAt=Date.now(); page.role=null;
-  tell(seatPage(other(r)),{t:'peer', on:false});
+  for(const k of others(r)) tell(seatPage(k),{t:'peer', role:r, on:false, serve});
   log('Gone: '+r,page.from);
 }
 function free(r){
-  const S=seats[r]; if(!S) return; seats[r]=null; if(locked) log('Match over: seats free'); locked=false; // (either leaving ends the match: a host gone for good no longer holds its seat)
-  if(S.page){ S.page.role=null; } tell(seatPage(other(r)),{t:'peer', on:false}); log('Left: '+r);
+  const S=seats[r]; if(!S) return; seats[r]=null; if(locked) log('Match over: seats free'); locked=false; // (any leaving ends the match: a host gone for good no longer holds its seat)
+  if(S.page){ S.page.role=null; }
+  if(r==='host'&&serve){ serve=false; for(const g of ['guest','guest2']) letGo(g); } // (a server gone: its players are let go, to link again with whoever hosts next)
+  for(const k of others(r)) tell(seatPage(k),{t:'peer', role:r, on:false, serve});
+  log('Left: '+r);
 }
+// a guest's seat freed and its page told (it stays off until asked to link again)
+function letGo(g){ if(!seats[g]) return; const p=seats[g].page; free(g); if(p) p.ws.close(4001,'kicked'); }
 // every BEAT_MS a ping to each page: one that hasn't answered since the last is gone (a phone asleep or off the wifi)
 setInterval(()=>{ for(const p of pages){ if(!p.ws.alive){ p.ws.end(); continue; } p.ws.alive=false; p.ws.ping(); } },BEAT_MS).unref();
 
 /* ---------- start ---------- */
-const args=process.argv.slice(2), OPEN=args.includes('--open');
+const args=process.argv.slice(2), SERVE=args.includes('--serve'), OPEN=SERVE||args.includes('--open'), PAGE_Q=SERVE?'?serve':''; // (?serve: the page links as the server)
 let port=+(args.find(a=>/^\d+$/.test(a))||process.env.PORT||8080); const port0=port;
 const urls=()=>lanAddrs().map(a=>'http://'+a.ip+':'+port+'/');
 // the game in this computer's default browser
@@ -188,12 +207,13 @@ function start(){
     console.log('\nCrater Derby over wifi\n');
     console.log('  On this device:   http://localhost:'+port+'/');
     if(!U.length) console.log('  No network found: connect to the wifi, then start this again.');
-    else { console.log('  On the other one: '+U[0]); for(const u of U.slice(1)) console.log('                    '+u+'  (if the first doesn\'t open)'); }
-    console.log('\n  In the game, press Play over wifi, then Link this device: it shows a code for the other device to scan.');
-    console.log('  Both devices must be on the same wifi. If the other device can\'t open the page, allow Node through this');
+    else { console.log('  On the others:    '+U[0]); for(const u of U.slice(1)) console.log('                    '+u+'  (if the first doesn\'t open)'); }
+    if(SERVE) console.log('\n  The game opens here as the server: it runs the match and shows it, and shows a code for the two players\' devices to scan.');
+    else console.log('\n  In the game, press Play over wifi, then Link this device (or Host only: this device shows the match, two others play):\n  it shows a code for the other devices to scan.');
+    console.log('  All the devices must be on the same wifi. If another device can\'t open the page, allow Node through this');
     console.log('  computer\'s firewall for private networks. '+(OPEN?'Closing this window':'Ctrl+C')+' stops the server.\n');
-    if(OPEN) openPage('http://localhost:'+port+'/');
+    if(OPEN) openPage('http://localhost:'+port+'/'+PAGE_Q);
   });
 }
-if(OPEN) running(port).then(up=>{ if(!up) return start(); console.log('Crater Derby\'s server is already running: opening the game.'); openPage('http://localhost:'+port+'/'); setTimeout(()=>process.exit(0),500); });
+if(OPEN) running(port).then(up=>{ if(!up) return start(); console.log('Crater Derby\'s server is already running: opening the game.'); openPage('http://localhost:'+port+'/'+PAGE_Q); setTimeout(()=>process.exit(0),500); });
 else start();

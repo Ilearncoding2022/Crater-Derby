@@ -1,6 +1,7 @@
 // The Play over wifi box, from the button under Start match: two ways to link two devices. Through a computer: the relay
-// (tools/serve.js, started by Play Crater Derby.bat) serves the game, and the other device only scans the code the bar then shows;
-// on a page the relay didn't serve, the card says how to start it. Direct, by camera: no server, the game file open on both. The
+// (tools/serve.js, started by Play Crater Derby.bat) serves the game, and the other device only scans the code the bar then shows
+// (or, Host only, this device runs the match and shows it, and two others scan the code and play: lobby.js); on a page the relay
+// didn't serve, the card says how to start it. Direct, by camera: no server, the game file open on both. The
 // host shows its invitation as a QR code and watches its camera for the guest's answer; the guest scans the invitation, then shows
 // its answer (rtc.js makes and reads the codes). The camera is read with the browser's BarcodeDetector where it has one, else
 // with jsQR. Once linked the box closes and the bar over the teams takes over (lobby.js). Link again (the bar, the pause menu)
@@ -56,6 +57,7 @@ function wifiStatus(text,bad){ const p=$('#wifiStatus'); p.textContent=text||'';
 // how: 'relink' goes straight to this device's side of the direct link (its role kept); otherwise the two cards
 function wifiOpen(how){
   $('#wifiServer').textContent=net.served?'Link this device':'How to start it';
+  $('#wifiServe').hidden=$('#wifiServeNote').hidden=!net.served; // (Host only: through the relay alone)
   $('#wifiBox').classList.remove('hidden');
   if(how==='relink'&&net.role) wifiDirect(net.role); else { wifiView('pick'); $('#wifiServer').focus(); }
 }
@@ -105,6 +107,7 @@ $('#wifiClose').addEventListener('click',wifiClose);
 $('#wifiBox').addEventListener('click',e=>{ if(e.target.id==='wifiBox') wifiClose(); });
 for(const b of $$('#wifiBox .wifiBack')) b.addEventListener('click',wifiBack);
 $('#wifiServer').addEventListener('click',()=>{ if(net.served){ wifiClose(); joinNet(); } else wifiView('steps'); });
+$('#wifiServe').addEventListener('click',()=>{ wifiClose(); joinNet(true); });
 $('#wifiHost').addEventListener('click',()=>wifiDirect('host'));
 $('#wifiJoin').addEventListener('click',()=>wifiDirect('guest'));
 $('#wifiRetry').addEventListener('click',()=>wifiDirect(wifi.role));

@@ -1,14 +1,16 @@
-// Wifi play's connection to the relay (tools/serve.js), which passes messages between the two devices in a match. netProbe finds
+// Wifi play's connection to the relay (tools/serve.js), which passes messages between the devices in a match. netProbe finds
 // out whether this page came from the relay at all (opened from disk, or the single-file build, it didn't, and wifi play stays
-// off). netJoin takes a seat, host or guest, and keeps it: a dropped connection (a phone asleep, the wifi gone for a moment) is
-// tried again on its own, sooner and sooner after the page comes back into view, and the relay hands the same seat back, as it
-// knows this tab by its id (kept for the tab's life, so a reload keeps it too). Messages are JSON objects {t:type,...}:
-// netSend sends one to the other device, netOn(type,fn) hears them, and these from the relay or this file itself:
+// off). netJoin takes a seat, host or guest (guest2 as well, when the host only serves), and keeps it: a dropped connection (a phone
+// asleep, the wifi gone for a moment) is tried again on its own, sooner and sooner after the page comes back into view, and the
+// relay hands the same seat back, as it knows this tab by its id (kept for the tab's life, so a reload keeps it too). Messages are
+// JSON objects {t:type,...}: netSend sends one to the other devices, netOn(type,fn) hears them (m.from: whose), and these from the
+// relay or this file itself:
 //   state  net.state changed: 'off' (not served by the relay), 'idle' (could join; net.why 'kicked' when the host let this seat
-//          go), 'connecting', 'open' (seated), 'lost' (trying again), 'full' (both seats taken, the relay runs another version
-//          of the game, or another tab of this one took its seat: net.why 'full', 'version', 'replaced')
-//   seat   {role, peer, locked}: seated, as 'host' or 'guest'; peer: the other device is connected
-//   peer   {on}: the other device came or went
+//          go), 'connecting', 'open' (seated), 'lost' (trying again), 'full' (all seats taken, the relay runs another version
+//          of the game, another tab of this one took its seat, or another device hosts already: net.why 'full', 'version',
+//          'replaced', 'hosted')
+//   seat   {role, peer, peers, locked, serve}: seated, as 'host', 'guest' or 'guest2'; peers: the other seats connected
+//   peer   {role, on}: another device came or went
 // The direct link (rtc.js) takes the relay's place with no server: it sets net.via 'rtc' and net.tx, which then carries what
 // netSend sends, and feeds what comes in to netHear, seat and peer included, so the rest of the game can't tell the two apart.
 'use strict';
@@ -19,8 +21,9 @@ const NET_V=1, NET_ID_KEY='craterDerby.netId';
 // then holds what comes for it 100 to 300 ms at a time, which was most of the lag between two devices; and the dead check sooner.
 // NET_BEAT_MS: how often the beat looks. NET_RETRY: waits before each try again
 const NET_PING_MS=3000, NET_DEAD_MS=9000, NET_BUSY_PING_MS=100, NET_BUSY_DEAD_MS=3000, NET_BEAT_MS=50, NET_RETRY=[300,600,1200,2500,5000];
-const net={state:'off', why:'', role:null, peer:false, locked:false, urls:[], id:'', want:false, ws:null, tries:0, heard:0, pinged:0, timer:0, beat:0, fns:{},
+const net={state:'off', why:'', role:null, peer:false, peers:new Set(), serve:false, wantServe:false, locked:false, urls:[], id:'', want:false, ws:null, tries:0, heard:0, pinged:0, timer:0, beat:0, fns:{},
   served:false, via:null, tx:null, busy:null}; // served: the page came from the relay; via 'ws' (the relay) or 'rtc' (the direct link) while either is in use; tx: the direct link's; busy: says when a match is on (sync.js)
+  // peers: the other seats connected; peer: all those a match needs; serve: the host's seat holds a server (Host only), which plays no team, and two guests play
 // this tab's id: random, kept in sessionStorage (the tab's own, through reloads); a fresh one each time if storage is blocked
 net.id=(()=>{ let id=''; try{ id=sessionStorage.getItem(NET_ID_KEY)||''; } catch(e){}
   if(!/^[0-9a-f]{32}$/.test(id)){ const b=new Uint8Array(16); crypto.getRandomValues(b); id=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
@@ -41,31 +44,39 @@ async function netProbe(){
     return true;
   } catch(e){ return false; }
 }
-// take a seat and keep it until netLeave
-function netJoin(){ if(net.state==='off'||net.state==='full'||net.via==='rtc') return; net.want=true; net.via='ws'; net.tries=0; netOpen(); }
+// take a seat and keep it until netLeave (serve: the host's, as the server only, for two other devices to play on)
+function netJoin(serve){ if(net.state==='off'||net.state==='full'||net.via==='rtc') return; net.want=true; net.wantServe=!!serve; net.via='ws'; net.tries=0; netOpen(); }
 function netOpen(){
   clearTimeout(net.timer); net.timer=0;
   if(!net.want||net.ws) return;
   netState(net.role?'lost':'connecting');
   let ws; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws'); } catch(e){ netRetry(); return; }
   net.ws=ws; net.heard=performance.now();
-  ws.onopen=()=>{ net.heard=performance.now(); ws.send(JSON.stringify({t:'hello',id:net.id,v:NET_V,role:net.role})); }; // (role: the seat it had, should the relay have restarted since)
+  ws.onopen=()=>{ net.heard=performance.now(); ws.send(JSON.stringify({t:'hello',id:net.id,v:NET_V,role:net.role,serve:net.wantServe})); }; // (role: the seat it had, should the relay have restarted since)
   ws.onmessage=e=>{ if(net.ws!==ws) return; net.heard=performance.now(); let m; try{ m=JSON.parse(e.data); } catch(_){ return; } if(m&&typeof m.t==='string') netHear(m); };
   ws.onclose=e=>{ if(net.ws!==ws) return; net.ws=null; netStopBeat();
-    if(e.code===4001){ net.want=false; net.role=null; net.peer=false; netState('idle','kicked'); return; } // the host let this seat go: it stays off
+    if(e.code===4001){ net.want=false; netUnseat(); netState('idle','kicked'); return; } // the host let this seat go (or the server went): it stays off
     // another tab with this one's id took the seat (a duplicated tab copies its sessionStorage): this one stays off, or the two
     // would take it back from each other for ever
-    if(e.code===4003){ net.want=false; net.role=null; net.peer=false; netState('full','replaced'); return; }
+    if(e.code===4003){ net.want=false; netUnseat(); netState('full','replaced'); return; }
     if(net.state==='full'||!net.want){ if(!net.want&&net.state!=='full') netState('idle'); return; } netRetry(); };
   ws.onerror=()=>{}; // (onclose follows)
 }
+// (the direct link, and a relay from before servers, say no seat's name: it's the other of host and guest)
 function netHear(m){
   if(m.t==='pong') return;
-  if(m.t==='seat'){ net.role=m.role; net.peer=!!m.peer; net.locked=!!m.locked; net.tries=0; netState('open'); if(net.ws) netStartBeat(); }
-  else if(m.t==='peer') net.peer=!!m.on;
-  else if(m.t==='full'){ net.want=false; netState('full',m.why==='version'?'version':'full'); }
+  if(!m.from) m.from=netOther();
+  if(m.t==='seat'){ net.role=m.role; net.serve=!!m.serve; net.peers=new Set(Array.isArray(m.peers)?m.peers:m.peer?[netOther()]:[]); netPeerSet();
+    net.locked=!!m.locked; net.tries=0; netState('open'); if(net.ws) netStartBeat(); }
+  else if(m.t==='peer'){ const r=m.role||netOther(); if(m.on) net.peers.add(r); else net.peers.delete(r); if('serve' in m) net.serve=!!m.serve; m.role=r; netPeerSet(); }
+  else if(m.t==='full'){ net.want=false; netState('full',m.why==='version'||m.why==='hosted'?m.why:'full'); }
   netEmit(m.t,m);
 }
+const netOther=()=>net.role==='host'?'guest':'host';
+// the seats a match needs besides this one's: with a server, the server and both players; else the other of host and guest
+const netNeeds=()=>net.serve?['host','guest','guest2'].filter(r=>r!==net.role):[netOther()];
+function netPeerSet(){ net.peer=!!net.role&&netNeeds().every(r=>net.peers.has(r)); }
+const isGuest=r=>r==='guest'||r==='guest2';
 function netRetry(){
   if(!net.want) return;
   if(net.state!=='lost'&&net.state!=='connecting') netState(net.role?'lost':'connecting');
@@ -86,7 +97,8 @@ function netSend(t,o){ if(net.tx) return net.tx.send(t,o);
 // give the seat up (or end the direct link) and stay off
 function netLeave(){ net.want=false; clearTimeout(net.timer); netSend('leave'); const ws=net.ws, tx=net.tx; net.ws=null; net.tx=null; net.via=null; netStopBeat();
   if(ws) try{ ws.close(); } catch(e){} if(tx) tx.close();
-  net.role=null; net.peer=false; netState(net.served?'idle':'off'); }
+  netUnseat(); net.wantServe=false; netState(net.served?'idle':'off'); }
+function netUnseat(){ net.role=null; net.peer=false; net.peers.clear(); net.serve=false; }
 // back in view: a dropped connection is tried again at once, not after the wait
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&net.want&&!net.ws){ net.tries=0; netOpen(); } }); // (the relay's only: the direct link can't be called back)
 window.addEventListener('online',()=>{ if(net.want&&!net.ws){ net.tries=0; netOpen(); } });

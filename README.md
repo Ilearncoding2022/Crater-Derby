@@ -52,7 +52,7 @@ Any vehicle that touches a crate claims it, and it works at once: driving over i
 
 ## Play over wifi
 
-Two devices on the same wifi can play one match together, each on its own screen: a laptop and a phone, two phones, any mix. Press **Play over wifi** under **Start match**, and pick one of two ways to link them.
+Two devices on the same wifi can play one match together, each on its own screen: a laptop and a phone, two phones, any mix. Press **Play over wifi** under **Start match**, and pick one of two ways to link them. A computer can also just host, showing the match while two other devices play (see [A computer that only hosts](#a-computer-that-only-hosts)).
 
 **Through a computer** (the easiest). A computer serves the game, and the other device only needs a browser and its camera app.
 
@@ -72,6 +72,17 @@ Either way, once they're linked:
 2. The host presses **Start match**, and the match starts on both.
 
 Each device plays its own team, the AI slots on it included, and the host plays the computer teams. Both see every move, shot and crater. Pausing on either device pauses both. Only the host can restart or rematch, and **New game** takes both back to the shared setup. If a device drops out (the wifi drops, the phone sleeps, the page is reloaded) the other waits, and once it's back the match picks up where it was. Through a computer that happens by itself. A direct link can't call the other device back, so both offer **Link again** (on the bar, or in the pause menu during a match): press it on both and scan the codes again, and the match carries on. Reloading the host's page ends that match, and both go back to the setup. **Disconnect** on the bar over the teams unlinks the two devices, and **Play on this device only** keeps a device out of it. A page the server serves links only when asked (Play over wifi, or opened from the host's code) and links again by itself after a reload.
+
+### A computer that only hosts
+
+A computer can run the match and show it, like a TV, while two other devices (two phones, say) play each other on it. It plays no team itself.
+
+1. On a Windows computer, double-click **Host Crater Derby.bat** in the game's folder (it needs Node.js too). The game opens as the server, with a QR code on the bar over the teams. Or press **Play over wifi**, then **Host only**, in a game that **Play Crater Derby.bat** opened. On another system, run `node tools/serve.js --serve`.
+2. Scan the code with both players' devices. The first is Player 1 (the first team), the second Player 2.
+3. Either player sets the game: the mode, the teams, how many vehicles a team, the battlefield, and the vehicles of any computer teams. The latest change counts, and both see it. Each picks its own team's vehicles and name.
+4. Each player presses **Ready**. When both are ready, the match starts on all three screens. A change to the game after that takes both back to not ready.
+
+The computer plays the computer teams and decides each turn's end, and each player's device plays its own team. Pausing on any of the three pauses all of them. **Rematch** after a match, or **Restart match** on the pause menu, starts once both players have pressed it. If a player's device drops out, the other two wait until it's back. **New game** on any of them takes all three back to the setup, and so does a player choosing **Play on this device only**. **Stop hosting** on the computer lets both players go.
 
 If the other device can't open the page, allow Node through the computer's firewall for private networks, and check that both are on the same wifi (a guest network often keeps devices apart). The direct link needs the camera, which a browser only allows on a page opened from a file or from `localhost`, not from another device's address.
 
@@ -178,13 +189,14 @@ The **Battlefield** dropdown on the setup screen (one line when closed, listing 
 
 King of the Hill lives in `js/koth.js` (its map, the zone, points, respawning and its drawing); the rest of the game asks `kothOn()` at the few places it differs.
 
-Wifi play: `tools/serve.js` serves the game and passes messages between the two pages (its own WebSocket code, no packages). In the page, `js/net.js` keeps the connection, `js/lobby.js` the shared setup and its bar, `js/sync.js` the linked match, and `js/qr.js` draws the QR codes. Both devices run the whole match from one seed: the map is made with `withSeed`, and everything that changes the match draws from `gRand` (both in `js/core.js`) while effects keep `Math.random`. In a linked match (`lockOn`) shells, falls, soil, lava, mines and crates all step on one fixed clock, 60 steps a second. Each vehicle is played on the device that owns it and mirrored on the other, and only the host ends a turn, sending a snapshot the guest takes on. So anything new that changes the match must draw from `gRand`, never under a condition only one device has (reduced motion, the camera, how busy the screen is), and must step on the fixed clock in a linked match.
+Wifi play: `tools/serve.js` serves the game and passes messages between the two pages (its own WebSocket code, no packages). In the page, `js/net.js` keeps the connection, `js/lobby.js` the shared setup and its bar, `js/sync.js` the linked match, and `js/qr.js` draws the QR codes. Both devices run the whole match from one seed: the map is made with `withSeed`, and everything that changes the match draws from `gRand` (both in `js/core.js`) while effects keep `Math.random`. In a linked match (`lockOn`) shells, falls, soil, lava, mines and crates all step on one fixed clock, 60 steps a second. Each vehicle is played on the device that owns it and mirrored on the other, and only the host ends a turn, sending a snapshot the guest takes on. A host that only serves (`net.serve`) plays no team: it mirrors two guests, and they mirror it and each other. So anything new that changes the match must draw from `gRand`, never under a condition only one device has (reduced motion, the camera, how busy the screen is), and must step on the fixed clock in a linked match.
 
 `node tools/test-turtle.mjs` checks the Turtle in headless Chrome: its switch and lock, Withdraw, the Carapace Run, Staff Leap and Triple Hop, and whole computer-played matches (about 40 seconds). `node tools/test-wifi.mjs` runs the wifi play tests in `tools/wifi-test/` in headless Chrome (about a minute; `--quick` for shorter matches, or name the tests to run). Each file says at its top what it checks. How it all fits together, the rules for keeping new gameplay in step on both devices, and what's still open are in `docs/wifi-play.md`.
 
 ```
 Crater Derby.html   page markup; loads everything below
 Play Crater Derby.bat  starts the wifi server if needed and opens the game (Windows)
+Host Crater Derby.bat  the same, the game opened as the server only: it shows the match, two other devices play (Windows)
 css/                base (theme), menu, play (HUD and controls), results
 js/                 one file per job: terrain, combat, ai, render, minimap, input…
 docs/               design notes: the plan and options for new vehicles
