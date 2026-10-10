@@ -129,7 +129,7 @@ Each file in `tools/wifi-test/` says at its top what it checks. The shared harne
 
 Gotchas when writing or debugging tests:
 
-- **Stepped tabs stop `requestAnimationFrame`** and call `update(dt)` themselves. Skip loading with `loadJob=null; loadWait=null`, because its last step waits on the GPU.
+- **Stepped tabs stop `requestAnimationFrame`** and call `update(dt)` themselves. Skip loading with `loadJob=null; loadWait=null`, because its steps wait on the GPU (`gpuSync` in `js/loading.js`).
 - **The computer's charge runs on the wall clock**, and stepped bursts take almost none, so `DRIVER` moves `chargeStart` on by game time. Without that, the AI never fires.
 - **Chrome slows timers in background tabs** to as little as once a minute, so reconnects hang. The harness turns that off with launch flags.
 - **Waits must be in real time.** A paused tab's step takes no time, so a "400 steps" wait can be over in 0.3 s.
