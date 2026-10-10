@@ -90,9 +90,7 @@ function breathStep(pr){
 function breathFire(pr){
   const B=pr.breath, o=pr.owner, full=pr.arm.breath;
   for(const q of players){ if(q===o||q.hp<=0||B.hit.has(q)) continue;
-    const b=VEH_BOX[q.type], cx=q.x-B.x0, cy=q.y-b.cy-B.y0, along=cx*B.ux+cy*B.uy; if(along<0||along>B.d+b.rx*0.5) continue;
-    const off=Math.abs(cx*B.uy-cy*B.ux); if(off>along*Math.tan(BREATH_CONE)+b.ry*0.8+4) continue;
-    if(!lineClear(B.x0,B.y0,q.x,q.y-b.cy,b.rx*0.7)) continue;
+    const along=breathReaches(pr,q); if(along<0) continue;
     B.hit.add(q);
     const u=clamp(along/full,0,1), n=pr.dmg+(BREATH_FAR-pr.dmg)*u;
     damage(q,Math.round(n*(doubleOn?2:1)*affK(o,q)),'#ffb15a',B.x0,undefined,o); }
@@ -101,6 +99,13 @@ function breathFire(pr){
     particles.push({x:B.x0+ux*d0,y:B.y0+uy*d0,vx:ux*sp,vy:uy*sp-0.4,life:0.12+B.reach/BREATH_V/60*(0.75+Math.random()*0.4),s:7+Math.random()*6,kind:'flame',c:Math.random()<0.35?'#fff1a0':Math.random()<0.5?'#ffb13a':'#ff6a1a'}); }
   if(pr.age%4===0) effects.push({kind:'smoke',fire:true,x:pr.x,y:pr.y-4,r:5+Math.random()*4,vx:B.ux*0.8,vy:-0.7,life:0.45,max:0.6});
   if(pr.age%3===0) effects.push({kind:'flash',x:pr.x,y:pr.y,r:22,c:'255,150,60',life:0.12,max:0.12});
+}
+// has the flame's front reached q, inside the cone and with a clear line from the jaws? How far along the cone it is, or -1. Free of
+// effects: the computer's simulation asks too, for every vehicle the breath would burn (flySim in ai.js)
+function breathReaches(pr,q){
+  const B=pr.breath, b=VEH_BOX[q.type], cx=q.x-B.x0, cy=q.y-b.cy-B.y0, along=cx*B.ux+cy*B.uy; if(along<0||along>B.d+b.rx*0.5) return -1;
+  const off=Math.abs(cx*B.uy-cy*B.ux); if(off>along*Math.tan(BREATH_CONE)+b.ry*0.8+4) return -1;
+  return lineClear(B.x0,B.y0,q.x,q.y-b.cy,b.rx*0.7)?along:-1;
 }
 // no ground between (x0, y0) and (x1, y1), but for the last skip units (inside the target)
 function lineClear(x0,y0,x1,y1,skip){

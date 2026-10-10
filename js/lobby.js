@@ -126,7 +126,9 @@ function lobbyShow(){
   if(st==='off') return;
   let title='', sub='', qr=false, go=null, off=null;
   const btn=(label,fn)=>({label,fn});
-  if(st==='full'){ title='This server is in use'; sub=net.why==='version'?'It runs another version of the game: reload this page.':'Two devices are already linked on it.';
+  if(st==='full'&&net.why==='replaced'){ title='Linked in another tab'; sub='This game is open in another tab of this browser, and that one has the link now.';
+    go=btn('Link this tab instead',()=>{ netState('idle'); joinNet(); }); }
+  else if(st==='full'){ title='This server is in use'; sub=net.why==='version'?'It runs another version of the game: reload this page.':'Two devices are already linked on it.';
     go=btn('Try again',()=>{ netState('idle'); joinNet(); }); }
   else if(st==='idle'){ title='Play over wifi'; sub=net.why==='kicked'?'The host disconnected this device.':'Link this device with another on the same wifi, for a match between the two.';
     go=btn('Link a device',joinNet); }

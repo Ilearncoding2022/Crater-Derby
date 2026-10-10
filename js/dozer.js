@@ -13,8 +13,11 @@ const BERM_TXT='#d8b88a';
 /* ---------- the blade ---------- */
 // p is stopped by a step `rise` high driving in dir: if it's low enough, the blade clears everything ahead standing above the ground
 // it drives on (up to DOZE_H plus a little over it) and it drives on. Soil flies off the blade. true if it plowed
+let plowN=0; // plows made: a plow can cut the ground on a step that then goes nowhere (a cave's roof, the world's edge), and the
+// device mirroring it has to make that step too (netDrive in sync.js)
 function plow(p,dir,rise){
   if(rise>DOZE_H) return false;
+  plowN++;
   const gy=p.y+8, x0=Math.round(p.x+dir*2), x1=Math.round(p.x+dir*DOZE_REACH), xa=Math.min(x0,x1), xb=Math.max(x0,x1);
   cutGround(xa,xb,()=>[gy-DOZE_H-8,gy-0.6],2);
   markTerrain(xa-TILE_M,xb+TILE_M);

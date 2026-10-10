@@ -175,7 +175,7 @@ function advance(pr,w=wind){
       if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; }
       pr.x=sx; pr.y=sy; under=true; break; } }
   if(under){
-    if(!pr.arm.dig&&!pr.arm.cave&&roofed(qx,qy,surfAt(pr.x,pr.y))) return 'hit'; // into a cave's wall or roof: it goes off there
+    if(!pr.arm.dig&&!pr.arm.cave&&roofed(qx,qy,surfAt(pr.x,pr.y))){ pr.roof={x:qx,y:qy}; return 'hit'; } // into a cave's wall or roof: it goes off there (roof: the air it came from, outAt)
     if(pr.hopsLeft>0){ hopOff(pr); return 'fly'; } // a Water Bomb hops on (croc.js)
     if(pr.arm.dig&&!pr.rivet){ startDig(pr); return 'fly'; } // a Drill Charge starts its U (mole.js)
     if(pr.arm.cave){ startCave(pr); return 'fly'; } // a Cave-In starts its tunnel (mole.js)
@@ -234,6 +234,10 @@ function reflect(pr,k){
 // where an airstrike flare plants: the ground under where it came down, or right there with no ground under it (it struck a
 // vehicle hovering over a gap)
 function plantY(pr){ const g=surfAt(pr.x,pr.y); return g<Infinity?g-2:pr.y; }
+// where what a shell throws out as it goes off starts (small bombs, quills, shards, froglets): just over the ground it went off on.
+// One that went off in a cave's roof or wall (advance: pr.roof) starts from the air it came out of, not from the top of the rock it's
+// in, which may be a hill's top far above. Free of effects: the computer's simulation asks too
+function outAt(pr){ return pr.roof?{x:pr.roof.x,y:pr.roof.y}:{x:pr.x,y:Math.min(pr.y,surfAt(pr.x,pr.y))-4}; }
 function splitOf(pr){
   if(pr.arm.rivets) return rivetsOf(pr); // a Rivet Burst's fan of rivets (mole.js)
   if(pr.arm.rain) return rainOf(pr); // Ember Rain's embers (salamander.js)
@@ -243,9 +247,9 @@ function splitOf(pr){
 // Each carries a share of its blast, starts a fresh flight, and blows where it lands
 function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
-  const y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, out=[];
+  const {x,y}=outAt(pr), out=[];
   for(let i=0;i<pr.arm.burst;i++){ const a=h+(i-(pr.arm.burst-1)/2)*2*BURST_SPREAD/Math.max(1,pr.arm.burst-1);
-    out.push({...pr,small:true,piece:true,bolted:false,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
+    out.push({...pr,small:true,piece:true,bolted:false,roof:null,x,y,px:x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
@@ -364,12 +368,12 @@ function hopStep(pr){
 // the clutch's froglets, hatching one after another where it landed. On or against a vehicle they hatch just clear of it,
 // on the side the clutch came down, so they hop into it one by one instead of all popping at once
 function hatch(pr){
-  puff(pr.x,pr.y,'#e8f7c8',8); const out=[];
-  let cx=pr.x;
+  puff(pr.x,pr.y,'#e8f7c8',8); const out=[], y0=pr.roof?pr.roof.y:pr.y; // (one that broke on a cave's roof hatches in the cave, under it: outAt)
+  let cx=pr.roof?pr.roof.x:pr.x;
   for(const q of players){ if(q===pr.owner||q.hp<=0) continue; const clear=VEH_BOX[q.type].rx+14;
     if(Math.abs(cx-q.x)<clear) cx=q.x+(Math.sign(cx-q.x)||-(Math.sign(pr.vx)||pr.owner.facing))*clear; }
-  for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(cx+(i-1.5)*7,1,WORLD_W-2);
-    const g=surfAt(x,pr.y+2), y=g<Infinity?g-2:pr.y; // (one hatched over open air just drops)
+  for(let i=0;i<pr.arm.spawn;i++){ let x=clamp(cx+(i-1.5)*7,1,WORLD_W-2); if(pr.roof&&solidAt(x,y0)) x=cx; // (at a cave's edge, not in its wall)
+    const g=surfAt(x,y0+2), y=g<Infinity?g-2:y0; // (one hatched over open air just drops)
     out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;
@@ -379,7 +383,7 @@ function heave(pr,reach,k){
   const out=[];
   for(const q of players){ if(q===pr.owner||q.hp<=0||q.air) continue;
     if(Math.max(0,Math.abs(q.x-pr.x)-12)>reach) continue;
-    q.air=true; q.shove=null; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
+    q.air=true; q.shove=null; knockedBy(q,pr.owner); out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
       bounces:0,chute:false,burn:0,pierce:0,wait:4,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*pr.arm.uproot*k*(VEH[q.type].slide??1))}}); }
   return out;
 }
@@ -522,6 +526,7 @@ function impact(pr){
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=pr.arm.mud?(d<sp?base:0):base*Math.max(0,1-d/sp); // (mud: the same to all it splashes)
     const warded=q.shield||q.ward>wardNow(); // (a shield soaks the mud too)
+    if(d<sp&&q!==pr.owner) knockedBy(q,pr.owner); // (in its reach: shoved, or the ground under it blown away, a sinking is its owner's KO)
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
     if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult*affK(pr.owner,q)),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.mud&&!warded) muddy(q); // muddied (croc.js)
@@ -559,7 +564,7 @@ function hook(pr,reach,k){
   if(!q) return;
   if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
-  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k*(VEH[q.type].slide??1),ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null;
+  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k*(VEH[q.type].slide??1),ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null; knockedBy(q,pr.owner);
   pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
@@ -581,8 +586,12 @@ function groundPuff(x,y,n){
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
 // by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos).
 // amt already carries by's affinity (affK in affinity.js); damage() only shows its word
+// q hit, shoved, thrown or dragged by enemy by's shot this turn (knockBy, cleared at every turn change: nextTurn in match.js): should
+// it end up in the hazard before the turn is over, that's by's KO (sinkVehicle)
+function knockedBy(q,by){ if(by&&by.team!==q.team&&q.hp>0) q.knockBy=by; }
 function damage(q,amt,color,bx,tx,by){
   if(q.curl) return; // curled up in a Shell Roll, nothing touches it (dung.js)
+  knockedBy(q,by);
   if(shieldBlocks(q)) return; // a crate's shield soaks it, and whatever else lands in the same moment (crates.js)
   if(amt>=HIT_STOP_DMG) hitStop(); // a big hit lands hard (viewport.js)
   if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
@@ -650,7 +659,7 @@ function shove(q,f,R,dir){
 }
 // one step of the fixed clock in a match linked over wifi (update in match.js), a 60th of a second: shoves, falls, the soil in the
 // air, running lava, mines going off, crates coming down and King of the Hill's zone closing in
-function simStep(){ const s=1/60; simT+=s; stepShoves(s); stepFalls(s); stepDebris(); tickLava(s); tickMines(s); tickCrates(s); tickKoth(s); }
+function simStep(){ const s=1/60; simT+=s; simN++; stepShoves(s); stepFalls(s); stepDebris(); tickLava(s); tickMines(s); tickCrates(s); tickKoth(s); }
 function stepShoves(dt){
   const k=Math.min(3,dt*60);
   for(const q of players){ const s=q.shove; if(!s) continue;
@@ -668,5 +677,6 @@ function sinkVehicle(q){
   q.sunk=true; q.sinkT=0; q.fall=null; q.air=false; q.towed=false; q.shove=null;
   hazardSplash(q.x,3); shake=Math.max(shake,reduceMotion?0:6);
   texts.push({x:q.x,y:hazardY()-46,t:'Lost to '+hazardKind().name,life:1.8,c:'#ffffff'});
-  if(q.hp>0){ q.hp=0; killVehicle(q); updateHud(); }
+  if(q.hp>0){ const by=q.knockBy; if(by&&by.team!==q.team) by.kos++; // knocked in by an enemy's shot this turn: its KO (knockedBy)
+    q.hp=0; killVehicle(q); updateHud(); }
 }

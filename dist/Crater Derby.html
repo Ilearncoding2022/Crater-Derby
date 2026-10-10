@@ -658,7 +658,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver">v0.41.0</span></h1>
+  <h1>Crater Derby<span class="ver">v0.42.0</span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -929,7 +929,7 @@ const ARMS={
     {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
     {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}],
   skunk:[
-    {id:'stink',name:'Stink Bomb',tip:'Bursts into a green cloud that drifts with the wind; starting a turn in it hurts',look:'stinkbomb',gas:true,stink:{w:130,turns:6,dmg:10,grow:0}},
+    {id:'stink',name:'Stink Bomb',tip:'A small burst, then a green cloud that drifts with the wind; starting a turn in it hurts',look:'stinkbomb',gas:true,stink:{w:130,turns:6,dmg:10,grow:0}},
     {id:'musk',name:'Musk Spray',tip:'Sprays musk all round the Skunk, as far as you charge: everything it reaches is hurt, blown away and reeks for two turns. The tighter the spray, the harder it hits',look:'muskburst',gas:true,dmg:22,splash:0,crater:0,wind:0,musk:true},
     {id:'bigstink',name:'Big Stink',tip:'One huge cloud that lasts four turns and hurts more each turn',look:'stinkbomb',ult:true,gas:true,dmg:16,splash:50,stink:{w:340,turns:8,dmg:8,grow:3}}],
   shrimp:[
@@ -1114,7 +1114,9 @@ let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shak
 let gState=1, matchSeed=1, turnNo=0, lockOn=false;
 // simT: the fixed clock's own time, counted in its steps (simStep), for what lasts a moment within a turn (a crate shield's grace,
 // wardNow): the match clock (matchT) goes by each device's frames, and a hit could fall either side of a moment's end on two devices
-let simT=0; const wardNow=()=>lockOn?simT:matchT;
+// simN: the same clock's steps counted. While a vehicle aims, the device mirroring it steps the clock only as far as the owner had
+// when it did each thing (sync.js: mirrorStep), so lava running, mines, glides and falls stand the same on both at every step it drives
+let simT=0, simN=0; const wardNow=()=>lockOn?simT:matchT;
 function gSeed(s){ gState=s>>>0; }
 function gRand(){ let t=gState=(gState+0x6D2B79F5)>>>0; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; } // (mulberry32)
 const seedMix=(a,b)=>{ let h=Math.imul((a^0x9E3779B9)>>>0,0x85EBCA6B)^Math.imul(b+1,0xC2B2AE35); h^=h>>>16; h=Math.imul(h,0x7FEB352D); h^=h>>>15; return h>>>0; };
@@ -2788,6 +2790,12 @@ function remapHeight(h){
   kothRemap(k); // King of the Hill's summit, zone, bedrock and undiggable ground (koth.js)
   for(const d of diamonds){ d.y*=k; gemFit(d); } keepDiamonds(0,WORLD_W-1);
   const sy=o=>{ if(o.y!==undefined) o.y*=k; };
+  // what stands on the ground or hangs over it: crates (falling ones keep their share of the way down), walls of ice, lava, stink
+  // clouds and Frost Mines
+  for(const c of crates){ c.y*=k; c.y0*=k; c.land*=k; if(c.fall) c.fall.y*=k; }
+  for(const W of iceWalls){ W.cap*=k; for(let i=0;i<W.base.length;i++) W.base[i]*=k; }
+  for(const c of stinks){ c.y*=k; c.dy*=k; }
+  [lavas,mines].forEach(a=>a.forEach(sy));
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
   remapSkyline(k); remapWeather(k);
@@ -3243,7 +3251,7 @@ function advance(pr,w=wind){
       if(gm==='fly') return 'fly'; if(gm==='hit'){ pr.x=sx; pr.y=sy; return 'hit'; }
       pr.x=sx; pr.y=sy; under=true; break; } }
   if(under){
-    if(!pr.arm.dig&&!pr.arm.cave&&roofed(qx,qy,surfAt(pr.x,pr.y))) return 'hit'; // into a cave's wall or roof: it goes off there
+    if(!pr.arm.dig&&!pr.arm.cave&&roofed(qx,qy,surfAt(pr.x,pr.y))){ pr.roof={x:qx,y:qy}; return 'hit'; } // into a cave's wall or roof: it goes off there (roof: the air it came from, outAt)
     if(pr.hopsLeft>0){ hopOff(pr); return 'fly'; } // a Water Bomb hops on (croc.js)
     if(pr.arm.dig&&!pr.rivet){ startDig(pr); return 'fly'; } // a Drill Charge starts its U (mole.js)
     if(pr.arm.cave){ startCave(pr); return 'fly'; } // a Cave-In starts its tunnel (mole.js)
@@ -3302,6 +3310,10 @@ function reflect(pr,k){
 // where an airstrike flare plants: the ground under where it came down, or right there with no ground under it (it struck a
 // vehicle hovering over a gap)
 function plantY(pr){ const g=surfAt(pr.x,pr.y); return g<Infinity?g-2:pr.y; }
+// where what a shell throws out as it goes off starts (small bombs, quills, shards, froglets): just over the ground it went off on.
+// One that went off in a cave's roof or wall (advance: pr.roof) starts from the air it came out of, not from the top of the rock it's
+// in, which may be a hill's top far above. Free of effects: the computer's simulation asks too
+function outAt(pr){ return pr.roof?{x:pr.roof.x,y:pr.roof.y}:{x:pr.x,y:Math.min(pr.y,surfAt(pr.x,pr.y))-4}; }
 function splitOf(pr){
   if(pr.arm.rivets) return rivetsOf(pr); // a Rivet Burst's fan of rivets (mole.js)
   if(pr.arm.rain) return rainOf(pr); // Ember Rain's embers (salamander.js)
@@ -3311,9 +3323,9 @@ function splitOf(pr){
 // Each carries a share of its blast, starts a fresh flight, and blows where it lands
 function burstOf(pr){
   const k=pr.kick||{vx:-pr.vx*0.3,vy:-Math.abs(pr.vy)*0.4}, sp=Math.max(3*SHOT_K,Math.hypot(k.vx,k.vy)), h=Math.atan2(Math.min(k.vy,-1.5*SHOT_K),k.vx);
-  const y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, out=[];
+  const {x,y}=outAt(pr), out=[];
   for(let i=0;i<pr.arm.burst;i++){ const a=h+(i-(pr.arm.burst-1)/2)*2*BURST_SPREAD/Math.max(1,pr.arm.burst-1);
-    out.push({...pr,small:true,piece:true,bolted:false,x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
+    out.push({...pr,small:true,piece:true,bolted:false,roof:null,x,y,px:x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:pr.dmg*BURST_DMG,splash:pr.splash*BURST_SPLASH,crater:pr.crater*BURST_CRATER,
       r:3.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,kick:null,safe:8}); }
   return out;
 }
@@ -3432,12 +3444,12 @@ function hopStep(pr){
 // the clutch's froglets, hatching one after another where it landed. On or against a vehicle they hatch just clear of it,
 // on the side the clutch came down, so they hop into it one by one instead of all popping at once
 function hatch(pr){
-  puff(pr.x,pr.y,'#e8f7c8',8); const out=[];
-  let cx=pr.x;
+  puff(pr.x,pr.y,'#e8f7c8',8); const out=[], y0=pr.roof?pr.roof.y:pr.y; // (one that broke on a cave's roof hatches in the cave, under it: outAt)
+  let cx=pr.roof?pr.roof.x:pr.x;
   for(const q of players){ if(q===pr.owner||q.hp<=0) continue; const clear=VEH_BOX[q.type].rx+14;
     if(Math.abs(cx-q.x)<clear) cx=q.x+(Math.sign(cx-q.x)||-(Math.sign(pr.vx)||pr.owner.facing))*clear; }
-  for(let i=0;i<pr.arm.spawn;i++){ const x=clamp(cx+(i-1.5)*7,1,WORLD_W-2);
-    const g=surfAt(x,pr.y+2), y=g<Infinity?g-2:pr.y; // (one hatched over open air just drops)
+  for(let i=0;i<pr.arm.spawn;i++){ let x=clamp(cx+(i-1.5)*7,1,WORLD_W-2); if(pr.roof&&solidAt(x,y0)) x=cx; // (at a cave's edge, not in its wall)
+    const g=surfAt(x,y0+2), y=g<Infinity?g-2:y0; // (one hatched over open air just drops)
     out.push({x,y,px:x,py:y,owner:pr.owner,arm:pr.arm,look:'froglet',froglet:true,piece:true,dmg:pr.dmg,splash:pr.splash,crater:pr.crater,windF:0,splits:0,r:3.4,age:OWN_AGE,
       air:pr.air,trail:[],bounces:0,chute:false,burn:0,pierce:0,wait:0,gun:false,vx:0,vy:0,hop:{left:HOPS,rest:6+i*7,air:false}}); }
   return out;
@@ -3447,7 +3459,7 @@ function heave(pr,reach,k){
   const out=[];
   for(const q of players){ if(q===pr.owner||q.hp<=0||q.air) continue;
     if(Math.max(0,Math.abs(q.x-pr.x)-12)>reach) continue;
-    q.air=true; q.shove=null; out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
+    q.air=true; q.shove=null; knockedBy(q,pr.owner); out.push({x:q.x,y:q.y,px:q.x,py:q.y,owner:pr.owner,arm:pr.arm,look:'throw',dmg:0,splash:0,crater:0,windF:0,splits:0,r:1,age:OWN_AGE,air:0,trail:[],
       bounces:0,chute:false,burn:0,pierce:0,wait:4,gun:false,vx:0,vy:0,toss:{q,vy:-Math.sqrt(2*G*pr.arm.uproot*k*(VEH[q.type].slide??1))}}); }
   return out;
 }
@@ -3590,6 +3602,7 @@ function impact(pr){
     const d=q===pr.direct?0:Math.max(0,Math.hypot(pr.x-q.x,pr.y-q.y)-12);
     const sp=reachTo(q); let raw=pr.arm.mud?(d<sp?base:0):base*Math.max(0,1-d/sp); // (mud: the same to all it splashes)
     const warded=q.shield||q.ward>wardNow(); // (a shield soaks the mud too)
+    if(d<sp&&q!==pr.owner) knockedBy(q,pr.owner); // (in its reach: shoved, or the ground under it blown away, a sinking is its owner's KO)
     if(raw>0.5&&!pr.quill&&q.quills>0) raw+=cashQuills(q); // a blast drives the quills stuck in it home (quills.js)
     if(raw>0.5){ if(raw>most){ hurt=q; most=raw; } damage(q,Math.round(raw*mult*affK(pr.owner,q)),'#ffe08a',pr.x,undefined,pr.owner); if(pr.quill&&(q===pr.direct||d<sp*0.5)) stickQuill(q); if(!reduceMotion){ slowT=Math.max(slowT,0.25); cam.bump=Math.max(cam.bump,0.08); } // a quill sticks in
       if(pr.arm.mud&&!warded) muddy(q); // muddied (croc.js)
@@ -3627,7 +3640,7 @@ function hook(pr,reach,k){
   if(!q) return;
   if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); return; } // Deep Roots: the anchor only hurts
   const b=VEH_BOX[q.type], ox=clamp(pr.x-q.x,-b.rx,b.rx), oy=clamp(pr.y-q.y,-b.cy-b.ry*0.5,-b.cy*0.7); // held on the hull, clear of the ground
-  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k*(VEH[q.type].slide??1),ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null;
+  pr.tow={q,dir:Math.sign(pr.vx)||pr.owner.facing,left:TOW_D*k*(VEH[q.type].slide??1),ox,oy,h:Math.atan2(pr.vy,pr.vx),vy:0,n:0}; q.shove=null; knockedBy(q,pr.owner);
   pr.x=q.x+ox; pr.y=q.y+oy; q.towed=true;
 }
 // a thunderhead's strike: a jagged bolt from the cloud to the ground under it (drawn by fx.js), then an ordinary blast there
@@ -3649,8 +3662,12 @@ function groundPuff(x,y,n){
 // ticks) to add amt to, held over the target without the white flash, which rapid ticks would keep lit. Returns the text
 // by: the vehicle whose shot did it, if any: what an enemy loses counts as its damage dealt (dealt), and finishing one as a KO (kos).
 // amt already carries by's affinity (affK in affinity.js); damage() only shows its word
+// q hit, shoved, thrown or dragged by enemy by's shot this turn (knockBy, cleared at every turn change: nextTurn in match.js): should
+// it end up in the hazard before the turn is over, that's by's KO (sinkVehicle)
+function knockedBy(q,by){ if(by&&by.team!==q.team&&q.hp>0) q.knockBy=by; }
 function damage(q,amt,color,bx,tx,by){
   if(q.curl) return; // curled up in a Shell Roll, nothing touches it (dung.js)
+  knockedBy(q,by);
   if(shieldBlocks(q)) return; // a crate's shield soaks it, and whatever else lands in the same moment (crates.js)
   if(amt>=HIT_STOP_DMG) hitStop(); // a big hit lands hard (viewport.js)
   if(by&&by.team!==q.team&&q.hp>0){ by.dealt+=Math.min(q.hp,amt); if(q.hp<=amt) by.kos++; }
@@ -3718,7 +3735,7 @@ function shove(q,f,R,dir){
 }
 // one step of the fixed clock in a match linked over wifi (update in match.js), a 60th of a second: shoves, falls, the soil in the
 // air, running lava, mines going off, crates coming down and King of the Hill's zone closing in
-function simStep(){ const s=1/60; simT+=s; stepShoves(s); stepFalls(s); stepDebris(); tickLava(s); tickMines(s); tickCrates(s); tickKoth(s); }
+function simStep(){ const s=1/60; simT+=s; simN++; stepShoves(s); stepFalls(s); stepDebris(); tickLava(s); tickMines(s); tickCrates(s); tickKoth(s); }
 function stepShoves(dt){
   const k=Math.min(3,dt*60);
   for(const q of players){ const s=q.shove; if(!s) continue;
@@ -3736,7 +3753,8 @@ function sinkVehicle(q){
   q.sunk=true; q.sinkT=0; q.fall=null; q.air=false; q.towed=false; q.shove=null;
   hazardSplash(q.x,3); shake=Math.max(shake,reduceMotion?0:6);
   texts.push({x:q.x,y:hazardY()-46,t:'Lost to '+hazardKind().name,life:1.8,c:'#ffffff'});
-  if(q.hp>0){ q.hp=0; killVehicle(q); updateHud(); }
+  if(q.hp>0){ const by=q.knockBy; if(by&&by.team!==q.team) by.kos++; // knocked in by an enemy's shot this turn: its KO (knockedBy)
+    q.hp=0; killVehicle(q); updateHud(); }
 }
 </script>
 <script>/* js/storms.js */
@@ -4314,7 +4332,8 @@ function drawKothMini(mx,R){
 'use strict';
 
 // A cloud ages at the same turn changes as the weather (stormTick in storms.js: every turn in 1v1, twice a round of play with more),
-// sliding STINK_DRIFT world units downwind per unit of wind each time, and settles on whatever ground it drifts over.
+// sliding STINK_DRIFT world units downwind per unit of wind each time (stinkDrift), settling on whatever ground it drifts over and
+// stopping against a wall; over the hazard (no ground under it above the surface: stinkWet) it fades.
 // It hangs about a third of its width high (STINK_H0 to STINK_H1) and hugs the ground under it: at each x it rests on the surface
 // there (stinkFloorAt), sinking into dips (down to STINK_SINK of its height below its floor) and climbing rises; ground rising more
 // than its height is a wall it stops against. A vehicle is in it when its hull is within the cloud's width and it stands no higher
@@ -4331,27 +4350,39 @@ let stinks=[], stinkN=0, stinkCv=null; // live clouds: {id,x,y,w,h,left,age,dmg,
 
 function resetStinks(){ stinks=[]; }
 const stinkH=w=>clamp(w*0.36,STINK_H0,STINK_H1);
-// the ground a cloud rests on at x: the surface under its old floor (climbing a rise up to its own height), or where it was over open air
-function stinkFloor(x,y,h){ const g=surfAt(x,y-h); return g<Infinity?g:y; }
 // the floor at x of a cloud h high whose own floor is y0: the ground there, held to STINK_SINK times h below y0 (it hangs over deeper
 // holes, and over open air stays level); null where the ground rises more than h over y0 (a wall)
 function stinkFloorAt(x,y0,h){ const g=surfAt(x,y0-h); return !(g<Infinity)?y0:g<y0-h+1?null:Math.min(g,y0+h*STINK_SINK); }
-// the Stink Bomb or Big Stink has burst: its cloud, on the ground under the burst
+// drifts cloud c d along: a few units at a time, settling on the ground as it goes (down slopes, over dips, up rises no taller than
+// itself), and stopping against a wall (stinkFloorAt: null), never landing on the ground on top of it
+function stinkDrift(c,d){
+  const n=Math.ceil(Math.abs(d)/4);
+  for(let i=0;i<n;i++){ const x=c.x+d/n, f=stinkFloorAt(x,c.y,c.h); if(f===null) break; c.x=x; c.y=f; }
+}
+// is cloud c over the hazard: no ground under it above the hazard's surface (hanging over open water, or sunk into it)
+const stinkWet=c=>hazardOn()&&!(surfAt(c.x,c.y-1)<hazardY());
+// the Stink Bomb or Big Stink has burst: its cloud, on the ground under the burst. One that burst on a cave's roof settles in the
+// cave, under the air it came out of (advance in combat.js: pr.roof), not on the ground on top of the rock. Over the hazard it fades
 function addStink(pr){
-  const S=pr.arm.stink, h=stinkH(S.w), g=surfAt(pr.x,pr.y-12), y=g<Infinity&&g-pr.y<200?g:pr.y;
-  stinks.push({id:++stinkN,x:pr.x,y,w:S.w,h,left:S.turns,age:0,dmg:S.dmg,grow:S.grow,owner:pr.owner,dx:pr.x,dy:y,a:0,dying:false});
+  const S=pr.arm.stink, h=stinkH(S.w), o=pr.roof||pr, g=pr.roof?surfAt(o.x,o.y):surfAt(o.x,o.y-12), y=g<Infinity&&g-o.y<200?g:o.y;
+  const c={id:++stinkN,x:o.x,y,w:S.w,h,left:S.turns,age:0,dmg:S.dmg,grow:S.grow,owner:pr.owner,dx:o.x,dy:y,a:0,dying:false};
+  if(stinkWet(c)) c.dying=true;
+  stinks.push(c);
 }
-// the cloud q stands in (at x, y), if any; never one of its own. pad widens every cloud (the computer steers clear by it)
-function stinkAt(q,x=q.x,y=q.y,pad=0){
-  for(const c of stinks){ if(c.dying||c.owner===q) continue;
-    if(Math.abs(x-c.x)>=c.w/2+VEH_BOX[q.type].rx*0.5+pad) continue;
-    const f=stinkFloorAt(clamp(x,c.x-c.w/2,c.x+c.w/2),c.y,c.h); if(f!==null&&y>f-c.h-pad&&y<f+STINK_UNDER) return c; }
-  return null;
+// is q (standing at x, y) in cloud c? Never in one of its own. pad widens the cloud (the computer steers clear by it)
+function stinkIn(c,q,x=q.x,y=q.y,pad=0){
+  if(c.dying||c.owner===q||Math.abs(x-c.x)>=c.w/2+VEH_BOX[q.type].rx*0.5+pad) return false;
+  const f=stinkFloorAt(clamp(x,c.x-c.w/2,c.x+c.w/2),c.y,c.h); return f!==null&&y>f-c.h-pad&&y<f+STINK_UNDER;
 }
+// the cloud q stands in (at x, y), if any
+function stinkAt(q,x=q.x,y=q.y,pad=0){ return stinks.find(c=>stinkIn(c,q,x,y,pad))||null; }
 // what a cloud costs vehicle q starting its turn in it: more for each turn it has aged, if it grows, less for a Skunk (stinkK), double once
 // double damage is on, and with its owner's affinity (affinity.js)
 const stinkK=q=>VEH[q.type].stinkK??1;
 const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1)*affK(c.owner,q));
+// of the clouds q stands in, the one that stings it worst (only one stings a turn: clouds piled on one spot hurt no more than the worst
+// of them), or null
+function stinkWorst(q){ let w=null, n=-1; for(const c of stinks){ if(!stinkIn(c,q)) continue; const d=stinkDmg(c,q); if(d>n){ w=c; n=d; } } return w; }
 // soaked by Musk Spray: it reeks for its next REEK_TURNS turns, n a turn (a fresh soaking starts them over)
 function reek(q,by,n){
   if(q===by||q.hp<=0) return; // (its own musk never soaks a Skunk)
@@ -4399,10 +4430,10 @@ function muskFor(p,tgt){
 function stinkTurn(p){
   if(stormTick()) for(const c of stinks){ if(c.dying) continue;
     if(--c.left<=0){ c.dying=true; continue; }
-    c.age++; c.x+=wind*STINK_DRIFT; c.y=stinkFloor(c.x,c.y,c.h);
-    if(c.x<-c.w/2||c.x>WORLD_W+c.w/2||hazardOn()&&c.y>=hazardY()) c.dying=true; } // blown off the map, or over the hazard
+    c.age++; stinkDrift(c,wind*STINK_DRIFT);
+    if(c.x<-c.w/2||c.x>WORLD_W+c.w/2||stinkWet(c)) c.dying=true; } // blown off the map, or over the hazard
   const news=[];
-  if(p.hp>0){ const c=stinkAt(p);
+  if(p.hp>0){ const c=stinkWorst(p);
     if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
   if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round((p.reekDmg??REEK_DMG)*stinkK(p)*(doubleOn?2:1)*affK(p.reekBy,p)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
   return news.join(' · ');
@@ -4932,9 +4963,9 @@ function cashQuills(q){
 // a Burr Bomb's ring: quills thrown out of its burst every way over the top, each a short flight of its own. Free of randomness: the
 // computer's simulation throws them too (simulateAll in ai.js)
 function burrOf(pr){
-  const n=pr.arm.burr, out=[], y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, sp=RING_V*SHOT_K;
+  const n=pr.arm.burr, out=[], {x,y}=outAt(pr), sp=RING_V*SHOT_K; // (outAt: under a cave's roof it broke on, combat.js)
   for(let i=0;i<n;i++){ const a=-Math.PI+0.3+(Math.PI-0.6)*i/(n-1);
-    out.push({...pr,quill:true,piece:true,look:'quill',x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:RING_DMG,splash:RING_SPLASH,crater:0,windF:0.4,r:2.4,
+    out.push({...pr,quill:true,piece:true,look:'quill',roof:null,x,y,px:x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:RING_DMG,splash:RING_SPLASH,crater:0,windF:0.4,r:2.4,
       age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,safe:4,burn:0,thrust:0,charged:false,bolted:false}); }
   return out;
 }
@@ -4993,7 +5024,7 @@ function boulderPush(pr){
   for(const q of players){ if(q.hp<=0||q===pr.owner||q.sunk||q.air||q.towed||!vehHitR(q,pr.x,pr.y,pr.r)) continue;
     if(Math.sign(q.x-pr.x)!==dir) continue; // only what's ahead of it
     if(VEH[q.type].rooted){ pr.rv*=0.6; if(!pr.saidRooted){ pr.saidRooted=true; tagText(q,'Rooted','#c8ffb0',1.2); } continue; }
-    if(!q.shove||q.shove.left<3) q.shove={left:(Math.abs(pr.rv)*4+4)*(VEH[q.type].slide??1),dir};
+    if(!q.shove||q.shove.left<3) q.shove={left:(Math.abs(pr.rv)*4+4)*(VEH[q.type].slide??1),dir}; knockedBy(q,pr.owner); // (into the hazard: its KO, combat.js)
     pr.rv*=0.985; }
 }
 
@@ -5405,9 +5436,7 @@ function breathStep(pr){
 function breathFire(pr){
   const B=pr.breath, o=pr.owner, full=pr.arm.breath;
   for(const q of players){ if(q===o||q.hp<=0||B.hit.has(q)) continue;
-    const b=VEH_BOX[q.type], cx=q.x-B.x0, cy=q.y-b.cy-B.y0, along=cx*B.ux+cy*B.uy; if(along<0||along>B.d+b.rx*0.5) continue;
-    const off=Math.abs(cx*B.uy-cy*B.ux); if(off>along*Math.tan(BREATH_CONE)+b.ry*0.8+4) continue;
-    if(!lineClear(B.x0,B.y0,q.x,q.y-b.cy,b.rx*0.7)) continue;
+    const along=breathReaches(pr,q); if(along<0) continue;
     B.hit.add(q);
     const u=clamp(along/full,0,1), n=pr.dmg+(BREATH_FAR-pr.dmg)*u;
     damage(q,Math.round(n*(doubleOn?2:1)*affK(o,q)),'#ffb15a',B.x0,undefined,o); }
@@ -5416,6 +5445,13 @@ function breathFire(pr){
     particles.push({x:B.x0+ux*d0,y:B.y0+uy*d0,vx:ux*sp,vy:uy*sp-0.4,life:0.12+B.reach/BREATH_V/60*(0.75+Math.random()*0.4),s:7+Math.random()*6,kind:'flame',c:Math.random()<0.35?'#fff1a0':Math.random()<0.5?'#ffb13a':'#ff6a1a'}); }
   if(pr.age%4===0) effects.push({kind:'smoke',fire:true,x:pr.x,y:pr.y-4,r:5+Math.random()*4,vx:B.ux*0.8,vy:-0.7,life:0.45,max:0.6});
   if(pr.age%3===0) effects.push({kind:'flash',x:pr.x,y:pr.y,r:22,c:'255,150,60',life:0.12,max:0.12});
+}
+// has the flame's front reached q, inside the cone and with a clear line from the jaws? How far along the cone it is, or -1. Free of
+// effects: the computer's simulation asks too, for every vehicle the breath would burn (flySim in ai.js)
+function breathReaches(pr,q){
+  const B=pr.breath, b=VEH_BOX[q.type], cx=q.x-B.x0, cy=q.y-b.cy-B.y0, along=cx*B.ux+cy*B.uy; if(along<0||along>B.d+b.rx*0.5) return -1;
+  const off=Math.abs(cx*B.uy-cy*B.ux); if(off>along*Math.tan(BREATH_CONE)+b.ry*0.8+4) return -1;
+  return lineClear(B.x0,B.y0,q.x,q.y-b.cy,b.rx*0.7)?along:-1;
 }
 // no ground between (x0, y0) and (x1, y1), but for the last skip units (inside the target)
 function lineClear(x0,y0,x1,y1,skip){
@@ -5503,8 +5539,8 @@ const glideV=s=>clamp(s.left*0.09,0.35,MOVE_SPEED);
 /* ---------- Icicle Lance ---------- */
 // the shards: sprayed on ahead the way the lance was going, climbing a little so they carry, clear of the hull it struck (safe)
 function shardsOf(pr){
-  const dir=Math.sign(pr.vx)||pr.owner.facing, sp=Math.max(3*SHOT_K,Math.hypot(pr.vx,pr.vy)*SHARD_K), y=Math.min(pr.y,surfAt(pr.x,pr.y))-4;
-  return SHARD_A.map(a=>({...pr,shard:true,piece:true,bolted:false,look:'shard',x:pr.x,y,px:pr.x,py:y,vx:dir*Math.cos(a)*sp,vy:-Math.sin(a)*sp,
+  const dir=Math.sign(pr.vx)||pr.owner.facing, sp=Math.max(3*SHOT_K,Math.hypot(pr.vx,pr.vy)*SHARD_K), {x,y}=outAt(pr); // (outAt: under a cave's roof it broke on, combat.js)
+  return SHARD_A.map(a=>({...pr,shard:true,piece:true,bolted:false,look:'shard',roof:null,x,y,px:x,py:y,vx:dir*Math.cos(a)*sp,vy:-Math.sin(a)*sp,
     dmg:SHARD_DMG,splash:14,crater:4,windF:0.3,r:2.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,safe:8}));
 }
 const SHARD_DMG=10;
@@ -5884,8 +5920,11 @@ const BERM_TXT='#d8b88a';
 /* ---------- the blade ---------- */
 // p is stopped by a step `rise` high driving in dir: if it's low enough, the blade clears everything ahead standing above the ground
 // it drives on (up to DOZE_H plus a little over it) and it drives on. Soil flies off the blade. true if it plowed
+let plowN=0; // plows made: a plow can cut the ground on a step that then goes nowhere (a cave's roof, the world's edge), and the
+// device mirroring it has to make that step too (netDrive in sync.js)
 function plow(p,dir,rise){
   if(rise>DOZE_H) return false;
+  plowN++;
   const gy=p.y+8, x0=Math.round(p.x+dir*2), x1=Math.round(p.x+dir*DOZE_REACH), xa=Math.min(x0,x1), xb=Math.max(x0,x1);
   cutGround(xa,xb,()=>[gy-DOZE_H-8,gy-0.6],2);
   markTerrain(xa-TILE_M,xb+TILE_M);
@@ -6338,27 +6377,32 @@ function simulate(p,ang,pw,w){
 // comes apart (only when its splits are left on), 'call' for an airstrike's flare
 // A stink cloud reaches past its blast (spread: its half width, plus a turn's drift), as do a gust (downwind) and Chain Lightning's
 // jumps; a Snap Shot says how far along its reach it did its work (peak, 0..1: it hits hardest at 1); Ball Lightning lists the
-// vehicles it arcs to on the way (arcs)
+// vehicles it arcs to on the way (arcs). A Twister and Flame Breath go on past the first vehicle they reach, catching every one in their
+// way: caught lists them all (a Twister's hit is the first it reaches; Flame Breath ends where its flame does)
 function flySim(p,pr,w,vs){
-  const arcs=[], spread=pr.arm.lava?(pr.lavaW??pr.arm.lava.w)/2+60:pr.arm.cave?pr.arm.cave/2:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
-  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist,arcs});
+  const arcs=[], caught=[], spread=pr.arm.lava?(pr.lavaW??pr.arm.lava.w)/2+60:pr.arm.cave?pr.arm.cave/2:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
+  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist,arcs,caught});
+  let twHit=null; // (a Twister's first vehicle: it goes on to the end of its run for the rest)
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
     if(pr.arm.arc&&r==='fly') for(const q of vs) if(q!==p&&!arcs.includes(q)&&inArc(pr.x,pr.y,q,w)) arcs.push(q);
-    if(r==='out'||r==='gone') return null;
+    if(pr.breath){ for(const q of vs) if(q!==p&&!caught.includes(q)&&breathReaches(pr,q)>=0) caught.push(q); // everything the cone burns (dragon.js)
+      if(r==='out') return at({x:pr.x,y:pr.y}); continue; }
+    if(r==='out'||r==='gone') return twHit?at(twHit):null;
     if(r==='split') return at({x:pr.x,y:pr.y,kind:'split'});
     if(r==='hit'||r==='call'||r==='hatch') return at({x:pr.x,y:pr.y,kind:r});
     if(r==='zap') return at({x:pr.x,y:gSky(pr.x)});
-    if(pr.tw){ for(const q of vs) if(q!==p&&twisterCatches(pr,q)) return at({x:q.x,y:q.y-VEH_BOX[q.type].cy,hit:q}); continue; } // a Twister: the first vehicle it reaches (yacht.js)
+    if(pr.tw){ for(const q of vs) if(q!==p&&!caught.includes(q)&&twisterCatches(pr,q)){ caught.push(q); if(!twHit) twHit={x:q.x,y:q.y-VEH_BOX[q.type].cy,hit:q}; } continue; } // a Twister: every vehicle on its run (yacht.js)
     if(pr.cloud||pr.tun||pr.dig||pr.cave||pr.dive) continue;
     if(pr.skipT>0) pr.skipT--;
     for(const q of vs){ if(q===p&&(pr.age<=OWN_AGE||pr.arm.leap||pr.arm.lunge)||q===pr.skipQ&&pr.skipT>0) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(!vehHit(q,c.x,c.y)) continue;
       if(pr.arm.cave&&!pr.cave){ const g=surfAt(c.x,c.y); if(g<Infinity){ pr.x=c.x; pr.y=g+2; startCave(pr); break; } } // a Cave-In tunnels on from under it (mole.js)
       if(pr.hopsLeft>0){ const b=VEH_BOX[q.type]; pr.x=c.x; pr.y=c.y; hopOff(pr,q.y-b.cy-b.ry); pr.skipQ=q; pr.skipT=24; break; } // a Water Bomb hops on off it, to burst further on (croc.js)
+      if(pr.arm.twister){ pr.x=c.x; pr.y=c.y; startTwister(pr,w); break; } // a Twister striking a vehicle touches down under it and runs on (stepProjectiles)
       return at({...c,hit:q}); }
   }
-  return null;
+  return twHit?at(twHit):null;
 }
 // everywhere one trigger pull does its work: each shell of a volley (pellets, a salvo, a swarm), each bomblet a split makes, a
 // bouncer's two small bombs, and an airstrike's missiles (spread round the flare, as stepProjectiles drops them, less their jitter)
@@ -6382,8 +6426,10 @@ function simulateAll(p,ang,pw,w){
 function hurtsTeam(p,l,selfOk){
   if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
   if(l.arcs&&l.arcs.some(q=>q.team===p.team)) return true; // Ball Lightning arcing to a teammate (never its own Phoenix)
+  if(l.caught&&l.caught.some(q=>q.team===p.team&&!(selfOk&&q===p))) return true; // a Twister's run or Flame Breath's cone catching a teammate
   const A=ARMS[p.type][p.wpn], R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!(A.leap||A.dive); // (Deep Dig's cave never hurts the bulldozer)
-  return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
+  const Rp=A.stink?(l.splash||0)*1.5+40:R; // (a Skunk's own cloud never hurts it: for itself, only the burst counts. stink.js)
+  return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<(q===p?Rp:R));
 }
 // may the computer drive on in dir: not over a drop or into the hazard, not into a stink cloud it's clear of, and not right up to
 // the enemy it's after (away: backing off from one too close to shoot at safely, until it's AI_CLOSE off; escape: getting out of a
@@ -6478,7 +6524,7 @@ function* planAI(p){
   function* solve(tg,ok,st=5,all,selfOk){ rng(); const top=[], A=ARMS[p.type][p.wpn], S=A.snap||A.tongue, a0=A.dive?mn:Math.max(mn,-35);
     const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
       if(A.tongue&&l.hit!==tg) e+=AI_HIT;
-      if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
+      if(l.arcs&&l.arcs.includes(tg)||l.caught&&l.caught.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way, a Twister or Flame Breath that catches it, counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
     if(S) for(let a=a0;a<=a1;a++){ const l=sim(a,100,perceived); if(flown) yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
     else for(let a=a0;a<=a1;a+=st) for(let w=15;w<=100;w+=st){ const l=sim(a,w,perceived); if(flown) yield; keep(a,w,l); }
@@ -6734,7 +6780,7 @@ function newMatch(o){
   // the HUD filled in (as it will be in a moment) before the stage is measured: empty on the first match, it was shorter, and that
   // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized. The last map is
   // dropped first (ground null), so a HUD taller or shorter than last match's never stretches it, with these unplaced vehicles on it
-  matchSeed=o&&Number.isInteger(o.seed)?o.seed>>>0:newSeed(); turnNo=0; simT=0; depN=0; lockOn=!!(o&&o.lock);
+  matchSeed=o&&Number.isInteger(o.seed)?o.seed>>>0:newSeed(); turnNo=0; simT=0; simN=0; depN=0; lockOn=!!(o&&o.lock);
   const R=o&&Array.isArray(o.roster)?o.roster:roster(); players=R.map((r,i)=>({id:i, team:r.team, slot:r.slot, type:r.type, hp:VEH[r.type].hp, wpn:0, turns:0, ults:0})); cur=0;
   updateArms(); updateHud(); ground=null; resize();
   withSeed(matchSeed,()=>genTerrain(R.length,o&&o.viewH)); gSeed(seedMix(matchSeed,0xFFFF)); // (the same map for the same seed and height)
@@ -6784,6 +6830,7 @@ function nextTurn(){
   if(!armOK(p,p.wpn)) switchArm(p,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); // it keeps last turn's shot, the ultimate too while a charge is left; else the first it can use (hud.js)
   charging=false; power=0; ai=null; clearHolds();
   const stink=[stinkTurn(p),lavaTurn(p),emberTurn(p)].filter(Boolean).join(' · '); // stink clouds age and drift, and they and the reek act on p (stink.js); lava ages and burns (dragon.js); an ember stuck in it burns (salamander.js)
+  for(const q of players) q.knockBy=null; // a knock into the hazard counts as a KO only in the turn it came (combat.js), and these burns at a turn's start are no knock
   mineTurn(); // Frost Mines wait out their time (snowmobile.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)
@@ -6891,6 +6938,7 @@ function update(dt){
   if(p.remote) mirrorStep(p); // (played on the other device: what it did, played back)
   if(phase!=='over') matchT+=dt;
   if(!lockOn){ stepShoves(dt); stepFalls(dt); } // vehicles knocked back, falling or sinking (combat.js)
+  else if(p.remote&&(phase==='banner'||phase==='aim')) acc=0; // (mirrored: stepped as far as its owner had, mirrorStep in sync.js)
   else { acc+=dt; for(let n=0;acc>=1/60&&n<8;n++){ acc-=1/60; if(phase==='flight') stepProjectiles(); simStep(); } } // linked over wifi: one fixed clock for all of it (core.js)
   if(p.isAI && !p.remote && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
@@ -6905,7 +6953,7 @@ function update(dt){
         ai.t+=dt; if(ai.t>0.4){
           const go=ai.crate?!ai.crate.gone&&aiCanDrive(p,ai.drive,false,true):ai.hill?Math.abs(p.x-koth.cx)>ai.stop&&aiCanDrive(p,ai.drive,false,false,true):(!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD)||lavaAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape);
           if(go&&ai.hill&&(p.fall||p.shove)){} // (dropped into a crater on the way up the hill: it drives on once it lands)
-          else if(go&&netDrive(p,ai.drive,dt*60)) stormVehicle(p);
+          else if(go&&netDrive(p,ai.drive,dt*60)) netStorm(p);
           else { if(ai.crate) p.crateSkip=ai.crate; if(!ai.crate||!ai.crate.gone) p.drove=true; ai=null; startAI(p); } } // (with the crate claimed, it may still drive on)
       } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
@@ -6923,7 +6971,7 @@ function update(dt){
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt,armOf(p)); }
       if((holds.left||holds.right) && !charging) netDrive(p,holds.left?-1:1,k);
       if(charging&&dragPtr===null) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100; // (a drag sets it: input.js)
-      stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
+      netStorm(p); // driving into a lightning column or a cyclone (storms.js; netStorm: noted for the mirror, sync.js)
       if(turnT<=0){ cmdSkip('time'); charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
     }
   } else if(phase==='flight'){
@@ -6982,8 +7030,8 @@ function gameOver(){
   overPlace=kh?teamIds().map(t=>wt===null||t===wt?1:2):teamIds().map(t=>1+teamIds().filter(u=>fellRank(u)>fellRank(t)).length);
   const mine=wt===null?[]:players.filter(q=>q.team===wt), up=mine.filter(q=>q.hp>0), w=overWin=wt===null?null:up.length?up:mine; // (a winner on points may have nobody up at the whistle)
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title=wt===null?(setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):(linkedMatch()?wt===myTeam():teamName(wt)==='You')?'You win':teamName(wt)+' wins';
-  $('#winner').textContent=$('#winner').dataset.t=title;
+  const title=wt===null?(kh||setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):(linkedMatch()?wt===myTeam():teamName(wt)==='You')?'You win':teamName(wt)+' wins';
+  $('#winner').textContent=$('#winner').dataset.t=title; // (a draw in King of the Hill is level on points: nobody was destroyed)
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   if(kh){ const P=koth.pts, lead=wt===null?P[0]:P[wt], other=wt===null?P[1]:P[1-wt];
     $('#overSub').textContent=(wt===null?'Level on points and on health. Call it a draw.':koth.tie?'Level on points at '+lead+', won on health left':lead+' points to '+other)+' · '+scene;
@@ -10307,8 +10355,8 @@ if(typeof module==='object'&&module.exports) module.exports={qrMatrix};
 // knows this tab by its id (kept for the tab's life, so a reload keeps it too). Messages are JSON objects {t:type,...}:
 // netSend sends one to the other device, netOn(type,fn) hears them, and these from the relay or this file itself:
 //   state  net.state changed: 'off' (not served by the relay), 'idle' (could join; net.why 'kicked' when the host let this seat
-//          go), 'connecting', 'open' (seated), 'lost' (trying again), 'full' (both seats taken, or the relay runs another version
-//          of the game: net.why)
+//          go), 'connecting', 'open' (seated), 'lost' (trying again), 'full' (both seats taken, the relay runs another version
+//          of the game, or another tab of this one took its seat: net.why 'full', 'version', 'replaced')
 //   seat   {role, peer, locked}: seated, as 'host' or 'guest'; peer: the other device is connected
 //   peer   {on}: the other device came or went
 'use strict';
@@ -10348,6 +10396,9 @@ function netOpen(){
   ws.onmessage=e=>{ if(net.ws!==ws) return; net.heard=performance.now(); let m; try{ m=JSON.parse(e.data); } catch(_){ return; } if(m&&typeof m.t==='string') netHear(m); };
   ws.onclose=e=>{ if(net.ws!==ws) return; net.ws=null; netStopBeat();
     if(e.code===4001){ net.want=false; net.role=null; net.peer=false; netState('idle','kicked'); return; } // the host let this seat go: it stays off
+    // another tab with this one's id took the seat (a duplicated tab copies its sessionStorage): this one stays off, or the two
+    // would take it back from each other for ever
+    if(e.code===4003){ net.want=false; net.role=null; net.peer=false; netState('full','replaced'); return; }
     if(net.state==='full'||!net.want){ if(!net.want&&net.state!=='full') netState('idle'); return; } netRetry(); };
   ws.onerror=()=>{}; // (onclose follows)
 }
@@ -10508,7 +10559,9 @@ function lobbyShow(){
   if(st==='off') return;
   let title='', sub='', qr=false, go=null, off=null;
   const btn=(label,fn)=>({label,fn});
-  if(st==='full'){ title='This server is in use'; sub=net.why==='version'?'It runs another version of the game: reload this page.':'Two devices are already linked on it.';
+  if(st==='full'&&net.why==='replaced'){ title='Linked in another tab'; sub='This game is open in another tab of this browser, and that one has the link now.';
+    go=btn('Link this tab instead',()=>{ netState('idle'); joinNet(); }); }
+  else if(st==='full'){ title='This server is in use'; sub=net.why==='version'?'It runs another version of the game: reload this page.':'Two devices are already linked on it.';
     go=btn('Try again',()=>{ netState('idle'); joinNet(); }); }
   else if(st==='idle'){ title='Play over wifi'; sub=net.why==='kicked'?'The host disconnected this device.':'Link this device with another on the same wifi, for a match between the two.';
     go=btn('Link a device',joinNet); }
@@ -10546,8 +10599,11 @@ document.addEventListener('DOMContentLoaded',()=>{ netProbe().then(ok=>{ let sta
 // the host, the guest's team (its AI slots too) on the guest. The other device mirrors it (q.remote).
 // While a vehicle has its turn, its owner sends what it does, every CMD_MS, in order ('cmd'): each drive step that did anything, with
 // the exact frame's worth it drove (so the mirror drives the very same path through the same lava, storms, crates and heaps of soil),
-// a Snowmobile's glide, the aim, weapon and charge as they change (for the picture), the shot (fired from exactly where the owner's
-// vehicle stood, as it aimed: any drift is mended there), or the turn lost (time's up, nobody to shoot at). The mirror plays them back.
+// a lightning column entered or left, a Snowmobile's glide, the aim, weapon and charge as they change (for the picture), the shot
+// (fired from exactly where the owner's vehicle stood, as it aimed: any drift is mended there), or the turn lost (time's up, nobody to
+// shoot at). Each carries the fixed clock's step it happened at (at: simN in core.js), and every message how far the owner's clock
+// has got: the mirror plays them back at those very steps, its clock stepped only as far as the owner's had (mirrorStep), so the lava,
+// mines, glides and falls the owner drove among stand the same on the mirror.
 // Turn changes are the host's alone ('act'): once the host's turn has settled it sends a snapshot of the match (every vehicle, the
 // weather, clouds, lava, mines, ice, crates, diamonds, the clock and the turn order, and the ground's columns changed since the last
 // one), and the guest takes it on and runs the very same turn change (settleEnd in match.js). A checksum of the whole ground comes with
@@ -10555,24 +10611,27 @@ document.addEventListener('DOMContentLoaded',()=>{ netProbe().then(ok=>{ let sta
 // device has caught up: loaded, and on the same turn.
 'use strict';
 
-const CMD_MS=50;
-const sync={out:[], sent:0, last:'', inQ:[], inbox:[], colsHit:null, fullNext:false, start:null, away:false, resync:false, held:false, waitReady:false, resume:null};
+const CMD_MS=50, MIRROR_STEPS=30, RESUME_TURN_S=8; // how often commands go; the most clock steps a mirror catches up a frame; least time left on a turn picked back up after a dropout
+const sync={out:[], sent:0, sentN:-1, tickTo:0, last:'', inQ:[], inbox:[], colsHit:null, fullNext:false, start:null, away:false, resync:false, held:false, waitReady:false, resume:null};
 const devOf=t=>t===1?'guest':'host';
 const linkedMatch=()=>lockOn&&lobby.linked;
 // a new match (newMatch): who plays which vehicle here, and nothing left over from the last one
 // (R: its roster, kept with its seed and map height, to make it again on a device that comes back: syncResyncNow)
 function syncStart(R){
   for(const q of players) q.remote=linkedMatch()&&devOf(q.team)!==net.role;
-  Object.assign(sync,{out:[], sent:0, last:'', inQ:[], inbox:[], colsHit:linkedMatch()&&net.role==='host'?new Set():null, fullNext:false,
+  Object.assign(sync,{out:[], sent:0, sentN:-1, tickTo:0, last:'', inQ:[], inbox:[], colsHit:linkedMatch()&&net.role==='host'?new Set():null, fullNext:false,
     start:{roster:R, seed:matchSeed, viewH:terra.H0}, away:false, resync:false, held:false, waitReady:false, resume:null});
 }
 
 /* ---------- the owner's side ---------- */
-// p driving one step (driveStep in match.js), noted for the mirror when it moved or turned
-// (with where it ended up: the mirror lands there whatever else it found on the way, a crate picked up a moment sooner or later
-// changing how far it could go)
-function netDrive(p,dir,k){ const f0=p.facing, ok=driveStep(p,dir,k); if(linkedMatch()&&!p.remote&&(ok||p.facing!==f0)) sync.out.push({k:'d',d:dir,s:k,x:p.x,y:p.y,m:p.moves,f:p.facing}); return ok; }
-function cmdPush(c){ if(linkedMatch()) sync.out.push(c); }
+// p driving one step (driveStep in match.js), noted for the mirror when it did anything: moved, turned, ended a glide, or plowed (a
+// Bulldozer's plow can cut the ground on a step that then goes nowhere: dozer.js). With where it ended up: the mirror lands there
+function netDrive(p,dir,k){ const f0=p.facing, s0=p.shove, w0=plowN, ok=driveStep(p,dir,k);
+  if(ok||p.facing!==f0||p.shove!==s0||plowN!==w0) cmdPush({k:'d',d:dir,s:k,x:p.x,y:p.y,m:p.moves,f:p.facing}); return ok; }
+// p checked against the lightning columns (stormVehicle in storms.js), noted when it went into one or out: the mirror checks then too
+function netStorm(p){ const b=p.inBolt; stormVehicle(p); if(p.inBolt!==b) cmdPush({k:'z'}); }
+// a command, at this step of the fixed clock (only this device's own vehicles make them)
+function cmdPush(c){ if(linkedMatch()&&!players[cur].remote){ c.at=simN; sync.out.push(c); } }
 // the shot, from where it stands as it is now (fire in match.js, before it changes anything)
 function cmdFire(p,pw){ cmdPush({k:'f',pw,a:p.angle,w:p.wpn,x:p.x,y:p.y,fa:p.facing,mv:p.moves,u:p.ults}); cmdFlush(true); }
 function cmdSkip(why){ cmdPush({k:'x',why}); cmdFlush(true); }
@@ -10581,31 +10640,37 @@ function cmdFlush(now){
   if(!linkedMatch()) return;
   const t=performance.now(); if(!now&&t-sync.sent<CMD_MS) return;
   const p=players[cur];
-  if(p&&!p.remote&&phase==='aim'){ const st=[p.angle.toFixed(2),p.wpn,charging?1:0,Math.round(power)].join(); if(st!==sync.last){ sync.last=st; sync.out.push({k:'s',a:p.angle,w:p.wpn,c:charging?1:0,p:power}); } }
-  if(!sync.out.length) return;
-  netSend('cmd',{n:turnNo,c:sync.out}); sync.out=[]; sync.sent=t;
+  if(p&&!p.remote&&phase==='aim'){ const st=[p.angle.toFixed(2),p.wpn,charging?1:0,Math.round(power)].join(); if(st!==sync.last){ sync.last=st; cmdPush({k:'s',a:p.angle,w:p.wpn,c:charging?1:0,p:power}); } }
+  const tick=p&&!p.remote&&(phase==='banner'||phase==='aim')&&simN!==sync.sentN; // (how far this clock has got, for the mirror to step to)
+  if(!sync.out.length&&!tick) return;
+  netSend('cmd',{n:turnNo,c:sync.out,at:simN}); sync.out=[]; sync.sent=t; sync.sentN=simN;
 }
 
 // a new turn (nextTurn): nothing of the last one's left waiting, and the new one's aim goes out from the start
-function syncTurn(){ sync.inQ=[]; sync.last=''; }
+function syncTurn(){ sync.inQ=[]; sync.last=''; sync.tickTo=0; }
 
 /* ---------- the mirror's side ---------- */
-// plays back what the owner did, in order, as far as it can now: a drive step waits while the vehicle is falling or knocked back
-// (the owner couldn't drive then either), the shot and the turn lost wait for the aim
+// plays back what the owner did, in order, each at the step of the fixed clock it was done at, stepping the clock (simStep) up to it
+// first and then on to as far as the owner's has got, MIRROR_STEPS a frame at most (the rest the next frame). Called every frame
+// while the owner's vehicle has its turn (update in match.js), in place of this device's own clock
 function mirrorStep(p){
-  const Q=sync.inQ;
+  const Q=sync.inQ; let left=MIRROR_STEPS;
+  const upTo=n=>{ while(simN<n&&left>0){ simStep(); left--; } return simN>=n; };
   if(phase==='banner'&&Q.length){ phase='aim'; turnT=TURN_S; } // the owner is aiming already
   while(Q.length){ const c=Q[0];
-    if(c.k==='d'){ if(phase!=='aim'||p.fall||p.shove&&!p.shove.glide) return; Q.shift(); driveStep(p,c.d,c.s); Object.assign(p,{x:c.x,y:c.y,moves:c.m,facing:c.f}); stormVehicle(p); continue; }
-    if(c.k==='g'){ if(p.fall) return; Q.shift(); startGlide(p,c.d); continue; }
-    if(c.k==='s'){ Q.shift(); if(phase!=='aim') continue; if(p.wpn!==c.w&&armOK(p,c.w)) switchArm(p,c.w); p.angle=c.a; charging=!!c.c; power=c.p; updateArms(); continue; }
-    if(phase!=='aim') return;
+    if(phase!=='aim') return; // (the shot or the turn's end played: the rest is the host's turn change)
+    if(!upTo(c.at)) return;
     Q.shift();
+    if(c.k==='d'){ driveStep(p,c.d,c.s); Object.assign(p,{x:c.x,y:c.y,moves:c.m,facing:c.f}); continue; }
+    if(c.k==='z'){ stormVehicle(p); continue; }
+    if(c.k==='g'){ startGlide(p,c.d); continue; }
+    if(c.k==='s'){ if(p.wpn!==c.w&&armOK(p,c.w)) switchArm(p,c.w); p.angle=c.a; charging=!!c.c; power=c.p; updateArms(); continue; }
     if(c.k==='f'){ Object.assign(p,{ults:c.u,wpn:c.w,angle:c.a,x:c.x,y:c.y,facing:c.fa,moves:c.mv}); fire(p,c.pw); continue; }
     if(c.k==='x'){ charging=false; power=0; setControls(false);
       if(c.why==='pass'){ banner('Turn passed',p.name+' has nobody to shoot at',1100); phase='settle'; endT=0.6; }
       else { banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; } }
   }
+  if(phase==='banner'||phase==='aim') upTo(sync.tickTo);
 }
 
 /* ---------- snapshots ---------- */
@@ -10642,13 +10707,13 @@ function colsSum(){ let h=2166136261; for(const c of cols){ h=Math.imul(h^c.leng
 function makeSnap(){
   const xs=sync.fullNext?cols.map((_,x)=>x):[...(sync.colsHit||[])].sort((a,b)=>a-b); sync.fullNext=false; if(sync.colsHit) sync.colsHit.clear();
   const P=players.map(q=>{ const o={}; for(const k in q){ if(LOCAL_KEYS.has(k)) continue; const e=enc(q[k]); if(e!==undefined) o[k]=e; } return o; });
-  return {turnNo, matchT, simT, depN, air:particles.filter(q=>q.dep).map(q=>q.did), cur, wind, turnTeam, teamAt:[...teamAt], teamFell:[...teamFell], fallN, doubleOn, sdZapped, gState,
+  return {turnNo, matchT, simT, simN, depN, air:particles.filter(q=>q.dep).map(q=>q.did), cur, wind, turnTeam, teamAt:[...teamAt], teamFell:[...teamFell], fallN, doubleOn, sdZapped, gState,
     koth:{zw:koth.zw, zwTo:koth.zwTo, pts:[...koth.pts], scored:koth.scored, final:koth.final, tie:koth.tie},
     ns:[stormN,stinkN,lavaN,mineN,crateN], players:P, crates:crates.map(encOwn), storms:enc(storms.map(c=>({...c,strike:null}))), stinks:enc(stinks), lavas:enc(lavas),
     mines:enc(mines), iceWalls:enc(iceWalls), diamonds:enc(diamonds), cols:xs.map(x=>[x,...cols[x].map(encRun)]), cs:colsSum()};
 }
 function applySnap(S){
-  turnNo=S.turnNo; matchT=S.matchT; simT=S.simT; cur=S.cur;
+  turnNo=S.turnNo; matchT=S.matchT; simT=S.simT; simN=S.simN; cur=S.cur;
   // soil still in the air on the host lands here too, once; any other this device has in the air the host's ground already has
   const air=new Set(S.air); for(const q of particles) if(q.dep&&!air.has(q.did)) q.dep=0; depN=Math.max(depN,S.depN);
   wind=S.wind; turnTeam=S.turnTeam; S.teamAt.forEach((v,i)=>{ teamAt[i]=v; }); S.teamFell.forEach((v,i)=>{ teamFell[i]=v; });
@@ -10676,7 +10741,7 @@ function applyAct(m){
 function syncPump(){
   const B=sync.inbox;
   while(B.length){ const m=B[0];
-    if(m.t==='cmd'){ if(m.n<turnNo){ B.shift(); continue; } if(m.n>turnNo||phase==='loading') return; B.shift(); const p=players[cur]; if(p&&p.remote) sync.inQ.push(...m.c); continue; }
+    if(m.t==='cmd'){ if(m.n<turnNo){ B.shift(); continue; } if(m.n>turnNo||phase==='loading') return; B.shift(); const p=players[cur]; if(p&&p.remote){ sync.inQ.push(...m.c); if(m.at>sync.tickTo) sync.tickTo=m.at; } continue; }
     if(m.t==='act'){ if(phase==='loading'||m.snap.turnNo>turnNo) return; B.shift(); if(m.snap.turnNo===turnNo) applyAct(m); continue; }
     B.shift();
   }
@@ -10702,26 +10767,35 @@ function peerWait(){
   if(!inMatch()){ $('#pauseNote').hidden=true; $('#resume').disabled=false; return; }
   if(!ok){ sync.away=true; sync.asked=false; sync.waitReady=false;
     if(playing()&&phase!=='over'&&(!host||phase==='banner'||phase==='aim'||sync.held)&&!paused) setPaused(true,true); }
-  else if(sync.away&&host){ sync.away=false; sync.resync=true; if(paused||!playing()||phase==='over') syncResyncNow(); }
+  else if(sync.away&&host){ sync.away=false; syncResyncSoon(); }
   else if(sync.away&&!sync.asked){ sync.asked=true; netSend('rejoin'); } // (the guest asks too: a dropout too short for the relay to notice never tells the host)
   const wait=!ok||sync.away||sync.waitReady;
   $('#pauseNote').hidden=!wait; $('#resume').disabled=wait;
-  $('#pauseNote').textContent=net.state!=='open'?'Lost the connection. Trying again\u2026':!net.peer?'Waiting for '+otherName()+'\u2019s device to come back\u2026':'Getting back in step with '+otherName()+'\u2026';
+  $('#pauseNote').textContent=net.why==='replaced'?'This match carries on in another tab of this browser.':net.state!=='open'?'Lost the connection. Trying again\u2026':!net.peer?'Waiting for '+otherName()+'\u2019s device to come back\u2026':'Getting back in step with '+otherName()+'\u2026';
 }
 netOn('peer',peerWait); netOn('state',peerWait); netOn('seat',peerWait);
 // the host, at a turn's end with the guest away: it waits there
 function syncHold(){ if(sync.held) return; sync.held=true; setPaused(true,true); peerWait(); }
 function fullSetup(){ return {rules:{mode:setup.mode, teams:setup.teams, teamSize:setup.teamSize, map:Object.assign({},setup.map)},
   teams:[0,1,2,3].map(t=>({t, slots:slotsOf(t), name:t<2?setup.names.player[t]:setup.names.cpu[t]}))}; }
+// whether the host is at a point to put the guest back in step: aiming (or its banner), held or settled at a turn's end, or out of
+// the match's play. A shot in the air or a turn still settling is played out first (the guest, paused, waits), and the guest gets it
+// as that turn's end (update in match.js calls syncResyncNow there): sent at once, it would start the turn that just fired over
+const resyncPoint=()=>!playing()||phase==='over'||sync.held||phase==='banner'||phase==='aim';
+function syncResyncSoon(){
+  sync.resync=true;
+  if(resyncPoint()) syncResyncNow();
+  else if(paused) setPaused(false,true); // (paused by the guest as it went: the host plays the shot out, the guest waits for it)
+}
 function syncResyncNow(){
-  const at=sync.held?'act':!playing()||phase==='over'?'over':'aim';
-  sync.held=false; sync.resync=false; sync.fullNext=true; sync.inQ=[]; sync.inbox=[];
-  netSend('resync',{at, start:sync.start, setup:fullSetup(), snap:makeSnap()});
+  const at=sync.held||playing()&&phase==='settle'?'act':!playing()||phase==='over'?'over':'aim'; // (settle: at its end, from update)
+  sync.held=false; sync.resync=false; sync.fullNext=true; sync.inQ=[]; sync.inbox=[]; sync.out=[]; sync.last=''; sync.tickTo=0; sync.sentN=-1; // (out: this device's own steps are in the snapshot)
+  netSend('resync',{at, start:sync.start, setup:fullSetup(), snap:makeSnap(), turnT:phase==='aim'?turnT:TURN_S}); // (turnT: the time left on a turn under way)
   if(playing()&&phase!=='over'){ sync.waitReady=true; if(!paused) setPaused(true,true); }
   if(at==='act'){ phase='settle'; endT=0; settleEnd(); } // (the guest runs the same turn's end)
   peerWait();
 }
-netOn('rejoin',()=>{ if(net.role!=='host'||!inMatch()||sync.waitReady) return; sync.away=false; sync.resync=true; if(paused||!playing()||phase==='over'||phase==='banner'||phase==='aim') syncResyncNow(); });
+netOn('rejoin',()=>{ if(net.role!=='host'||!inMatch()||sync.waitReady) return; sync.away=false; syncResyncSoon(); });
 netOn('ready',()=>{ if(net.role!=='host'||!sync.waitReady) return; sync.waitReady=false; peerWait(); setPaused(false); });
 netOn('resync',m=>{
   if(net.role!=='guest'||!m.start||!Number.isInteger(m.start.seed)) return;
@@ -10732,12 +10806,12 @@ netOn('resync',m=>{
   unpause(); newMatch({roster:R, seed:m.start.seed, viewH:m.start.viewH, lock:true}); sync.resume=m; // (made again: then syncResume, once it's loaded)
 });
 function syncResume(m){
-  sync.resume=null; sync.inQ=[]; sync.away=false; sync.asked=false; sync.held=false;
+  sync.resume=null; sync.inQ=[]; sync.out=[]; sync.last=''; sync.tickTo=0; sync.sentN=-1; sync.away=false; sync.asked=false; sync.held=false;
   projectiles=[];
   applySnap(m.snap);
   if(m.at==='act'){ phase='settle'; endT=0; settleEnd(); }
   else if(m.at==='over'){ projectiles=[]; gameOver(); }
-  else { const p=players[cur]; phase='aim'; turnT=TURN_S; bannerT=0; charging=false; power=0; ai=null; clearHolds();
+  else { const p=players[cur]; phase='aim'; turnT=clamp(Number.isFinite(m.turnT)?m.turnT:TURN_S,RESUME_TURN_S,TURN_S); bannerT=0; // (the time it had left, a few seconds at least to take it back up) charging=false; power=0; ai=null; clearHolds();
     setControls(!p.isAI&&!p.remote); startAI(p); updateArms(); lastShotTick(p);
     banner('Back in step',(p.team===myTeam()?(p.isAI?'Your team':'Your turn'):p.name+"'s turn")+' \u00b7 carrying on',1200); }
   updateHud(); snapCamera(); unpause(); peerWait(); netSend('ready');

@@ -21,9 +21,9 @@ function cashQuills(q){
 // a Burr Bomb's ring: quills thrown out of its burst every way over the top, each a short flight of its own. Free of randomness: the
 // computer's simulation throws them too (simulateAll in ai.js)
 function burrOf(pr){
-  const n=pr.arm.burr, out=[], y=Math.min(pr.y,surfAt(pr.x,pr.y))-4, sp=RING_V*SHOT_K;
+  const n=pr.arm.burr, out=[], {x,y}=outAt(pr), sp=RING_V*SHOT_K; // (outAt: under a cave's roof it broke on, combat.js)
   for(let i=0;i<n;i++){ const a=-Math.PI+0.3+(Math.PI-0.6)*i/(n-1);
-    out.push({...pr,quill:true,piece:true,look:'quill',x:pr.x,y,px:pr.x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:RING_DMG,splash:RING_SPLASH,crater:0,windF:0.4,r:2.4,
+    out.push({...pr,quill:true,piece:true,look:'quill',roof:null,x,y,px:x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:RING_DMG,splash:RING_SPLASH,crater:0,windF:0.4,r:2.4,
       age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,safe:4,burn:0,thrust:0,charged:false,bolted:false}); }
   return out;
 }

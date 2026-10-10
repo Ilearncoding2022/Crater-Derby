@@ -27,9 +27,9 @@ The tests need Chrome, Brave or Edge. Set `CHROME` to the browser's path if it i
 
 | File | Job |
 | --- | --- |
-| `tools/serve.js` | Serves `Crater Derby.html`, `css/` and `js/` only (anything else is a 404), answers `/net/info`, and relays WebSocket messages between two seats, host and guest. Its own WebSocket code, no packages. Prints the LAN address and a terminal QR code. |
+| `tools/serve.js` | Serves `Crater Derby.html`, `css/` and `js/` only (anything else is a 404), answers `/net/info`, and relays WebSocket messages between two seats, host and guest. Its own WebSocket code, no packages. Prints the LAN address and a terminal QR code. A seat whose page went is held 30 s (`SEAT_HOLD_MS`); during a match 10 minutes (`LOCK_HOLD_MS`), or until the other seat leaves. |
 | `js/qr.js` | QR encoder (byte mode, level M, versions 1 to 10). Used by the setup screen and by `serve.js`. |
-| `js/net.js` | The page's connection: `netProbe` (was the page served by the relay?), `netJoin`, `netSend(t,obj)`, `netOn(t,fn)`, `netLeave`. Keeps a seat through dropouts and reloads (tab id in `sessionStorage`), reconnects with backoff, pings every 3 s. |
+| `js/net.js` | The page's connection: `netProbe` (was the page served by the relay?), `netJoin`, `netSend(t,obj)`, `netOn(t,fn)`, `netLeave`. Keeps a seat through dropouts and reloads (tab id in `sessionStorage`), reconnects with backoff, pings every 3 s. A duplicated tab shares the id: the newer one takes the seat, and the older stops (`full`, why `replaced`) with a button to link it instead. |
 | `js/lobby.js` | The shared setup screen and the bar over the teams (`#netBar`). Who owns what: `ownsTeam(t)`, `setsRules()`, `myTeam()`. Linking and unlinking, `lobbyStart`. |
 | `js/sync.js` | The linked match: ownership (`q.remote`), command recording and playback, turn-change snapshots, pause and quit sync, dropouts and resync. |
 | `js/core.js` | `gRand`, `gSeed`, `withSeed`, `seedMix`, `lockOn`, `simT`, `wardNow`: the determinism groundwork. |
@@ -42,14 +42,16 @@ Both devices run the whole match. They stay identical because:
 
 - **One seed.** The host's Start sends `{roster, seed, viewH}`. The map is made under `withSeed(matchSeed)`, at the host's view height (`terra.H0`), and each device then views it at its own height without stretching it (`resize` skips `remapHeight` when `lockOn`).
 - **Gameplay randomness comes from `gRand()`**, reseeded at every turn from `seedMix(matchSeed, turnNo)`. That covers wind, storms, crates, airstrike spread, storm strikes, the opening team, and the velocities and sizes of soil-carrying chunks. Purely visual effects use `Math.random`.
-- **One fixed clock** in a linked match (`lockOn`): `update` runs `simStep()` at 60 steps a second, counted from the shot (`fire` resets `acc`). That steps shells, shoves, falls, soil chunks (`stepDebris`), lava, mines, crates and the hill zone. `simT` is that clock's own time. `wardNow()` reads it for a crate shield's grace window.
+- **One fixed clock** in a linked match (`lockOn`): `update` runs `simStep()` at 60 steps a second, counted from the shot (`fire` resets `acc`). That steps shells, shoves, falls, soil chunks (`stepDebris`), lava, mines, crates and the hill zone. `simT` is that clock's own time, `simN` its steps counted. `wardNow()` reads `simT` for a crate shield's grace window.
+- **While a vehicle aims, the mirror doesn't run its own clock.** The owner's commands each carry the step they happened at (`at: simN`), and every `cmd` message says how far the owner's clock has got. The mirror (`mirrorStep`) steps the clock up to each command's step before playing it, then on to that mark, 30 steps a frame at most. So lava running, mines, glides and falls stand the same on both at every step the owner drove, and the state at the shot is identical. From the shot on, each device runs its own clock again (`fire` resets `acc`): nothing outside the shell's own flight changes the match then.
 - **Nothing reads the camera.** Airstrike missiles and the Glacier Drop start from a fixed height when `lockOn`.
 
 ### Ownership and commands (step 4)
 
 - The host owns team 0 and the computer teams (2 and 3). The guest owns team 1, its AI slots included. The other device mirrors a vehicle it doesn't own (`q.remote`): no input, and no AI thinking for it.
-- During its turn the owner records commands (`sync.out`) and sends them every 50 ms as `{t:'cmd', n:turnNo, c:[...]}`:
-  - `d`: a drive step that did something, with its exact frame fraction `s` and where it ended (`x, y, m` for moves, `f` for facing). The mirror runs `driveStep` with the same arguments, for its side effects (plow, lava, storms), then sets the end position.
+- During its turn the owner records commands (`sync.out`, through `cmdPush`, which stamps each with `at: simN`) and sends them every 50 ms as `{t:'cmd', n:turnNo, c:[...], at:simN}`, also with no commands while the owner's clock moves on during its banner and aim:
+  - `d`: a drive step that did something (moved, turned, ended a glide, or plowed: a Bulldozer's plow can cut the ground on a step that then fails, `plowN`), with its exact frame fraction `s` and where it ended (`x, y, m` for moves, `f` for facing). The mirror runs `driveStep` with the same arguments, for its side effects (plow, lava), then sets the end position.
+  - `z`: the vehicle went into a lightning column or out of one (`netStorm` around `stormVehicle`). The mirror checks it then, and only then.
   - `g`: a Snowmobile glide starting.
   - `s`: the aim, weapon, charging flag and power, for the picture.
   - `f`: the shot, carrying weapon, angle, power, x, y, facing, moves and ults. The mirror snaps to them, then calls `fire`.
@@ -62,8 +64,10 @@ Both devices run the whole match. They stay identical because:
 ### Dropouts (step 5)
 
 - A device that loses the other pauses with a note on the pause menu (`#pauseNote`). The guest stops where it is. The host plays on to a still point first: aiming, or the end of a turn (`syncHold`).
+- When the guest is back, the host puts it back in step only at a still point (`resyncPoint`, `syncResyncSoon`). With a shot in the air or a turn still settling, the host plays it out first (unpausing itself if the guest's pause had stopped it), and the guest, still paused, gets it as that turn's end (`at:'act'`). Sent at once, it would start the turn that had just fired over on the guest.
 - When both are connected again, the host sends `resync`: `{at, start, setup, snap}`, where `at` is `aim`, `act` or `over`, and the snapshot carries every column. A guest still in that match applies it in place. A reloaded guest makes the match again from the seed (`newMatch`, then `syncResume` once it has loaded), and replies `ready`. The host stays paused until then.
 - The guest also sends `rejoin` after its own dropout, since a quick one may never reach the host.
+- A resync drops any commands not yet sent (`sync.out`) on both: the snapshot already holds what they did.
 - A reloaded host has lost the match. On its setup it links again and sends `lobby`, and the guest, still in the match, leaves it with the notice "That match ended on the host's device." `lobbySync` therefore never sends during a match (`lockOn`).
 
 ### Messages
@@ -75,7 +79,7 @@ Both devices run the whole match. They stay identical because:
 | `ping`, `leave`, `lock {on}`, `kick` | page to relay | Keepalive; give up the seat; seats held during a match (host); free the guest's seat (host) |
 | `lobby {rules, teams}` / `picks {slots, name}` | host to guest / guest to host | Each side's part of the setup |
 | `bye`, `start {roster, seed, viewH}` | either / host | Disconnect on purpose; start (also used for restart and rematch) |
-| `cmd {n, c}` | owner to mirror | The current turn's commands |
+| `cmd {n, c, at}` | owner to mirror | The current turn's commands, and how far the owner's clock has got |
 | `act {snap}`, `need` | host / guest | Turn change; "my ground differs, send all of it" |
 | `pause {on}`, `quit` | either | Pause both; back to the setup |
 | `resync`, `ready`, `rejoin` | host / guest / guest | Dropout recovery |
@@ -86,11 +90,11 @@ Anything new that changes the match (a weapon, vehicle, crate, hazard or timer) 
 
 1. **Draw gameplay randomness from `gRand()`, never `Math.random()`.** Keep `Math.random` for what only the eye sees, so that how many particles a device draws never shifts the sequence.
 2. **Never draw `gRand()`, or change the match, under a device-only condition**: `reduceMotion`, the camera or zoom, `busyK()` or particle counts, the screen size, or what's on screen.
-3. **Step anything that moves or times gameplay on the fixed clock** when `lockOn`: in `simStep`, not with a frame's `dt`. Time windows within a turn use `wardNow()` or `simT`, not `matchT`.
+3. **Step anything that moves or times gameplay on the fixed clock** when `lockOn`: in `simStep`, not with a frame's `dt`. Time windows within a turn use `wardNow()` or `simT`, not `matchT`. Anything the owner's frame does while aiming, outside `simStep`, that can change the match needs a command, as the mirror doesn't run those frames (see `netStorm`).
 4. **A new state field on a vehicle** is sent in snapshots automatically. If it's only for drawing, add it to `LOCAL_KEYS` in `sync.js`. A new gameplay list (like `lavas`) must be added to `makeSnap` and `applySnap`.
 5. **Change the ground only through functions that call `syncCol`** (`cutGround`, `deposit`, `heapUp` and the rest already do), or `sync.colsHit` misses it.
 6. **Soil-carrying chunks need a `did:++depN`** where `dep` is set.
-7. **New player input during a turn must go through a command** (see `netDrive`, `cmdFire`), or the mirror won't see it.
+7. **New player input during a turn must go through a command** (see `netDrive`, `netStorm`, `cmdFire`), or the mirror won't see it. Record every call that changed anything, even one that returns false.
 8. Then run `node tools/test-wifi.mjs`. If the determinism suite fails, it prints the first field that differs.
 
 ## Tests
@@ -99,13 +103,13 @@ Each file in `tools/wifi-test/` says at its top what it checks. The shared harne
 
 | Suite | Checks |
 | --- | --- |
-| `relay` | Pages served and refused, seats, relaying, holds, kick, leave, Origin check |
-| `connect` | Two tabs connect, relay restart, reload keeps the seat, page from disk stays offline |
+| `relay` | Pages served and refused, seats, relaying, holds (and a match's hold running out or lifted), kick, leave, Origin check |
+| `connect` | Two tabs connect, relay restart, a duplicated tab doesn't fight over the seat, reload keeps the seat, page from disk stays offline |
 | `setup` | Shared setup both ways, permissions, Start gives the same map, disconnect restores each device's own setup |
 | `determinism` | Same match in two tabs (different sizes, frame rates and `Math.random` seeds) identical at every turn change; `NEG=1` must fail |
-| `match` | Three whole linked matches over the relay: no drift, no full-ground resends, same ending; `DEBUG_DRIFT=1` prints differing map chunks |
+| `match` | Three whole linked matches over the relay: the same on both at every shot and every turn change, no full-ground resends, same ending; `DEBUG_DRIFT=1` prints differing map chunks and the hits around a difference at a shot |
 | `menus` | Pause sync, Restart and Rematch (host only), dropout wait, New game together |
-| `dropouts` | Guest reload (host's turn, own turn), guest and host connection cuts, host reload, reload on the results |
+| `dropouts` | Guest reload (host's turn, own turn), guest and host connection cuts, host reload, reload on the results, the guest's phone locked during a shot (back in step at the turn's end, never aiming the turn that fired), the guest cut off on its own turn (it keeps the time it had left) |
 | `repair` | Corrupted guest ground is noticed and repaired |
 | `solo` | Unlinked deathmatch and King of the Hill still play to the end |
 
@@ -131,7 +135,8 @@ Gotchas when writing or debugging tests:
 - **Different browser engines.** Safari and Chrome may round some maths differently. Snapshots correct anything at each turn change, and a full-ground resend shows up as a console warning on the guest ("the ground differs from the host's"). If it happens often, look at which weapon came before it.
 - **A portrait phone as guest** sees the host's world with a lot of plain sky above it, because the world is made for the host's screen shape.
 - **Crates in linked matches** count as landed the moment they drop; only the picture floats down. A vehicle that reaches the spot fast grabs one before it's drawn landing.
-- **A turn under way restarts after a dropout**, from where the host had the vehicle. A shot in the air is played out on the host first.
+- **A turn under way restarts after a dropout**, from where the host had the vehicle, with the time the host had left on it (8 s at least: `RESUME_TURN_S`). A shot in the air is played out on the host first.
+- **Drift found and fixed (2026-10-10):** `match` used to fail about one run in ten, often after the guest's Bulldozer fired Rock Lob. There were three causes, none to do with Rock Lob itself. A plow that cut the ground on a step that then failed wasn't recorded (`plowN`). Lightning-column zaps were checked at different moments by owner and mirror (`netStorm`, `z`). And the mirror ran its own clock while aiming (the `at` marks). With all three fixed, 25 runs in a row came out identical at every shot and every turn change.
 - **A host reload ends the match.** Continuing it would need the host to keep the match somewhere, for example in `sessionStorage`.
 - **One match per relay, two seats.** More devices (up to four teams), spectators or room codes would need relay and lobby changes.
 - **The relay has no authentication.** It only checks that the WebSocket's Origin matches its host. Anyone on the same network who opens the page can take a free seat. It's meant for a home network.

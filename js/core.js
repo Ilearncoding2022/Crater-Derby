@@ -126,7 +126,7 @@ const ARMS={
     {id:'tongue',name:'Tongue Lash',tip:'Near-straight and short: charge sets the reach; hits hard, no blast',look:'tongue',dmg:24,splash:6,crater:0,tongue:650},
     {id:'spawn',name:'Frogspawn',tip:'Hatches four froglets that hop to the enemy and pop',look:'spawn',ult:true,dmg:14,splash:28,crater:8,spawn:4}],
   skunk:[
-    {id:'stink',name:'Stink Bomb',tip:'Bursts into a green cloud that drifts with the wind; starting a turn in it hurts',look:'stinkbomb',gas:true,stink:{w:130,turns:6,dmg:10,grow:0}},
+    {id:'stink',name:'Stink Bomb',tip:'A small burst, then a green cloud that drifts with the wind; starting a turn in it hurts',look:'stinkbomb',gas:true,stink:{w:130,turns:6,dmg:10,grow:0}},
     {id:'musk',name:'Musk Spray',tip:'Sprays musk all round the Skunk, as far as you charge: everything it reaches is hurt, blown away and reeks for two turns. The tighter the spray, the harder it hits',look:'muskburst',gas:true,dmg:22,splash:0,crater:0,wind:0,musk:true},
     {id:'bigstink',name:'Big Stink',tip:'One huge cloud that lasts four turns and hurts more each turn',look:'stinkbomb',ult:true,gas:true,dmg:16,splash:50,stink:{w:340,turns:8,dmg:8,grow:3}}],
   shrimp:[
@@ -311,7 +311,9 @@ let projectiles=[], particles=[], texts=[], effects=[], tufts=[], motes=[], shak
 let gState=1, matchSeed=1, turnNo=0, lockOn=false;
 // simT: the fixed clock's own time, counted in its steps (simStep), for what lasts a moment within a turn (a crate shield's grace,
 // wardNow): the match clock (matchT) goes by each device's frames, and a hit could fall either side of a moment's end on two devices
-let simT=0; const wardNow=()=>lockOn?simT:matchT;
+// simN: the same clock's steps counted. While a vehicle aims, the device mirroring it steps the clock only as far as the owner had
+// when it did each thing (sync.js: mirrorStep), so lava running, mines, glides and falls stand the same on both at every step it drives
+let simT=0, simN=0; const wardNow=()=>lockOn?simT:matchT;
 function gSeed(s){ gState=s>>>0; }
 function gRand(){ let t=gState=(gState+0x6D2B79F5)>>>0; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; } // (mulberry32)
 const seedMix=(a,b)=>{ let h=Math.imul((a^0x9E3779B9)>>>0,0x85EBCA6B)^Math.imul(b+1,0xC2B2AE35); h^=h>>>16; h=Math.imul(h,0x7FEB352D); h^=h>>>15; return h>>>0; };

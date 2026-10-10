@@ -1,7 +1,7 @@
 // The relay on its own, driven from Node: the pages it serves (and refuses), seats, passing messages both ways, rejoining, a third
-// device turned away, big messages, holding seats, a replaced connection, letting the guest go, leaving, and another site refused
+// device turned away, big messages, holding seats, a replaced connection, letting the guest go, leaving, a match's hold running out or lifted, and another site refused
 import {PORT,startRelay,check,sleep,finish} from './harness.mjs';
-await startRelay({SEAT_HOLD_MS:'1500'});
+await startRelay({SEAT_HOLD_MS:'1500',LOCK_HOLD_MS:'4000'});
 const B='http://127.0.0.1:'+PORT;
 
 const get=async p=>{ const r=await fetch(B+p); return {code:r.status, type:r.headers.get('content-type'), text:await r.text()}; };
@@ -61,7 +61,14 @@ const S6=page('g'.repeat(32)); m=await S6.next('seat'); check(m.role==='guest','
 S6.send({t:'kick'}); await sleep(100); check(S6.closed===null&&!A.closed,'a guest can\'t let anyone go');
 A.send({t:'leave'}); m=await S6.next('peer'); check(m.on===false,'the host leaving tells the guest');
 const H2=page('h'.repeat(32)); m=await H2.next('seat'); check(m.role==='host','a new page takes the freed host seat');
+H2.send({t:'lock',on:true}); await sleep(50); H2.ws.close(); await S6.next('peer'); await sleep(1700);
+const X1=page('i'.repeat(32)); m=await X1.next('full'); check(!!m,'in a match a host that went keeps its seat a while');
+await sleep(2500);
+const X2=page('i'.repeat(32)); m=await X2.next('seat'); check(m.role==='host','but not for ever: a host gone too long (4 s here) loses it');
+await S6.next('peer');
+X2.send({t:'lock',on:true}); await sleep(50); X2.ws.close(); await S6.next('peer'); S6.send({t:'leave'}); await sleep(1700);
+const X3=page('j'.repeat(32)); m=await X3.next('seat'); check(m.role==='host','the guest leaving ends the match: the host seat that went is free after the usual hold');
 const bad=await new Promise(res=>{ const ws=new WebSocket('ws://127.0.0.1:'+PORT+'/ws',{headers:{Origin:'http://elsewhere.example'}}); ws.onopen=()=>res('open'); ws.onerror=()=>res('refused'); });
 check(bad==='refused','a page from another site is refused');
-for(const P of [A,H2,S6,S1,S3]) try{ P.ws.close(); }catch(e){}
+for(const P of [A,H2,S6,S1,S3,X1,X3]) try{ P.ws.close(); }catch(e){}
 finish();

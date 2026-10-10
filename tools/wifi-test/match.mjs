@@ -15,7 +15,8 @@ const watch=`(()=>{ window.__dbg=${!!process.env.DEBUG_DRIFT};
     lv:lavas.filter(c=>!c.dying&&!(c.flow>0)).map(c=>[r(c.x),r(c.y)]), mn:mines.length}); // (the host moving on with soil still in the air isn't compared: where it lands is the next snapshot's; a wreck still sinking, a crate dropping where its ground was blown away and lava still running are the turn change's timing: the snapshot's to settle)
   const key=()=>[turnNo,cur,koth.scored,doubleOn,sdZapped].join(':');
   window.__acts=[]; window.__own={}; window.__needs=0; window.__bytes=[];
-  window.__info=[]; const fr=fire; fire=function(p,pw){ __info.push(VEH[p.type].name+' fires '+armOf(p).name+(p.remote?' (mirrored)':'')+' at turn '+turnNo); return fr.apply(this,arguments); };
+  if(window.__dbg){ const dm=damage; damage=function(q,n){ __info.push('hurt '+q.id+' by '+n+' in '+phase+' at turn '+turnNo+(paused?' (paused)':'')); return dm.apply(this,arguments); }; }
+  window.__info=[]; window.__fires={}; const fr=fire; fire=function(p,pw){ if(!(turnNo in __fires)) __fires[turnNo]=__sum(); __info.push(VEH[p.type].name+' fires '+armOf(p).name+(p.remote?' (mirrored)':'')+' at turn '+turnNo); return fr.apply(this,arguments); };
   if(net.role==='host'){ const sa=syncAct; syncAct=function(){ __acts.push(debrisAirborne()?'busy':__sum()); __info.push('-- turn change '+(__acts.length-1)+' (turn '+turnNo+', sudden death '+doubleOn+'/'+sdZapped+')'); return sa.apply(this,arguments); };
     const ns=netSend; netSend=function(t,o){ if(t==='act') __bytes.push(JSON.stringify(o).length); return ns.apply(this,arguments); }; netOn('need',()=>__needs++); }
   else { const aa=applyAct; applyAct=function(m){ const S=m.snap; __acts.push(__own[[S.turnNo,S.cur,S.koth.scored,S.doubleOn,S.sdZapped].join(':')]||'late'); return aa.apply(this,arguments); };
@@ -33,7 +34,7 @@ for(let g=0;g<GAMES;g++){
   await H.until(`setup.slots[1][1].cpu&&setup.slots[1][0].veh`); await sleep(200);
   await H.ev("$('#start').click(); true");
   check(await G.until("playing()&&players.length==="+(kh?4:6)),`match ${g+1}: started on both`);
-  await H.ev('__acts=[]; __own={}; __info=[]; true'); await G.ev('__acts=[]; __own={}; __info=[]; true');
+  await H.ev('__acts=[]; __own={}; __info=[]; __fires={}; true'); await G.ev('__acts=[]; __own={}; __info=[]; __fires={}; true');
   let hp='', gp='', rounds=0;
   for(;rounds<5000&&!(hp==='over'&&gp==='over');rounds++){ hp=await H.ev('__drive(1/60,30)'); gp=await G.ev('__drive(1/144,72)'); }
   const roster=await H.ev("players.map(q=>VEH[q.type].name+(q.isAI?' (AI)':'')).join(', ')");
@@ -45,6 +46,13 @@ for(let g=0;g<GAMES;g++){
   check(ha.length===ga.length&&ha.length>5,`  ${ha.length} turn changes made by the host, ${ga.length} taken on by the guest`);
   check(diff.length===0,`  nothing drifted: the guest's own state matched the host's at all ${same} compared (${late} with the guest still a moment behind)`+(diff.length?' -- differed at '+diff.slice(0,8).join(','):''));
   if(diff.length){ const info=await H.ev('__info'), k=info.findIndex(l=>l.startsWith('-- turn change '+diff[0]+' ')); console.log('      what came before it: '+info.slice(Math.max(0,k-6),k+1).join(' | ')); }
+  // mid-turn: the match as it stood at each shot, on the device that fired it and on the one that mirrored it (core.js: while a
+  // vehicle aims, the mirror steps the fixed clock as far as its owner had when it did each thing)
+  const hf=await H.ev('__fires'), gf=await G.ev('__fires'), both=Object.keys(hf).filter(k=>k in gf), fd=both.filter(k=>strip(hf[k])!==strip(gf[k]));
+  check(both.length>5&&fd.length===0,`  the same on both at every shot (${both.length} compared)`+(fd.length?' -- differed at turns '+fd.slice(0,8).join(','):''));
+  if(fd.length){ const x=JSON.parse(hf[fd[0]]), y=JSON.parse(gf[fd[0]]); for(const k in x) if(k!=='chunks'&&k!=='busy'&&JSON.stringify(x[k])!==JSON.stringify(y[k])) console.log('      at the shot, turn '+fd[0]+': '+k+' '+JSON.stringify(x[k])+'\n       vs '+JSON.stringify(y[k]));
+    if(process.env.DEBUG_DRIFT){ const t=+fd[0], near=l=>{ const m=l.match(/turn (\d+)/); return m&&Math.abs(+m[1]-t)<=2; };
+      console.log('      host: '+(await H.ev('__info')).filter(near).join(' | ')+'\n      guest: '+(await G.ev('__info')).filter(near).join(' | ')); } }
   const needs=await H.ev('__needs'); check(needs===0,'  the ground never had to be sent again in full'+(needs?' (it was, '+needs+' times)':''));
   if(diff.length){ const x=JSON.parse(ha[diff[0]]), y=JSON.parse(ga[diff[0]]); if(x.chunks){ console.log('      host when it moved on: '+x.busy+'; map chunks (64 wide) that differ: '+x.chunks.map((v,i)=>v!==y.chunks[i]?i:-1).filter(i=>i>=0).join(',')); delete x.chunks; delete y.chunks; delete x.busy; delete y.busy; } for(const k in x) if(JSON.stringify(x[k])!==JSON.stringify(y[k])) console.log('     ',k,JSON.stringify(x[k]).slice(0,240),'\n       vs',JSON.stringify(y[k]).slice(0,240)); }
   const fin=`JSON.stringify({p:players.map(q=>[Math.round(q.hp),q.dead?1:0]),w:$('#winner').textContent})`;

@@ -29,6 +29,12 @@ function remapHeight(h){
   kothRemap(k); // King of the Hill's summit, zone, bedrock and undiggable ground (koth.js)
   for(const d of diamonds){ d.y*=k; gemFit(d); } keepDiamonds(0,WORLD_W-1);
   const sy=o=>{ if(o.y!==undefined) o.y*=k; };
+  // what stands on the ground or hangs over it: crates (falling ones keep their share of the way down), walls of ice, lava, stink
+  // clouds and Frost Mines
+  for(const c of crates){ c.y*=k; c.y0*=k; c.land*=k; if(c.fall) c.fall.y*=k; }
+  for(const W of iceWalls){ W.cap*=k; for(let i=0;i<W.base.length;i++) W.base[i]*=k; }
+  for(const c of stinks){ c.y*=k; c.dy*=k; }
+  [lavas,mines].forEach(a=>a.forEach(sy));
   for(const pr of projectiles){ pr.y*=k; if(pr.py!==undefined) pr.py*=k; pr.trail.forEach(sy); }
   [particles,effects,texts,motes,clouds,SCENE.stars].forEach(a=>a.forEach(sy));
   remapSkyline(k); remapWeather(k);

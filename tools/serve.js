@@ -9,9 +9,10 @@
 // protocol version, role the seat it last had, if any (after the relay itself restarts it has forgotten its seats: each page asks
 // for its old one back, whichever comes first, and gets it while it's free). The relay answers {t:'seat',role,peer} (peer: the other seat is connected), or {t:'full',why} and closes.
 // After that every message is passed to the other seat as it is, except the relay's own: ping (answered with pong), leave (gives
-// the seat up), lock (on: a match is under way, so both seats are held for their pages however long they're away; host only) and
+// the seat up), lock (on: a match is under way, so both seats are held longer for their pages; host only) and
 // kick (frees the guest's seat; host only). The relay sends {t:'peer',on} as the other seat's page comes and goes.
-// A seat whose page has gone is held SEAT_HOLD_MS for it (a reload, a phone waking up), then another page may take it, unless locked.
+// A seat whose page has gone is held SEAT_HOLD_MS for it (a reload, a phone waking up), then another page may take it; locked,
+// LOCK_HOLD_MS (a page closed for good doesn't hold it for ever), or until the other seat leaves.
 'use strict';
 const http=require('http'), fs=require('fs'), path=require('path'), os=require('os'), crypto=require('crypto');
 const {qrMatrix}=require('../js/qr.js');
@@ -19,6 +20,7 @@ const {qrMatrix}=require('../js/qr.js');
 const ROOT=path.join(__dirname,'..'), PAGE='Crater Derby.html', DIRS=['css','js'];
 const NET_V=1; // the protocol version: a page from another version of the game is turned away
 const SEAT_HOLD_MS=+process.env.SEAT_HOLD_MS||30000, BEAT_MS=5000, MSG_MAX=16<<20; // seat held for a page that went; heartbeat; biggest message
+const LOCK_HOLD_MS=+process.env.LOCK_HOLD_MS||10*60000; // in a match, a seat whose page went is held this long at most (a tab closed for good)
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json',
   '.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
 
@@ -133,7 +135,7 @@ function hello(page,m){
   const id=String(m.id||'').slice(0,64); if(!id){ page.ws.close(1002); return; }
   const now=Date.now();
   let r=['host','guest'].find(k=>seats[k]&&seats[k].id===id); // its own seat back
-  const open=k=>!seats[k]||!seats[k].page&&!locked&&now-seats[k].goneAt>SEAT_HOLD_MS;
+  const open=k=>!seats[k]||!seats[k].page&&now-seats[k].goneAt>(locked?LOCK_HOLD_MS:SEAT_HOLD_MS);
   if(!r&&(m.role==='host'||m.role==='guest')&&!seats[m.role]) r=m.role; // the seat it had before the relay restarted
   if(!r) r=['host','guest'].find(open);
   if(!r){ tell(page,{t:'full',why:'full'}); page.ws.close(4002,'full'); log('Turned away',page.from,'(both seats taken)'); return; }
@@ -154,7 +156,7 @@ function onGone(page){
   log('Gone: '+r,page.from);
 }
 function free(r){
-  const S=seats[r]; if(!S) return; seats[r]=null; if(r==='host') locked=false;
+  const S=seats[r]; if(!S) return; seats[r]=null; if(locked) log('Match over: seats free'); locked=false; // (either leaving ends the match: a host gone for good no longer holds its seat)
   if(S.page){ S.page.role=null; } tell(seatPage(other(r)),{t:'peer', on:false}); log('Left: '+r);
 }
 // every BEAT_MS a ping to each page: one that hasn't answered since the last is gone (a phone asleep or off the wifi)

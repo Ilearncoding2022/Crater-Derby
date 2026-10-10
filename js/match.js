@@ -18,7 +18,7 @@ function newMatch(o){
   // the HUD filled in (as it will be in a moment) before the stage is measured: empty on the first match, it was shorter, and that
   // match's picture was drawn for a stage taller than the one it shows in, squashed until the window next resized. The last map is
   // dropped first (ground null), so a HUD taller or shorter than last match's never stretches it, with these unplaced vehicles on it
-  matchSeed=o&&Number.isInteger(o.seed)?o.seed>>>0:newSeed(); turnNo=0; simT=0; depN=0; lockOn=!!(o&&o.lock);
+  matchSeed=o&&Number.isInteger(o.seed)?o.seed>>>0:newSeed(); turnNo=0; simT=0; simN=0; depN=0; lockOn=!!(o&&o.lock);
   const R=o&&Array.isArray(o.roster)?o.roster:roster(); players=R.map((r,i)=>({id:i, team:r.team, slot:r.slot, type:r.type, hp:VEH[r.type].hp, wpn:0, turns:0, ults:0})); cur=0;
   updateArms(); updateHud(); ground=null; resize();
   withSeed(matchSeed,()=>genTerrain(R.length,o&&o.viewH)); gSeed(seedMix(matchSeed,0xFFFF)); // (the same map for the same seed and height)
@@ -68,6 +68,7 @@ function nextTurn(){
   if(!armOK(p,p.wpn)) switchArm(p,ARMS[p.type].findIndex((_,i)=>armOK(p,i))); // it keeps last turn's shot, the ultimate too while a charge is left; else the first it can use (hud.js)
   charging=false; power=0; ai=null; clearHolds();
   const stink=[stinkTurn(p),lavaTurn(p),emberTurn(p)].filter(Boolean).join(' · '); // stink clouds age and drift, and they and the reek act on p (stink.js); lava ages and burns (dragon.js); an ember stuck in it burns (salamander.js)
+  for(const q of players) q.knockBy=null; // a knock into the hazard counts as a KO only in the turn it came (combat.js), and these burns at a turn's start are no knock
   mineTurn(); // Frost Mines wait out their time (snowmobile.js)
   const storm=stormsTurn(p); // weather events age, drift and form, and act on p (storms.js)
   const drop=cratesTurn(); // a supply crate parachutes in when one is due (crates.js)
@@ -175,6 +176,7 @@ function update(dt){
   if(p.remote) mirrorStep(p); // (played on the other device: what it did, played back)
   if(phase!=='over') matchT+=dt;
   if(!lockOn){ stepShoves(dt); stepFalls(dt); } // vehicles knocked back, falling or sinking (combat.js)
+  else if(p.remote&&(phase==='banner'||phase==='aim')) acc=0; // (mirrored: stepped as far as its owner had, mirrorStep in sync.js)
   else { acc+=dt; for(let n=0;acc>=1/60&&n<8;n++){ acc-=1/60; if(phase==='flight') stepProjectiles(); simStep(); } } // linked over wifi: one fixed clock for all of it (core.js)
   if(p.isAI && !p.remote && (phase==='banner'||phase==='aim')) thinkAI();
   if(phase==='banner'){
@@ -189,7 +191,7 @@ function update(dt){
         ai.t+=dt; if(ai.t>0.4){
           const go=ai.crate?!ai.crate.gone&&aiCanDrive(p,ai.drive,false,true):ai.hill?Math.abs(p.x-koth.cx)>ai.stop&&aiCanDrive(p,ai.drive,false,false,true):(!ai.escape||stinkAt(p,p.x,p.y,AI_STINK_PAD)||lavaAt(p,p.x,p.y,AI_STINK_PAD))&&aiCanDrive(p,ai.drive,ai.away,ai.escape);
           if(go&&ai.hill&&(p.fall||p.shove)){} // (dropped into a crater on the way up the hill: it drives on once it lands)
-          else if(go&&netDrive(p,ai.drive,dt*60)) stormVehicle(p);
+          else if(go&&netDrive(p,ai.drive,dt*60)) netStorm(p);
           else { if(ai.crate) p.crateSkip=ai.crate; if(!ai.crate||!ai.crate.gone) p.drove=true; ai=null; startAI(p); } } // (with the crate claimed, it may still drive on)
       } else if(ai){ // null while still thinking (finishes within a frame or two of the banner)
       ai.t+=dt;
@@ -207,7 +209,7 @@ function update(dt){
       else { aimHeld+=dt; if(aimHeld>AIM_WAIT) p.angle=aimClamp(p.type,p.angle+ad*Math.min(60,20+(aimHeld-AIM_WAIT)*80)*dt,armOf(p)); }
       if((holds.left||holds.right) && !charging) netDrive(p,holds.left?-1:1,k);
       if(charging&&dragPtr===null) power=((performance.now()-chargeStart)%CHARGE_MS)/CHARGE_MS*100; // (a drag sets it: input.js)
-      stormVehicle(p); // driving into a lightning column or a cyclone (storms.js)
+      netStorm(p); // driving into a lightning column or a cyclone (storms.js; netStorm: noted for the mirror, sync.js)
       if(turnT<=0){ cmdSkip('time'); charging=false; setControls(false); clearHolds(); banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; }
     }
   } else if(phase==='flight'){
@@ -266,8 +268,8 @@ function gameOver(){
   overPlace=kh?teamIds().map(t=>wt===null||t===wt?1:2):teamIds().map(t=>1+teamIds().filter(u=>fellRank(u)>fellRank(t)).length);
   const mine=wt===null?[]:players.filter(q=>q.team===wt), up=mine.filter(q=>q.hp>0), w=overWin=wt===null?null:up.length?up:mine; // (a winner on points may have nobody up at the whistle)
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title=wt===null?(setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):(linkedMatch()?wt===myTeam():teamName(wt)==='You')?'You win':teamName(wt)+' wins';
-  $('#winner').textContent=$('#winner').dataset.t=title;
+  const title=wt===null?(kh||setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):(linkedMatch()?wt===myTeam():teamName(wt)==='You')?'You win':teamName(wt)+' wins';
+  $('#winner').textContent=$('#winner').dataset.t=title; // (a draw in King of the Hill is level on points: nobody was destroyed)
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   if(kh){ const P=koth.pts, lead=wt===null?P[0]:P[wt], other=wt===null?P[1]:P[1-wt];
     $('#overSub').textContent=(wt===null?'Level on points and on health. Call it a draw.':koth.tie?'Level on points at '+lead+', won on health left':lead+' points to '+other)+' · '+scene;
