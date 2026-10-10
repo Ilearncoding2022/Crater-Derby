@@ -80,7 +80,8 @@ function hurtsTeam(p,l,selfOk){
   if(l.arcs&&l.arcs.some(q=>q.team===p.team)) return true; // Ball Lightning arcing to a teammate (never its own Phoenix)
   if(l.caught&&l.caught.some(q=>q.team===p.team&&!(selfOk&&q===p))) return true; // a Twister's run or Flame Breath's cone catching a teammate
   const A=ARMS[p.type][p.wpn], R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!(A.leap||A.dive); // (Deep Dig's cave never hurts the bulldozer)
-  return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
+  const Rp=A.stink?(l.splash||0)*1.5+40:R; // (a Skunk's own cloud never hurts it: for itself, only the burst counts. stink.js)
+  return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<(q===p?Rp:R));
 }
 // may the computer drive on in dir: not over a drop or into the hazard, not into a stink cloud it's clear of, and not right up to
 // the enemy it's after (away: backing off from one too close to shoot at safely, until it's AI_CLOSE off; escape: getting out of a

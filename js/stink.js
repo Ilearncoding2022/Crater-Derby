@@ -41,17 +41,20 @@ function addStink(pr){
   if(stinkWet(c)) c.dying=true;
   stinks.push(c);
 }
-// the cloud q stands in (at x, y), if any; never one of its own. pad widens every cloud (the computer steers clear by it)
-function stinkAt(q,x=q.x,y=q.y,pad=0){
-  for(const c of stinks){ if(c.dying||c.owner===q) continue;
-    if(Math.abs(x-c.x)>=c.w/2+VEH_BOX[q.type].rx*0.5+pad) continue;
-    const f=stinkFloorAt(clamp(x,c.x-c.w/2,c.x+c.w/2),c.y,c.h); if(f!==null&&y>f-c.h-pad&&y<f+STINK_UNDER) return c; }
-  return null;
+// is q (standing at x, y) in cloud c? Never in one of its own. pad widens the cloud (the computer steers clear by it)
+function stinkIn(c,q,x=q.x,y=q.y,pad=0){
+  if(c.dying||c.owner===q||Math.abs(x-c.x)>=c.w/2+VEH_BOX[q.type].rx*0.5+pad) return false;
+  const f=stinkFloorAt(clamp(x,c.x-c.w/2,c.x+c.w/2),c.y,c.h); return f!==null&&y>f-c.h-pad&&y<f+STINK_UNDER;
 }
+// the cloud q stands in (at x, y), if any
+function stinkAt(q,x=q.x,y=q.y,pad=0){ return stinks.find(c=>stinkIn(c,q,x,y,pad))||null; }
 // what a cloud costs vehicle q starting its turn in it: more for each turn it has aged, if it grows, less for a Skunk (stinkK), double once
 // double damage is on, and with its owner's affinity (affinity.js)
 const stinkK=q=>VEH[q.type].stinkK??1;
 const stinkDmg=(c,q)=>Math.round((c.dmg+c.grow*Math.max(0,c.age-1))*stinkK(q)*(doubleOn?2:1)*affK(c.owner,q));
+// of the clouds q stands in, the one that stings it worst (only one stings a turn: clouds piled on one spot hurt no more than the worst
+// of them), or null
+function stinkWorst(q){ let w=null, n=-1; for(const c of stinks){ if(!stinkIn(c,q)) continue; const d=stinkDmg(c,q); if(d>n){ w=c; n=d; } } return w; }
 // soaked by Musk Spray: it reeks for its next REEK_TURNS turns, n a turn (a fresh soaking starts them over)
 function reek(q,by,n){
   if(q===by||q.hp<=0) return; // (its own musk never soaks a Skunk)
@@ -102,7 +105,7 @@ function stinkTurn(p){
     c.age++; stinkDrift(c,wind*STINK_DRIFT);
     if(c.x<-c.w/2||c.x>WORLD_W+c.w/2||stinkWet(c)) c.dying=true; } // blown off the map, or over the hazard
   const news=[];
-  if(p.hp>0){ const c=stinkAt(p);
+  if(p.hp>0){ const c=stinkWorst(p);
     if(c){ damage(p,stinkDmg(c,p),STINK_TXT,undefined,undefined,c.owner); news.push('In the stink'); gasBurst(p.x,p.y-VEH_BOX[p.type].cy,4); } }
   if(p.hp>0&&p.reek>0){ p.reek--; damage(p,Math.round((p.reekDmg??REEK_DMG)*stinkK(p)*(doubleOn?2:1)*affK(p.reekBy,p)),STINK_TXT,undefined,undefined,p.reekBy); if(!news.length) news.push('Reeking'); }
   return news.join(' · ');

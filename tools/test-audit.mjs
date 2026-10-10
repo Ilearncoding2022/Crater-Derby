@@ -134,4 +134,26 @@ check(sk.cave&&sk.cave.r==='hit'&&sk.cave.y>sk.cave.roof&&sk.cave.y<=sk.cave.flo
 check(sk.wall.x<=sk.wall.wallAt&&sk.wall.y===sk.wall.floor,'6: a drifting cloud stops against a wall taller than itself');
 check(sk.wet&&sk.wet.dying,'6: a cloud made over open water fades');
 check(sk.sting.turn&&sk.sting.hurt&&sk.sting.kos===0,'6: a cloud\'s sting, then drowning on its own: nobody\'s KO');
+/* 7. two clouds over one vehicle: the worse one stings. The computer's Skunk bombs an enemy close by (its own cloud can't hurt it),
+   but not one standing by its teammate */
+await T.ev("setup.map.base='ground'; true");
+await match('dm',2,2,[['skunk','tank'],['tank','tank']]);
+const s7=JSON.parse(await T.ev(`(()=>{
+  const out={}, [s,mate,foe,foe2]=players, x0=flat(700), put=(q,x)=>{ q.x=x; q.y=gAt(x)-80; q.y=restY(q,x); q.fall=null; q.shove=null; q.air=false; };
+  put(s,x0); put(mate,x0+600); put(foe,x0+200); put(foe2,x0+690);
+  // a weak cloud first in the list, a stronger one second, both over foe
+  resetStinks(); const cloud=(dmg)=>({id:++stinkN,x:foe.x,y:foe.y,w:600,h:stinkH(600),left:6,age:0,dmg,grow:0,owner:s,dx:foe.x,dy:foe.y,a:1,dying:false});
+  stinks.push(cloud(3),cloud(14)); const want=stinkDmg(stinks[1],foe), hp0=foe.hp;
+  turnTeam=0; nextTurn(); out.overlap={turn:cur===foe.id, lost:hp0-foe.hp, want};
+  resetStinks(); cur=s.id; s.wpn=0; s.facing=1;
+  const shot=()=>{ for(let a=20;a<=80;a+=2) for(let w=10;w<=100;w+=2){ const l=simulate(s,a,w,0); if(l&&l.hit===foe) return l; } return null; };
+  let l=shot(); out.near={found:!!l, hurts:l?hurtsTeam(s,l):null};
+  put(mate,x0+230); l=shot(); out.mate={found:!!l, hurts:l?hurtsTeam(s,l):null};
+  return JSON.stringify(out);
+})()`));
+console.log('      clouds and caution:',JSON.stringify(s7));
+check(s7.overlap.turn&&s7.overlap.lost===s7.overlap.want,'7: in two clouds at once, the worse one stings ('+s7.overlap.lost+')');
+check(s7.near.found&&s7.near.hurts===false,'7: the computer\'s Skunk will stink-bomb an enemy 200 away (its own cloud never hurts it)');
+check(s7.mate.found&&s7.mate.hurts===true,'7: but not one standing beside its teammate');
+check(await T.ev("ARMS.skunk[0].tip.startsWith('A small burst')"),'7: the Stink Bomb\'s tip mentions its burst');
 noErrors(br); finish();
