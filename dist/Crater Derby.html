@@ -740,7 +740,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.45.0</button></span></h1>
+  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.45.1</button></span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -1258,12 +1258,15 @@ let slowT=0; // hit slow-motion timer
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.45.1', d:'2026-10-10', t:'Matches start again', c:[
+    'Fixed: in 0.45.0 a match opened on an empty screen, with no ground, vehicles or team names'
+  ]},
   {v:'0.45.0', d:'2026-10-10', t:'Touch controls and a clearer turn', c:[
-    'Phones and tablets: tall see-through drive buttons in the battlefield's lower corners, brighter while held',
-    'Phones and tablets: an aim slider under the full screen button, its knob showing the angle in your team's colour',
+    'Phones and tablets: tall see-through drive buttons in the battlefield\'s lower corners, brighter while held',
+    'Phones and tablets: an aim slider under the full screen button, its knob showing the angle in your team\'s colour',
     'Both show only on your own turn, over wifi too',
     'A phone on its side gets a taller control bar with bigger buttons',
-    'The team to move blinks its name and its vehicle's card once a second, the card's ring flashing the team colour',
+    'The team to move blinks its name and its vehicle\'s card once a second, the card\'s ring flashing the team colour',
     'Phones: the ground no longer shows lighter stripes where shots have landed'
   ]},
   {v:'0.44.1', d:'2026-10-10', t:'Vehicles shown on the joining device', c:[
