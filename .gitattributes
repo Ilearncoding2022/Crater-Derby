@@ -1,0 +1,2 @@
+# the launcher runs in cmd.exe: always Windows line endings
+*.bat text eol=crlf

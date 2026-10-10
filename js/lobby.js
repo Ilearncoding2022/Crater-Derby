@@ -9,7 +9,7 @@
 // The bar over the teams (#netBar) says how things stand: the address and QR code for the other device, linking, linked, waiting.
 'use strict';
 
-const NET_STAY_KEY='craterDerby.netStay'; // 'off': this tab chose to play on its own (kept through reloads, for the tab's life)
+const NET_STAY_KEY='craterDerby.netStay'; // 'on': this tab joined the relay (kept through reloads, for the tab's life, so a reload takes its seat back)
 const lobby={linked:false, keep:null, sent:'', peerLinked:false, pending:null, unlinkLater:false, notice:''}; // notice: why the last match ended, said on the bar until the next starts
 // the team this device plays, linked: the host team 0, the guest team 1
 const myTeam=()=>lobby.linked?(net.role==='host'?0:1):-1;
@@ -117,7 +117,8 @@ netOn('start',m=>{ if(!lobby.linked||net.role!=='guest') return; const R=cleanRo
 const otherName=()=>net.role==='host'?'Player 2':'the host';
 function lobbyShow(){
   const bar=$('#netBar'), st=net.state, host=net.role==='host';
-  bar.hidden=st==='off';
+  bar.hidden=st==='off'||st==='idle'&&net.why!=='kicked'; // (off the relay, the Play over wifi button under Start match links: wifi.js)
+  $('#wifiBtn').hidden=net.want||net.via==='rtc';
   // the rules' controls: only the host's while linked (the guest sees them greyed); the presets mean nothing linked
   for(const el of [$('#gameSeg'),$('#menu .countRow'),$('#mapOpts .opts')]){ el.inert=!setsRules(); el.classList.toggle('netRo',!setsRules()); }
   const start=$('#start');
@@ -130,8 +131,10 @@ function lobbyShow(){
     go=btn('Link this tab instead',()=>{ netState('idle'); joinNet(); }); }
   else if(st==='full'){ title='This server is in use'; sub=net.why==='version'?'It runs another version of the game: reload this page.':'Two devices are already linked on it.';
     go=btn('Try again',()=>{ netState('idle'); joinNet(); }); }
-  else if(st==='idle'){ title='Play over wifi'; sub=net.why==='kicked'?'The host disconnected this device.':'Link this device with another on the same wifi, for a match between the two.';
-    go=btn('Link a device',joinNet); }
+  else if(st==='idle'){ title='Play over wifi'; sub='The host disconnected this device.'; go=btn('Link again',joinNet); off=btn('Close',()=>{ netState('idle'); lobbyShow(); }); }
+  else if(net.via==='rtc'&&!net.peer){ // the direct link dropped: only a new pair of codes brings it back
+    title=lobby.linked?(host?'Player 2':'The host')+' dropped out':'The direct link ended'; sub='To carry on, press Link again here and on the other device, and scan the codes again.';
+    go=btn('Link again',()=>wifiOpen('relink')); off=btn(lobby.linked?'Stop waiting':'Close',disconnect); }
   else if(st==='connecting'){ title='Linking…'; sub='Reaching the server.'; off=btn('Play on this device only',playAlone); }
   else if(st==='lost'){ title='Connection lost'; sub='Trying to reach the server again…'; off=btn('Play on this device only',playAlone); }
   else if(lobby.linked&&net.peer&&(host?lobby.peerLinked:true)){
@@ -141,21 +144,25 @@ function lobbyShow(){
   else if(lobby.linked&&!net.peer){ title=(host?'Player 2':'The host')+' dropped out'; sub='Waiting for that device to come back…'; off=btn('Stop waiting',disconnect); }
   else if(lobby.linked||net.peer){ title='Linking…'; sub=host?'Player 2 is connected. Waiting for its setup screen.':'Waiting for the host\'s setup screen.'; off=btn('Play on this device only',playAlone); }
   else if(host){ qr=net.urls.length>0; title='Waiting for the other device';
-    sub=net.urls.length?'Open '+net.urls[0]+' on it, or scan this code with its camera. Both must be on the same wifi.'+(net.urls.length>1?' Other addresses to try: '+net.urls.slice(1).join(', ')+'.':'')
+    sub=net.urls.length?'Scan this code with its camera, or open '+joinURL(net.urls[0])+' on it. Both must be on the same wifi.'+(net.urls.length>1?' Other addresses to try: '+net.urls.slice(1).map(joinURL).join(', ')+'.':'')
       :'The server\'s computer isn\'t on a network. Connect it to the wifi and restart the server.';
     off=btn('Play on this device only',playAlone); }
   else { title='Waiting for a host'; sub='The device that set up the match left. The next device to open the page will host.'; off=btn('Play on this device only',playAlone); }
   if(lobby.notice) sub=lobby.notice+' '+sub;
   $('#netTitle').textContent=title; $('#netSub').textContent=sub;
-  const cv=$('#netQR'); cv.hidden=!qr; if(qr&&cv.dataset.u!==net.urls[0]){ drawQR(cv,net.urls[0],132); cv.dataset.u=net.urls[0]; }
+  const cv=$('#netQR'); cv.hidden=!qr; if(qr&&cv.dataset.u!==net.urls[0]){ drawQR(cv,joinURL(net.urls[0]),132); cv.dataset.u=net.urls[0]; }
   for(const [el,b] of [[$('#netGo'),go],[$('#netOff'),off]]){ el.hidden=!b; if(b){ el.textContent=b.label; el.onclick=b.fn; } }
   bar.classList.toggle('linked',lobby.linked&&net.peer); bar.classList.toggle('qr',qr);
 }
-function joinNet(){ try{ sessionStorage.removeItem(NET_STAY_KEY); } catch(e){} netJoin(); lobbyShow(); }
-function playAlone(){ try{ sessionStorage.setItem(NET_STAY_KEY,'off'); } catch(e){} if(lobby.linked) netSend('bye'); netLeave(); unlinkLobby(); lobbyShow(); }
+function joinNet(){ try{ sessionStorage.setItem(NET_STAY_KEY,'on'); } catch(e){} netJoin(); lobbyShow(); }
+function playAlone(){ try{ sessionStorage.removeItem(NET_STAY_KEY); } catch(e){} if(lobby.linked) netSend('bye'); netLeave(); unlinkLobby(); lobbyShow(); }
 // the host lets Player 2 go (its seat is free for another device) and waits again; the guest leaves
-function disconnect(){ netSend('bye'); unlinkLobby(); if(net.role==='host') netSend('kick'); else { try{ sessionStorage.setItem(NET_STAY_KEY,'off'); } catch(e){} netLeave(); } lobbyShow(); }
+function disconnect(){ netSend('bye'); unlinkLobby(); if(net.role==='host'&&net.via==='ws') netSend('kick'); else { try{ sessionStorage.removeItem(NET_STAY_KEY); } catch(e){} netLeave(); } lobbyShow(); } // (the direct link just ends)
 
-// served by the relay: join at once (unless this tab chose to play on its own)
-document.addEventListener('DOMContentLoaded',()=>{ netProbe().then(ok=>{ let stay=''; try{ stay=sessionStorage.getItem(NET_STAY_KEY)||''; } catch(e){}
-  if(ok&&stay!=='off') netJoin(); lobbyShow(); }); });
+// served by the relay: joined at once when opened from the host's code (?wifi), or reloaded after joining; otherwise only from
+// the Play over wifi button. The ?wifi comes off the address, so a reload after playing alone stays alone
+const joinURL=u=>u+'?wifi';
+document.addEventListener('DOMContentLoaded',()=>{ const asked=/[?&]wifi\b/.test(location.search);
+  if(asked) try{ history.replaceState(null,'',location.pathname+location.hash); } catch(e){}
+  netProbe().then(ok=>{ let stay=''; try{ stay=sessionStorage.getItem(NET_STAY_KEY)||''; } catch(e){}
+    if(ok&&(asked||stay==='on')) joinNet(); lobbyShow(); }); });

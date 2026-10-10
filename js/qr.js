@@ -1,5 +1,5 @@
-// QR codes for wifi play: the address the other device opens, drawn on the setup screen (drawQR) and printed by tools/serve.js
-// in its terminal (qrMatrix). Byte mode, error correction level M, the smallest version from 1 to 10 the text fits (up to 213
+// QR codes for wifi play: the address the other device opens, drawn on the setup screen's bar (drawQR), and the direct link's codes (rtc.js)
+// (qrMatrix gives the modules). Byte mode, error correction level M, the smallest version from 1 to 10 the text fits (up to 213
 // bytes of UTF-8), the mask chosen by the standard's penalty rules. A classic script in the browser, a module under Node.
 'use strict';
 

@@ -105,7 +105,7 @@ function driveStep(p,dir,k){
 }
 function faceFoe(q){ const o=nearestFoe(q); if(o) q.facing=Math.sign(o.x-q.x)||q.facing; }
 function clearHolds(){ for(const k in holds) holds[k]=false; for(const k in holdPtr) delete holdPtr[k]; }
-function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id==='play') resize(); if(id==='menu'){ lockOn=false; drawPreviews(); drawMapView(); placeShots(); demoKick(); lobbyShown(); } } // (a shot film a match interrupted starts over: demo.js)
+function showScreen(id){ ['menu','play','over'].forEach(s=>$('#'+s).classList.toggle('hidden',s!==id)); if(id!=='menu') closeChangelog(); if(id==='play') resize(); if(id==='menu'){ lockOn=false; drawPreviews(); drawMapView(); placeShots(); demoKick(); lobbyShown(); } } // (a shot film a match interrupted starts over: demo.js; what's new closes if a wifi match starts under it)
 function playing(){ return !$('#play').classList.contains('hidden'); }
 function canAct(){ return phase==='aim' && !players[cur].isAI && !players[cur].remote && !paused && !players[cur].fall; } // (remote: played on the other device, sync.js)
 

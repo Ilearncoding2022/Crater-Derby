@@ -9,11 +9,14 @@
 //          of the game, or another tab of this one took its seat: net.why 'full', 'version', 'replaced')
 //   seat   {role, peer, locked}: seated, as 'host' or 'guest'; peer: the other device is connected
 //   peer   {on}: the other device came or went
+// The direct link (rtc.js) takes the relay's place with no server: it sets net.via 'rtc' and net.tx, which then carries what
+// netSend sends, and feeds what comes in to netHear, seat and peer included, so the rest of the game can't tell the two apart.
 'use strict';
 
 const NET_V=1, NET_ID_KEY='craterDerby.netId';
 const NET_PING_MS=3000, NET_DEAD_MS=9000, NET_RETRY=[300,600,1200,2500,5000]; // a ping to the relay; silence that long means the connection is dead; waits before each try again
-const net={state:'off', why:'', role:null, peer:false, locked:false, urls:[], id:'', want:false, ws:null, tries:0, heard:0, timer:0, beat:0, fns:{}};
+const net={state:'off', why:'', role:null, peer:false, locked:false, urls:[], id:'', want:false, ws:null, tries:0, heard:0, timer:0, beat:0, fns:{},
+  served:false, via:null, tx:null}; // served: the page came from the relay; via 'ws' (the relay) or 'rtc' (the direct link) while either is in use; tx: the direct link's
 // this tab's id: random, kept in sessionStorage (the tab's own, through reloads); a fresh one each time if storage is blocked
 net.id=(()=>{ let id=''; try{ id=sessionStorage.getItem(NET_ID_KEY)||''; } catch(e){}
   if(!/^[0-9a-f]{32}$/.test(id)){ const b=new Uint8Array(16); crypto.getRandomValues(b); id=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
@@ -30,12 +33,12 @@ async function netProbe(){
     const ac=new AbortController(), to=setTimeout(()=>ac.abort(),2500);
     const r=await fetch('/net/info',{cache:'no-store',signal:ac.signal}); clearTimeout(to);
     const j=r.ok?await r.json():null; if(!j||j.app!=='crater-derby') return false;
-    net.urls=Array.isArray(j.urls)?j.urls:[]; if(net.state==='off') netState('idle');
+    net.urls=Array.isArray(j.urls)?j.urls:[]; net.served=true; if(net.state==='off') netState('idle');
     return true;
   } catch(e){ return false; }
 }
 // take a seat and keep it until netLeave
-function netJoin(){ if(net.state==='off'||net.state==='full') return; net.want=true; net.tries=0; netOpen(); }
+function netJoin(){ if(net.state==='off'||net.state==='full'||net.via==='rtc') return; net.want=true; net.via='ws'; net.tries=0; netOpen(); }
 function netOpen(){
   clearTimeout(net.timer); net.timer=0;
   if(!net.want||net.ws) return;
@@ -54,7 +57,7 @@ function netOpen(){
 }
 function netHear(m){
   if(m.t==='pong') return;
-  if(m.t==='seat'){ net.role=m.role; net.peer=!!m.peer; net.locked=!!m.locked; net.tries=0; netState('open'); netStartBeat(); }
+  if(m.t==='seat'){ net.role=m.role; net.peer=!!m.peer; net.locked=!!m.locked; net.tries=0; netState('open'); if(net.ws) netStartBeat(); }
   else if(m.t==='peer') net.peer=!!m.on;
   else if(m.t==='full'){ net.want=false; netState('full',m.why==='version'?'version':'full'); }
   netEmit(m.t,m);
@@ -72,10 +75,12 @@ function netStartBeat(){ netStopBeat(); net.beat=setInterval(()=>{ const ws=net.
 function netStopBeat(){ clearInterval(net.beat); net.beat=0; }
 // to the other device (or a relay command: leave, lock, kick); false when it couldn't go (not seated: the other device's resync
 // on rejoining makes up for it)
-function netSend(t,o){ const ws=net.ws; if(!ws||ws.readyState!==1||net.state!=='open') return false; ws.send(JSON.stringify(Object.assign({t},o))); return true; }
-// give the seat up and stay off
-function netLeave(){ net.want=false; clearTimeout(net.timer); netSend('leave'); const ws=net.ws; net.ws=null; netStopBeat(); if(ws) try{ ws.close(); } catch(e){}
-  net.role=null; net.peer=false; if(net.state!=='off') netState('idle'); }
+function netSend(t,o){ if(net.tx) return net.tx.send(t,o);
+  const ws=net.ws; if(!ws||ws.readyState!==1||net.state!=='open') return false; ws.send(JSON.stringify(Object.assign({t},o))); return true; }
+// give the seat up (or end the direct link) and stay off
+function netLeave(){ net.want=false; clearTimeout(net.timer); netSend('leave'); const ws=net.ws, tx=net.tx; net.ws=null; net.tx=null; net.via=null; netStopBeat();
+  if(ws) try{ ws.close(); } catch(e){} if(tx) tx.close();
+  net.role=null; net.peer=false; netState(net.served?'idle':'off'); }
 // back in view: a dropped connection is tried again at once, not after the wait
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&net.want&&!net.ws){ net.tries=0; netOpen(); } });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&net.want&&!net.ws){ net.tries=0; netOpen(); } }); // (the relay's only: the direct link can't be called back)
 window.addEventListener('online',()=>{ if(net.want&&!net.ws){ net.tries=0; netOpen(); } });

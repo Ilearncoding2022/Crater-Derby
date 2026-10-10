@@ -1,23 +1,25 @@
 # Wifi play: handoff
 
-How two devices play one match over the same wifi, where the code is, how it's tested, what's still open, and the rules to keep when changing the game. Released in v0.41.0 (branch `wifi-play`). Written so a later session can pick it up cold.
+How two devices play one match over the same wifi, where the code is, how it's tested, what's still open, and the rules to keep when changing the game. Released in v0.41.0 (branch `wifi-play`); the Play over wifi button, the launcher and the direct link added after v0.42.0. Written so a later session can pick it up cold.
 
 ## Status
 
-- Done: the relay, linking, the shared setup screen, the match replicated between two devices, dropouts and rejoining, and the test suite.
-- Tested only in headless Chrome, two tabs on one laptop. **Not yet tried on a real phone.** That is the first thing to do next (checklist below).
+- Done: the relay, linking, the shared setup screen, the match replicated between two devices, dropouts and rejoining, and the test suite. Then (2026-10-10): a **Play over wifi** button under Start match with two ways to link, through the relay or a **direct link** (WebRTC, no server, codes scanned by the devices' cameras), and `Play Crater Derby.bat` to start the relay.
+- Tested only in headless Chrome, two tabs on one laptop (the direct link with fake cameras). **Not yet tried on a real phone.** That is the first thing to do next (checklist below).
 - Two devices only: host and guest. Teams 3 and 4, if any, are computer teams played on the host.
 
 ## Running it
 
 ```
-node tools/serve.js            # on the computer: prints the address and a QR code (port 8080, or the next free one)
+Play Crater Derby.bat          # Windows: node tools/serve.js --open, or the game from its file without Node
+node tools/serve.js            # on the computer: prints the addresses (port 8080, or the next free one)
+node tools/serve.js --open     # and opens the game in the default browser; just opens it if a relay already answers there
 node tools/test-wifi.mjs       # every wifi test, headless Chrome, about a minute
 node tools/test-wifi.mjs --quick
 node tools/test-wifi.mjs match dropouts
 ```
 
-Open the printed address on the host device first (the first device to open it hosts), then scan the QR code on the other. Windows asks whether to let Node through the firewall the first time: allow private networks. Players' instructions are in the README's "Play over wifi" section.
+Open the game from the relay on the host device, press Play over wifi, then Link this device (the first device to link hosts), then scan the QR code on the other: it holds the address with `?wifi`, which links a page at once. A page the relay serves doesn't link by itself otherwise, except after a reload once it has linked (`craterDerby.netStay` 'on' in the tab's sessionStorage). Windows asks whether to let Node through the firewall the first time: allow private networks. Players' instructions are in the README's "Play over wifi" section.
 
 The tests need Chrome, Brave or Edge. Set `CHROME` to the browser's path if it isn't found. They don't need any npm packages.
 
@@ -28,7 +30,10 @@ The tests need Chrome, Brave or Edge. Set `CHROME` to the browser's path if it i
 | File | Job |
 | --- | --- |
 | `tools/serve.js` | Serves `Crater Derby.html`, `css/` and `js/` only (anything else is a 404), answers `/net/info`, and relays WebSocket messages between two seats, host and guest. Its own WebSocket code, no packages. Prints the LAN address and a terminal QR code. A seat whose page went is held 30 s (`SEAT_HOLD_MS`); during a match 10 minutes (`LOCK_HOLD_MS`), or until the other seat leaves. |
-| `js/qr.js` | QR encoder (byte mode, level M, versions 1 to 10). Used by the setup screen and by `serve.js`. |
+| `js/qr.js` | QR encoder (byte mode, level M, versions 1 to 10): the relay's address on the bar, the direct link's codes. |
+| `js/jsqr.js` | jsQR 1.4.0 (Apache 2.0, `js/jsqr-LICENSE.txt`), vendored minified: reads QR codes from camera frames where the browser has no `BarcodeDetector` (desktop Chrome on Windows). |
+| `js/rtc.js` | The direct link: packs and reads the codes, rebuilds a session description from one, runs the `RTCPeerConnection` and its data channel, and stands in for the relay (`net.via 'rtc'`, `net.tx`). |
+| `js/wifi.js` | The Play over wifi box: the two cards, the relay's steps, the direct link's code and camera. |
 | `js/net.js` | The page's connection: `netProbe` (was the page served by the relay?), `netJoin`, `netSend(t,obj)`, `netOn(t,fn)`, `netLeave`. Keeps a seat through dropouts and reloads (tab id in `sessionStorage`), reconnects with backoff, pings every 3 s. A duplicated tab shares the id: the newer one takes the seat, and the older stops (`full`, why `replaced`) with a button to link it instead. |
 | `js/lobby.js` | The shared setup screen and the bar over the teams (`#netBar`). Who owns what: `ownsTeam(t)`, `setsRules()`, `myTeam()`. Linking and unlinking, `lobbyStart`. |
 | `js/sync.js` | The linked match: ownership (`q.remote`), command recording and playback, turn-change snapshots, pause and quit sync, dropouts and resync. |
@@ -69,6 +74,14 @@ Both devices run the whole match. They stay identical because:
 - The guest also sends `rejoin` after its own dropout, since a quick one may never reach the host.
 - A resync drops any commands not yet sent (`sync.out`) on both: the snapshot already holds what they did.
 - A reloaded host has lost the match. On its setup it links again and sends `lobby`, and the guest, still in the match, leaves it with the notice "That match ended on the host's device." `lobbySync` therefore never sends during a match (`lockOn`).
+
+### The direct link
+
+- **Codes.** `rtcCode` keeps only what a link needs from a session description: the ICE ufrag and password, the DTLS SHA-256 fingerprint, the host (local network) candidates, a flag (invitation or answer) and a 16-bit link id the answer repeats. Packed as bytes, then base64url after `CD1`: about 110 characters for one mDNS address, 210 at most (as many addresses as fit, likeliest first), within `qr.js`'s version 10. `rtcSdp` writes a whole description back (data channel only, `setup` actpass or active, mid 0, SCTP port 5000). No STUN or TURN server: host candidates are all the same wifi needs, and Chrome gives them as mDNS names (`uuid.local`) until the page has camera permission, then raw addresses.
+- **Linking.** The host's `rtcInvite` makes the offer and waits for its candidates (`RTC_GATHER_MS` at most); the guest's `rtcAnswer` takes the invitation and makes the answer; the host's `rtcAccept` takes that. Both make the data channel themselves (`negotiated`, id 0). A wrong code says why (an invitation scanned by the host, an answer to an older invitation).
+- **Standing in for the relay.** When the channel opens, `rtcUp` sets `net.via='rtc'` and `net.tx`, and feeds `netHear` a `seat` the first time, a `peer {on:true}` after that. The connection going `disconnected` is `peer {on:false}` (it may come back by itself); `failed`, `closed` or the channel closing drops the connection for good. `netSend` goes down `net.tx`: JSON, in `RTC_PART` (16 000 character) parts when longer, so a full-ground resync goes through. The relay's own commands (`lock`, `kick`, `ping`) do nothing; messages with the relay's own types are never taken from the other device.
+- **Dropouts.** A connection gone for good can't be called back without new codes. The bar (`lobbyShow`) and the pause menu (`peerWait`, `#pauseRelink`) offer **Link again**, which opens the box straight into the same side's half (`wifiOpen('relink')`). From there it's the relay's dropout path: the host resyncs once `peer` is on, and a reloaded guest makes the match again from the seed.
+- **Camera.** `getUserMedia` needs a secure context: a page from a file or `localhost`, not one served to another device's address (the box says so). `BarcodeDetector` where it reads QR codes (Android Chrome, macOS), else jsQR on a frame scaled to `SCAN_PX`, every `SCAN_MS`.
 
 ### Messages
 
@@ -111,6 +124,7 @@ Each file in `tools/wifi-test/` says at its top what it checks. The shared harne
 | `menus` | Pause sync, Restart and Rematch (host only), dropout wait, New game together |
 | `dropouts` | Guest reload (host's turn, own turn), guest and host connection cuts, host reload, reload on the results, the guest's phone locked during a shot (back in step at the turn's end, never aiming the turn that fired), the guest cut off on its own turn (it keeps the time it had left) |
 | `repair` | Corrupted guest ground is noticed and repaired |
+| `direct` | The direct link between two pages from disk, each tab's camera a canvas the test holds the other's QR code up to: codes for every kind of address, linking through the box, a long message in parts, a whole match, the link dropping mid-match and Link again on both, the guest's page reloaded mid-match, Disconnect |
 | `solo` | Unlinked deathmatch and King of the Hill still play to the end |
 
 Gotchas when writing or debugging tests:
@@ -132,6 +146,8 @@ Gotchas when writing or debugging tests:
   - Reload the host's page: the guest is told the match ended.
   - Switch the phone's app away and back.
   - Safari on iPhone.
+  - The launcher: double-click `Play Crater Derby.bat` (the game opens; a second double-click opens it again without a second server), and on a computer without Node.
+  - The direct link: the single-file build on a phone and on a laptop, each scanning the other's code (laptop webcam, phone back camera), then a match, and Link again after locking the phone. Android Chrome opens a downloaded HTML file as `content://`: whether the camera is allowed there is unknown. iPhones can't easily open a local HTML file at all.
 - **Different browser engines.** Safari and Chrome may round some maths differently. Snapshots correct anything at each turn change, and a full-ground resend shows up as a console warning on the guest ("the ground differs from the host's"). If it happens often, look at which weapon came before it.
 - **A portrait phone as guest** sees the host's world with a lot of plain sky above it, because the world is made for the host's screen shape.
 - **Crates in linked matches** count as landed the moment they drop; only the picture floats down. A vehicle that reaches the spot fast grabs one before it's drawn landing.
@@ -156,6 +172,7 @@ The user's choices for this feature were made at the start of the work (2026-10-
 - Pause and wait on a dropout.
 - A QR code for joining.
 - Either device pauses both.
-- The served files only, not the single-file build.
+- The served files only, not the single-file build. (Changed 2026-10-10: the direct link works from the single-file build.)
+- Later (2026-10-10): a Play over wifi button under Start match opening a box with two cards, through a computer (with a `.bat` launcher that starts the relay as needed) and direct by camera (WebRTC, the single file copied to each device, both devices scanning each other's QR code). Pages from the relay link only when asked.
 - Both return to the setup together after a match.
 - Local prediction for the guest's own driving: the owner drives at once, and the other device follows.
