@@ -30,8 +30,8 @@ const glideV=s=>clamp(s.left*0.09,0.35,MOVE_SPEED);
 /* ---------- Icicle Lance ---------- */
 // the shards: sprayed on ahead the way the lance was going, climbing a little so they carry, clear of the hull it struck (safe)
 function shardsOf(pr){
-  const dir=Math.sign(pr.vx)||pr.owner.facing, sp=Math.max(3*SHOT_K,Math.hypot(pr.vx,pr.vy)*SHARD_K), y=Math.min(pr.y,surfAt(pr.x,pr.y))-4;
-  return SHARD_A.map(a=>({...pr,shard:true,piece:true,bolted:false,look:'shard',x:pr.x,y,px:pr.x,py:y,vx:dir*Math.cos(a)*sp,vy:-Math.sin(a)*sp,
+  const dir=Math.sign(pr.vx)||pr.owner.facing, sp=Math.max(3*SHOT_K,Math.hypot(pr.vx,pr.vy)*SHARD_K), {x,y}=outAt(pr); // (outAt: under a cave's roof it broke on, combat.js)
+  return SHARD_A.map(a=>({...pr,shard:true,piece:true,bolted:false,look:'shard',roof:null,x,y,px:x,py:y,vx:dir*Math.cos(a)*sp,vy:-Math.sin(a)*sp,
     dmg:SHARD_DMG,splash:14,crater:4,windF:0.3,r:2.6,age:OWN_AGE,air:0,rose:false,bounces:0,trail:[],direct:null,safe:8}));
 }
 const SHARD_DMG=10;

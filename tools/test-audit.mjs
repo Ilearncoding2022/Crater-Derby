@@ -1,0 +1,107 @@
+// Fixes from the bug audit of 2026-10-09, each set up in a match opened from disk in headless Chrome (the wifi tests' harness):
+// the computer's Twister and Flame Breath seeing a teammate in their way, crates and ice walls moving with the ground on a resize,
+// what a shell throws out starting in the cave when it goes off on the cave's roof, a knock into the hazard counting as a KO, and a
+// one-on-one King of the Hill draw's title. Run: node tools/test-audit.mjs   (about 15 s)
+import {browser,check,finish,noErrors,fileURL,LAPTOP,steppedInit,DRIVER} from './wifi-test/harness.mjs';
+const br=await browser();
+const T=await br.tab(fileURL,LAPTOP,steppedInit(7));
+await T.ev(DRIVER);
+// a match with the given teams' vehicles, loaded and at its first turn
+async function match(mode,teams,size,slots){
+  await T.ev(`unpause(); showScreen('menu'); setup.mode='${mode}'; setup.teams=${teams}; setup.teamSize=${size}; setup.cpu=setup.cpu.map(()=>false);
+    ${JSON.stringify(slots)}.forEach((ts,t)=>ts.forEach((v,s)=>{ setup.slots[t][s].veh=v; setup.slots[t][s].cpu=true; })); newMatch(); true`);
+  for(let i=0;i<200;i++){ const ph=await T.ev("phase==='loading'?(loadJob=null,loadWait=null,update(1/60),phase):phase"); if(ph!=='loading') break; }
+  return T.ev("phase");
+}
+
+// a flat stretch L wide from where the first vehicle started: that column's ground copied across it
+await T.ev(`window.flat=L=>{ const x0=Math.round(clamp(players[0].x,60,WORLD_W-L-60)); for(let x=x0-40;x<=x0+L+40;x++){ cols[x]=cols[x0].slice(); syncCol(x); } gTop=ground.reduce((m,v)=>Math.min(m,v),worldH); return x0; }; true`);
+/* 1. the computer's Twister and Flame Breath see a teammate in their way */
+await match('dm',2,2,[['dragon','tank'],['tank','tank']]);
+const breath=await T.ev(`(()=>{
+  // a flat stretch 420 wide
+  const x0=flat(420);
+  const [p,mate,foe,foe2]=players, put=(q,x)=>{ q.x=x; q.y=restY(q,x); q.fall=null; q.shove=null; q.air=false; };
+  put(p,x0); put(foe,x0+160); put(mate,x0+300); put(foe2,x0+900); p.facing=1; p.wpn=1; cur=p.id;
+  const a=4, l=simulate(p,a,100,0), lAll=simulateAll(p,a,100,0);
+  const names=l&&l.caught?l.caught.map(q=>q===mate?'mate':q===foe?'foe':'other'):[];
+  return JSON.stringify({caught:names, hurts:!!l&&hurtsTeam(p,l), hurtsAll:lAll.some(x=>hurtsTeam(p,x))});
+})()`);
+console.log('      breath:',breath);
+const B=JSON.parse(breath);
+check(B.caught.includes('foe')&&B.caught.includes('mate'),'1: the computer\'s Flame Breath sees both the enemy and the teammate behind it in its cone');
+check(B.hurts&&B.hurtsAll,'1: and so won\'t breathe it');
+
+await match('dm',2,2,[['yacht','tank'],['tank','tank']]);
+const tw=await T.ev(`(()=>{
+  const x0=flat(1500);
+  const [p,mate,foe,foe2]=players, put=(q,x)=>{ q.x=x; q.y=restY(q,x); q.fall=null; q.shove=null; q.air=false; };
+  put(p,x0); put(foe,x0+250); put(mate,x0+420); put(foe2,x0+1400); p.facing=1; p.wpn=2; p.ults=1; cur=p.id; wind=6;
+  // a Twister landing just short of the enemy, running on downwind past it into the teammate
+  let best=null; for(let a=10;a<=80&&!best;a+=2) for(let w=10;w<=100;w+=2){ const l=simulate(p,a,w,6); if(l&&l.hit===foe){ best={a,w,l}; break; } }
+  if(!best) return 'no twister reaches the enemy';
+  const names=best.l.caught.map(q=>q===mate?'mate':q===foe?'foe':'other');
+  return JSON.stringify({caught:names, hurts:hurtsTeam(p,best.l)});
+})()`);
+console.log('      twister:',tw);
+const W=JSON.parse(tw);
+check(W.caught.includes('foe')&&W.caught.includes('mate'),'1: the computer\'s Twister sees the teammate further along its run');
+check(W.hurts,'1: and so won\'t send it that way');
+
+/* 2. a resize mid-match takes crates and ice walls with the ground */
+await match('dm',2,1,[['snowmobile'],['tank']]);
+const rs=await T.ev(`(()=>{
+  const c=dropCrate('repair'); if(!c) return 'no crate';
+  for(let i=0;i<600&&c.chute;i++) tickCrates(1/60);
+  const x=players[1].x+300; iceWall(x,gAt(x)); const W=iceWalls[0]; if(!W) return 'no wall';
+  const i=W.base.findIndex(b=>b===b), wx=W.x0+i, off0=W.base[i]-surfAt(wx,W.base[i]+1e-3), cap0=W.cap;
+  remapHeight(worldH*1.35);
+  return JSON.stringify({crate:Math.abs(c.y-crateFloor(c)), wallBase:Math.abs(W.base[i]-ground0[wx]), wall:W.base[i], g0:ground0[wx], cap:W.cap, cap0, k:1.35});
+})()`);
+console.log('      resize:',rs);
+const R=JSON.parse(rs);
+check(R.crate<1,'2: a landed crate still sits on the ground after the world is resized ('+R.crate.toFixed(2)+' off)');
+check(Math.abs(R.cap-R.cap0*1.35)<0.01&&R.wallBase<2,'2: an ice wall moves with the ground it was heaped on');
+
+/* 3. pieces thrown out of a shell that goes off on a cave's roof start in the cave */
+const caveOut=await T.ev(`(()=>{
+  const out={};
+  for(const [type,wpn] of [['mortar',0],['frog',2],['porcupine',1],['snowmobile',0]]){
+    // a cave column: air with rock over it that has ground on top, far above
+    let spot=null; for(let x=100;x<WORLD_W-100&&!spot;x+=3){ const c=cols[x]; for(let k=0;k+RS<c.length;k+=RS){ const bot=c[k+1], nextTop=c[k+RS]; if(nextTop-bot>40&&bot-c[k]>30){ spot={x,roofBot:bot,top:c[k],floor:nextTop}; break; } } }
+    if(!spot) return 'no cave';
+    const p=players[0]; p.type=type; p.wpn=wpn; p.ults=1;
+    const pr=spawn(p,50); pr.x=pr.px=spot.x; pr.y=pr.py=spot.roofBot+15; pr.vx=0; pr.vy=-6; pr.age=99; pr.burn=0; pr.chute=false;
+    let r='fly'; for(let i=0;i<200&&r==='fly';i++) r=advance(pr,0);
+    const kids=pr.arm.burst?burstOf(pr):pr.arm.burr?burrOf(pr):pr.arm.shards?shardsOf(pr):pr.arm.spawn?hatch(pr):[];
+    out[type]={r, n:kids.length, ys:kids.map(q=>Math.round(q.y)), roofBot:Math.round(spot.roofBot), top:Math.round(spot.top), floor:Math.round(spot.floor)};
+  }
+  return JSON.stringify(out);
+})()`);
+console.log('      cave roof:',caveOut);
+const C=JSON.parse(caveOut);
+for(const [k,v] of Object.entries(C)) check(v.r==='hit'&&v.n>0&&v.ys.every(y=>y>v.roofBot-6&&y<=v.floor+1),`3: ${k}: what it throws out starts in the cave (y ${v.ys.join(',')}; roof ${v.roofBot}, floor ${v.floor}, hill top ${v.top})`);
+
+/* 4. a vehicle knocked into the hazard is its knocker's KO, the turn it happened */
+const ko=await T.ev(`(()=>{
+  const [a,b]=players; a.kos=0; b.hp=50; b.dead=false; b.sunk=false; b.knockBy=null;
+  const pr=spawn(a,50); pr.x=b.x+10; pr.y=b.y-10; pr.direct=null; impact(pr); // a blast beside it: knocked, not finished
+  const knocked=b.knockBy===a, hpLeft=b.hp>0;
+  sinkVehicle(b);
+  const first=a.kos;
+  // the next turn it was knocked nothing: drowning on its own is nobody's KO
+  const c=players[1]; c.sunk=false; c.dead=false; c.hp=40; c.knockBy=null; sinkVehicle(c);
+  return JSON.stringify({knocked,hpLeft,first,after:a.kos});
+})()`);
+console.log('      ko:',ko);
+const K=JSON.parse(ko);
+check(K.knocked&&K.hpLeft&&K.first===1,'4: knocked by an enemy\'s blast, then lost to the hazard: the enemy\'s KO');
+check(K.after===1,'4: lost to the hazard with nobody knocking it: no KO');
+
+/* 5. a one-on-one King of the Hill draw */
+await match('koth',2,1,[['tank'],['tank']]);
+const title=await T.ev("koth.pts[0]=koth.pts[1]=3; players.forEach(q=>q.hp=VEH[q.type].hp); gameOver(); $('#winner').textContent");
+check(title==='Draw','5: a one-on-one King of the Hill level on points is titled "'+title+'"');
+const dm=await match('dm',2,1,[['tank'],['tank']]).then(()=>T.ev("players.forEach(q=>{ q.hp=0; q.dead=true; }); gameOver(); $('#winner').textContent"));
+check(dm==='Both destroyed','5: a one-on-one deathmatch with both gone is still "'+dm+'"');
+noErrors(br); finish();

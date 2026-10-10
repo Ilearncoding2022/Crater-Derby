@@ -29,27 +29,32 @@ function simulate(p,ang,pw,w){
 // comes apart (only when its splits are left on), 'call' for an airstrike's flare
 // A stink cloud reaches past its blast (spread: its half width, plus a turn's drift), as do a gust (downwind) and Chain Lightning's
 // jumps; a Snap Shot says how far along its reach it did its work (peak, 0..1: it hits hardest at 1); Ball Lightning lists the
-// vehicles it arcs to on the way (arcs)
+// vehicles it arcs to on the way (arcs). A Twister and Flame Breath go on past the first vehicle they reach, catching every one in their
+// way: caught lists them all (a Twister's hit is the first it reaches; Flame Breath ends where its flame does)
 function flySim(p,pr,w,vs){
-  const arcs=[], spread=pr.arm.lava?(pr.lavaW??pr.arm.lava.w)/2+60:pr.arm.cave?pr.arm.cave/2:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
-  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist,arcs});
+  const arcs=[], caught=[], spread=pr.arm.lava?(pr.lavaW??pr.arm.lava.w)/2+60:pr.arm.cave?pr.arm.cave/2:pr.arm.stink?pr.arm.stink.w/2+STINK_DRIFT*10:pr.arm.gust?pr.splash*BLAST_K*Math.abs(w)*GUST_DOWN:pr.arm.chain?arcReach(w,w)*CHAIN_K:0;
+  const at=o=>({...o,charged:!!pr.charged,splash:pr.splash,spread,peak:pr.arm.peak?pr.dist/pr.reach:undefined,dist:pr.dist,arcs,caught});
+  let twHit=null; // (a Twister's first vehicle: it goes on to the end of its run for the rest)
   for(let i=0;i<1500;i++){
     const r=advance(pr,w);
     if(pr.arm.arc&&r==='fly') for(const q of vs) if(q!==p&&!arcs.includes(q)&&inArc(pr.x,pr.y,q,w)) arcs.push(q);
-    if(r==='out'||r==='gone') return null;
+    if(pr.breath){ for(const q of vs) if(q!==p&&!caught.includes(q)&&breathReaches(pr,q)>=0) caught.push(q); // everything the cone burns (dragon.js)
+      if(r==='out') return at({x:pr.x,y:pr.y}); continue; }
+    if(r==='out'||r==='gone') return twHit?at(twHit):null;
     if(r==='split') return at({x:pr.x,y:pr.y,kind:'split'});
     if(r==='hit'||r==='call'||r==='hatch') return at({x:pr.x,y:pr.y,kind:r});
     if(r==='zap') return at({x:pr.x,y:gSky(pr.x)});
-    if(pr.tw){ for(const q of vs) if(q!==p&&twisterCatches(pr,q)) return at({x:q.x,y:q.y-VEH_BOX[q.type].cy,hit:q}); continue; } // a Twister: the first vehicle it reaches (yacht.js)
+    if(pr.tw){ for(const q of vs) if(q!==p&&!caught.includes(q)&&twisterCatches(pr,q)){ caught.push(q); if(!twHit) twHit={x:q.x,y:q.y-VEH_BOX[q.type].cy,hit:q}; } continue; } // a Twister: every vehicle on its run (yacht.js)
     if(pr.cloud||pr.tun||pr.dig||pr.cave||pr.dive) continue;
     if(pr.skipT>0) pr.skipT--;
     for(const q of vs){ if(q===p&&(pr.age<=OWN_AGE||pr.arm.leap||pr.arm.lunge)||q===pr.skipQ&&pr.skipT>0) continue;
       const c=nearOnPath(pr,q.x,q.y-VEH_BOX[q.type].cy); if(!vehHit(q,c.x,c.y)) continue;
       if(pr.arm.cave&&!pr.cave){ const g=surfAt(c.x,c.y); if(g<Infinity){ pr.x=c.x; pr.y=g+2; startCave(pr); break; } } // a Cave-In tunnels on from under it (mole.js)
       if(pr.hopsLeft>0){ const b=VEH_BOX[q.type]; pr.x=c.x; pr.y=c.y; hopOff(pr,q.y-b.cy-b.ry); pr.skipQ=q; pr.skipT=24; break; } // a Water Bomb hops on off it, to burst further on (croc.js)
+      if(pr.arm.twister){ pr.x=c.x; pr.y=c.y; startTwister(pr,w); break; } // a Twister striking a vehicle touches down under it and runs on (stepProjectiles)
       return at({...c,hit:q}); }
   }
-  return null;
+  return twHit?at(twHit):null;
 }
 // everywhere one trigger pull does its work: each shell of a volley (pellets, a salvo, a swarm), each bomblet a split makes, a
 // bouncer's two small bombs, and an airstrike's missiles (spread round the flare, as stepProjectiles drops them, less their jitter)
@@ -73,6 +78,7 @@ function simulateAll(p,ang,pw,w){
 function hurtsTeam(p,l,selfOk){
   if(l.hit&&l.hit.team===p.team&&!(selfOk&&l.hit===p)) return true; // (a direct hit on an enemy still blasts whoever stands beside it)
   if(l.arcs&&l.arcs.some(q=>q.team===p.team)) return true; // Ball Lightning arcing to a teammate (never its own Phoenix)
+  if(l.caught&&l.caught.some(q=>q.team===p.team&&!(selfOk&&q===p))) return true; // a Twister's run or Flame Breath's cone catching a teammate
   const A=ARMS[p.type][p.wpn], R=(l.splash||0)*1.5+40+(l.spread||0), leap=!!(A.leap||A.dive); // (Deep Dig's cave never hurts the bulldozer)
   return players.some(q=>q.team===p.team&&q.hp>0&&!((leap||selfOk)&&q===p)&&Math.hypot(q.x-l.x,q.y-VEH_BOX[q.type].cy-l.y)<R);
 }
@@ -169,7 +175,7 @@ function* planAI(p){
   function* solve(tg,ok,st=5,all,selfOk){ rng(); const top=[], A=ARMS[p.type][p.wpn], S=A.snap||A.tongue, a0=A.dive?mn:Math.max(mn,-35);
     const keep=(a,w,l)=>{ if(!l||!ok(l)||hurtsTeam(p,l,selfOk)) return; let e=Math.hypot(l.x-tg.x,(l.y-tg.y)*(S?1:0.4))-(l.charged?30:0); // (a lob's height matters less)
       if(A.tongue&&l.hit!==tg) e+=AI_HIT;
-      if(l.arcs&&l.arcs.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way counts as near enough
+      if(l.arcs&&l.arcs.includes(tg)||l.caught&&l.caught.includes(tg)) e=Math.min(e,AI_HIT*0.5); // Ball Lightning that arcs to it on the way, a Twister or Flame Breath that catches it, counts as near enough
       if(top.length<AI_KEEP||e<top[top.length-1].e){ top.push({a,w,e}); top.sort((x,y)=>x.e-y.e); if(top.length>AI_KEEP) top.pop(); } };
     if(S) for(let a=a0;a<=a1;a++){ const l=sim(a,100,perceived); if(flown) yield; if(l) keep(a,clamp(Math.ceil(l.dist/(S*POW_MAX)*100)+2,12,100),l); }
     else for(let a=a0;a<=a1;a+=st) for(let w=15;w<=100;w+=st){ const l=sim(a,w,perceived); if(flown) yield; keep(a,w,l); }

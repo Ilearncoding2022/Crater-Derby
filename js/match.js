@@ -57,7 +57,7 @@ function nextTurn(){
   cur=p.id;
   turnNo++; gSeed(seedMix(matchSeed,turnNo)); // every turn's random numbers start afresh (core.js)
   wind=Math.round((gRand()*2-1)*10); sdZapped=false; koth.scored=false;
-  for(const q of players) q.climb=false; // a crate's boost lasts the turn it was used in
+  for(const q of players){ q.climb=false; q.knockBy=null; } // a crate's boost lasts the turn it was used in; a knock into the hazard counts as a KO only in the turn it came (combat.js)
   p.moves=VEH[p.type].move; if(p.boostNext){ p.boostNext=false; boost(p); } p.turns++; // (a boost picked up off its turn: crates.js)
   p.snaredNow=!!p.snared; p.snared=false; if(p.snaredNow) p.moves=0; // Root Snare: no driving (or leaping) this turn
   p.frozeNow=!!p.frozen; p.frozen=false; // (a Frost Mine's snare: snowmobile.js)
@@ -267,8 +267,8 @@ function gameOver(){
   overPlace=kh?teamIds().map(t=>wt===null||t===wt?1:2):teamIds().map(t=>1+teamIds().filter(u=>fellRank(u)>fellRank(t)).length);
   const mine=wt===null?[]:players.filter(q=>q.team===wt), up=mine.filter(q=>q.hp>0), w=overWin=wt===null?null:up.length?up:mine; // (a winner on points may have nobody up at the whistle)
   const c=wt===null?'#c7ccd9':COLORS[wt], o=$('#over'), m=Math.floor(matchT/60), s=Math.floor(matchT%60);
-  const title=wt===null?(setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):(linkedMatch()?wt===myTeam():teamName(wt)==='You')?'You win':teamName(wt)+' wins';
-  $('#winner').textContent=$('#winner').dataset.t=title;
+  const title=wt===null?(kh||setup.teams>2||setup.teamSize>1?'Draw':'Both destroyed'):(linkedMatch()?wt===myTeam():teamName(wt)==='You')?'You win':teamName(wt)+' wins';
+  $('#winner').textContent=$('#winner').dataset.t=title; // (a draw in King of the Hill is level on points: nobody was destroyed)
   const scene=SCENE.time.label+' '+SCENE.biome.label.toLowerCase();
   if(kh){ const P=koth.pts, lead=wt===null?P[0]:P[wt], other=wt===null?P[1]:P[1-wt];
     $('#overSub').textContent=(wt===null?'Level on points and on health. Call it a draw.':koth.tie?'Level on points at '+lead+', won on health left':lead+' points to '+other)+' · '+scene;
