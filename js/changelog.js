@@ -4,6 +4,14 @@
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.45.0', d:'2026-10-10', t:'The Turtle replaces the Treebuchet', c:[
+    'A new Earth vehicle: the Turtle, a desert tortoise in a teal scarf, takes the Treebuchet\'s place',
+    'Carapace Run: a shell skids along the ground as far as you charge, bumps the first vehicle it meets, slides back 100 and blows up',
+    'Withdraw: no shot, the Turtle pulls into its shell and takes half damage until its next turn',
+    'Its ultimate needs no charge: it stands up as the Turtle Warrior (or drops back down), and can still fire that turn, then can\'t switch again for two of its turns',
+    'The Turtle Warrior\'s Triple Hop leaps and hops on twice, each landing boring a deep shaft; its Staff Leap jumps ahead and sweeps everything in front with its staff',
+    'The Turtle\'s card in the gallery films the shots of both forms'
+  ]},
   {v:'0.44.0', d:'2026-10-10', t:'Smoother match start and less lag over wifi', c:[
     'A match no longer freezes on its first banner while the graphics card catches up: the loading screen now waits for it piece by piece',
     'A phone going full screen while a match loads no longer starts play on a map still being repainted',

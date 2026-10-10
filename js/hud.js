@@ -17,7 +17,8 @@ function updateArms(){
   $$('#arms button').forEach((b,i)=>{
     const A=ARMS[p.type][i], ok=armOK(p,i), left=ULT_EVERY-p.turns%ULT_EVERY;
     b.querySelector('b').textContent=A.name; b.title=A.tip;
-    b.querySelector('small').innerHTML=!A.ult?(ok?'Standard':'Snared'):'<span class="k">Ultimate · </span>'+(ok?'●'.repeat(p.ults)+'○'.repeat(ULT_MAX-p.ults)
+    const fl=A.morph?formLeft(p):0; // (the Turtle's switch: ready, or the turns till it is, turtle.js)
+    b.querySelector('small').innerHTML=!A.ult?(ok?'Standard':'Snared'):'<span class="k">Ultimate · </span>'+(A.morph?(ok?'Ready':'in '+fl+(fl===1?' turn':' turns')):ok?'●'.repeat(p.ults)+'○'.repeat(ULT_MAX-p.ults)
       :'in '+left+(left===1?' turn':' turns')); // the prefix drops on a phone on its side, where the gold rim says it
     b.classList.toggle('on',i===(p.wpn||0)); b.setAttribute('aria-checked',i===(p.wpn||0)); b.classList.toggle('locked',!ok);
   });

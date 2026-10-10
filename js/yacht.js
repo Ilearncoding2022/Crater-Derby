@@ -54,10 +54,9 @@ function nearOnLoop(W,qx,qy){
   return {x:bx,y:by};
 }
 // its burst blows q away from it (impact in combat.js; dir: away, or for the vehicle it struck, on the way it was going), f of the way from 35% to all of L (f: 1 for a direct hit, falling
-// off to 0 at the edge of the splash), along the ground as a blast's knockback goes. Deep Roots holds the Treebuchet where it stands
+// off to 0 at the edge of the splash), along the ground as a blast's knockback goes
 function blowAway(q,f,L,dir){
   if(f<=0.05||q.sunk||q.air) return;
-  if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); return; }
   q.shove={left:L*(0.35+0.65*f)*(VEH[q.type].slide??1),dir};
   if(f>0.3) tagText(q,'Blown!',BLOW_TXT,1.2);
 }
@@ -86,7 +85,6 @@ function twisterHits(pr){
   const T=pr.tw;
   for(const q of players){ if(q===pr.owner||q.hp<=0||T.hit.has(q)||!twisterCatches(pr,q)) continue;
     T.hit.add(q); damage(q,Math.round(pr.dmg*(doubleOn?2:1)*affK(pr.owner,q)),TWIST_TXT,undefined,undefined,pr.owner);
-    if(VEH[q.type].rooted){ tagText(q,'Rooted','#c8ffb0',1.2); continue; }
     q.shove={left:TWIST_FLING*(VEH[q.type].slide??1),dir:T.dir}; q.towed=false; tagText(q,'Twisted!',TWIST_TXT,1.2);
     puff(q.x,q.y+4,SCENE.biome.chunks[0],8); }
   if(pr.age%5===0) groundPuff(pr.x+(Math.random()*2-1)*12,pr.y,1);

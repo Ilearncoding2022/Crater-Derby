@@ -64,12 +64,12 @@ function celBall(x,y,r,tn,ink,lx,ly){
 
 // trail ribbon per projectile look
 const TRAIL_OF={slug:'shell',canister:'shell',sabot:'sabot',bomblet:'bomblet',pellet:'pellet',fuse:'mortar',drill:'mortar',roller:'mortar',
-  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',acorn:'shell',seed:'shell',frog:'drifter',spawn:'bomblet',
+  rocket:'rocket',pod:'rocket',flare:'rocket',missile:'rocket',mine:'drifter',anchor:'drifter',storm:'storm',frog:'drifter',ninja:'drifter',spawn:'bomblet',
   stinkbomb:'stink',jet:'jet',bubble:'bubble',boil:'boil',feather:'gold',ball:'ball',thunder:'gold',quill:'sabot',burr:'drifter',dung:'drifter',boulder:'drifter',
   wbubble:'bubble',mudball:'drifter',bit:'sabot',rivetcan:'shell',rivet:'sabot',fireball:'fire',
   icicle:'ice',shard:'ice',frostmine:'drifter',glacier:'ice',spit:'fire',ember:'fire',emberball:'fire',emberpiece:'fire',bullet:'pellet',kite:'drifter',rock:'drifter',clod:'drifter'};
 // looks drawn by something else, or not at all: the leaping frog is the vehicle itself, the root is underground, a throw is the vehicle
-const NO_SHELL={frog:1,root:1,throw:1,chain:1,croc:1,beetle:1,flame:1,dozer:1,muskburst:1}; // (and the Bulldozer diving: the vehicle itself; the Dung Beetle curled up in a Shell Roll) // (and Musk Spray: its spreading ring, stink.js) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
+const NO_SHELL={frog:1,ninja:1,throw:1,chain:1,croc:1,beetle:1,flame:1,dozer:1,muskburst:1}; // (and the Bulldozer diving: the vehicle itself; the Dung Beetle curled up in a Shell Roll) // (and Musk Spray: its spreading ring, stink.js) // (the rolling crocodile is drawn as itself, the flame by its fire: dragon.js) // (and Chain Lightning's jumps: gold zaps, thunder.js)
 // the bloom glow each look gives off
 function shellGlow(pr,glows){
   const L=pr.look;
@@ -192,18 +192,6 @@ function drawAnchor(pr,ink,lx,ly){
   ctx.restore();
 }
 
-// an acorn tumbling nose first along its flight, its cap behind; Uproot's seed is a darker nut with a green sprout
-function drawNut(pr,ink,lx,ly,sprout){
-  const h=Math.atan2(pr.vy,pr.vx), r=pr.r, N=sprout?TONES.seed:TONES.acorn;
-  ctx.save(); ctx.translate(pr.x,pr.y); ctx.rotate(h);
-  if(sprout){ ctx.strokeStyle=ink; ctx.lineWidth=1.4+OW*2; ctx.beginPath(); ctx.moveTo(-r*0.9,0); ctx.quadraticCurveTo(-r*1.6,-r*0.8,-r*2,-r*0.3); ctx.stroke();
-    ctx.strokeStyle=TONES.leaf.mid; ctx.lineWidth=1.4; ctx.stroke(); }
-  ctx.beginPath(); ctx.ellipse(r*0.15,0,r*1.05,r*0.85,0,0,7); ctx.strokeStyle=ink; ctx.lineWidth=OW*2; ctx.stroke(); ctx.fillStyle=N.mid; ctx.fill();
-  ctx.save(); ctx.clip(); ctx.fillStyle=N.hi; ctx.fillRect(-r,-r,r*2.4,r*0.6); ctx.fillStyle=N.lo; ctx.fillRect(-r,r*0.35,r*2.4,r); ctx.restore();
-  ctx.beginPath(); ctx.ellipse(-r*0.55,0,r*0.55,r*0.95,0,0,7); ctx.strokeStyle=ink; ctx.lineWidth=OW*1.4; ctx.stroke(); ctx.fillStyle=TONES.bark.mid; ctx.fill(); // cap
-  ctx.restore();
-  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(pr.x+lx*r*0.4,pr.y+ly*r*0.4,Math.max(0.7,r*0.16),0,7); ctx.fill();
-}
 // the skunk's stink bomb: a tumbling green glass bulb, gas swirling inside, with a brass neck and a cork (bigger for Big Stink)
 const STINK_GLASS={hi:'#f4fbd0',mid:'#b6d25a',lo:'#6f8a2c'};
 function drawStinkBomb(pr,ink,lx,ly){
@@ -397,7 +385,7 @@ function drawClod(pr,ink,lx,ly){
 function drawShells(glows,ink){
   // projectile ground shadows (not for a shell still in the gun, or one already on or in the ground)
   for(const pr of projectiles){
-    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.tun||pr.chain||pr.musk||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw) continue;
+    if(pr.wait>0||pr.rolling||pr.burrow>0||pr.stuck>0||pr.tow||pr.toss||pr.slide||pr.chain||pr.musk||pr.arm.tongue||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw) continue;
     if(pr.x<0||pr.x>=WORLD_W) continue; const gy=surfAt(pr.x,pr.y), h=gy-pr.y; if(h<=0||h>260) continue;
     const a=0.35*(1-h/260)*(pr.cloud?1.4:1), off=-Math.sign(SUN.x-pr.x)*h*0.12, w=pr.cloud?30:pr.r*1.6+h*0.02;
     ctx.fillStyle=`rgba(20,10,5,${Math.min(0.5,a)})`; ctx.beginPath(); ctx.ellipse(pr.x+off,gy,w,pr.cloud?4:pr.r*0.55,0,0,7); ctx.fill();
@@ -405,7 +393,7 @@ function drawShells(glows,ink){
   // projectiles by look
   ctx.lineJoin='round'; ctx.lineCap='round';
   for(const pr of projectiles){
-    if(pr.wait>0||pr.burrow>0||pr.tun||pr.toss) continue; // still in the gun, underground, or a thrown vehicle (drawn as itself)
+    if(pr.wait>0||pr.burrow>0||pr.toss) continue; // still in the gun, underground, or a thrown vehicle (drawn as itself)
     shellGlow(pr,glows);
     const L=pr.look;
     // light from above, on the sun's side (the moon's at night)
@@ -465,7 +453,7 @@ function drawShells(glows,ink){
     else if(L==='spawn'){ // frogspawn: a pale jelly clutch, dark eggs showing through
       celBall(pr.x,pr.y,6,{hi:'#ffffff',mid:'#dff2d0',lo:'#a9cf9a'},ink,lx,ly);
       ctx.fillStyle='#2b3a2a'; for(const [a,d] of [[0.4,2.6],[2.4,2.8],[4.3,2.4],[1.4,0.6]]){ ctx.beginPath(); ctx.arc(pr.x+Math.cos(a+pr.age*0.05)*d,pr.y+Math.sin(a+pr.age*0.05)*d,1.1,0,7); ctx.fill(); } }
-    else if(L==='acorn'||L==='seed') drawNut(pr,ink,lx,ly,L==='seed');
+    else if(L==='carapace') drawCarapace(pr,ink,lx,ly); // the Turtle's spinning shell (turtle.js)
     else if(L==='stinkbomb') drawStinkBomb(pr,ink,lx,ly);
     else if(L==='bubble'||L==='boil') drawBubble(pr,ink,lx,ly);
     else if(L==='jet') drawJet(pr,ink,lx,ly);

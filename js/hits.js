@@ -1,7 +1,7 @@
 // Signature hits: how each vehicle's shots go off. The animals' are not fire at all; the guns' (Tank, Rocket, Mortar, Buggy) are fire
 // blasts (explode in effects.js), each with its own character: see 'the guns' below.
 // A Pistol Shrimp's bubble collapses in a flash of light and a burst of spray, as a real pistol shrimp's does (a Boiling Bubble's in
-// steam); a Treebuchet's acorn cracks into splinters and leaves, and its roots whip up out of the ground; a Dung Beetle's ball splats,
+// steam); a Turtle's Carapace Run bursts in flying shell plates (turtle.js); a Dung Beetle's ball splats,
 // leaving a splat that draws flies, and its Boulder shatters into stone and dust; a Frog's belly flop throws a crown of muddy splash,
 // its tongue smacks and its froglets pop in goo; a Porcupine's quills thwack in and its Burr Bomb bursts in quills and fur; and a
 // Drifter's Thunderhead strikes in blue lightning, like the weather's. Each is put together from the shared pieces (blastPop,
@@ -44,8 +44,7 @@ function signatureHit(pr,R,splash){
   else if(A.leap) bellyFlop(x,y,R,splash);
   else if(A.snap) (A.bore?boilHit:bubbleHit)(x,y,R);
   else if(A.whirl) gustHit(x,y,R,splash); // (a Gust Ball's burst of wind: yacht.js)
-  else if(A.id==='acorn') acornHit(x,y,R);
-  else if(A.tunnel||A.uproot) rootHit(x,y,R,splash,!!A.uproot);
+  else if(A.slide) carapaceHit(x,y,R); // the Turtle's (turtle.js)
   else if(A.boulder) boulderHit(x,y,R);
   else if(A.grow) dungHit(x,y,R);
   else if(A.burr) burrHit(x,y,R);
@@ -102,30 +101,6 @@ function boilHit(x,y,R){
   blastPuffs(x,y,R,9,{steam:true,r:R*0.4,up:1.1,life:1.6});
   blastWave(x,y,R,['#ffffff','#e3eef7']);
   blastDebris(x,y,R);
-}
-// the Treebuchet's acorn: it cracks open in a burst of sap-green light, wood splinters, its shell and cap, and leaves fluttering down
-function acornHit(x,y,R){
-  blastFlash(x,y,R*1.3,'215,245,140',0.3);
-  blastPop(x,y,clamp(R*0.7,12,26),{n:9,pal:['#fbffd9','#b9dc5a','#fffbe0']});
-  blastRing(x,y,R*2.4,'235,248,200');
-  blastWave(x,y,R);
-  blastDebris(x,y,R);
-  hitBits('splinter',x,y,14,{cs:[TONES.wood.hi,TONES.acorn.mid,TONES.wood.mid],sp:7,s:[4,8],life:1.2,hard:true});
-  hitBits('shell',x,y,3,{cs:[TONES.acorn.mid],sp:6,spread:0.8,s:[4,5],life:1.6,hard:true,each:(q,i)=>{ q.cap=i===0; }});
-  hitBits('leaf',x,y,10,{cs:[TONES.leaf.mid,TONES.leaflt.mid,TONES.leaf.hi],bs:[TONES.leafdk.mid],sp:6,spread:1.1,s:[3.5,5.5],life:2,fl:true});
-  blastPuffs(x,y,R,4,{col:dustCol(),r:R*0.35});
-}
-// Root Snare (and, big, Uproot): roots whip up out of the ground and sink back, in a spray of soil
-function rootHit(x,y,R,splash,big){
-  const g=surfAt(x,y-8), gy=g<Infinity&&Math.abs(g-y)<R*1.5+8?g:y, n=big?7:4;
-  hfx('roots',x,gy,{life:big?0.9:0.7,roots:Array.from({length:n},(_,i)=>({dx:((i+0.5)/n-0.5)*splash*(big?1.4:0.9)+(Math.random()*2-1)*6,
-    h:splash*(big?1.1:0.8)*(0.6+Math.random()*0.5),s:Math.random()<0.5?-1:1,w:(big?5:3.5)*(0.7+Math.random()*0.5),ph:Math.random()*6}))});
-  blastPop(x,y,clamp(R*0.8,12,24),{n:7,pal:['#fff1d6','#c9a26e','#fff8ea'],sharp:0.4});
-  blastRing(x,y,R*(big?3.2:2.4),'240,225,195');
-  blastWave(x,y,big?R*1.6:R);
-  blastDebris(x,y,R,{n:big?1.6:1.2});
-  blastPuffs(x,y,R,big?6:3,{col:dustCol(),r:R*0.45,life:1.3});
-  if(big) hitBits('leaf',x,gy,6,{cs:[TONES.leaf.mid,TONES.leaflt.mid],bs:[TONES.leafdk.mid],sp:6,s:[3.5,5],life:2,fl:true,jx:splash*0.5});
 }
 // Dung Beetle's ball: it splats, throwing dung that sticks where it lands, leaves a splat on the ground and draws a few flies
 function dungHit(x,y,R){
@@ -293,11 +268,10 @@ function drawBit(q,ink){
   if(K==='splinter'){ ctx.moveTo(-k,0); ctx.lineTo(-k*0.2,-k*0.17); ctx.lineTo(k,-k*0.04); ctx.lineTo(k*0.1,k*0.15); ctx.closePath(); }
   else if(K==='shard'){ for(let i=0;i<4;i++){ const a=i*Math.PI/2+emberHash(q.s*53,i)*0.9, r=k*(0.55+0.5*emberHash(q.s*31,i)); i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r):ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r); } ctx.closePath(); }
   else if(K==='goo'){ if(q.stuck) ctx.ellipse(0,-k*0.35,k*1.35,k*0.5,0,0,7); else ctx.ellipse(0,0,k,k*0.85,0,0,7); }
-  else if(K==='shell'){ if(q.cap) ctx.arc(0,0,k,Math.PI,0); else ctx.ellipse(0,0,k*0.62,k,0,-Math.PI/2,Math.PI/2); ctx.closePath(); }
-  ctx.strokeStyle=ink; ctx.lineWidth=OW*1.2; ctx.stroke(); ctx.fillStyle=K==='shell'&&q.cap?TONES.bark.mid:q.c; ctx.fill();
+  else if(K==='shell') ctx.arc(0,k*0.35,k,Math.PI,0); // a curved plate of shell
+  ctx.strokeStyle=ink; ctx.lineWidth=OW*1.2; ctx.stroke(); ctx.fillStyle=q.c; ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); // a lit spot
   if(K==='goo') ctx.ellipse(-k*0.3,q.stuck?-k*0.55:-k*0.3,k*0.35,k*0.2,0,0,7);
-  else if(K==='shell'&&q.cap){ ctx.arc(-k*0.35,-k*0.45,k*0.16,0,7); ctx.arc(k*0.3,-k*0.5,k*0.16,0,7); }
   else ctx.ellipse(-k*0.2,-k*0.12,k*0.4,k*0.1,0,0,7);
   ctx.fill(); ctx.restore();
 }
@@ -309,17 +283,7 @@ function drawHfx(e,f,glows,ink){
     const r=e.r*Math.sqrt(f); if(r>0.5){ ctx.beginPath(); ctx.arc(e.x,e.y,r,0,7); ctx.fillStyle=BUBBLE_FILL; ctx.fill();
       ctx.lineWidth=1.6+OW; ctx.strokeStyle=ink; ctx.stroke(); ctx.lineWidth=1.6; ctx.strokeStyle='#ffffff'; ctx.stroke(); }
     glows.push({x:e.x,y:e.y,r:e.r*1.4,c:'170,225,255',a:0.5*u}); }
-  else if(T==='roots'){ // roots whipping up out of the ground, curling at their tips, then sinking back: tapering, in bark
-    const g=u<0.25?u/0.25:u<0.65?1:1-(u-0.65)/0.35, gr=1-(1-g)**2; ctx.globalAlpha=Math.min(1,f*4);
-    const paths=[];
-    for(const r of e.roots){ const bx=e.x+r.dx, by=surfAt(bx,e.y-30); if(!(by<Infinity)||Math.abs(by-e.y)>40) continue;
-      const h=r.h*gr, ex=bx+r.s*r.h*0.35*(0.6+0.4*Math.sin(u*9+r.ph)), ey=by-h, cx=bx-r.s*r.h*0.15, cy=by-h*0.6, P=[];
-      for(let i=0;i<=6;i++){ const t=i/6, m=1-t; P.push([m*m*bx+2*m*t*cx+t*t*ex,m*m*by+2*m*t*cy+t*t*ey]); }
-      paths.push({P,w:r.w}); }
-    for(const pass of [0,1,2]) for(const {P,w} of paths) for(let i=0;i<6;i++){ const lw=w*(1-i/6*0.75);
-      if(pass===2&&i<2) continue; // the lit edge only near the tip
-      ctx.strokeStyle=pass===0?ink:pass===1?TONES.bark.mid:TONES.bark.hi; ctx.lineWidth=pass===0?lw+OW*2:pass===1?lw:lw*0.35;
-      ctx.beginPath(); ctx.moveTo(P[i][0],P[i][1]); ctx.lineTo(P[i+1][0],P[i+1][1]); ctx.stroke(); } }
+  else if(T==='sweep') drawSweep(e,f,ink); // the Turtle Warrior's staff (turtle.js)
   else if(T==='flies'){ // a few flies buzzing round a splat
     const tt=e.max-e.life; ctx.globalAlpha=f<0.3?f/0.3:1;
     for(let i=0;i<e.n;i++){ const a=tt*(5+i)*(i%2?1:-1)+i*2.1, fx=e.x+Math.cos(a)*18*(1+0.3*Math.sin(tt*3+i)), fy=e.y+Math.sin(a*1.3)*8;

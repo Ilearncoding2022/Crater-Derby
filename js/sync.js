@@ -88,7 +88,7 @@ function mirrorStep(p,dt){
 /* ---------- snapshots ---------- */
 // a vehicle's own picture and motion, never sent: each device animates it its own way
 const LOCAL_KEYS=new Set(['remote','odo0','drv','rc0','kt0','antV','ant','muzT','recoil','kick','kickT','hitAt','odo','dustAcc','smokeAcc','deathT','deathSpin',
-  'windN','windT','throwS','flap','bare','curlA','spinA','diveA','droveNow','skiDir','aimTo']);
+  'swing','tuckA','morphT','flap','bare','curlA','spinA','diveA','droveNow','skiDir','aimTo']);
 // JSON for the match's state: a vehicle or crate as a reference ({$p}, {$c}), a Set as {$s}, numbers JSON can't hold as {$n}; anything
 // else that isn't plain data (a canvas, a function) left out
 function enc(v){
