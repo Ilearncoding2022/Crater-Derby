@@ -4,6 +4,15 @@
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.44.0', d:'2026-10-10', t:'Smoother match start and less lag over wifi', c:[
+    'A match no longer freezes on its first banner while the graphics card catches up: the loading screen now waits for it piece by piece',
+    'A phone going full screen while a match loads no longer starts play on a map still being repainted',
+    'The glows every match uses are made before play, not at the first shot',
+    'Wifi play: what you do reaches the other device the moment you do it, not up to a twentieth of a second later',
+    'Wifi play: both devices keep the connection awake during a match, so a phone\'s wifi no longer holds messages back',
+    'Wifi play: the other player\'s aim dial sweeps smoothly instead of stepping',
+    'Wifi play: a turn change no longer repaints the ground on the other device when nothing differs'
+  ]},
   {v:'0.43.0', d:'2026-10-10', t:'Play over wifi button and what\'s new', c:[
     'A Play over wifi button under Start match, with two ways to link two devices',
     'Through a computer: double-click Play Crater Derby.bat to start the game with its wifi server, then the other device scans a code with its camera',
