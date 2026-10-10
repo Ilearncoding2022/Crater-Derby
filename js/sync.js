@@ -3,8 +3,11 @@
 // the host, the guest's team (its AI slots too) on the guest. The other device mirrors it (q.remote).
 // While a vehicle has its turn, its owner sends what it does, every CMD_MS, in order ('cmd'): each drive step that did anything, with
 // the exact frame's worth it drove (so the mirror drives the very same path through the same lava, storms, crates and heaps of soil),
-// a Snowmobile's glide, the aim, weapon and charge as they change (for the picture), the shot (fired from exactly where the owner's
-// vehicle stood, as it aimed: any drift is mended there), or the turn lost (time's up, nobody to shoot at). The mirror plays them back.
+// a lightning column entered or left, a Snowmobile's glide, the aim, weapon and charge as they change (for the picture), the shot
+// (fired from exactly where the owner's vehicle stood, as it aimed: any drift is mended there), or the turn lost (time's up, nobody to
+// shoot at). Each carries the fixed clock's step it happened at (at: simN in core.js), and every message how far the owner's clock
+// has got: the mirror plays them back at those very steps, its clock stepped only as far as the owner's had (mirrorStep), so the lava,
+// mines, glides and falls the owner drove among stand the same on the mirror.
 // Turn changes are the host's alone ('act'): once the host's turn has settled it sends a snapshot of the match (every vehicle, the
 // weather, clouds, lava, mines, ice, crates, diamonds, the clock and the turn order, and the ground's columns changed since the last
 // one), and the guest takes it on and runs the very same turn change (settleEnd in match.js). A checksum of the whole ground comes with
@@ -12,24 +15,27 @@
 // device has caught up: loaded, and on the same turn.
 'use strict';
 
-const CMD_MS=50;
-const sync={out:[], sent:0, last:'', inQ:[], inbox:[], colsHit:null, fullNext:false, start:null, away:false, resync:false, held:false, waitReady:false, resume:null};
+const CMD_MS=50, MIRROR_STEPS=30, RESUME_TURN_S=8; // how often commands go; the most clock steps a mirror catches up a frame; least time left on a turn picked back up after a dropout
+const sync={out:[], sent:0, sentN:-1, tickTo:0, last:'', inQ:[], inbox:[], colsHit:null, fullNext:false, start:null, away:false, resync:false, held:false, waitReady:false, resume:null};
 const devOf=t=>t===1?'guest':'host';
 const linkedMatch=()=>lockOn&&lobby.linked;
 // a new match (newMatch): who plays which vehicle here, and nothing left over from the last one
 // (R: its roster, kept with its seed and map height, to make it again on a device that comes back: syncResyncNow)
 function syncStart(R){
   for(const q of players) q.remote=linkedMatch()&&devOf(q.team)!==net.role;
-  Object.assign(sync,{out:[], sent:0, last:'', inQ:[], inbox:[], colsHit:linkedMatch()&&net.role==='host'?new Set():null, fullNext:false,
+  Object.assign(sync,{out:[], sent:0, sentN:-1, tickTo:0, last:'', inQ:[], inbox:[], colsHit:linkedMatch()&&net.role==='host'?new Set():null, fullNext:false,
     start:{roster:R, seed:matchSeed, viewH:terra.H0}, away:false, resync:false, held:false, waitReady:false, resume:null});
 }
 
 /* ---------- the owner's side ---------- */
-// p driving one step (driveStep in match.js), noted for the mirror when it moved or turned
-// (with where it ended up: the mirror lands there whatever else it found on the way, a crate picked up a moment sooner or later
-// changing how far it could go)
-function netDrive(p,dir,k){ const f0=p.facing, ok=driveStep(p,dir,k); if(linkedMatch()&&!p.remote&&(ok||p.facing!==f0)) sync.out.push({k:'d',d:dir,s:k,x:p.x,y:p.y,m:p.moves,f:p.facing}); return ok; }
-function cmdPush(c){ if(linkedMatch()) sync.out.push(c); }
+// p driving one step (driveStep in match.js), noted for the mirror when it did anything: moved, turned, ended a glide, or plowed (a
+// Bulldozer's plow can cut the ground on a step that then goes nowhere: dozer.js). With where it ended up: the mirror lands there
+function netDrive(p,dir,k){ const f0=p.facing, s0=p.shove, w0=plowN, ok=driveStep(p,dir,k);
+  if(ok||p.facing!==f0||p.shove!==s0||plowN!==w0) cmdPush({k:'d',d:dir,s:k,x:p.x,y:p.y,m:p.moves,f:p.facing}); return ok; }
+// p checked against the lightning columns (stormVehicle in storms.js), noted when it went into one or out: the mirror checks then too
+function netStorm(p){ const b=p.inBolt; stormVehicle(p); if(p.inBolt!==b) cmdPush({k:'z'}); }
+// a command, at this step of the fixed clock (only this device's own vehicles make them)
+function cmdPush(c){ if(linkedMatch()&&!players[cur].remote){ c.at=simN; sync.out.push(c); } }
 // the shot, from where it stands as it is now (fire in match.js, before it changes anything)
 function cmdFire(p,pw){ cmdPush({k:'f',pw,a:p.angle,w:p.wpn,x:p.x,y:p.y,fa:p.facing,mv:p.moves,u:p.ults}); cmdFlush(true); }
 function cmdSkip(why){ cmdPush({k:'x',why}); cmdFlush(true); }
@@ -38,31 +44,37 @@ function cmdFlush(now){
   if(!linkedMatch()) return;
   const t=performance.now(); if(!now&&t-sync.sent<CMD_MS) return;
   const p=players[cur];
-  if(p&&!p.remote&&phase==='aim'){ const st=[p.angle.toFixed(2),p.wpn,charging?1:0,Math.round(power)].join(); if(st!==sync.last){ sync.last=st; sync.out.push({k:'s',a:p.angle,w:p.wpn,c:charging?1:0,p:power}); } }
-  if(!sync.out.length) return;
-  netSend('cmd',{n:turnNo,c:sync.out}); sync.out=[]; sync.sent=t;
+  if(p&&!p.remote&&phase==='aim'){ const st=[p.angle.toFixed(2),p.wpn,charging?1:0,Math.round(power)].join(); if(st!==sync.last){ sync.last=st; cmdPush({k:'s',a:p.angle,w:p.wpn,c:charging?1:0,p:power}); } }
+  const tick=p&&!p.remote&&(phase==='banner'||phase==='aim')&&simN!==sync.sentN; // (how far this clock has got, for the mirror to step to)
+  if(!sync.out.length&&!tick) return;
+  netSend('cmd',{n:turnNo,c:sync.out,at:simN}); sync.out=[]; sync.sent=t; sync.sentN=simN;
 }
 
 // a new turn (nextTurn): nothing of the last one's left waiting, and the new one's aim goes out from the start
-function syncTurn(){ sync.inQ=[]; sync.last=''; }
+function syncTurn(){ sync.inQ=[]; sync.last=''; sync.tickTo=0; }
 
 /* ---------- the mirror's side ---------- */
-// plays back what the owner did, in order, as far as it can now: a drive step waits while the vehicle is falling or knocked back
-// (the owner couldn't drive then either), the shot and the turn lost wait for the aim
+// plays back what the owner did, in order, each at the step of the fixed clock it was done at, stepping the clock (simStep) up to it
+// first and then on to as far as the owner's has got, MIRROR_STEPS a frame at most (the rest the next frame). Called every frame
+// while the owner's vehicle has its turn (update in match.js), in place of this device's own clock
 function mirrorStep(p){
-  const Q=sync.inQ;
+  const Q=sync.inQ; let left=MIRROR_STEPS;
+  const upTo=n=>{ while(simN<n&&left>0){ simStep(); left--; } return simN>=n; };
   if(phase==='banner'&&Q.length){ phase='aim'; turnT=TURN_S; } // the owner is aiming already
   while(Q.length){ const c=Q[0];
-    if(c.k==='d'){ if(phase!=='aim'||p.fall||p.shove&&!p.shove.glide) return; Q.shift(); driveStep(p,c.d,c.s); Object.assign(p,{x:c.x,y:c.y,moves:c.m,facing:c.f}); stormVehicle(p); continue; }
-    if(c.k==='g'){ if(p.fall) return; Q.shift(); startGlide(p,c.d); continue; }
-    if(c.k==='s'){ Q.shift(); if(phase!=='aim') continue; if(p.wpn!==c.w&&armOK(p,c.w)) switchArm(p,c.w); p.angle=c.a; charging=!!c.c; power=c.p; updateArms(); continue; }
-    if(phase!=='aim') return;
+    if(phase!=='aim') return; // (the shot or the turn's end played: the rest is the host's turn change)
+    if(!upTo(c.at)) return;
     Q.shift();
+    if(c.k==='d'){ driveStep(p,c.d,c.s); Object.assign(p,{x:c.x,y:c.y,moves:c.m,facing:c.f}); continue; }
+    if(c.k==='z'){ stormVehicle(p); continue; }
+    if(c.k==='g'){ startGlide(p,c.d); continue; }
+    if(c.k==='s'){ if(p.wpn!==c.w&&armOK(p,c.w)) switchArm(p,c.w); p.angle=c.a; charging=!!c.c; power=c.p; updateArms(); continue; }
     if(c.k==='f'){ Object.assign(p,{ults:c.u,wpn:c.w,angle:c.a,x:c.x,y:c.y,facing:c.fa,moves:c.mv}); fire(p,c.pw); continue; }
     if(c.k==='x'){ charging=false; power=0; setControls(false);
       if(c.why==='pass'){ banner('Turn passed',p.name+' has nobody to shoot at',1100); phase='settle'; endT=0.6; }
       else { banner("Time's up",p.name+' loses the turn',1300); phase='settle'; endT=1.2; } }
   }
+  if(phase==='banner'||phase==='aim') upTo(sync.tickTo);
 }
 
 /* ---------- snapshots ---------- */
@@ -99,13 +111,13 @@ function colsSum(){ let h=2166136261; for(const c of cols){ h=Math.imul(h^c.leng
 function makeSnap(){
   const xs=sync.fullNext?cols.map((_,x)=>x):[...(sync.colsHit||[])].sort((a,b)=>a-b); sync.fullNext=false; if(sync.colsHit) sync.colsHit.clear();
   const P=players.map(q=>{ const o={}; for(const k in q){ if(LOCAL_KEYS.has(k)) continue; const e=enc(q[k]); if(e!==undefined) o[k]=e; } return o; });
-  return {turnNo, matchT, simT, depN, air:particles.filter(q=>q.dep).map(q=>q.did), cur, wind, turnTeam, teamAt:[...teamAt], teamFell:[...teamFell], fallN, doubleOn, sdZapped, gState,
+  return {turnNo, matchT, simT, simN, depN, air:particles.filter(q=>q.dep).map(q=>q.did), cur, wind, turnTeam, teamAt:[...teamAt], teamFell:[...teamFell], fallN, doubleOn, sdZapped, gState,
     koth:{zw:koth.zw, zwTo:koth.zwTo, pts:[...koth.pts], scored:koth.scored, final:koth.final, tie:koth.tie},
     ns:[stormN,stinkN,lavaN,mineN,crateN], players:P, crates:crates.map(encOwn), storms:enc(storms.map(c=>({...c,strike:null}))), stinks:enc(stinks), lavas:enc(lavas),
     mines:enc(mines), iceWalls:enc(iceWalls), diamonds:enc(diamonds), cols:xs.map(x=>[x,...cols[x].map(encRun)]), cs:colsSum()};
 }
 function applySnap(S){
-  turnNo=S.turnNo; matchT=S.matchT; simT=S.simT; cur=S.cur;
+  turnNo=S.turnNo; matchT=S.matchT; simT=S.simT; simN=S.simN; cur=S.cur;
   // soil still in the air on the host lands here too, once; any other this device has in the air the host's ground already has
   const air=new Set(S.air); for(const q of particles) if(q.dep&&!air.has(q.did)) q.dep=0; depN=Math.max(depN,S.depN);
   wind=S.wind; turnTeam=S.turnTeam; S.teamAt.forEach((v,i)=>{ teamAt[i]=v; }); S.teamFell.forEach((v,i)=>{ teamFell[i]=v; });
@@ -133,7 +145,7 @@ function applyAct(m){
 function syncPump(){
   const B=sync.inbox;
   while(B.length){ const m=B[0];
-    if(m.t==='cmd'){ if(m.n<turnNo){ B.shift(); continue; } if(m.n>turnNo||phase==='loading') return; B.shift(); const p=players[cur]; if(p&&p.remote) sync.inQ.push(...m.c); continue; }
+    if(m.t==='cmd'){ if(m.n<turnNo){ B.shift(); continue; } if(m.n>turnNo||phase==='loading') return; B.shift(); const p=players[cur]; if(p&&p.remote){ sync.inQ.push(...m.c); if(m.at>sync.tickTo) sync.tickTo=m.at; } continue; }
     if(m.t==='act'){ if(phase==='loading'||m.snap.turnNo>turnNo) return; B.shift(); if(m.snap.turnNo===turnNo) applyAct(m); continue; }
     B.shift();
   }
@@ -181,8 +193,8 @@ function syncResyncSoon(){
 }
 function syncResyncNow(){
   const at=sync.held||playing()&&phase==='settle'?'act':!playing()||phase==='over'?'over':'aim'; // (settle: at its end, from update)
-  sync.held=false; sync.resync=false; sync.fullNext=true; sync.inQ=[]; sync.inbox=[]; sync.out=[]; sync.last=''; // (out: this device's own steps are in the snapshot)
-  netSend('resync',{at, start:sync.start, setup:fullSetup(), snap:makeSnap()});
+  sync.held=false; sync.resync=false; sync.fullNext=true; sync.inQ=[]; sync.inbox=[]; sync.out=[]; sync.last=''; sync.tickTo=0; sync.sentN=-1; // (out: this device's own steps are in the snapshot)
+  netSend('resync',{at, start:sync.start, setup:fullSetup(), snap:makeSnap(), turnT:phase==='aim'?turnT:TURN_S}); // (turnT: the time left on a turn under way)
   if(playing()&&phase!=='over'){ sync.waitReady=true; if(!paused) setPaused(true,true); }
   if(at==='act'){ phase='settle'; endT=0; settleEnd(); } // (the guest runs the same turn's end)
   peerWait();
@@ -198,12 +210,12 @@ netOn('resync',m=>{
   unpause(); newMatch({roster:R, seed:m.start.seed, viewH:m.start.viewH, lock:true}); sync.resume=m; // (made again: then syncResume, once it's loaded)
 });
 function syncResume(m){
-  sync.resume=null; sync.inQ=[]; sync.out=[]; sync.last=''; sync.away=false; sync.asked=false; sync.held=false;
+  sync.resume=null; sync.inQ=[]; sync.out=[]; sync.last=''; sync.tickTo=0; sync.sentN=-1; sync.away=false; sync.asked=false; sync.held=false;
   projectiles=[];
   applySnap(m.snap);
   if(m.at==='act'){ phase='settle'; endT=0; settleEnd(); }
   else if(m.at==='over'){ projectiles=[]; gameOver(); }
-  else { const p=players[cur]; phase='aim'; turnT=TURN_S; bannerT=0; charging=false; power=0; ai=null; clearHolds();
+  else { const p=players[cur]; phase='aim'; turnT=clamp(Number.isFinite(m.turnT)?m.turnT:TURN_S,RESUME_TURN_S,TURN_S); bannerT=0; // (the time it had left, a few seconds at least to take it back up) charging=false; power=0; ai=null; clearHolds();
     setControls(!p.isAI&&!p.remote); startAI(p); updateArms(); lastShotTick(p);
     banner('Back in step',(p.team===myTeam()?(p.isAI?'Your team':'Your turn'):p.name+"'s turn")+' \u00b7 carrying on',1200); }
   updateHud(); snapCamera(); unpause(); peerWait(); netSend('ready');

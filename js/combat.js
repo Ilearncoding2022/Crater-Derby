@@ -650,7 +650,7 @@ function shove(q,f,R,dir){
 }
 // one step of the fixed clock in a match linked over wifi (update in match.js), a 60th of a second: shoves, falls, the soil in the
 // air, running lava, mines going off, crates coming down and King of the Hill's zone closing in
-function simStep(){ const s=1/60; simT+=s; stepShoves(s); stepFalls(s); stepDebris(); tickLava(s); tickMines(s); tickCrates(s); tickKoth(s); }
+function simStep(){ const s=1/60; simT+=s; simN++; stepShoves(s); stepFalls(s); stepDebris(); tickLava(s); tickMines(s); tickCrates(s); tickKoth(s); }
 function stepShoves(dt){
   const k=Math.min(3,dt*60);
   for(const q of players){ const s=q.shove; if(!s) continue;
