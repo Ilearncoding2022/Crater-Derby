@@ -14,9 +14,13 @@
 'use strict';
 
 const NET_V=1, NET_ID_KEY='craterDerby.netId';
-const NET_PING_MS=3000, NET_DEAD_MS=9000, NET_RETRY=[300,600,1200,2500,5000]; // a ping to the relay; silence that long means the connection is dead; waits before each try again
-const net={state:'off', why:'', role:null, peer:false, locked:false, urls:[], id:'', want:false, ws:null, tries:0, heard:0, timer:0, beat:0, fns:{},
-  served:false, via:null, tx:null}; // served: the page came from the relay; via 'ws' (the relay) or 'rtc' (the direct link) while either is in use; tx: the direct link's
+// A ping to the relay (or down the direct link) every NET_PING_MS, and silence for NET_DEAD_MS means the connection is dead. In a
+// match (net.busy, set by sync.js) ten pings a second instead: a phone that sends nothing lets its radio doze, and the access point
+// then holds what comes for it 100 to 300 ms at a time, which was most of the lag between two devices; and the dead check sooner.
+// NET_BEAT_MS: how often the beat looks. NET_RETRY: waits before each try again
+const NET_PING_MS=3000, NET_DEAD_MS=9000, NET_BUSY_PING_MS=100, NET_BUSY_DEAD_MS=3000, NET_BEAT_MS=50, NET_RETRY=[300,600,1200,2500,5000];
+const net={state:'off', why:'', role:null, peer:false, locked:false, urls:[], id:'', want:false, ws:null, tries:0, heard:0, pinged:0, timer:0, beat:0, fns:{},
+  served:false, via:null, tx:null, busy:null}; // served: the page came from the relay; via 'ws' (the relay) or 'rtc' (the direct link) while either is in use; tx: the direct link's; busy: says when a match is on (sync.js)
 // this tab's id: random, kept in sessionStorage (the tab's own, through reloads); a fresh one each time if storage is blocked
 net.id=(()=>{ let id=''; try{ id=sessionStorage.getItem(NET_ID_KEY)||''; } catch(e){}
   if(!/^[0-9a-f]{32}$/.test(id)){ const b=new Uint8Array(16); crypto.getRandomValues(b); id=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
@@ -67,11 +71,13 @@ function netRetry(){
   if(net.state!=='lost'&&net.state!=='connecting') netState(net.role?'lost':'connecting');
   const ms=NET_RETRY[Math.min(net.tries++,NET_RETRY.length-1)]; clearTimeout(net.timer); net.timer=setTimeout(netOpen,ms);
 }
-// a ping every NET_PING_MS; after NET_DEAD_MS without a word from the relay the connection is given up and opened again (a socket
-// on a phone that slept, or a wifi that dropped, can stay "open" long after it stopped carrying anything)
-function netStartBeat(){ netStopBeat(); net.beat=setInterval(()=>{ const ws=net.ws; if(!ws) return;
-  if(performance.now()-net.heard>NET_DEAD_MS){ net.ws=null; netStopBeat(); try{ ws.close(); } catch(e){} netRetry(); return; }
-  if(ws.readyState===1) ws.send('{"t":"ping"}'); },NET_PING_MS); }
+// a ping every NET_PING_MS (NET_BUSY_PING_MS in a match); after NET_DEAD_MS (NET_BUSY_DEAD_MS) without a word from the relay the
+// connection is given up and opened again (a socket on a phone that slept, or a wifi that dropped, can stay "open" long after it
+// stopped carrying anything). Over the direct link the pings go to the other device, which answers them (rtc.js); whether that
+// link is gone, the link itself says
+function netStartBeat(){ netStopBeat(); net.pinged=0; net.beat=setInterval(()=>{ const now=performance.now(), busy=!!(net.busy&&net.busy()), ws=net.ws;
+  if(ws&&now-net.heard>(busy?NET_BUSY_DEAD_MS:NET_DEAD_MS)){ net.ws=null; netStopBeat(); try{ ws.close(); } catch(e){} netRetry(); return; }
+  if(now-net.pinged>=(busy?NET_BUSY_PING_MS:NET_PING_MS)){ net.pinged=now; netSend('ping'); } },NET_BEAT_MS); }
 function netStopBeat(){ clearInterval(net.beat); net.beat=0; }
 // to the other device (or a relay command: leave, lock, kick); false when it couldn't go (not seated: the other device's resync
 // on rejoining makes up for it)

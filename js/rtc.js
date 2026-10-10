@@ -112,8 +112,9 @@ async function rtcAccept(code){
 }
 const rtcTx={
   send(t,o){
-    if(t==='lock'||t==='ping'||t==='kick') return true; // (the relay's commands: nothing to hold or let go here)
+    if(t==='lock'||t==='kick') return true; // (the relay's commands: nothing to hold or let go here)
     const dc=rtc.dc; if(!rtc.up||!dc||dc.readyState!=='open') return false;
+    if(t==='ping'){ dc.send('{"t":"ping"}'); return true; } // (the keepalive, net.js: the other device answers it, rtcHear)
     const s=JSON.stringify(Object.assign({t},o));
     if(s.length<=RTC_PART){ dc.send(s); return true; }
     const id=++rtc.outN, n=Math.ceil(s.length/RTC_PART);
@@ -131,12 +132,16 @@ function rtcHear(s){
     if(P.got<P.n) return; rtc.parts.delete(m[1]); s=P.bits.join('');
   }
   let m; try{ m=JSON.parse(s); } catch(e){ return; }
-  if(m&&typeof m.t==='string'&&!RTC_OWN.has(m.t)) netHear(m);
+  if(!m||typeof m.t!=='string') return;
+  net.heard=performance.now();
+  if(m.t==='ping'){ const dc=rtc.dc; if(dc&&dc.readyState==='open') dc.send('{"t":"pong"}'); return; } // (the other device's keepalive: net.js)
+  if(!RTC_OWN.has(m.t)) netHear(m);
 }
 function rtcUp(){
   if(rtc.up) return; rtc.up=true; net.via='rtc'; net.tx=rtcTx; net.want=false;
   if(net.state==='open'&&net.role===rtc.role) netHear({t:'peer',on:true}); // (linked again)
   else netHear({t:'seat',role:rtc.role,peer:true,locked:false});
+  netStartBeat(); // (the keepalive down the channel, net.js)
 }
 // the link dropped: for a moment (it may come back by itself), or for good (gone: a new pair of codes is needed)
 function rtcDown(gone){
