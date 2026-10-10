@@ -15,7 +15,7 @@ function resize(){
   if(canvas.width!==w) canvas.width=w; if(canvas.height!==h0) canvas.height=h0;
   scale=r.width/VIEW_W; // css px per world unit: the stage shows VIEW_W units across, and the camera scrolls the rest
   const h=r.height/scale;
-  if(!ground) worldH=viewH=h; else if(Math.abs(h-viewH)>0.5){ const k=h/viewH; viewH=h; remapHeight(worldH*k); } // a world grown taller than the view keeps its share
+  if(!ground) worldH=viewH=h; else if(Math.abs(h-viewH)>0.5){ const k=h/viewH; viewH=h; if(!lockOn) remapHeight(worldH*k); } // a world grown taller than the view keeps its share (linked over wifi it stays as made, the same on both devices: the camera shows more or less of it)
   terrainDirty=true; markGeo(); terrainVer++; // paintTerrain sees what changed: the world's height (all of it, now) or only the density (a tile a frame)
 }
 // the stage changed shape mid-match (rotation, address bar): stretch the world vertically to h, as much as the view changed

@@ -11,7 +11,7 @@ const FIRE_TXT='#ff9a2e';
 // stuck with an ember (impact in combat.js): it burns at the start of its next EMBER_TURNS turns (a fresh one starts them over). A
 // shield keeps it off; a vehicle no fire hurts shrugs it off
 function stickEmber(q,by){
-  if(q.shield||q.ward>matchT||q.hp<=0||lavaK(q)===0) return;
+  if(q.shield||q.ward>wardNow()||q.hp<=0||lavaK(q)===0) return;
   if(!(q.ember>0)) tagText(q,'Burning',FIRE_TXT,1.4);
   q.ember=EMBER_TURNS; q.emberBy=by;
 }

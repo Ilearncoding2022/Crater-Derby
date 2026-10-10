@@ -381,8 +381,8 @@ function layoutWithSpawns(lv,n){
   if(!xs){ how='any'; xs=anySpawns(L,WORLD_W,n); }
   return {L,xs,how};
 }
-function genTerrain(n=2){ // n: how many vehicles need a start point (every team's)
-  const r=$('#stage').getBoundingClientRect(); worldH=viewH=r.height/scale; hazD=HAZ_D;
+function genTerrain(n=2,H){ // n: how many vehicles need a start point (every team's); H: the view height to make it for (linked over wifi, the host's), else this stage's
+  const r=$('#stage').getBoundingClientRect(); worldH=viewH=H>0?H:r.height/scale; hazD=HAZ_D; terra.H0=viewH;
   const pick=(v,all)=>v==='random'?all[Math.floor(Math.random()*all.length)]:v, sk=Object.keys(MAP_SIZES);
   // King of the Hill has a map of its own, always the same size: the hill and the teams' bases on its shoulders (koth.js)
   const kh=kothOn(); let L, xs, how='strict';
@@ -432,7 +432,7 @@ function heapRest(q){ const ny=restY(q); if(clearOver(q,ny)) return ny; const g=
 // the height difference per unit of x across x-d..x+d, on the surfaces under height y (0 where either side has nothing under it)
 function slopeAt(x,y,d=3){ const s=(surfAt(x+d,y)-surfAt(x-d,y))/(2*d); return Math.abs(s)<Infinity?s:0; }
 // after column x's runs change: refresh the top surface cache
-function syncCol(x){ const c=cols[x]; ground[x]=c.length?c[0]:Infinity; pile[x]=c.length?c[2]:0; }
+function syncCol(x){ if(sync.colsHit) sync.colsHit.add(x); const c=cols[x]; ground[x]=c.length?c[0]:Infinity; pile[x]=c.length?c[2]:0; } // (sync.colsHit: the columns changed since the host last sent them, linked over wifi: sync.js)
 // a vehicle's y at x: on the ground under it, or for a hovering one (the Drifter), clear of the highest ground under its
 // gondola and propeller (out to HOVER_W either side), so a slope never cuts into it. It finds the ground from where its
 // wheels (or gondola) are now, so ground above it never catches it; one not placed yet goes on the topmost. Infinity over nothing
@@ -527,17 +527,21 @@ function crumble(runs){
   for(const [x,t] of runs){ const c=cols[x]; for(let k=0;k<c.length;k+=RS) if(c[k]===t){ c.splice(k,RS); break; } syncCol(x); x0=Math.min(x0,x); x1=Math.max(x1,x); }
   const ch=SCENE.biome.chunks;
   for(let i=0;i<runs.length;i+=4){ const [x,t,b]=runs[i];
-    particles.push({x,y:t+Math.random()*(b-t),vx:(Math.random()*2-1)*0.8,vy:Math.random()*0.6,life:1.2,s:2+Math.random()*3,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(b-t)*2});
+    particles.push({x,y:t+gRand()*(b-t),vx:(gRand()*2-1)*0.8,vy:gRand()*0.6,life:1.2,s:2+gRand()*3, // (they carry soil: core.js)
+     kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,c:ch[Math.floor(Math.random()*3)],dep:(b-t)*2,did:++depN});
     if(i%12===0) effects.push({kind:'smoke',x,y:t,r:5+Math.random()*4,vx:0,vy:-0.3,life:0.9,max:1.1}); }
   scrubProps((x0+x1)/2,(x1-x0)/2+6); shake=Math.max(shake,reduceMotion?0:3);
   markTerrain(x0-TILE_M,x1+TILE_M);
 }
 // Shares the latest crater's spoil among its flying chunks, by size and by how near the rim each should land (a ballistic
 // guess on flat ground), so most of it heaps just outside the rim. Far-flung ones get too little to count and fade as before.
+// depN numbers the chunks carrying soil, in the order they're made: the same on two devices playing one match over wifi, so a turn's
+// snapshot can say which of them the host still has in the air (sync.js)
+let depN=0;
 function spreadDebris(list,R){
   if(!pile||!lastDug||!list.length) return;
   const wt=list.map(q=>{ const t=Math.max(0,-q.vy)/0.16, d=Math.abs(q.vx*t+wind*0.001*t*t)/R; return q.s*Math.exp(-(((d-1.4)/0.9)**2)); }), sum=wt.reduce((a,b)=>a+b,0)||1;
-  list.forEach((q,i)=>{ const a=lastDug*SPOIL*wt[i]/sum; if(a>=1.5) q.dep=a; });
+  list.forEach((q,i)=>{ const a=lastDug*SPOIL*wt[i]/sum; if(a>=1.5){ q.dep=a; q.did=++depN; } });
   lastDug=0;
 }
 // a chunk landed at (x,y): heap about area a on the ground there in a smooth mound that levels off at PILE_MAX, and lift any

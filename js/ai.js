@@ -5,7 +5,7 @@
 // so planAI is a generator that the match loop advances a few milliseconds per frame during the turn banner.
 const AI_BUDGET_MS=3;
 let planner=null;
-function startAI(p){ planner=p.isAI?planAI(p):null; }
+function startAI(p){ planner=p.isAI&&!p.remote?planAI(p):null; } // (remote: its own device thinks for it: sync.js)
 function thinkAI(){
   if(!planner||players[cur].shove) return; // (it plans from where it stops: a Snowmobile's glide, or a knock, carries it on first)
   const end=performance.now()+AI_BUDGET_MS;

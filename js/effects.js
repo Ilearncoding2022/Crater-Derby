@@ -68,8 +68,8 @@ function blastPuffs(x,y,R,n,o={}){
 function blastDebris(x,y,R,o={}){
   const k=R/30, n0=particles.length, B=SCENE.biome, clods=o.clods||(B.vegCap?[B.soil.base,B.soil.mid,B.soil.deep]:B.chunks), sp=o.sp||1;
   for(let i=0;i<Math.round((Math.round(14*k)+6)*(o.n??1));i++){
-    const ang=-Math.PI/2+(Math.random()*2-1)*1.1, v=(4+Math.random()*7*k)*sp;
-    particles.push({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,life:0.7+Math.random()*0.8,s:3+Math.random()*5*k,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
+    const ang=-Math.PI/2+(gRand()*2-1)*1.1, v=(4+gRand()*7*k)*sp, s=3+gRand()*5*k; // (some carry soil, so where they go is the match's: core.js)
+    particles.push({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,life:0.7+Math.random()*0.8,s,kind:'dirt',rot:Math.random()*6,spin:(Math.random()*2-1)*0.3,
       c:clods[Math.floor(Math.random()*clods.length)]});
   }
   spreadDebris(particles.slice(n0),R); // chunks tagged dep land as loose soil
@@ -106,21 +106,33 @@ function flutter(q,dt,k){
   if(q.x<0||q.x>=WORLD_W||q.y>worldH+10||hazardOn()&&q.y>hazardY()) q.life=0;
   else if(q.vy>0&&solidAt(q.x,q.y+1)){ q.y=surfAt(q.x,q.y+1)-1; q.landed=1; q.life=1+Math.random()*0.8; }
 }
+// a bit falling under gravity and the wind, k frames' worth: one carrying soil heaps it where it lands (deposit), any other bounces and
+// fades, or sticks (hard: splinters, shards; stick: goo, hits.js)
+function fallBit(q,k,dt){
+  q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k;
+  if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
+  if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; return; } // swallowed by the hazard
+  if((q.kind==='dirt'||q.hard) && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy);
+    if(q.stick){ q.stuck=true; q.life=Math.max(q.life,1.2+Math.random()*0.8); return; }
+    q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; }
+}
+// linked over wifi: one fixed step of the chunks carrying soil (simStep in combat.js; tickEffects leaves them be)
+function stepDebris(){ for(const q of particles) if(q.dep) fallBit(q,1,1/60); }
+// linked over wifi, the host at a turn's end (sync.js): soil still in the air lands at once, so the next turn starts from the ground
+// as it will be. Left falling, it would land during the next turn's aiming, which takes a different number of steps on each device,
+// and so before the next shot's crater on one and after it on the other
+function landDebris(){ for(let i=0;i<1200&&particles.some(q=>q.dep);i++) stepDebris(); for(const q of particles) q.dep=0; }
 // advances everything that is only for looks; runs every frame regardless of phase
 function tickEffects(dt){
   const t0=performance.now()/1000;
   const k=dt*60;
   for(const q of particles){ if(q.stuck){ q.life-=dt; continue; } // goo lying where it splatted (hits.js)
+    if(q.dep&&lockOn) continue; // (linked over wifi, chunks carrying soil step on the match's fixed clock: stepDebris)
     if(q.kind==='confetti'||q.kind==='plume'||q.kind==='blade'||q.fl){ flutter(q,dt,k); continue; }
     if(q.kind==='flame'){ q.vx*=Math.pow(0.93,k); q.vy=q.vy*Math.pow(0.93,k)-0.06*k; q.x+=q.vx*k; q.y+=q.vy*k; q.s*=Math.pow(1.025,k); q.life-=dt; // a lick of the Dragon's breath (dragon.js)
       if(q.x>=0&&q.x<WORLD_W&&solidAt(q.x,q.y)) q.life=Math.min(q.life,0.05); continue; }
     if(q.rise){ q.vy=Math.max(-1.4,q.vy-0.05*k); q.vx*=Math.pow(0.92,k); q.x+=(q.vx+Math.sin(t0*7+q.ph)*0.3)*k; q.y+=q.vy*k; q.life-=dt; continue; } // a bubble wobbling up (hits.js)
-    q.vy+=(q.kind==='dirt'?0.32:0.25)*k; q.vx+=wind*0.002*k; q.x+=q.vx*k; q.y+=q.vy*k; q.life-=q.dep?0:dt; if(q.rot!==undefined) q.rot+=q.spin*k; // (plume: the Phoenix's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
-    if(q.dep && (q.x<0||q.x>=WORLD_W)) q.dep=0; // soil-carrying chunks stay whole until they land (or leave the world)
-    if(q.vy>0&&hazardOn()&&q.y>hazardY()+2){ q.dep=0; q.life=0; continue; } // swallowed by the hazard
-    if((q.kind==='dirt'||q.hard) && q.vy>0 && q.x>=0 && q.x<WORLD_W && solidAt(q.x,q.y)){ const gy=surfAt(q.x,q.y); if(q.dep){ deposit(q.x,gy,q.dep,q.s); q.dep=0; q.life=Math.min(q.life,0.6); } q.y=surfAt(q.x,gy);
-      if(q.stick){ q.stuck=true; q.life=Math.max(q.life,1.2+Math.random()*0.8); continue; } // (hard: splinters, shards; stick: goo, hits.js)
-      q.vy*=-0.25; q.vx*=0.6; q.life-=0.25; } }
+    fallBit(q,k,dt); } // (plume: the Phoenix's loose feathers; blade: grass from a blast; fl: leaves and fur, hits.js)
   particles=particles.filter(q=>q.life>0);
   for(const e of effects){ if(e.delay>0){ e.delay-=dt; continue; } e.life-=dt; if(e.kind==='smoke'){ e.x+=(e.vx+wind*0.03)*k; e.y+=e.vy*k; e.vy*=0.985; e.r+=6*dt; } }
   effects=effects.filter(e=>e.life>0);
