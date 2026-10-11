@@ -204,6 +204,10 @@ const OWN_AGE=12*SHOT_K; // frames before a shell can hit the vehicle that fired
 // size on the battlefield against the 1.95 they were first drawn at (their hit boxes, VEH_BOX, and hover footprint, HOVER_W, follow;
 // the menu's pictures make up for it, paintVeh in menu.js)
 const VEH_SIZE=0.85, VEH_S=1.95*VEH_SIZE, VEH_A=7;
+// a wreck shrinks to WRECK_K of its size as it goes over (over the same 0.6 s, about the same point as VEH_S), so the dead clutter
+// the field less: drawVehicleNow, vehRect (vehicles.js) and where its smoke starts (WRECK_SMOKE_Y, effects.js)
+const WRECK_K=0.5;
+function wreckScale(q){ if(!q.dead) return 1; const dk=Math.min(1,(q.deathT||0)/0.6); return 1-(1-WRECK_K)*(1-Math.pow(1-dk,3)); }
 // where shells connect with a vehicle: an ellipse over the drawn body, rx by ry, centred cy above q.y.
 // top = world units from q.y up to the roof (the health tag floats over it)
 const VEH_BOX=Object.fromEntries(Object.entries({tank:{top:62,rx:41,ry:32,cy:21},buggy:{top:52,rx:40,ry:28,cy:17},mortar:{top:48,rx:42,ry:27,cy:15},

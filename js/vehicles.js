@@ -815,7 +815,7 @@ function shadowAt(q){
   if(!ground||q.preview||!VEH[q.type].hover) return {y:q.y+7,k:1,a:0,w:1};
   const g=surfAt(q.x,q.y+8); if(!(g<Infinity)) return {y:q.y+7,k:0,a:0,w:1};
   const ay=q.y+VEH_A, k=clamp(1-Math.max(0,g-1-(q.y+7))/SHADOW_FADE,0,1);
-  return {y:ay+(g-1-ay)/VEH_S,k,a:Math.atan(slopeAt(q.x,g-4,10)),w:1+0.5*(1-k)};
+  return {y:ay+(g-1-ay)/(VEH_S*wreckScale(q)),k,a:Math.atan(slopeAt(q.x,g-4,10)),w:1+0.5*(1-k)};
 }
 // q.angle is measured from the hull; these turn it into the world's (0 = level toward the side it faces, 90 = straight up,
 // past 90 = back over itself) and back, in degrees
@@ -1010,7 +1010,7 @@ function vehRect(q,pad=VEH_PAD){
   const S=shadowAt(q), R=V.w*(0.5+0.9*S.w), sy=V.w*0.35*S.w+R*Math.abs(Math.sin(S.a)); // the contact and cast shadows
   let x0=q.x-R, x1=q.x+R, y0=S.y-sy, y1=S.y+sy;
   for(const [u,v] of [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]]){ const x=q.x+u*c-(v-lift)*s, y=oy+u*s+(v-lift)*c; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
-  const ay=q.y+VEH_A, k=VEH_S; // drawVehicleNow scales the whole vehicle by VEH_S about (q.x, ay)
+  const ay=q.y+VEH_A, k=VEH_S*wreckScale(q); // drawVehicleNow scales the whole vehicle by VEH_S about (q.x, ay), a wreck less (core.js)
   return [q.x+(x0-pad-q.x)*k, ay+(y0-pad-ay)*k, q.x+(x1+pad-q.x)*k, ay+(y1+pad-ay)*k];
 }
 function drawVehicle(q,t){
@@ -1049,7 +1049,8 @@ function drawVehicleNow(q,t){
   const frac=q.hp/V.hp; const dead=!!q.dead;
   const dk=dead?Math.min(1,q.deathT/0.6):0; const ease=dk<1?1-Math.pow(1-dk,3):1; // flip onto its side
   const ls=Math.sign(SUN.x-q.x)||1;
-  ctx.save(); ctx.translate(q.x,q.y+VEH_A); ctx.scale(VEH_S,VEH_S); ctx.translate(-q.x,-q.y-VEH_A);
+  const vs=VEH_S*wreckScale(q); // (a wreck shrinks as it goes over: core.js)
+  ctx.save(); ctx.translate(q.x,q.y+VEH_A); ctx.scale(vs,vs); ctx.translate(-q.x,-q.y-VEH_A);
   // contact shadow and a long cast shadow away from the sun, soft to match the backdrop lighting
   const S=shadowAt(q); // (a hoverer's on the ground under it, along its slope)
   if(!q.air&&!q.fall&&!q.sunk&&S.k>0.02){ // (off the ground, the leap or the throw draws its own shadow; falling, it has none)

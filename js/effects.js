@@ -4,7 +4,7 @@
 // A wreck that has burned WRECK_SMOKE_T seconds thins to a slower column of bigger puffs (about half as many in the air: a team battle
 // piles wrecks up and each one smokes until the end). WRECK_PUFFS scales how many puffs a wreck gives off, WRECK_SMOKE_Y is how far above
 // the wreck's base they start (shared with the results picture, menu.js)
-const WRECK_SMOKE_T=8, WRECK_SMOKE_K=1.4, WRECK_PUFFS=0.65, WRECK_SMOKE_Y=20;
+const WRECK_SMOKE_T=8, WRECK_SMOKE_K=1.4, WRECK_PUFFS=0.65, WRECK_SMOKE_Y=(VEH_A+20)*WRECK_K-VEH_A; // (from 20 over a full-size wreck, brought down to the shrunken one: core.js)
 function vehicleSmoke(q,dt){
   if(q.sunk) return; // under the hazard
   const frac=q.hp/VEH[q.type].hp, old=q.dead&&q.deathT>=WRECK_SMOKE_T;
