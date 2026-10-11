@@ -405,7 +405,11 @@ stays, for the Frost Mine's freeze.
 - **Look:** a desert tortoise (picked from three designs, all with a ninja-turtle warrior form): a high ochre shell of rounded plates
   with growth rings, column legs, a short neck and a round, friendly head, a teal scarf. The Turtle Warrior stands up on two legs with
   its shell on its back, in a teal mask and sash, rounded steel pads and a bamboo staff. Both are cel-shaded like the Dragon
-  (`ART5.turtle`, `ART5.ninja` in `js/turtle.js`).
+  (`ART5.turtle`, `ART5.ninja` in `js/turtle.js`). Both walk, not roll (`stride`): each planted foot slides back exactly as fast
+  as the body goes, then lifts and swings forward, the Turtle's legs in diagonal pairs with its shell rising between steps and its
+  head pumping, the Warrior's feet stepping under its hips (its knees bent by `ninjaLeg`) and back to a wide stance when it stops.
+  Neither gets the vehicles' suspension bounce (`BOUNCE` 0). The Warrior is `upright`: it stands up straight on a slope and aims
+  from the level, each foot planted on the ground under it (`groundSlope`, `ninjaLegs`), the body lowered so the lower one reaches.
 - **Two forms, two vehicle types:** `turtle` and `ninja` in `VEH` and `ARMS` (`ninja` is `hidden`: never in the gallery or picked at
   random; `PICKS` lists the ones that are). Switching sets `p.type`, so the art, hit box, moves and weapons all follow, and wifi play
   sends it with the rest of the vehicle. Both forms have 230 HP, so the health bar carries over.
@@ -413,13 +417,18 @@ stays, for the Frost Mine's freeze.
   then it's locked for the vehicle's next `FORM_LOCK` (2) turns (`p.formAt`, `formReady`). An Ultimate crate unlocks it at once. The
   computer thinks again after switching.
 - **Carapace Run** (`slide`): no aim. It skids the way the Turtle faces, 150 to 500 units by the charge; the first vehicle it touches
-  takes a 14 bump and the shell turns back (`slideWork`); it then slides 100 back and blows up (28). Its own Turtle is never hurt.
+  takes a 14 bump and the shell blows up against it (28, `slideWork`); with nothing in the way it slides 100 back and blows up. A
+  wall too steep to climb turns it back, at the start (`startSlide`) or mid-fall. Its own Turtle is never hurt.
 - **Withdraw** (`withdraw`): no shot; `p.tucked` halves all damage (`TUCK_K`, in `damage()`) until its next turn.
 - **Triple Hop** (`leap`, `hop3`): the Frog's leap, then two more hops on the same way at 60% and 42% of its speed (`HOP3_K`). Each
   landing bores a shaft straight down (80, never closer than 18 to the bottom of floating ground) and does 12 to what's right there
   (18 to a vehicle landed on). The Warrior steps clear of its last shaft (`stepClear`).
 - **Staff Leap** (`leap`, `vault`): no aim; a jump straight ahead, 40 to 300 by the charge, then a sweep of 22 over the 150 units in
-  front (teammates too) and an 18 blast at the staff's far end (`STAFF_END`).
+  front (teammates too, never through ground: `sweepClear`) and an 18 blast at the staff's far end (`STAFF_END`; none past the
+  world's edge).
+- **Review fixes (2026-10-10):** the Carapace Run blows up on its bump (it used to slide back 100 first, so its blast never reached
+  what it hit); a computer Turtle whose run can't reach drives closer, else Withdraws; King of the Hill brings a Warrior back as the
+  Turtle with its switch ready.
 
 ### The Turtle balance so far
 
@@ -434,8 +443,8 @@ rounds:
 | Final: 230 HP, blast 28, hop 12, sweep 22 | 16 and 21 of 38 (49%) |
 
 - **The Warrior does most of the damage** (about 3,600 in a round against about 250 from the Carapace Run): the computer stands up
-  early and stays up. The Carapace Run only bumps; its blast lands 100 short of what it hit, so it pays mostly when something stands
-  behind the first vehicle, or near the wall it turned at.
+  early and stays up. Measured before the Carapace Run blew up on its bump (it used to slide 100 back first, its blast landing short
+  of what it hit).
 - **A Triple Hop's shafts can trap a vehicle** standing over one (80 deep, 16 wide). Watch whether that feels unfair.
 - **Rounds vary a lot:** the computer's thinking yields by time, so the same seed can play out differently. One round moves the rate by
   about 10 points.

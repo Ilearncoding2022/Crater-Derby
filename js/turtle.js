@@ -1,10 +1,11 @@
 // The Turtle: a desert tortoise that stands up as the Turtle Warrior. Its ultimate is no charge at all: it switches form (morph), its
 // turn going on in the new form, and then can't switch again for its next FORM_LOCK turns. Each form has two shots of its own.
-// The Turtle: Carapace Run, a shell skidding off along the ground as far as the charge sets, bumping the first vehicle it meets (or
-// stopping at a wall or the end of its run), then sliding SLIDE_BACK back and blowing up; Withdraw, no shot, the Turtle pulled into its
+// The Turtle: Carapace Run, a shell skidding off along the ground as far as the charge sets, blowing up against the first vehicle it
+// meets (or, stopped by a wall or the end of its run, sliding SLIDE_BACK back and blowing up); Withdraw, no shot, the Turtle pulled into its
 // shell, taking TUCK_K of any damage until its next turn. The Turtle Warrior: Triple Hop, a leap along the arc that hops on twice the
 // same way, each hop shorter, every landing boring a deep shaft (no crater) and hurting what's right there; Staff Leap, a jump straight
-// ahead as far as the charge sets, then a staff sweep hitting everything within its reach in front, and a blast at the staff's far end.
+// ahead as far as the charge sets, then a staff sweep hitting everything within its reach in front (not through ground), and a blast
+// at the staff's far end (none off the world).
 // Its two forms are two vehicle types (VEH turtle and ninja, core.js), so each has its own art, hit box, moves and weapons
 'use strict';
 
@@ -46,15 +47,21 @@ function withdraw(p){
 }
 
 /* ---------- Carapace Run ---------- */
-// it starts at the Turtle's front, on the ground, and skids the way it faces: reach set by the charge
+// it starts at the Turtle's front, on the ground, and skids the way it faces: reach set by the charge. It gets there along the ground
+// from the Turtle's middle, as it would skid: a wall on the way (too steep to climb, or a cave's roof down on it) and it starts there
+// on its way back already; an edge, and it starts at the edge, to fall from it
 function startSlide(pr,p,A,f){
-  const x=clamp(p.x+p.facing*VEH_BOX[p.type].rx*0.8,20,WORLD_W-20), g=surfAt(x,p.y-10);
-  pr.x=pr.px=x; pr.y=pr.py=(g<Infinity?g:p.y+8)-SLIDE_CY; pr.vx=pr.vy=0; pr.r=7;
-  pr.slide={left:SLIDE_MIN+(A.slide-SLIDE_MIN)*clamp(f,0,1),dir:p.facing,back:0,ret:false,vy:0,hit:null};
+  const dir=p.facing, reach=VEH_BOX[p.type].rx*0.8; let x=p.x, g=p.y+8, wall=false;
+  for(let d=0;d<reach;d+=SLIDE_V){ const nx=clamp(x+dir*SLIDE_V,20,WORLD_W-20), up=g-SLIDE_V*1.5-2, ny=surfAt(nx,up);
+    if(nx===x||ny<up||ny<Infinity&&solidAt(nx,ny-SLIDE_CY*2)){ wall=true; break; }
+    x=nx; if(!(ny<Infinity)||ny-g>FALL_STEP) break; g=ny; }
+  pr.x=pr.px=x; pr.y=pr.py=g-SLIDE_CY; pr.vx=pr.vy=0; pr.r=7;
+  pr.slide={left:SLIDE_MIN+(A.slide-SLIDE_MIN)*clamp(f,0,1),dir,back:wall?SLIDE_BACK:0,ret:wall,vy:0,hit:null};
 }
 // one frame of it along the ground (free of effects: the computer's simulation runs it too): up gentle rises, down any slope, over
-// an edge it drops until it lands, a rise too steep for it a wall. Out: it turns back (ret) at a wall, the world's end or the end of
-// its run. Back: 'hit' (it blows up) where its SLIDE_BACK runs out, or at a wall; 'out' into the hazard or off the world
+// an edge it drops until it lands, a rise too steep for it a wall (met as it falls too). Out: it turns back (ret) at a wall, the
+// world's end or the end of its run. Back: 'hit' (it blows up) where its SLIDE_BACK runs out, or at a wall; 'out' into the hazard or
+// off the world. (A vehicle it bumps on its way out blows it up at once: slideWork)
 function slideStep(pr){
   const S=pr.slide; pr.px=pr.x; pr.py=pr.y;
   if(!S.ret&&S.left<=0){ S.ret=true; S.back=SLIDE_BACK; }
@@ -63,8 +70,9 @@ function slideStep(pr){
   if(nx<20||nx>WORLD_W-20) return turn();
   const gy=pr.y+SLIDE_CY, ny=surfAt(nx,gy-step*1.5-2);
   if(S.vy||ny-gy>FALL_STEP){ // in the air, over an edge: it falls on as it goes, until it lands
+    const land=surfAt(nx,gy)-SLIDE_CY;
+    if(land<pr.y-step*1.5-2){ S.vy+=G; return turn(); } // a cliff's face, met as it falls: it turns back (falling on next frame), never up over it
     S.vy+=G; const y=pr.y+S.vy; pr.x=nx; if(S.ret) S.back-=step; else S.left-=step;
-    const land=surfAt(nx,pr.y+SLIDE_CY)-SLIDE_CY;
     if(y>=land){ pr.y=land; S.vy=0; } else pr.y=y;
     if(hazardOn()&&pr.y+SLIDE_CY>=hazardY()||pr.y>worldH+40) return 'out';
     return S.ret&&S.back<=0?'hit':'fly'; }
@@ -74,18 +82,20 @@ function slideStep(pr){
   if(hazardOn()&&ny>=hazardY()) return 'out';
   return S.ret&&S.back<=0?'hit':'fly';
 }
-// what it does as it goes (stepProjectiles): the first vehicle it runs into on its way out (never its own Turtle) takes the bump and a
-// shove, and the shell turns back; soil flicks up behind it
+// what it does as it goes (stepProjectiles): the first vehicle it runs into on its way out (never its own Turtle; a teammate too)
+// takes the bump and a shove, and the shell blows up against it (true: stepProjectiles sets it off now, the vehicle struck square);
+// soil flicks up behind it
 function slideWork(pr,r){
   const S=pr.slide, o=pr.owner;
   if(r==='fly'&&pr.age%3===0&&!S.vy) groundPuff(pr.x-(S.ret?-S.dir:S.dir)*6,pr.y+SLIDE_CY,1);
-  if(S.ret||r!=='fly') return;
+  if(S.ret||r!=='fly') return false;
   for(const q of players){ if(q===o||q.hp<=0||q.sunk||!vehHitR(q,pr.x,pr.y,pr.r)) continue;
-    S.ret=true; S.back=SLIDE_BACK; S.hit=q;
+    S.hit=q; pr.direct=q;
     damage(q,Math.round(pr.arm.bump*(doubleOn?2:1)*affK(o,q)),TURTLE_TXT,pr.x,undefined,o);
     if(!q.air&&!q.towed) q.shove={left:SLIDE_SHOVE*(VEH[q.type].slide??1),dir:S.dir};
     blastPop(pr.x,pr.y,10,{n:6,pal:['#ffffff','#ffd78a','#ffffff'],sharp:0.5}); shake=Math.max(shake,reduceMotion?0:4); cam.hitX=q.x;
-    break; }
+    return true; }
+  return false;
 }
 
 /* ---------- Triple Hop and Staff Leap ---------- */
@@ -131,13 +141,22 @@ function turtleImpact(pr){
   o.swing=1; cam.hitX=o.x+dir*A.sweep*0.5;
   for(const q of players){ if(q===o||q.hp<=0||q.sunk) continue;
     const b=VEH_BOX[q.type], ahead=(q.x-o.x)*dir;
-    if(ahead<-b.rx*0.5||ahead-b.rx>A.sweep||Math.abs(q.y-b.cy-top)>b.ry+40) continue;
+    if(ahead<-b.rx*0.5||ahead-b.rx>A.sweep||Math.abs(q.y-b.cy-top)>b.ry+40||!sweepClear(o.x,top,q)) continue;
     damage(q,Math.round(A.dmg*(doubleOn?2:1)*affK(o,q)),TURTLE_TXT,o.x,undefined,o);
     if(!q.air&&!q.towed) q.shove={left:20*(VEH[q.type].slide??1),dir}; }
   hfx('sweep',o.x,top,{life:0.35,dir,reach:A.sweep});
-  // the staff's far end comes down: a blast where it strikes the ground (or in the air, past an edge)
-  const ex=clamp(o.x+dir*A.sweep,4,WORLD_W-4), g=surfAt(ex,top-30), ey=g<Infinity&&g<o.y+40?g:top;
+  // the staff's far end comes down: a blast where it strikes the ground (or in the air, past an edge); none past the world's end
+  const ex=staffEnd(o.x,dir,A); if(ex===null) return;
+  const g=surfAt(ex,top-30), ey=g<Infinity&&g<o.y+40?g:top;
   impact({...pr,arm:STAFF_END,look:'none',x:ex,y:ey,px:ex,py:ey-4,vx:0,vy:1,dmg:STAFF_END.dmg,splash:STAFF_END.splash,crater:STAFF_END.crater,air:0,direct:null});
+}
+// where the staff's far end comes down, swung from x: null when that's off the world
+const staffEnd=(x,dir,A)=>{ const ex=x+dir*A.sweep; return ex<4||ex>WORLD_W-4?null:ex; };
+// can the staff, swung at height y from x, reach q: no ground between, to its middle or to its top
+function sweepClear(x,y,q){
+  const b=VEH_BOX[q.type], open=ty=>{ const n=Math.max(1,Math.ceil(Math.hypot(q.x-x,ty-y)/4));
+    for(let i=1;i<n;i++){ const sx=x+(q.x-x)*i/n; if(sx>=0&&sx<WORLD_W&&solidAt(sx,y+(ty-y)*i/n)) return false; } return true; };
+  return open(q.y-b.cy)||open(q.y-b.cy-b.ry*0.8);
 }
 
 /* ---------- looks ---------- */
@@ -193,7 +212,7 @@ function drawTurtleReach(p,ink){
     const lx=pr.x, ex=lx+p.facing*A.sweep, gy=surfAt(lx,pr.y-30);
     ctx.save(); ctx.setLineDash([5,5]); ctx.lineWidth=1.6; ctx.strokeStyle='rgba(255,255,255,.75)';
     if(gy<Infinity){ ctx.beginPath(); ctx.moveTo(lx,gy-8); ctx.lineTo(ex,gy-8); ctx.stroke(); }
-    ctx.beginPath(); ctx.arc(ex,(gy<Infinity?gy:pr.y)-4,STAFF_END.splash*BLAST_K*0.6,0,7); ctx.stroke(); ctx.restore(); }
+    if(staffEnd(lx,p.facing,A)!==null){ ctx.beginPath(); ctx.arc(ex,(gy<Infinity?gy:pr.y)-4,STAFF_END.splash*BLAST_K*0.6,0,7); ctx.stroke(); } ctx.restore(); }
 }
 
 /* ---------- the computer ---------- */
@@ -217,6 +236,7 @@ function staffFor(p,tgt){
   if(Math.abs(tgt.y-p.y)>60) return null;
   const want=clamp(d,VAULT_MIN,A.vault); if(d>A.vault+A.sweep*0.3) return null;
   const lx=p.x+dir*want, ly=restY(p,lx); if(!(ly<Infinity)||!safeLand({x:lx,y:ly})) return null; // (never a jump into the hazard or off a drop: ai.js)
+  if(!sweepClear(lx,ly-VEH_BOX[p.type].cy,tgt)) return null; // (nor at one behind ground its staff can't swing through)
   p.facing=dir;
   return clamp(Math.round((want-VAULT_MIN)/(A.vault-VAULT_MIN)*100),2,AI_PW);
 }
@@ -241,6 +261,32 @@ const TURTLE_CEL={cel:true,ink:'#2a1d10',shade:'rgba(70,40,10,.32)'};
 const TURTLE_SCUTES=[[-7.4,-11.8,4.8,3.8,0.1],[0.3,-14,4.6,3.4,0],[8,-11.8,4.8,3.8,-0.1],[-14.7,-4.4,4.8,4.5,0.3],[-5.1,-5.4,5.1,4.5,0],[5.1,-5.4,5.1,4.5,0],[14.7,-4.4,4.6,4.5,-0.3]];
 const NINJA_SCUTES=[[-8.6,-18.6,3.8,3.8,0.2],[-8.6,-10.6,4.2,3.8,0],[-7.9,-2.9,3.8,3.5,-0.2]];
 const NINJA_PIV=[14.9,-14.7], NINJA_STAFF=Math.atan2(-11.2,53.5); // its front hand, where the staff turns as it swings; the staff's line at rest
+// walking, not rolling: a foot's place in its stride from the distance walked (rl, local units) and its phase (0..1). Planted (the
+// first half), it slides back under the body exactly as fast as the body goes on, so it never skids; then it lifts and swings forward.
+// dx: from under its rest, R ahead to R behind; up: its lift, 0..1; u: where in the stride it is
+function stride(rl,ph,R){ const u=((rl/(4*R)+ph)%1+1)%1; return u<0.5?{dx:R-4*R*u,up:0,u}:{dx:-R+4*R*(u-0.5),up:Math.sin((u-0.5)*2*Math.PI),u}; }
+// the Turtle's stride (half its step), how high a foot lifts, how much its shell rises between steps, how far its head pumps
+const TORT_R=2.6, TORT_LIFT=1.5, TORT_BOB=0.4, TORT_NOD=0.6;
+// the Turtle Warrior's legs. Standing, a wide stance; walking, its feet step under its hips. It stands up straight on a slope (VEH
+// upright): each foot planted on the ground under it (nearer together the steeper), the body lowered so the lower foot reaches, and
+// it rises a little over each planted foot. far, near: each foot's x, lift (up) and ground (gy); body: how far the body sits lower
+const NINJA_R=4.2, NINJA_LIFT=2.2, NINJA_THIGH=6.2, NINJA_SHIN=5.4, NINJA_RISE=0.6;
+function ninjaLegs(q,K){
+  const ts=clamp(Math.tan(groundSlope(q))*q.facing,-0.8,0.8), wk=q.drv||0, rl=K.roll/VEH_S, narrow=1-0.45*Math.abs(ts);
+  const foot=(rest,hx,ph)=>{ const g=stride(rl,ph,NINJA_R), x=rest*narrow*(1-wk)+(hx+g.dx)*wk; return {x,up:g.up*NINJA_LIFT*wk,gy:9+ts*x,u:g.u}; };
+  const far=foot(-6.5,-3,0.5), near=foot(5.4,0.9,0);
+  return {far,near,tilt:Math.atan(ts),body:Math.max(0,ts*far.x,ts*near.x)*0.55-wk*NINJA_RISE*(0.5-0.5*Math.cos(4*Math.PI*near.u))};
+}
+// a leg from hip H to its ankle over foot f: [hip, knee, ankle], the knee bent forward (the ankle drawn in if the leg can't reach)
+function ninjaLeg(H,f){
+  const L1=NINJA_THIGH, L2=NINJA_SHIN; let A=[f.x,f.gy-2-f.up], dx=A[0]-H[0], dy=A[1]-H[1], d=Math.hypot(dx,dy)||1;
+  if(d>L1+L2-0.05){ const k=(L1+L2-0.05)/d; A=[H[0]+dx*k,H[1]+dy*k]; dx*=k; dy*=k; d=L1+L2-0.05; }
+  const ux=dx/d, uy=dy/d, a=(L1*L1-L2*L2+d*d)/(2*d), h=Math.sqrt(Math.max(0,L1*L1-a*a));
+  return [H,[H[0]+ux*a+uy*h,H[1]+uy*a-ux*h],A];
+}
+// a foot's outline (and nails) round its ankle A, as drawn standing on level ground, turned to lie along the slope (less as it lifts)
+const NINJA_FAR_FOOT=[[-2.8,0],[1.1,-0.3],[2.8,1.1],[1.8,2],[-2.4,2],[-3.5,1.1]], NINJA_NEAR_FOOT=[[-2.1,0],[1.8,-0.6],[4.9,0.4],[5.3,1.8],[-1.4,2],[-2.4,1.1]];
+const ninjaFoot=(A,f,tilt,pts)=>turn(A[0],A[1],tilt*(1-Math.min(1,f.up)),pts);
 // the staff's turn as it sweeps (q.swing 1 down to 0): up over its head, down hard past level, and back
 const staffSwing=q=>{ if(!(q.swing>0)||reduceMotion) return 0; const s=1-q.swing; return s<0.55?-1.25+1.85*s/0.55:0.6*(1-(s-0.55)/0.45); };
 // a shell's plates: soft ellipses with a growth ring and a lighter boss, clipped to the shell
@@ -252,10 +298,14 @@ function turtleScutes(K,list,clip,M){
 ART5.turtle=function(K,q,phi,t){
   const {part,line,P}=K, cel=(pts,tone,o,sharp)=>K.smooth(pts,tone,Object.assign({},TURTLE_CEL,o),sharp);
   const tu=clamp(q.tuckA||0,0,1), drop=tu*3.2; // Withdraw: the shell settles onto the ground, head, legs and tail drawn in
-  const B=pts=>pts.map(([x,y])=>[x,y+drop]), H=pts=>pts.map(([x,y])=>[x-tu*12,y+drop+tu]), L=pts=>pts.map(([x,y])=>[x,9-(9-y)*(1-0.85*tu)]);
-  const leg=(pts,tone,nails)=>{ cel(L(pts),tone,{gnd:true}); if(nails&&tu<0.6) for(const x of nails) part(ellP(x,8.5,0.55,0.42),'tbelly',8,9,{...TURTLE_CEL,det:true,gnd:true}); };
-  leg([[12.6,1],[16.4,1],[16.7,4.5],[17.7,7.7],[17,9],[12.2,9],[11.3,7.7],[11.9,4.5]],'tskindk'); // far legs, in shade
-  leg([[-13.7,1],[-8.9,1],[-8.9,5.2],[-8.6,8],[-9.5,9],[-14,9],[-14.6,7.7],[-14,4.5]],'tskindk');
+  // walking: the legs step in diagonal pairs (stride), the head pumping a little with each step and the shell rising between them
+  const wk=q.drv||0, rl=K.roll/VEH_S, u0=stride(rl,0,TORT_R).u, nod=wk*TORT_NOD*Math.sin(4*Math.PI*u0), rise=wk*TORT_BOB*(0.5-0.5*Math.cos(4*Math.PI*u0));
+  const B=pts=>pts.map(([x,y])=>[x,y+drop]), H=pts=>pts.map(([x,y])=>[x-tu*12+nod,y+drop+tu]), L=pts=>pts.map(([x,y])=>[x,9-(9-y)*(1-0.85*tu)]);
+  const leg=(pts,tone,ph,nails)=>{ const g=stride(rl,ph,TORT_R), dx=g.dx*wk, up=g.up*TORT_LIFT*wk, w=y=>clamp((y-1.5)/7.5,0,1); // (the foot moves, the top stays under the shell)
+    cel(L(pts.map(([x,y])=>[x+dx*w(y),y-up*w(y)])),tone,{gnd:true});
+    if(nails&&tu<0.6) for(const x of nails) part(ellP(x+dx,8.5-up,0.55,0.42),'tbelly',8-up,9-up,{...TURTLE_CEL,det:true,gnd:true}); };
+  leg([[12.6,1],[16.4,1],[16.7,4.5],[17.7,7.7],[17,9],[12.2,9],[11.3,7.7],[11.9,4.5]],'tskindk',0.5); // far legs, in shade
+  leg([[-13.7,1],[-8.9,1],[-8.9,5.2],[-8.6,8],[-9.5,9],[-14,9],[-14.6,7.7],[-14,4.5]],'tskindk',0);
   cel(B([[-18.9+tu*3,1.3],[-22.4+tu*3,2.3],[-24.6+tu*4,3.9],[-23.7+tu*4,4.2],[-20.8+tu*3,3.9],[-18.2,3.2]]),'tskin'); // the tail
   // the short neck and the head: a rounded dome with a soft beak, a big friendly eye under a heavy lid, a smile
   const nk=tubeOf(H([[16.6,2],[19.5,0.7],[21.4,-0.9],[22.4,-1.9]]),u=>5.8-1.2*u,4); cel(nk.out,'tskin');
@@ -279,8 +329,9 @@ ART5.turtle=function(K,q,phi,t){
   cel(H([[15.7,-1.2],[15,-3.5],[16.3+fl*0.3,-5.4],[17.3+fl,-6],[17.9+fl,-5.4],[16.6,-3.5],[17,-1.2]]),'tteal',{det:true});
   cel(H([[16,1.3],[16.6,-0.9],[18.9,-1.9],[21.4,-2.2],[22.4,-0.9],[22.1,1.3],[19.8,2.3],[17.3,2.6]]),'tteal'); }
   // near legs: thick round columns with blunt nails
-  leg([[9.9,2.3],[14.1,2],[14.7,5.2],[15.7,7.7],[15.4,9],[9.9,9],[9,8],[9.6,5.2]],'tskin',[12.8,13.9,15]);
-  leg([[-17.3,2],[-12.2,2],[-11.5,5.2],[-11.2,8],[-11.8,9],[-17,9],[-17.9,7.7],[-17.6,4.8]],'tskin',[-14.4,-13.3,-12.2]);
+  leg([[9.9,2.3],[14.1,2],[14.7,5.2],[15.7,7.7],[15.4,9],[9.9,9],[9,8],[9.6,5.2]],'tskin',0,[12.8,13.9,15]);
+  leg([[-17.3,2],[-12.2,2],[-11.5,5.2],[-11.2,8],[-11.8,9],[-17,9],[-17.9,7.7],[-17.6,4.8]],'tskin',0.5,[-14.4,-13.3,-12.2]);
+  if(rise) moveParts(P.filter(p=>!p.gnd),new DOMMatrix().translate(0,-rise)); // (the shell, head and tail ride up over the planted feet)
   // no gun: its shots skid off its front, low (the dial rings that, greyed: none of them takes an aim)
   P.gun={x:19.5,y:2.6+drop,tx:19.5+Math.cos(phi)*8,ty:2.6+drop+Math.sin(phi)*8,phi};
   if(q.morphT>0&&!reduceMotion){ const s=1+0.22*Math.sin(Math.PI*q.morphT); moveParts(P,new DOMMatrix([s,0,0,s,0,9-9*s])); } // the switch: a pop
@@ -300,9 +351,11 @@ ART5.ninja=function(K,q,phi,t){
   tb([[-0.2,-24.2],[-3,-22.5],[-5.4,-19.3+fl*0.4],[-8.6,-17.9+fl]],[1.75,1.4,0.5],'tteal',{det:true});
   // the staff's swing: it turns about the front hand, the back hand with it
   const sw=staffSwing(q), [px,py]=NINJA_PIV, bh=turn(px,py,sw,[[-5.4,1.1]])[0];
-  // far leg and far arm, in shade
-  tb(air?[[-3,-2.2],[-1.4,0.4],[-4.1,3.6]]:[[-3,-2.2],[-5.4,3.1],[-6.5,7.2]],[5.25,3.85,3.15],'tskindk',{gnd:!air});
-  if(!air) cel([[-9.3,7.2],[-5.4,6.9],[-3.7,8.3],[-4.7,9.2],[-8.9,9.2],[-10,8.3]],'tskindk',{gnd:true});
+  // far leg and far arm, in shade. On the ground its legs walk, and stand on the slope under them (ninjaLegs)
+  const Lg=air?null:ninjaLegs(q,K);
+  const lf=air?[[-3,-2.2],[-1.4,0.4],[-4.1,3.6]]:ninjaLeg([-3,-2.2+Lg.body],Lg.far);
+  tb(lf,[5.25,3.85,3.15],'tskindk',{gnd:!air});
+  if(!air) cel(ninjaFoot(lf[2],Lg.far,Lg.tilt,NINJA_FAR_FOOT),'tskindk',{gnd:true});
   tb([[-0.2,-17.6],[4,-12.3],bh],[3.5,2.62,2.27],'tskindk');
   // the body and its belly plate
   cel([[-3,-20.7],[3,-21.8],[8.2,-18.6],[9.6,-12.3],[8.6,-5.7],[5.4,-0.8],[0.5,0.6],[-3.7,-0.4],[-5.4,-5.7],[-5.4,-14.4]],'tskin');
@@ -310,10 +363,10 @@ ART5.ninja=function(K,q,phi,t){
   for(const y of [-14.6,-10.4,-6.2]) line([[-3.6,y+0.7],[2.3,y-1],[8.8,y+0.4]],0.28,'tmarg',{ow:0,det:true,clip:pl});
   line([[2.1,-19.8],[2.8,-10.6],[1.8,-0.2]],0.28,'tmarg',{ow:0,det:true,clip:pl});
   // the near leg (knees up in a leap), its foot and a rounded steel knee pad
-  const lg=air?[[0.9,-1.8],[7.5,0.2],[6.1,4.1]]:[[0.9,-1.8],[6.5,3.1],[5.4,7.2]];
+  const lg=air?[[0.9,-1.8],[7.5,0.2],[6.1,4.1]]:ninjaLeg([0.9,-1.8+Lg.body],Lg.near);
   tb(lg,[5.95,4.38,3.5],'tskin',{gnd:!air});
-  if(!air){ cel([[3.3,7.2],[7.2,6.6],[10.3,7.6],[10.7,9],[4,9.2],[3,8.3]],'tskin',{gnd:true});
-    for(const x of [7.9,8.9,10]) part(ellP(x,8.7,0.5,0.4),'tbelly',8.3,9.1,{...TURTLE_CEL,det:true,gnd:true}); }
+  if(!air){ cel(ninjaFoot(lg[2],Lg.near,Lg.tilt,NINJA_NEAR_FOOT),'tskin',{gnd:true});
+    for(const [x,y] of ninjaFoot(lg[2],Lg.near,Lg.tilt,[[2.5,1.5],[3.5,1.5],[4.6,1.5]])) part(ellP(x,y,0.5,0.4),'tbelly',y-0.4,y+0.4,{...TURTLE_CEL,det:true,gnd:true}); }
   const [kx,ky]=lg[1]; part(ellR(kx+0.3,ky,2.3,2.1,0.4),'steel',ky-2.1,ky+2.1,{det:true});
   // the teal sash, knotted at the hip, its end hanging
   cel([[-5.4,-3.6],[1.9,-4.6],[9.3,-4.3],[9.3,-1.5],[1.9,-1.8],[-5.1,-0.8]],'tteal');
@@ -341,5 +394,6 @@ ART5.ninja=function(K,q,phi,t){
     line([[hx-0.7,hy-1.6],[hx-1,hy],[hx-0.5,hy+1.4]],0.25,'tskindk',{ow:0,det:true}); }
   // its hop takes the aim from its middle (the dial rings that); a Staff Leap takes none
   P.gun={x:2.3,y:-12.7,tx:2.3+Math.cos(phi)*14,ty:-12.7+Math.sin(phi)*14,phi};
+  if(Lg&&Lg.body){ moveParts(P.filter(p=>!p.gnd),new DOMMatrix().translate(0,Lg.body)); P.gun.y+=Lg.body; P.gun.ty+=Lg.body; } // (the body over its legs: lowered on a slope, rising with each step)
   if(q.morphT>0&&!reduceMotion){ const s=1+0.18*Math.sin(Math.PI*q.morphT); moveParts(P,new DOMMatrix([s,0,0,s,0,9-9*s])); } // the switch: a pop
 };

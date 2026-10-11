@@ -391,7 +391,7 @@ function stepProjectiles(){
     if(pr.wait>0){ // a salvo's or swarm's later shell, still in the gun (it leaves from wherever the gun is now), or a missile not yet called in
       if(--pr.wait===0&&pr.gun){ const m=muzzle(pr.owner); pr.x=pr.px=m.x; pr.y=pr.py=m.y; muzzleBlast(pr.owner); pr.owner.recoil=6; }
       next.push(pr); continue; }
-    const r=advance(pr);
+    let r=advance(pr);
     if(pr.skipT>0) pr.skipT--; // a Water Bomb just bounced off a hull, clearing it
     if(pr.hopNow){ pr.hopNow=false; waterHop(pr,null); } // a Water Bomb's hop splashes (croc.js)
     if(pr.lunge) lungeHits(pr); // the Death Roll rolls into what's in its way (croc.js)
@@ -406,7 +406,7 @@ function stepProjectiles(){
     if(pr.charged&&pr.age%3===0) particles.push({x:pr.x+(Math.random()*2-1)*5,y:pr.y+(Math.random()*2-1)*5,vx:(Math.random()*2-1)*1.5,vy:(Math.random()*2-1)*1.5,life:0.2,s:1.6,kind:'spark',c:'#a9c4ff'});
     if(pr.charged&&!pr.bolted&&pr.stuck>0){ pr.bolted=true; next.push(chargeBolt(pr)); } // a charged flare brings its bolt down where it plants
     if(pr.arm.leap){ const o=pr.owner; o.x=clamp(pr.x,20,WORLD_W-20); o.y=pr.y; o.air=true; } // the frog rides its own leap
-    if(pr.slide) slideWork(pr,r); // a Carapace Run bumps what it meets and turns back (turtle.js)
+    if(pr.slide&&slideWork(pr,r)) r='hit'; // a Carapace Run bumps what it meets and blows up against it (turtle.js)
     if(pr.thump){ pr.thump=false; hopLand(pr,null,false); } // a Triple Hop lands and hops on (turtle.js)
     kothRockTrail(pr); // its glowing path through King of the Hill's ground (koth.js)
     if(pr.rolling||pr.burrow>0||pr.stuck>0||pr.cloud||pr.tow||pr.toss||pr.slide||pr.hop||pr.lunge||pr.breath||pr.dig||pr.cave||pr.dive||pr.tw){ if(pr.trail.length) pr.trail.shift(); } // off the ground's air: the trail fades

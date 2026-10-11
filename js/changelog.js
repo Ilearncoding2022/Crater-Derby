@@ -4,6 +4,17 @@
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.48.0', d:'2026-10-10', t:'A walking Turtle and smaller wrecks', c:[
+    'The Turtle and the Turtle Warrior now walk, stepping leg by leg, instead of bouncing along like a machine',
+    'The Turtle Warrior stands up straight on a slope, its feet planted on the ground, and aims from the level',
+    'Destroyed vehicles shrink to half their size as they go over, so wrecks clutter the field less',
+    'Carapace Run: the shell now blows up against the vehicle it bumps, which takes the blast as well',
+    'Carapace Run: a wall too steep to climb turns the shell back, instead of it appearing on top of the wall or jumping up a cliff mid-fall',
+    'Staff Leap: ground between the Warrior and a vehicle now shields it from the sweep',
+    'Staff Leap: no far-end blast past the edge of the world, where it used to hurt the Warrior',
+    'King of the Hill: a destroyed Turtle Warrior comes back as the Turtle, its switch ready',
+    'A computer Turtle whose Carapace Run cannot reach drives closer, or else withdraws into its shell'
+  ]},
   {v:'0.47.0', d:'2026-10-10', t:'A computer that only hosts', c:[
     'Wifi play: a computer can now host a match without playing in it, showing the whole match on its screen while two other devices play each other',
     'Start it with Host Crater Derby.bat, or Play over wifi then Host only in a game Play Crater Derby.bat opened',
