@@ -228,11 +228,13 @@ function* planAI(p){
     if(pw!==null){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,pw+rnd(0,8)),t:0,charging:false}; }
     p.wpn=0; updateArms(); }
   // the Turtle: its switch and its Withdraw take no aim at all (it thinks again once it has switched: morph in turtle.js); a Carapace
-  // Run only how far, when it reaches the target along the ground (else up as the Warrior if it can); a Staff Leap only how far,
-  // when its sweep reaches the target (else the Triple Hop)
+  // Run only how far, when it reaches the target along the ground (else up as the Warrior if it can, else closer if it can drive,
+  // else into its shell); a Staff Leap only how far, when its sweep reaches the target (else the Triple Hop)
   { const A=ARMS[p.type][p.wpn];
     if(A.slide){ const s=slideFor(p,tgt); if(s){ p.facing=s.dir; p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:Math.min(AI_PW,s.pw+rnd(0,6)),t:0,charging:false}; }
-      if(armOK(p,2)){ p.wpn=2; updateArms(); } }
+      if(armOK(p,2)){ p.wpn=2; updateArms(); }
+      else if(!p.drove&&p.moves>0&&aiCanDrive(p,p.facing)) return {drive:p.facing,t:0}; // (facing its target: it thinks again from where it stops)
+      else { p.wpn=ARMS[p.type].findIndex(B=>B.withdraw); updateArms(); } }
     else if(A.vault){ const pw=staffFor(p,tgt); if(pw!==null){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:clamp(pw+rnd(-4,4),2,AI_PW),t:0,charging:false}; }
       p.wpn=0; updateArms(); }
     if(ARMS[p.type][p.wpn].morph||ARMS[p.type][p.wpn].withdraw){ p.lastShot=null; p.lastLand=null; return {ang:p.angle,pw:rnd(15,30),t:0,charging:false}; } }

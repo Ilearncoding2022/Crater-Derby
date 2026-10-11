@@ -1,10 +1,11 @@
 // The Turtle: a desert tortoise that stands up as the Turtle Warrior. Its ultimate is no charge at all: it switches form (morph), its
 // turn going on in the new form, and then can't switch again for its next FORM_LOCK turns. Each form has two shots of its own.
-// The Turtle: Carapace Run, a shell skidding off along the ground as far as the charge sets, bumping the first vehicle it meets (or
-// stopping at a wall or the end of its run), then sliding SLIDE_BACK back and blowing up; Withdraw, no shot, the Turtle pulled into its
+// The Turtle: Carapace Run, a shell skidding off along the ground as far as the charge sets, blowing up against the first vehicle it
+// meets (or, stopped by a wall or the end of its run, sliding SLIDE_BACK back and blowing up); Withdraw, no shot, the Turtle pulled into its
 // shell, taking TUCK_K of any damage until its next turn. The Turtle Warrior: Triple Hop, a leap along the arc that hops on twice the
 // same way, each hop shorter, every landing boring a deep shaft (no crater) and hurting what's right there; Staff Leap, a jump straight
-// ahead as far as the charge sets, then a staff sweep hitting everything within its reach in front, and a blast at the staff's far end.
+// ahead as far as the charge sets, then a staff sweep hitting everything within its reach in front (not through ground), and a blast
+// at the staff's far end (none off the world).
 // Its two forms are two vehicle types (VEH turtle and ninja, core.js), so each has its own art, hit box, moves and weapons
 'use strict';
 
@@ -46,15 +47,21 @@ function withdraw(p){
 }
 
 /* ---------- Carapace Run ---------- */
-// it starts at the Turtle's front, on the ground, and skids the way it faces: reach set by the charge
+// it starts at the Turtle's front, on the ground, and skids the way it faces: reach set by the charge. It gets there along the ground
+// from the Turtle's middle, as it would skid: a wall on the way (too steep to climb, or a cave's roof down on it) and it starts there
+// on its way back already; an edge, and it starts at the edge, to fall from it
 function startSlide(pr,p,A,f){
-  const x=clamp(p.x+p.facing*VEH_BOX[p.type].rx*0.8,20,WORLD_W-20), g=surfAt(x,p.y-10);
-  pr.x=pr.px=x; pr.y=pr.py=(g<Infinity?g:p.y+8)-SLIDE_CY; pr.vx=pr.vy=0; pr.r=7;
-  pr.slide={left:SLIDE_MIN+(A.slide-SLIDE_MIN)*clamp(f,0,1),dir:p.facing,back:0,ret:false,vy:0,hit:null};
+  const dir=p.facing, reach=VEH_BOX[p.type].rx*0.8; let x=p.x, g=p.y+8, wall=false;
+  for(let d=0;d<reach;d+=SLIDE_V){ const nx=clamp(x+dir*SLIDE_V,20,WORLD_W-20), up=g-SLIDE_V*1.5-2, ny=surfAt(nx,up);
+    if(nx===x||ny<up||ny<Infinity&&solidAt(nx,ny-SLIDE_CY*2)){ wall=true; break; }
+    x=nx; if(!(ny<Infinity)||ny-g>FALL_STEP) break; g=ny; }
+  pr.x=pr.px=x; pr.y=pr.py=g-SLIDE_CY; pr.vx=pr.vy=0; pr.r=7;
+  pr.slide={left:SLIDE_MIN+(A.slide-SLIDE_MIN)*clamp(f,0,1),dir,back:wall?SLIDE_BACK:0,ret:wall,vy:0,hit:null};
 }
 // one frame of it along the ground (free of effects: the computer's simulation runs it too): up gentle rises, down any slope, over
-// an edge it drops until it lands, a rise too steep for it a wall. Out: it turns back (ret) at a wall, the world's end or the end of
-// its run. Back: 'hit' (it blows up) where its SLIDE_BACK runs out, or at a wall; 'out' into the hazard or off the world
+// an edge it drops until it lands, a rise too steep for it a wall (met as it falls too). Out: it turns back (ret) at a wall, the
+// world's end or the end of its run. Back: 'hit' (it blows up) where its SLIDE_BACK runs out, or at a wall; 'out' into the hazard or
+// off the world. (A vehicle it bumps on its way out blows it up at once: slideWork)
 function slideStep(pr){
   const S=pr.slide; pr.px=pr.x; pr.py=pr.y;
   if(!S.ret&&S.left<=0){ S.ret=true; S.back=SLIDE_BACK; }
@@ -63,8 +70,9 @@ function slideStep(pr){
   if(nx<20||nx>WORLD_W-20) return turn();
   const gy=pr.y+SLIDE_CY, ny=surfAt(nx,gy-step*1.5-2);
   if(S.vy||ny-gy>FALL_STEP){ // in the air, over an edge: it falls on as it goes, until it lands
+    const land=surfAt(nx,gy)-SLIDE_CY;
+    if(land<pr.y-step*1.5-2){ S.vy+=G; return turn(); } // a cliff's face, met as it falls: it turns back (falling on next frame), never up over it
     S.vy+=G; const y=pr.y+S.vy; pr.x=nx; if(S.ret) S.back-=step; else S.left-=step;
-    const land=surfAt(nx,pr.y+SLIDE_CY)-SLIDE_CY;
     if(y>=land){ pr.y=land; S.vy=0; } else pr.y=y;
     if(hazardOn()&&pr.y+SLIDE_CY>=hazardY()||pr.y>worldH+40) return 'out';
     return S.ret&&S.back<=0?'hit':'fly'; }
@@ -74,18 +82,20 @@ function slideStep(pr){
   if(hazardOn()&&ny>=hazardY()) return 'out';
   return S.ret&&S.back<=0?'hit':'fly';
 }
-// what it does as it goes (stepProjectiles): the first vehicle it runs into on its way out (never its own Turtle) takes the bump and a
-// shove, and the shell turns back; soil flicks up behind it
+// what it does as it goes (stepProjectiles): the first vehicle it runs into on its way out (never its own Turtle; a teammate too)
+// takes the bump and a shove, and the shell blows up against it (true: stepProjectiles sets it off now, the vehicle struck square);
+// soil flicks up behind it
 function slideWork(pr,r){
   const S=pr.slide, o=pr.owner;
   if(r==='fly'&&pr.age%3===0&&!S.vy) groundPuff(pr.x-(S.ret?-S.dir:S.dir)*6,pr.y+SLIDE_CY,1);
-  if(S.ret||r!=='fly') return;
+  if(S.ret||r!=='fly') return false;
   for(const q of players){ if(q===o||q.hp<=0||q.sunk||!vehHitR(q,pr.x,pr.y,pr.r)) continue;
-    S.ret=true; S.back=SLIDE_BACK; S.hit=q;
+    S.hit=q; pr.direct=q;
     damage(q,Math.round(pr.arm.bump*(doubleOn?2:1)*affK(o,q)),TURTLE_TXT,pr.x,undefined,o);
     if(!q.air&&!q.towed) q.shove={left:SLIDE_SHOVE*(VEH[q.type].slide??1),dir:S.dir};
     blastPop(pr.x,pr.y,10,{n:6,pal:['#ffffff','#ffd78a','#ffffff'],sharp:0.5}); shake=Math.max(shake,reduceMotion?0:4); cam.hitX=q.x;
-    break; }
+    return true; }
+  return false;
 }
 
 /* ---------- Triple Hop and Staff Leap ---------- */
@@ -131,13 +141,22 @@ function turtleImpact(pr){
   o.swing=1; cam.hitX=o.x+dir*A.sweep*0.5;
   for(const q of players){ if(q===o||q.hp<=0||q.sunk) continue;
     const b=VEH_BOX[q.type], ahead=(q.x-o.x)*dir;
-    if(ahead<-b.rx*0.5||ahead-b.rx>A.sweep||Math.abs(q.y-b.cy-top)>b.ry+40) continue;
+    if(ahead<-b.rx*0.5||ahead-b.rx>A.sweep||Math.abs(q.y-b.cy-top)>b.ry+40||!sweepClear(o.x,top,q)) continue;
     damage(q,Math.round(A.dmg*(doubleOn?2:1)*affK(o,q)),TURTLE_TXT,o.x,undefined,o);
     if(!q.air&&!q.towed) q.shove={left:20*(VEH[q.type].slide??1),dir}; }
   hfx('sweep',o.x,top,{life:0.35,dir,reach:A.sweep});
-  // the staff's far end comes down: a blast where it strikes the ground (or in the air, past an edge)
-  const ex=clamp(o.x+dir*A.sweep,4,WORLD_W-4), g=surfAt(ex,top-30), ey=g<Infinity&&g<o.y+40?g:top;
+  // the staff's far end comes down: a blast where it strikes the ground (or in the air, past an edge); none past the world's end
+  const ex=staffEnd(o.x,dir,A); if(ex===null) return;
+  const g=surfAt(ex,top-30), ey=g<Infinity&&g<o.y+40?g:top;
   impact({...pr,arm:STAFF_END,look:'none',x:ex,y:ey,px:ex,py:ey-4,vx:0,vy:1,dmg:STAFF_END.dmg,splash:STAFF_END.splash,crater:STAFF_END.crater,air:0,direct:null});
+}
+// where the staff's far end comes down, swung from x: null when that's off the world
+const staffEnd=(x,dir,A)=>{ const ex=x+dir*A.sweep; return ex<4||ex>WORLD_W-4?null:ex; };
+// can the staff, swung at height y from x, reach q: no ground between, to its middle or to its top
+function sweepClear(x,y,q){
+  const b=VEH_BOX[q.type], open=ty=>{ const n=Math.max(1,Math.ceil(Math.hypot(q.x-x,ty-y)/4));
+    for(let i=1;i<n;i++){ const sx=x+(q.x-x)*i/n; if(sx>=0&&sx<WORLD_W&&solidAt(sx,y+(ty-y)*i/n)) return false; } return true; };
+  return open(q.y-b.cy)||open(q.y-b.cy-b.ry*0.8);
 }
 
 /* ---------- looks ---------- */
@@ -193,7 +212,7 @@ function drawTurtleReach(p,ink){
     const lx=pr.x, ex=lx+p.facing*A.sweep, gy=surfAt(lx,pr.y-30);
     ctx.save(); ctx.setLineDash([5,5]); ctx.lineWidth=1.6; ctx.strokeStyle='rgba(255,255,255,.75)';
     if(gy<Infinity){ ctx.beginPath(); ctx.moveTo(lx,gy-8); ctx.lineTo(ex,gy-8); ctx.stroke(); }
-    ctx.beginPath(); ctx.arc(ex,(gy<Infinity?gy:pr.y)-4,STAFF_END.splash*BLAST_K*0.6,0,7); ctx.stroke(); ctx.restore(); }
+    if(staffEnd(lx,p.facing,A)!==null){ ctx.beginPath(); ctx.arc(ex,(gy<Infinity?gy:pr.y)-4,STAFF_END.splash*BLAST_K*0.6,0,7); ctx.stroke(); } ctx.restore(); }
 }
 
 /* ---------- the computer ---------- */
@@ -217,6 +236,7 @@ function staffFor(p,tgt){
   if(Math.abs(tgt.y-p.y)>60) return null;
   const want=clamp(d,VAULT_MIN,A.vault); if(d>A.vault+A.sweep*0.3) return null;
   const lx=p.x+dir*want, ly=restY(p,lx); if(!(ly<Infinity)||!safeLand({x:lx,y:ly})) return null; // (never a jump into the hazard or off a drop: ai.js)
+  if(!sweepClear(lx,ly-VEH_BOX[p.type].cy,tgt)) return null; // (nor at one behind ground its staff can't swing through)
   p.facing=dir;
   return clamp(Math.round((want-VAULT_MIN)/(A.vault-VAULT_MIN)*100),2,AI_PW);
 }

@@ -175,6 +175,7 @@ function kothNext(){
 }
 // back at its base, as good as new: on the first free spot from where it started the match, on outward, facing the hill
 function kothRespawn(q){
+  if(VEH[q.type].form){ if(VEH[q.type].hidden){ q.type=VEH[q.type].form; q.wpn=0; q.aims={}; q.angle=startAim(q.type); } q.formAt=undefined; q.swing=q.morphT=0; } // the Turtle back as the Turtle, its switch ready (turtle.js)
   Object.assign(q,{hp:VEH[q.type].hp, dead:false, deathT:0, deathSpin:0, sunk:false, sinkT:0, fall:null, shove:null, air:false, towed:false,
     kick:0, kickT:0, quills:0, reek:0, reekBy:null, mud:false, mudNow:false, snared:false, snaredNow:false, frozen:false, frozeNow:false, ember:0, emberBy:null, shield:false, ward:0, bare:0,
     recoil:0, tucked:false, lavaHit:null, tgt:null, lastShot:null, lastLand:null, crateSkip:null, wait:0, backIn:true});

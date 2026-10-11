@@ -125,7 +125,7 @@ const ARMS={
     {id:'anchor',name:'Grapple Anchor',tip:'Hooks a vehicle and drags it along, over any edge in the way',look:'anchor',dmg:15,splash:36,crater:0,wind:0.6,anchor:true},
     {id:'storm',name:'Thunderhead',tip:'A storm cloud drifts on the wind and strikes five times',look:'storm',ult:true,dmg:24,splash:45,crater:14,cloud:5}],
   turtle:[
-    {id:'carapace',name:'Carapace Run',tip:'A shell skids along the ground as far as you charge, up to 500: it bumps the first vehicle it meets, then slides 100 back and blows up',look:'carapace',wind:0,slide:500,bump:14},
+    {id:'carapace',name:'Carapace Run',tip:'A shell skids along the ground as far as you charge, up to 500, and blows up against the first vehicle it meets (teammates too); with nothing in its way, it slides 100 back and blows up',look:'carapace',wind:0,slide:500,bump:14},
     {id:'withdraw',name:'Withdraw',tip:'No shot: it pulls into its shell and takes half damage until its next turn',look:'carapace',dmg:0,splash:0,crater:0,wind:0,withdraw:true},
     {id:'rise',name:'Warrior Stance',tip:'Stands up as the Turtle Warrior, with two shots of its own, and can still fire one this turn. Then no switching back for its next two turns',look:'carapace',ult:true,morph:true}],
   frog:[
@@ -186,7 +186,7 @@ const ARMS={
     {id:'dig',name:'Deep Dig',tip:'Aim down into the ground: the bulldozer dives in as far as you charge, up to 400, and blasts a cave round itself, unhurt; its tunnel stays open behind it',look:'dozer',ult:true,dmg:34,splash:60,crater:28,wind:0,dive:400,aimC:-35,aimS:25}],
   ninja:[
     {id:'triplehop',name:'Triple Hop',tip:'Leaps along the arc, then hops on twice the same way, each hop shorter: every landing bores a deep shaft and hurts what is right there',look:'ninja',dmg:12,splash:30,crater:0,leap:true,hop3:3,shaft:80},
-    {id:'staff',name:'Staff Leap',tip:'Jumps straight ahead as far as you charge, up to 300, then sweeps its staff over the 150 in front: everything there is hit, teammates too, and the staff\'s far end blows up',look:'ninja',dmg:22,splash:36,crater:16,wind:0,leap:true,vault:300,sweep:150},
+    {id:'staff',name:'Staff Leap',tip:'Jumps straight ahead as far as you charge, up to 300, then sweeps its staff over the 150 in front: everything it can reach there is hit, teammates too, and the staff\'s far end blows up',look:'ninja',dmg:22,splash:36,crater:16,wind:0,leap:true,vault:300,sweep:150},
     {id:'tuck',name:'Shell Stance',tip:'Drops back down as the Turtle, with its Carapace Run and Withdraw, and can still fire one this turn. Then no switching back for its next two turns',look:'ninja',ult:true,morph:true}]
 };
 function aimClamp(type,a,A){ const [mn,mx]=aimRange(type,A); return clamp(a,mn,mx); } // an aim held to what the vehicle (with weapon A) can take
