@@ -34,7 +34,8 @@ const POW_MIN=0.53, POW_MAX=1.25;
 // stinkK: stink clouds and reek hurt it only this much (stink.js); a vehicle's own stink never hurts it.
 // lavaK: likewise another's lava (lava.js); a vehicle's own lava never hurts it.
 // el: its element, set from VEH_ELEM in affinity.js.
-// upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt), so it aims from the level.
+// upright: it stays level whatever the ground under it does (a hovering bird has nothing to tilt; the Turtle Warrior stands up straight,
+// its feet on the slope: turtle.js), so it aims from the level.
 // skis: it rests across narrow dips instead of dropping into them, and glides on a little once it stops driving (snowmobile.js).
 // slide: how far knockback, a grapple's drag, a throw and a twister carry it, against everyone else's (the Snowmobile's skis slide
 // further, the Bulldozer's weight goes less far). cling: it drives up any slope, on the ground. climb: how much steeper a slope it
@@ -64,7 +65,7 @@ const VEH={
   halftrack:{name:'Half-track', hp:220, dmg:28, splash:42, crater:18, wind:0.8, speed:1.1, move:200, w:40, h:16, aimC:90, aimS:90, aim0:30, climb:1.5},
   yacht:{name:'Windsurfer', hp:210, dmg:38, splash:60, crater:24, wind:2.2, speed:1, move:300, w:40, h:14, hover:true, sail:true, aimC:45, aimS:40, aim0:40},
   dozer:{name:'Bulldozer', hp:245, dmg:38, splash:56, crater:30, wind:0.7, speed:0.95, move:150, w:42, h:16, aimC:50, aimS:25, aim0:45, plow:true, slide:0.5},
-  ninja:{name:'Turtle', hp:230, dmg:14, splash:30, crater:0, wind:0.6, speed:1, move:190, w:30, h:30, aimC:50, aimS:30, aim0:50, form:'turtle', hidden:true}
+  ninja:{name:'Turtle', hp:230, dmg:14, splash:30, crater:0, wind:0.6, speed:1, move:190, w:30, h:30, upright:true, aimC:50, aimS:30, aim0:50, form:'turtle', hidden:true}
 };
 // the vehicles a player can pick (a form, like the Turtle Warrior, is reached only in a match)
 const PICKS=Object.keys(VEH).filter(v=>!VEH[v].hidden);

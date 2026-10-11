@@ -118,6 +118,13 @@ check(th.lands.length===3&&th.lands[2].last,'5: a Triple Hop lands three times')
 check(th.gaps.length===2&&th.gaps[0]>th.gaps[1]&&th.gaps[1]>0,'5: each hop after the leap is shorter, on the same way');
 check(th.lands.every(l=>l.deep>40),'5: every landing bores a deep shaft');
 check(th.stand===0&&!th.air,'5: the Warrior ends up standing on ground, not down its own shaft');
+const up=JSON.parse(await T.ev(`(()=>{
+  const x0=flat(400), [p]=players; for(let x=x0;x<=x0+300;x++){ cols[x][0]-=(x-x0)*0.5; syncCol(x); } gTop=ground.reduce((m,v)=>Math.min(m,v),worldH);
+  p.type='ninja'; put(p,x0+150); const w=hullSlope(p), g=groundSlope(p); p.type='turtle'; const t=hullSlope(p);
+  return JSON.stringify({warrior:w, ground:+g.toFixed(2), turtle:+t.toFixed(2)});
+})()`));
+console.log('      on a slope:',JSON.stringify(up));
+check(up.warrior===0&&Math.abs(up.ground)>0.3&&Math.abs(up.turtle)>0.3,'5: on a slope the Warrior stands up straight (its feet on the slope), the Turtle tilts with it');
 
 /* 6. King of the Hill brings a Warrior back as the Turtle, its switch ready */
 const kr=JSON.parse(await T.ev(`(()=>{

@@ -405,7 +405,11 @@ stays, for the Frost Mine's freeze.
 - **Look:** a desert tortoise (picked from three designs, all with a ninja-turtle warrior form): a high ochre shell of rounded plates
   with growth rings, column legs, a short neck and a round, friendly head, a teal scarf. The Turtle Warrior stands up on two legs with
   its shell on its back, in a teal mask and sash, rounded steel pads and a bamboo staff. Both are cel-shaded like the Dragon
-  (`ART5.turtle`, `ART5.ninja` in `js/turtle.js`).
+  (`ART5.turtle`, `ART5.ninja` in `js/turtle.js`). Both walk, not roll (`stride`): each planted foot slides back exactly as fast
+  as the body goes, then lifts and swings forward, the Turtle's legs in diagonal pairs with its shell rising between steps and its
+  head pumping, the Warrior's feet stepping under its hips (its knees bent by `ninjaLeg`) and back to a wide stance when it stops.
+  Neither gets the vehicles' suspension bounce (`BOUNCE` 0). The Warrior is `upright`: it stands up straight on a slope and aims
+  from the level, each foot planted on the ground under it (`groundSlope`, `ninjaLegs`), the body lowered so the lower one reaches.
 - **Two forms, two vehicle types:** `turtle` and `ninja` in `VEH` and `ARMS` (`ninja` is `hidden`: never in the gallery or picked at
   random; `PICKS` lists the ones that are). Switching sets `p.type`, so the art, hit box, moves and weapons all follow, and wifi play
   sends it with the rest of the vehicle. Both forms have 230 HP, so the health bar carries over.

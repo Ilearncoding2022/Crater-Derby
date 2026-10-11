@@ -261,6 +261,32 @@ const TURTLE_CEL={cel:true,ink:'#2a1d10',shade:'rgba(70,40,10,.32)'};
 const TURTLE_SCUTES=[[-7.4,-11.8,4.8,3.8,0.1],[0.3,-14,4.6,3.4,0],[8,-11.8,4.8,3.8,-0.1],[-14.7,-4.4,4.8,4.5,0.3],[-5.1,-5.4,5.1,4.5,0],[5.1,-5.4,5.1,4.5,0],[14.7,-4.4,4.6,4.5,-0.3]];
 const NINJA_SCUTES=[[-8.6,-18.6,3.8,3.8,0.2],[-8.6,-10.6,4.2,3.8,0],[-7.9,-2.9,3.8,3.5,-0.2]];
 const NINJA_PIV=[14.9,-14.7], NINJA_STAFF=Math.atan2(-11.2,53.5); // its front hand, where the staff turns as it swings; the staff's line at rest
+// walking, not rolling: a foot's place in its stride from the distance walked (rl, local units) and its phase (0..1). Planted (the
+// first half), it slides back under the body exactly as fast as the body goes on, so it never skids; then it lifts and swings forward.
+// dx: from under its rest, R ahead to R behind; up: its lift, 0..1; u: where in the stride it is
+function stride(rl,ph,R){ const u=((rl/(4*R)+ph)%1+1)%1; return u<0.5?{dx:R-4*R*u,up:0,u}:{dx:-R+4*R*(u-0.5),up:Math.sin((u-0.5)*2*Math.PI),u}; }
+// the Turtle's stride (half its step), how high a foot lifts, how much its shell rises between steps, how far its head pumps
+const TORT_R=2.6, TORT_LIFT=1.5, TORT_BOB=0.4, TORT_NOD=0.6;
+// the Turtle Warrior's legs. Standing, a wide stance; walking, its feet step under its hips. It stands up straight on a slope (VEH
+// upright): each foot planted on the ground under it (nearer together the steeper), the body lowered so the lower foot reaches, and
+// it rises a little over each planted foot. far, near: each foot's x, lift (up) and ground (gy); body: how far the body sits lower
+const NINJA_R=4.2, NINJA_LIFT=2.2, NINJA_THIGH=6.2, NINJA_SHIN=5.4, NINJA_RISE=0.6;
+function ninjaLegs(q,K){
+  const ts=clamp(Math.tan(groundSlope(q))*q.facing,-0.8,0.8), wk=q.drv||0, rl=K.roll/VEH_S, narrow=1-0.45*Math.abs(ts);
+  const foot=(rest,hx,ph)=>{ const g=stride(rl,ph,NINJA_R), x=rest*narrow*(1-wk)+(hx+g.dx)*wk; return {x,up:g.up*NINJA_LIFT*wk,gy:9+ts*x,u:g.u}; };
+  const far=foot(-6.5,-3,0.5), near=foot(5.4,0.9,0);
+  return {far,near,tilt:Math.atan(ts),body:Math.max(0,ts*far.x,ts*near.x)*0.55-wk*NINJA_RISE*(0.5-0.5*Math.cos(4*Math.PI*near.u))};
+}
+// a leg from hip H to its ankle over foot f: [hip, knee, ankle], the knee bent forward (the ankle drawn in if the leg can't reach)
+function ninjaLeg(H,f){
+  const L1=NINJA_THIGH, L2=NINJA_SHIN; let A=[f.x,f.gy-2-f.up], dx=A[0]-H[0], dy=A[1]-H[1], d=Math.hypot(dx,dy)||1;
+  if(d>L1+L2-0.05){ const k=(L1+L2-0.05)/d; A=[H[0]+dx*k,H[1]+dy*k]; dx*=k; dy*=k; d=L1+L2-0.05; }
+  const ux=dx/d, uy=dy/d, a=(L1*L1-L2*L2+d*d)/(2*d), h=Math.sqrt(Math.max(0,L1*L1-a*a));
+  return [H,[H[0]+ux*a+uy*h,H[1]+uy*a-ux*h],A];
+}
+// a foot's outline (and nails) round its ankle A, as drawn standing on level ground, turned to lie along the slope (less as it lifts)
+const NINJA_FAR_FOOT=[[-2.8,0],[1.1,-0.3],[2.8,1.1],[1.8,2],[-2.4,2],[-3.5,1.1]], NINJA_NEAR_FOOT=[[-2.1,0],[1.8,-0.6],[4.9,0.4],[5.3,1.8],[-1.4,2],[-2.4,1.1]];
+const ninjaFoot=(A,f,tilt,pts)=>turn(A[0],A[1],tilt*(1-Math.min(1,f.up)),pts);
 // the staff's turn as it sweeps (q.swing 1 down to 0): up over its head, down hard past level, and back
 const staffSwing=q=>{ if(!(q.swing>0)||reduceMotion) return 0; const s=1-q.swing; return s<0.55?-1.25+1.85*s/0.55:0.6*(1-(s-0.55)/0.45); };
 // a shell's plates: soft ellipses with a growth ring and a lighter boss, clipped to the shell
@@ -272,10 +298,14 @@ function turtleScutes(K,list,clip,M){
 ART5.turtle=function(K,q,phi,t){
   const {part,line,P}=K, cel=(pts,tone,o,sharp)=>K.smooth(pts,tone,Object.assign({},TURTLE_CEL,o),sharp);
   const tu=clamp(q.tuckA||0,0,1), drop=tu*3.2; // Withdraw: the shell settles onto the ground, head, legs and tail drawn in
-  const B=pts=>pts.map(([x,y])=>[x,y+drop]), H=pts=>pts.map(([x,y])=>[x-tu*12,y+drop+tu]), L=pts=>pts.map(([x,y])=>[x,9-(9-y)*(1-0.85*tu)]);
-  const leg=(pts,tone,nails)=>{ cel(L(pts),tone,{gnd:true}); if(nails&&tu<0.6) for(const x of nails) part(ellP(x,8.5,0.55,0.42),'tbelly',8,9,{...TURTLE_CEL,det:true,gnd:true}); };
-  leg([[12.6,1],[16.4,1],[16.7,4.5],[17.7,7.7],[17,9],[12.2,9],[11.3,7.7],[11.9,4.5]],'tskindk'); // far legs, in shade
-  leg([[-13.7,1],[-8.9,1],[-8.9,5.2],[-8.6,8],[-9.5,9],[-14,9],[-14.6,7.7],[-14,4.5]],'tskindk');
+  // walking: the legs step in diagonal pairs (stride), the head pumping a little with each step and the shell rising between them
+  const wk=q.drv||0, rl=K.roll/VEH_S, u0=stride(rl,0,TORT_R).u, nod=wk*TORT_NOD*Math.sin(4*Math.PI*u0), rise=wk*TORT_BOB*(0.5-0.5*Math.cos(4*Math.PI*u0));
+  const B=pts=>pts.map(([x,y])=>[x,y+drop]), H=pts=>pts.map(([x,y])=>[x-tu*12+nod,y+drop+tu]), L=pts=>pts.map(([x,y])=>[x,9-(9-y)*(1-0.85*tu)]);
+  const leg=(pts,tone,ph,nails)=>{ const g=stride(rl,ph,TORT_R), dx=g.dx*wk, up=g.up*TORT_LIFT*wk, w=y=>clamp((y-1.5)/7.5,0,1); // (the foot moves, the top stays under the shell)
+    cel(L(pts.map(([x,y])=>[x+dx*w(y),y-up*w(y)])),tone,{gnd:true});
+    if(nails&&tu<0.6) for(const x of nails) part(ellP(x+dx,8.5-up,0.55,0.42),'tbelly',8-up,9-up,{...TURTLE_CEL,det:true,gnd:true}); };
+  leg([[12.6,1],[16.4,1],[16.7,4.5],[17.7,7.7],[17,9],[12.2,9],[11.3,7.7],[11.9,4.5]],'tskindk',0.5); // far legs, in shade
+  leg([[-13.7,1],[-8.9,1],[-8.9,5.2],[-8.6,8],[-9.5,9],[-14,9],[-14.6,7.7],[-14,4.5]],'tskindk',0);
   cel(B([[-18.9+tu*3,1.3],[-22.4+tu*3,2.3],[-24.6+tu*4,3.9],[-23.7+tu*4,4.2],[-20.8+tu*3,3.9],[-18.2,3.2]]),'tskin'); // the tail
   // the short neck and the head: a rounded dome with a soft beak, a big friendly eye under a heavy lid, a smile
   const nk=tubeOf(H([[16.6,2],[19.5,0.7],[21.4,-0.9],[22.4,-1.9]]),u=>5.8-1.2*u,4); cel(nk.out,'tskin');
@@ -299,8 +329,9 @@ ART5.turtle=function(K,q,phi,t){
   cel(H([[15.7,-1.2],[15,-3.5],[16.3+fl*0.3,-5.4],[17.3+fl,-6],[17.9+fl,-5.4],[16.6,-3.5],[17,-1.2]]),'tteal',{det:true});
   cel(H([[16,1.3],[16.6,-0.9],[18.9,-1.9],[21.4,-2.2],[22.4,-0.9],[22.1,1.3],[19.8,2.3],[17.3,2.6]]),'tteal'); }
   // near legs: thick round columns with blunt nails
-  leg([[9.9,2.3],[14.1,2],[14.7,5.2],[15.7,7.7],[15.4,9],[9.9,9],[9,8],[9.6,5.2]],'tskin',[12.8,13.9,15]);
-  leg([[-17.3,2],[-12.2,2],[-11.5,5.2],[-11.2,8],[-11.8,9],[-17,9],[-17.9,7.7],[-17.6,4.8]],'tskin',[-14.4,-13.3,-12.2]);
+  leg([[9.9,2.3],[14.1,2],[14.7,5.2],[15.7,7.7],[15.4,9],[9.9,9],[9,8],[9.6,5.2]],'tskin',0,[12.8,13.9,15]);
+  leg([[-17.3,2],[-12.2,2],[-11.5,5.2],[-11.2,8],[-11.8,9],[-17,9],[-17.9,7.7],[-17.6,4.8]],'tskin',0.5,[-14.4,-13.3,-12.2]);
+  if(rise) moveParts(P.filter(p=>!p.gnd),new DOMMatrix().translate(0,-rise)); // (the shell, head and tail ride up over the planted feet)
   // no gun: its shots skid off its front, low (the dial rings that, greyed: none of them takes an aim)
   P.gun={x:19.5,y:2.6+drop,tx:19.5+Math.cos(phi)*8,ty:2.6+drop+Math.sin(phi)*8,phi};
   if(q.morphT>0&&!reduceMotion){ const s=1+0.22*Math.sin(Math.PI*q.morphT); moveParts(P,new DOMMatrix([s,0,0,s,0,9-9*s])); } // the switch: a pop
@@ -320,9 +351,11 @@ ART5.ninja=function(K,q,phi,t){
   tb([[-0.2,-24.2],[-3,-22.5],[-5.4,-19.3+fl*0.4],[-8.6,-17.9+fl]],[1.75,1.4,0.5],'tteal',{det:true});
   // the staff's swing: it turns about the front hand, the back hand with it
   const sw=staffSwing(q), [px,py]=NINJA_PIV, bh=turn(px,py,sw,[[-5.4,1.1]])[0];
-  // far leg and far arm, in shade
-  tb(air?[[-3,-2.2],[-1.4,0.4],[-4.1,3.6]]:[[-3,-2.2],[-5.4,3.1],[-6.5,7.2]],[5.25,3.85,3.15],'tskindk',{gnd:!air});
-  if(!air) cel([[-9.3,7.2],[-5.4,6.9],[-3.7,8.3],[-4.7,9.2],[-8.9,9.2],[-10,8.3]],'tskindk',{gnd:true});
+  // far leg and far arm, in shade. On the ground its legs walk, and stand on the slope under them (ninjaLegs)
+  const Lg=air?null:ninjaLegs(q,K);
+  const lf=air?[[-3,-2.2],[-1.4,0.4],[-4.1,3.6]]:ninjaLeg([-3,-2.2+Lg.body],Lg.far);
+  tb(lf,[5.25,3.85,3.15],'tskindk',{gnd:!air});
+  if(!air) cel(ninjaFoot(lf[2],Lg.far,Lg.tilt,NINJA_FAR_FOOT),'tskindk',{gnd:true});
   tb([[-0.2,-17.6],[4,-12.3],bh],[3.5,2.62,2.27],'tskindk');
   // the body and its belly plate
   cel([[-3,-20.7],[3,-21.8],[8.2,-18.6],[9.6,-12.3],[8.6,-5.7],[5.4,-0.8],[0.5,0.6],[-3.7,-0.4],[-5.4,-5.7],[-5.4,-14.4]],'tskin');
@@ -330,10 +363,10 @@ ART5.ninja=function(K,q,phi,t){
   for(const y of [-14.6,-10.4,-6.2]) line([[-3.6,y+0.7],[2.3,y-1],[8.8,y+0.4]],0.28,'tmarg',{ow:0,det:true,clip:pl});
   line([[2.1,-19.8],[2.8,-10.6],[1.8,-0.2]],0.28,'tmarg',{ow:0,det:true,clip:pl});
   // the near leg (knees up in a leap), its foot and a rounded steel knee pad
-  const lg=air?[[0.9,-1.8],[7.5,0.2],[6.1,4.1]]:[[0.9,-1.8],[6.5,3.1],[5.4,7.2]];
+  const lg=air?[[0.9,-1.8],[7.5,0.2],[6.1,4.1]]:ninjaLeg([0.9,-1.8+Lg.body],Lg.near);
   tb(lg,[5.95,4.38,3.5],'tskin',{gnd:!air});
-  if(!air){ cel([[3.3,7.2],[7.2,6.6],[10.3,7.6],[10.7,9],[4,9.2],[3,8.3]],'tskin',{gnd:true});
-    for(const x of [7.9,8.9,10]) part(ellP(x,8.7,0.5,0.4),'tbelly',8.3,9.1,{...TURTLE_CEL,det:true,gnd:true}); }
+  if(!air){ cel(ninjaFoot(lg[2],Lg.near,Lg.tilt,NINJA_NEAR_FOOT),'tskin',{gnd:true});
+    for(const [x,y] of ninjaFoot(lg[2],Lg.near,Lg.tilt,[[2.5,1.5],[3.5,1.5],[4.6,1.5]])) part(ellP(x,y,0.5,0.4),'tbelly',y-0.4,y+0.4,{...TURTLE_CEL,det:true,gnd:true}); }
   const [kx,ky]=lg[1]; part(ellR(kx+0.3,ky,2.3,2.1,0.4),'steel',ky-2.1,ky+2.1,{det:true});
   // the teal sash, knotted at the hip, its end hanging
   cel([[-5.4,-3.6],[1.9,-4.6],[9.3,-4.3],[9.3,-1.5],[1.9,-1.8],[-5.1,-0.8]],'tteal');
@@ -361,5 +394,6 @@ ART5.ninja=function(K,q,phi,t){
     line([[hx-0.7,hy-1.6],[hx-1,hy],[hx-0.5,hy+1.4]],0.25,'tskindk',{ow:0,det:true}); }
   // its hop takes the aim from its middle (the dial rings that); a Staff Leap takes none
   P.gun={x:2.3,y:-12.7,tx:2.3+Math.cos(phi)*14,ty:-12.7+Math.sin(phi)*14,phi};
+  if(Lg&&Lg.body){ moveParts(P.filter(p=>!p.gnd),new DOMMatrix().translate(0,Lg.body)); P.gun.y+=Lg.body; P.gun.ty+=Lg.body; } // (the body over its legs: lowered on a slope, rising with each step)
   if(q.morphT>0&&!reduceMotion){ const s=1+0.18*Math.sin(Math.PI*q.morphT); moveParts(P,new DOMMatrix([s,0,0,s,0,9-9*s])); } // the switch: a pop
 };

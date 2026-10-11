@@ -794,10 +794,14 @@ const MUZ={
 };
 // the hull's tilt on the canvas (radians, + = nose down when facing right), following the ground under it; a hovering Drifter
 // follows it across the whole stretch it floats over (restY), so a crest or a gully doesn't tip it over. One in the air or a
-// menu preview stays level
+// menu preview stays level. An upright one (the Phoenix, the Turtle Warrior) stays level whatever the ground does: groundSlope is the
+// ground's own tilt under it, which a standing Warrior plants its feet on (turtle.js)
 function hullSlope(q){
   if(q.diveA!==undefined) return q.diveA; // nose first down its tunnel (Deep Dig: dozer.js)
-  if(!ground||q.preview||q.air||VEH[q.type].upright) return 0;
+  return VEH[q.type].upright?0:groundSlope(q);
+}
+function groundSlope(q){
+  if(!ground||q.preview||q.air) return 0;
   const d=VEH[q.type].hover?HOVER_W:4, xa=clamp(Math.round(q.x-d),0,WORLD_W-1), xb=clamp(Math.round(q.x+d),0,WORLD_W-1);
   const y=q.y+8, c=surfAt(q.x,y); if(!(c<Infinity)||xb<=xa) return 0; // over open air it stays level
   let a=surfAt(xa,y), b=surfAt(xb,y); if(!(a<Infinity)) a=c; if(!(b<Infinity)) b=c; // hanging off an edge: tilt by the side still on ground
@@ -1024,7 +1028,7 @@ function drawSprite(q,t,M){
   const r=vehRect(q), ex=M.a*r[0]+M.e, ey=M.d*r[1]+M.f, dx=Math.floor(ex), dy=Math.floor(ey), w=Math.ceil(M.a*r[2]+M.e)-dx+1, h=Math.ceil(M.d*r[3]+M.f)-dy+1;
   const tick=q.dead?0:Math.floor(t*(LIVE_HZ_K[q.type]||LIVE_HZ)+q.id*0.37); // a live one's idle life moves on a step at a time, each vehicle at its own moment
   const f=q.hp/VEH[q.type].hp;
-  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.dead?1:0,q.deathSpin,q.odo,Math.round((q.recoil||0)*20),Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),Math.round(shadowAt(q).y*4),
+  const key=[q.type,q.id,q.x,q.y,q.facing,q.angle,q.dead?1:0,q.deathSpin,q.odo,Math.round((q.recoil||0)*20),Math.round((q.ant||0)*1e3),Math.round((q.bare||0)*1e3),hullSlope(q),VEH[q.type].upright?groundSlope(q):0,Math.round(shadowAt(q).y*4),
     Math.sign(SUN.x-q.x),f<0.3?2:f<0.6?1:0,tick,Math.round(M.a*1e4),Math.round(M.d*1e4),Math.round((ex-dx)*1e3),Math.round((ey-dy)*1e3)].join();
   if(S.key!==key){ S.key=key; const cv=scratchCv(S.cv,w,h); // grows only, and in SCRATCH_STEP px steps: a resize is new GPU memory, and its box grows a pixel at a time as it turns and recoils (fx.js)
     const c=cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(M.a,0,0,M.d,M.e-dx,M.f-dy);
@@ -1058,7 +1062,7 @@ function drawVehicleNow(q,t){
   // body frame: tilt with the slope (plus the death spin), then mirror so parts always face right
   const rot=slope+(dead?ease*q.deathSpin*wreckRoll(q):0);
   // the body bobs over planted wheels: a slow idle float, plus suspension bounce tied to distance driven (q.drv fades it in and out)
-  const od=q.odo||0, bob=dead?0:(V.hover?Math.sin(t*1.7+q.x)*0.24:Math.sin(t*3+q.x)*0.4)+(live&&q.drv?q.drv*(BOUNCE[q.type]||0.7)*(Math.sin(od*0.42)*0.7+Math.sin(od*1.13+1)*0.3):0);
+  const od=q.odo||0, bob=dead?0:(V.hover?Math.sin(t*1.7+q.x)*0.24:Math.sin(t*3+q.x)*0.4)+(live&&q.drv?q.drv*(BOUNCE[q.type]??0.7)*(Math.sin(od*0.42)*0.7+Math.sin(od*1.13+1)*0.3):0);
   ctx.save(); ctx.translate(q.x-q.facing*recoil+kick*7,q.y+(dead?ease*wreckDrop(q):0)); ctx.rotate(rot); // a dead balloon's gondola drops to the ground
   if(kick){ const px=Math.sign(kick)*V.w*0.4; ctx.translate(px,9); ctx.rotate(kick*0.1); ctx.translate(-px,-9); }
   if(sq){ ctx.translate(0,9); ctx.scale(1+sq*0.6,1-sq); ctx.translate(0,-9); } // anchored at the wheels
@@ -1112,8 +1116,8 @@ function treadCleats(B,s,c){
     ctx.moveTo(x,y); ctx.lineTo(x-nx/l*1.8,y-ny/l*1.8); }
   ctx.stroke();
 }
-// suspension bounce while driving, per vehicle (world units before the draw scale)
-const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,turtle:0.3,ninja:0.9,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8,croc:0.6,mole:0.5,dragon:0.06,snowmobile:0.7,salamander:0.5,halftrack:0.6,yacht:0.06,dozer:0.35};
+// suspension bounce while driving, per vehicle (world units before the draw scale; 0 for the Turtle, whose own steps bob it: turtle.js)
+const BOUNCE={tank:0.4,buggy:0.9,mortar:0.6,rocket:0.6,drifter:0.06,turtle:0,ninja:0,frog:1.1,skunk:0.9,shrimp:0.5,thunderbird:0.06,porcupine:0.9,beetle:0.8,croc:0.6,mole:0.5,dragon:0.06,snowmobile:0.7,salamander:0.5,halftrack:0.6,yacht:0.06,dozer:0.35};
 const WHIPS=new Set(['buggy','tank','snowmobile','halftrack']); // the vehicles with a whip antenna (or a flag on one) on a spring (driveTick)
 // per frame, from tickEffects: d = distance driven this frame. q.drv eases the bounce in and out; the buggy's and tank's antennas
 // are a damped spring (q.ant, radians, + = tip forward) leaning into the wind, dragged back while driving and flicked by recoil and knockback.
