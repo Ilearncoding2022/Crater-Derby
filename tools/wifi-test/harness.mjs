@@ -28,9 +28,18 @@ export function chromePath(){
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
   const c=all.find(p=>p&&fs.existsSync(p)); if(!c) throw new Error('No Chrome found: set CHROME to the browser\'s path'); return c;
 }
-// the relay on PORT (env: its settings, e.g. SEAT_HOLD_MS); fails if that port is taken (the relay would move to another)
+// Java for the app's relay: JAVA if set, else JAVA_HOME's, the one Android's tools put in, or java on the path
+export function javaPath(){
+  const exe=process.platform==='win32'?'java.exe':'java', L=process.env.LOCALAPPDATA||'';
+  const all=[process.env.JAVA, process.env.JAVA_HOME&&path.join(process.env.JAVA_HOME,'bin',exe), L&&path.join(L,'Android','jdk-21','bin',exe)];
+  return all.find(p=>p&&fs.existsSync(p))||'java';
+}
+// the relay on PORT (env: its settings, e.g. SEAT_HOLD_MS); fails if that port is taken (the relay would move to another). RELAY=java:
+// the app's relay (android/.../Relay.java, run by Java from its source) in place of tools/serve.js
+export const RELAY_JAVA=path.join(GAME,'android','app','src','main','java','com','craterderby','app','Relay.java');
 export function startRelay(env={}){
-  return new Promise((res,rej)=>{ const p=spawn(process.execPath,[path.join(GAME,'tools','serve.js'),String(PORT)],{cwd:GAME,env:{...process.env,...env}}); children.push(p);
+  const cmd=process.env.RELAY==='java'?[javaPath(),[RELAY_JAVA,String(PORT)]]:[process.execPath,[path.join(GAME,'tools','serve.js'),String(PORT)]];
+  return new Promise((res,rej)=>{ const p=spawn(cmd[0],cmd[1],{cwd:GAME,env:{...process.env,...env}}); children.push(p);
     let out=''; p.stdout.on('data',d=>{ out+=d; if(!out.includes('Ctrl+C')) return; const m=out.match(/localhost:(\d+)/);
       if(m&&+m[1]!==PORT){ p.kill(); rej(new Error('port '+PORT+' is taken')); } else res(p); });
     p.on('exit',c=>{ if(!out.includes('Ctrl+C')) rej(new Error('the relay did not start: '+out)); }); });
