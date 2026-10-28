@@ -111,8 +111,8 @@ function canAct(){ return phase==='aim' && !players[cur].isAI && !players[cur].r
 
 /* ---------- full screen ---------- */
 // Mostly for phones, where the browser's bars eat the battlefield: the button in the stage's top-right corner toggles it,
-// and on a touch screen Start match enters it (a tap is the gesture the browser needs). Hidden where the device can't do it.
-const fsDoc=document, fsEl=fsDoc.documentElement, fsOK=!!(fsDoc.fullscreenEnabled||fsDoc.webkitFullscreenEnabled);
+// and on a touch screen Start match enters it (a tap is the gesture the browser needs). Hidden where the device can't do it, and in the app.
+const fsDoc=document, fsEl=fsDoc.documentElement, fsOK=!inApp&&!!(fsDoc.fullscreenEnabled||fsDoc.webkitFullscreenEnabled);
 const isFull=()=>!!(fsDoc.fullscreenElement||fsDoc.webkitFullscreenElement);
 function setFull(on){
   if(!fsOK||on===isFull()) return;

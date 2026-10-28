@@ -178,7 +178,7 @@
     <div id="wifiPick" class="wifiView">
       <p class="wifiLead">One match on two devices, each on its own screen. They must be on the same wifi.</p>
       <div class="wifiCards">
-        <section class="wifiCard"><h3>Through a computer</h3><p>The easiest: the other device just scans a code with its camera. The game has to be started with <b>Play Crater Derby.bat</b> on a Windows computer with Node.js.</p><p id="wifiServeNote" hidden><b>Host only</b>: this device runs the match and shows it, and two other devices play each other.</p><div class="wifiBtns"><button id="wifiServer" class="go">Link this device</button><button id="wifiServe" hidden>Host only</button></div></section>
+        <section class="wifiCard"><h3 id="wifiServerHead">Through a computer</h3><p id="wifiServerNote">The easiest: the other device just scans a code with its camera. The game has to be started with <b>Play Crater Derby.bat</b> on a Windows computer with Node.js.</p><p id="wifiServeNote" hidden><b>Host only</b>: this device runs the match and shows it, and two other devices play each other.</p><div class="wifiBtns"><button id="wifiServer" class="go">Link this device</button><button id="wifiServe" hidden>Host only</button><button id="wifiJoinHost" hidden>Join a host</button></div></section>
         <section class="wifiCard"><h3>Direct, by camera</h3><p>No server: each device opens the game file and scans the other's code with its own camera (a laptop's webcam too).</p><div class="wifiBtns"><button id="wifiHost" class="go">Show my code</button><button id="wifiJoin">Scan a code</button></div></section>
       </div>
     </div>
@@ -253,6 +253,7 @@
 <script src="js/lobby.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/wifi.js"></script>
+<script src="js/app.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/input.js"></script>
 <script src="js/perf.js"></script>

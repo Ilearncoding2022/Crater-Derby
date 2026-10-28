@@ -1,0 +1,9 @@
+# the Android app's build output, this computer's SDK path, and the release key's passwords (docs/android.md)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+*.jks
+*.keystore
+dist/*.apk

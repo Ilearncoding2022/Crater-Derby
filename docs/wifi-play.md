@@ -125,6 +125,7 @@ Anything new that changes the match (a weapon, vehicle, crate, hazard or timer) 
 6. **Soil-carrying chunks need a `did:++depN`** where `dep` is set.
 7. **New player input during a turn must go through a command** (see `netDrive`, `netStorm`, `cmdFire`), or the mirror won't see it. Record every call that changed anything, even one that returns false.
 8. Then run `node tools/test-wifi.mjs`. If the determinism suite fails, it prints the first field that differs.
+9. **The relay has a twin** in the Android app, `Relay.java` ([android.md](android.md)): a change to `tools/serve.js` goes in both, and the suites run on both (`RELAY=java node tools/test-wifi.mjs`).
 
 ## Tests
 
@@ -143,6 +144,9 @@ Each file in `tools/wifi-test/` says at its top what it checks. The shared harne
 | `direct` | The direct link between two pages from disk, each tab's camera a canvas the test holds the other's QR code up to: codes for every kind of address, linking through the box, a long message in parts, a whole match, the link dropping mid-match and Link again on both, the guest's page reloaded mid-match, Disconnect |
 | `serve` | Host only: the relay's seats with a server (raw sockets: `hosted`, `guest2`, no third seat without one, `from` added and not forgeable, the server leaving lets both go), then a server and two phones: the shared setup (either player's rules, each one's team, the server read-only), Ready and its reset, whole matches compared on all three at every turn change and shot, Rematch asked by both, a player's page reloaded mid-match, a player leaving mid-match, Stop hosting, Host only from the box and through a reload |
 | `solo` | Unlinked deathmatch and King of the Hill still play to the end |
+| `app` | The page as the Android app shows it, with a stand-in for its bridge: no full screen button, the app's wifi box, Back, the app told of the link, a second phone joining by scanning the host's code with its camera |
+
+`RELAY=java` runs every suite on the Android app's relay (`Relay.java`, from its source) instead of `tools/serve.js`.
 
 Gotchas when writing or debugging tests:
 

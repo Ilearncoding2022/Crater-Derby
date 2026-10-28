@@ -94,15 +94,16 @@ public final class Relay {
 
   /* ---------- addresses ---------- */
   // this device's IPv4 addresses on its networks, the likeliest wifi one first: adapters named like wifi (a phone's own hotspot too),
-  // then home ranges (192.168, 10, 172.16-31), and virtual adapters and a phone's mobile data last. Link-local ones can't be reached.
-  static final Pattern VIRT=Pattern.compile("vethernet|virtualbox|vmware|wsl|docker|hyper-v|loopback|bluetooth|tailscale|zerotier|vpn|tun|tap|rmnet|ccmni|clat|pdp|dummy",Pattern.CASE_INSENSITIVE),
+  // then home ranges (192.168, 10, 172.16-31), and virtual adapters last. Link-local ones can't be reached, nor a phone's mobile data.
+  static final Pattern VIRT=Pattern.compile("vethernet|virtualbox|vmware|wsl|docker|hyper-v|loopback|bluetooth|tailscale|zerotier|vpn|tun|tap",Pattern.CASE_INSENSITIVE),
+    CELL=Pattern.compile("^(rmnet|ccmni|clat|pdp|v4-|dummy)",Pattern.CASE_INSENSITIVE),
     WIFI=Pattern.compile("wi-?fi|wlan|wireless|^en0$|^ap\\d|swlan|softap",Pattern.CASE_INSENSITIVE),
     HOME=Pattern.compile("^(192\\.168\\.|10\\.|172\\.(1[6-9]|2\\d|3[01])\\.)");
   public static List<String> lanAddrs(){
     final Map<String,Integer> rank=new HashMap<>(); List<String> out=new ArrayList<>();
     try{
       for(NetworkInterface ni:Collections.list(NetworkInterface.getNetworkInterfaces())){
-        if(!ni.isUp()||ni.isLoopback()) continue;
+        if(!ni.isUp()||ni.isLoopback()||CELL.matcher(ni.getName()).find()) continue;
         String name=ni.getName()+" "+(ni.getDisplayName()==null?"":ni.getDisplayName());
         for(InetAddress a:Collections.list(ni.getInetAddresses())){
           if(!(a instanceof Inet4Address)||a.isLoopbackAddress()||a.isLinkLocalAddress()) continue;
