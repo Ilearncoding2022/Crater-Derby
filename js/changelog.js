@@ -4,6 +4,15 @@
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.49.0', d:'2026-11-21', t:'An app for Android phones', c:[
+    'Crater Derby now comes as an Android app: full screen in landscape, the screen kept on, and it plays without internet',
+    'The phone can host a wifi match itself and play in it: Play over wifi, then Host and play, and the other device scans the code',
+    'The other device plays in its browser, or in the app on another phone with Join a host',
+    'Both devices on the same wifi, or the other one on the host phone\'s own hotspot',
+    'While two devices are linked, the app keeps hosting with a notification if you switch to another app, and the match waits for you',
+    'The Back button closes a box, pauses a match, or leaves another host\'s game for your own',
+    'Show my code and Scan a code still link two devices directly, by camera'
+  ]},
   {v:'0.48.0', d:'2026-10-10', t:'A walking Turtle and smaller wrecks', c:[
     'The Turtle and the Turtle Warrior now walk, stepping leg by leg, instead of bouncing along like a machine',
     'The Turtle Warrior stands up straight on a slope, its feet planted on the ground, and aims from the level',

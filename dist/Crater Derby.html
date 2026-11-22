@@ -740,7 +740,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 <section id="menu" class="screen">
   <div class="top">
-  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.48.0</button></span></h1>
+  <h1>Crater Derby<span class="ver"><button id="verBtn" title="What's new: past changes" aria-haspopup="dialog">v0.49.0</button></span></h1>
   <div class="setupRow">
   <div class="modeRow">
   <div class="seg" id="gameSeg" role="group" aria-label="Game mode"><button data-game="dm" class="on" aria-pressed="true" title="Last team standing">Deathmatch</button><button data-game="koth" aria-pressed="false" title="Hold the summit for points">King of the Hill</button></div>
@@ -897,7 +897,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     <div id="wifiPick" class="wifiView">
       <p class="wifiLead">One match on two devices, each on its own screen. They must be on the same wifi.</p>
       <div class="wifiCards">
-        <section class="wifiCard"><h3>Through a computer</h3><p>The easiest: the other device just scans a code with its camera. The game has to be started with <b>Play Crater Derby.bat</b> on a Windows computer with Node.js.</p><p id="wifiServeNote" hidden><b>Host only</b>: this device runs the match and shows it, and two other devices play each other.</p><div class="wifiBtns"><button id="wifiServer" class="go">Link this device</button><button id="wifiServe" hidden>Host only</button></div></section>
+        <section class="wifiCard"><h3 id="wifiServerHead">Through a computer</h3><p id="wifiServerNote">The easiest: the other device just scans a code with its camera. The game has to be started with <b>Play Crater Derby.bat</b> on a Windows computer with Node.js.</p><p id="wifiServeNote" hidden><b>Host only</b>: this device runs the match and shows it, and two other devices play each other.</p><div class="wifiBtns"><button id="wifiServer" class="go">Link this device</button><button id="wifiServe" hidden>Host only</button><button id="wifiJoinHost" hidden>Join a host</button></div></section>
         <section class="wifiCard"><h3>Direct, by camera</h3><p>No server: each device opens the game file and scans the other's code with its own camera (a laptop's webcam too).</p><div class="wifiBtns"><button id="wifiHost" class="go">Show my code</button><button id="wifiJoin">Scan a code</button></div></section>
       </div>
     </div>
@@ -931,6 +931,8 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// inside the Android app (android/, app.js): its WebView gives every page the CraterApp bridge. It's full screen already, and hosts wifi play itself
+const inApp=typeof window.CraterApp==='object'&&!!window.CraterApp;
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The battlefield is WORLD_W world units wide, cached in MAP_K tiles of TILE_W (the last one may run past the end); its size
@@ -1282,6 +1284,15 @@ let slowT=0; // hit slow-motion timer
 'use strict';
 
 const CHANGELOG=[
+  {v:'0.49.0', d:'2026-11-21', t:'An app for Android phones', c:[
+    'Crater Derby now comes as an Android app: full screen in landscape, the screen kept on, and it plays without internet',
+    'The phone can host a wifi match itself and play in it: Play over wifi, then Host and play, and the other device scans the code',
+    'The other device plays in its browser, or in the app on another phone with Join a host',
+    'Both devices on the same wifi, or the other one on the host phone\'s own hotspot',
+    'While two devices are linked, the app keeps hosting with a notification if you switch to another app, and the match waits for you',
+    'The Back button closes a box, pauses a match, or leaves another host\'s game for your own',
+    'Show my code and Scan a code still link two devices directly, by camera'
+  ]},
   {v:'0.48.0', d:'2026-10-10', t:'A walking Turtle and smaller wrecks', c:[
     'The Turtle and the Turtle Warrior now walk, stepping leg by leg, instead of bouncing along like a machine',
     'The Turtle Warrior stands up straight on a slope, its feet planted on the ground, and aims from the level',
@@ -7346,8 +7357,8 @@ function canAct(){ return phase==='aim' && !players[cur].isAI && !players[cur].r
 
 /* ---------- full screen ---------- */
 // Mostly for phones, where the browser's bars eat the battlefield: the button in the stage's top-right corner toggles it,
-// and on a touch screen Start match enters it (a tap is the gesture the browser needs). Hidden where the device can't do it.
-const fsDoc=document, fsEl=fsDoc.documentElement, fsOK=!!(fsDoc.fullscreenEnabled||fsDoc.webkitFullscreenEnabled);
+// and on a touch screen Start match enters it (a tap is the gesture the browser needs). Hidden where the device can't do it, and in the app.
+const fsDoc=document, fsEl=fsDoc.documentElement, fsOK=!inApp&&!!(fsDoc.fullscreenEnabled||fsDoc.webkitFullscreenEnabled);
 const isFull=()=>!!(fsDoc.fullscreenElement||fsDoc.webkitFullscreenElement);
 function setFull(on){
   if(!fsOK||on===isFull()) return;
@@ -11621,7 +11632,7 @@ function lobbyShow(){
   let title='', sub='', qr=false, go=null, off=null;
   const btn=(label,fn)=>({label,fn});
   const code=()=>{ qr=net.urls.length>0; return net.urls.length?'Open '+joinURL(net.urls[0])+' or scan this code. All must be on the same wifi.'+(net.urls.length>1?' Other addresses to try: '+net.urls.slice(1).map(joinURL).join(', ')+'.':'')
-    :'The server\'s computer isn\'t on a network. Connect it to the wifi and restart the server.'; };
+    :noNet(); };
   if(st==='full'&&net.why==='replaced'){ title='Linked in another tab'; sub='This game is open in another tab of this browser, and that one has the link now.';
     go=btn('Link this tab instead',()=>{ netState('idle'); joinNet(); }); }
   else if(st==='full'&&net.why==='hosted'){ title='Another device hosts'; sub='Another device is already hosting on this server. Link this one as a player instead.';
@@ -11653,7 +11664,7 @@ function lobbyShow(){
   else if(lobby.linked||net.peer){ title='Linking…'; sub=host?'Player 2 is connected. Waiting for its setup screen.':'Waiting for the host\'s setup screen.'; off=btn('Play on this device only',playAlone); }
   else if(host){ title='Waiting for the other device';
     sub=net.urls.length?'Scan this code with its camera, or open '+joinURL(net.urls[0])+' on it. Both must be on the same wifi.'+(net.urls.length>1?' Other addresses to try: '+net.urls.slice(1).map(joinURL).join(', ')+'.':'')
-      :'The server\'s computer isn\'t on a network. Connect it to the wifi and restart the server.';
+      :noNet();
     qr=net.urls.length>0; off=btn('Play on this device only',playAlone); }
   else { title='Waiting for a host'; sub='The device that set up the match left. The next device to open the page will host.'; off=btn('Play on this device only',playAlone); }
   if(lobby.notice) sub=lobby.notice+' '+sub;
@@ -11662,6 +11673,9 @@ function lobbyShow(){
   for(const [el,b] of [[$('#netGo'),go],[$('#netOff'),off]]){ el.hidden=!b; if(b){ el.textContent=b.label; el.onclick=b.fn; } }
   bar.classList.toggle('linked',lobby.linked&&net.peer); bar.classList.toggle('qr',qr);
 }
+// the relay found no network to be reached on (in the app the relay is the phone's own)
+const noNet=()=>inApp?'This phone isn\'t on a wifi network. Join one, or turn on this phone\'s hotspot and connect the other device to it.'
+  :'The server\'s computer isn\'t on a network. Connect it to the wifi and restart the server.';
 // serve: as the server only (Host only)
 function joinNet(serve){ try{ sessionStorage.setItem(NET_STAY_KEY,serve===true?'serve':'on'); } catch(e){} netJoin(serve===true); lobbyShow(); }
 function playAlone(){ try{ sessionStorage.removeItem(NET_STAY_KEY); } catch(e){} if(lobby.linked) netSend('bye'); netLeave(); unlinkLobby(); lobbyShow(); }
@@ -11928,17 +11942,19 @@ function syncResume(m){
 // host shows its invitation as a QR code and watches its camera for the guest's answer; the guest scans the invitation, then shows
 // its answer (rtc.js makes and reads the codes). The camera is read with the browser's BarcodeDetector where it has one, else
 // with jsQR. Once linked the box closes and the bar over the teams takes over (lobby.js). Link again (the bar, the pause menu)
-// opens it straight into the same side's half of the direct link.
+// opens it straight into the same side's half of the direct link. In the app (app.js) the phone is the relay: its first card hosts
+// from this phone, or scans another host's code and opens that device's game in place of its own (Join a host); no Host only.
 'use strict';
 
 const SCAN_MS=150, SCAN_PX=800, RTC_LINK_MS=20000; // a look at the camera every SCAN_MS, at most SCAN_PX across; how long the host waits for the link once it has the answer
-const scan={stream:null, timer:0, det:null, cv:null, on:null, busy:false};
+const scan={stream:null, timer:0, det:null, cv:null, on:null, ok:null, busy:false};
 const wifi={view:'pick', role:null, timer:0, run:0}; // run: counts flows started, so a cancelled one's late results are dropped
 
 /* ---------- the camera ---------- */
 const camOK=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
-// the camera on, onCode called once with the first link code seen; throws, saying why, if there's no camera to use
-async function camStart(onCode){
+// the camera on, onCode called once with the first code seen that ok takes (a direct link's, unless given); throws, saying why, if
+// there's no camera to use
+async function camStart(onCode,ok=t=>t.startsWith(RTC_TAG)){
   camStop();
   if(!camOK()) throw new Error(window.isSecureContext===false?'This page can’t use the camera: it was opened from another device’s address. Open the game file on this device instead.':'This browser has no camera to use.');
   let stream;
@@ -11946,14 +11962,14 @@ async function camStart(onCode){
   catch(e){ throw new Error(e&&e.name==='NotAllowedError'?'The camera is blocked. Allow it for this page, then press Back and try again.':'No camera found, or another app is using it.'); }
   const v=$('#wifiCam'); scan.stream=stream; v.srcObject=stream; try{ await v.play(); } catch(e){}
   if(!scan.det&&typeof BarcodeDetector==='function') try{ if((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) scan.det=new BarcodeDetector({formats:['qr_code']}); } catch(e){}
-  scan.on=onCode; scanTick();
+  scan.on=onCode; scan.ok=ok; scanTick();
 }
 async function scanTick(){
   scan.timer=0; if(!scan.stream||scan.busy) return;
   const v=$('#wifiCam'); let text=null; scan.busy=true;
   try{
     if(v.readyState>=2&&v.videoWidth){
-      if(scan.det) text=(await scan.det.detect(v)).map(b=>b.rawValue).find(t=>t&&t.startsWith(RTC_TAG))||null;
+      if(scan.det) text=(await scan.det.detect(v)).map(b=>b.rawValue).find(t=>t&&scan.ok(t))||null;
       else if(typeof jsQR==='function'){
         const k=Math.min(1,SCAN_PX/Math.max(v.videoWidth,v.videoHeight)), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
         if(!scan.cv) scan.cv=document.createElement('canvas'); if(scan.cv.width!==w||scan.cv.height!==h){ scan.cv.width=w; scan.cv.height=h; }
@@ -11964,7 +11980,7 @@ async function scanTick(){
   } catch(e){}
   scan.busy=false;
   if(!scan.stream) return;
-  if(text&&text.startsWith(RTC_TAG)&&scan.on){ const fn=scan.on; scan.on=null; fn(text); return; }
+  if(text&&scan.ok(text)&&scan.on){ const fn=scan.on; scan.on=null; fn(text); return; }
   scan.timer=setTimeout(scanTick,SCAN_MS);
 }
 function camStop(){ clearTimeout(scan.timer); scan.timer=0; scan.on=null; if(scan.stream) scan.stream.getTracks().forEach(t=>t.stop()); scan.stream=null;
@@ -11979,8 +11995,9 @@ function wifiView(view){
 function wifiStatus(text,bad){ const p=$('#wifiStatus'); p.textContent=text||''; p.classList.toggle('bad',!!bad); $('#wifiRetry').hidden=!bad; }
 // how: 'relink' goes straight to this device's side of the direct link (its role kept); otherwise the two cards
 function wifiOpen(how){
-  $('#wifiServer').textContent=net.served?'Link this device':'How to start it';
-  $('#wifiServe').hidden=$('#wifiServeNote').hidden=!net.served; // (Host only: through the relay alone)
+  $('#wifiServer').textContent=!net.served?'How to start it':inApp?'Host and play':'Link this device';
+  $('#wifiServe').hidden=$('#wifiServeNote').hidden=!net.served||inApp; // (Host only: through the relay alone, and not from a phone)
+  $('#wifiJoinHost').hidden=!inApp;
   $('#wifiBox').classList.remove('hidden');
   if(how==='relink'&&net.role) wifiDirect(net.role); else { wifiView('pick'); $('#wifiServer').focus(); }
 }
@@ -12020,6 +12037,20 @@ async function wifiDirect(role){
     }
   } catch(e){ fail(e); }
 }
+// in the app: the camera on another host's code (its bar's: an address ending ?wifi), and that device's game opened here, linking at once
+async function wifiJoinHost(){
+  const run=++wifi.run, live=()=>run===wifi.run&&wifiShown();
+  clearTimeout(wifi.timer); camStop(); wifi.role='join'; wifiView('link'); wifiStatus('');
+  const cam=$('#wifiScan'); $('#wifiShow').hidden=true; cam.hidden=false;
+  $('#wifiScanCap').textContent='Point the camera at the code on the host’s screen (Play over wifi, then Host and play there).';
+  try{ await camStart(url=>{ if(!live()) return; camStop(); cam.hidden=true; wifiStatus('Opening the host’s game…'); location.href=url; },t=>/^https?:\/\/[^\s/?#]+\/\?wifi$/.test(t)); }
+  catch(e){ if(live()) wifiStatus(e.message,true); }
+}
+if(inApp){
+  $('#wifiServerHead').textContent='From this phone';
+  $('#wifiServerNote').textContent='The easiest: this phone hosts, and the other device scans its code with its camera, then plays in its browser (or in this app: Join a host).';
+}
+
 // linked: the box has done its job
 netOn('seat',()=>{ if(net.via==='rtc') wifiLinked(); });
 netOn('peer',m=>{ if(m.on&&net.via==='rtc') wifiLinked(); });
@@ -12033,9 +12064,32 @@ $('#wifiServer').addEventListener('click',()=>{ if(net.served){ wifiClose(); joi
 $('#wifiServe').addEventListener('click',()=>{ wifiClose(); joinNet(true); });
 $('#wifiHost').addEventListener('click',()=>wifiDirect('host'));
 $('#wifiJoin').addEventListener('click',()=>wifiDirect('guest'));
-$('#wifiRetry').addEventListener('click',()=>wifiDirect(wifi.role));
+$('#wifiJoinHost').addEventListener('click',wifiJoinHost);
+$('#wifiRetry').addEventListener('click',()=>{ if(wifi.role==='join') wifiJoinHost(); else wifiDirect(wifi.role); });
 $('#pauseRelink').addEventListener('click',()=>wifiOpen('relink'));
 window.addEventListener('keydown',e=>{ if(e.key==='Escape'&&wifiShown()){ e.preventDefault(); e.stopImmediatePropagation(); wifiClose(); } },true); // (before the match's own Esc, which pauses)
+</script>
+<script>/* js/app.js */
+// The Android app (android/), which shows the game in a WebView served by its own relay (Relay.java) and gives every page the
+// CraterApp bridge (inApp, core.js). Its Back button asks appBack() first: Back is Esc (a box closes, the match pauses or carries
+// on) and true, or false on the menu with nothing to close, and the app then goes back from another device's game to its own, or
+// to the home screen. While the page is linked to another device the app shows a notification (a foreground service), which keeps
+// it running, and the match its host, while the player is in another app.
+'use strict';
+
+function appBack(){
+  const at=document.activeElement&&document.activeElement!==document.body?document.activeElement:document;
+  const e=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true});
+  at.dispatchEvent(e);
+  return e.defaultPrevented||!onMenu(); // (in a match or its ending, Back stays in the game)
+}
+let appLinked='';
+function appLink(){
+  const on=!!net.via&&(net.state==='open'||net.state==='lost'||net.state==='connecting'), host=on&&net.role==='host', k=on+' '+host;
+  if(k===appLinked) return; appLinked=k;
+  try{ CraterApp.linked(on,host); } catch(e){}
+}
+if(inApp) for(const t of ['state','seat','peer']) netOn(t,appLink);
 </script>
 <script>/* js/menu.js */
 // Setup menu: the teams' frames and the vehicle gallery they are filled from by dragging, the map options and their preview, plus the results screen's picture of the teams
