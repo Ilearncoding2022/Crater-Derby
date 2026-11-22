@@ -1,7 +1,7 @@
 // Bundles the game into one self-contained HTML file (dist/Crater Derby.html) that plays offline, e.g. copied to a phone:
 // the stylesheets and scripts go inline in their original order (one <script> per file, so each keeps its own 'use strict'),
 // and the Fredoka font is embedded as a data URI. Without a network connection the font link is kept as it is instead.
-// Run: node tools/build-single.js
+// Run: node tools/build-single.js   (tools/build-apk.js uses its font: fontFace)
 'use strict';
 const fs=require('fs'), path=require('path');
 const ROOT=path.join(__dirname,'..'), OUT=path.join(ROOT,'dist','Crater Derby.html');
@@ -22,7 +22,8 @@ async function fontFace(){
   return `@font-face{font-family:'Fredoka';font-style:normal;font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,${b64}) format('woff2');unicode-range:${range}}`;
 }
 
-(async()=>{
+module.exports={fontFace};
+if(require.main===module) (async()=>{
   let html=read('Crater Derby.html'), font=null;
   try{ font=await fontFace(); } catch(e){ console.warn('Font not embedded ('+e.message+'); keeping the Google Fonts link.'); }
   if(font) html=html.replace(/<link rel="preconnect"[^>]*>\r?\n/,'').replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/,()=>`<style>${font}</style>`);

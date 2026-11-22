@@ -3,6 +3,8 @@
 
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// inside the Android app (android/, app.js): its WebView gives every page the CraterApp bridge. It's full screen already, and hosts wifi play itself
+const inApp=typeof window.CraterApp==='object'&&!!window.CraterApp;
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The battlefield is WORLD_W world units wide, cached in MAP_K tiles of TILE_W (the last one may run past the end); its size

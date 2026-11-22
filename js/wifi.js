@@ -5,17 +5,19 @@
 // host shows its invitation as a QR code and watches its camera for the guest's answer; the guest scans the invitation, then shows
 // its answer (rtc.js makes and reads the codes). The camera is read with the browser's BarcodeDetector where it has one, else
 // with jsQR. Once linked the box closes and the bar over the teams takes over (lobby.js). Link again (the bar, the pause menu)
-// opens it straight into the same side's half of the direct link.
+// opens it straight into the same side's half of the direct link. In the app (app.js) the phone is the relay: its first card hosts
+// from this phone, or scans another host's code and opens that device's game in place of its own (Join a host); no Host only.
 'use strict';
 
 const SCAN_MS=150, SCAN_PX=800, RTC_LINK_MS=20000; // a look at the camera every SCAN_MS, at most SCAN_PX across; how long the host waits for the link once it has the answer
-const scan={stream:null, timer:0, det:null, cv:null, on:null, busy:false};
+const scan={stream:null, timer:0, det:null, cv:null, on:null, ok:null, busy:false};
 const wifi={view:'pick', role:null, timer:0, run:0}; // run: counts flows started, so a cancelled one's late results are dropped
 
 /* ---------- the camera ---------- */
 const camOK=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
-// the camera on, onCode called once with the first link code seen; throws, saying why, if there's no camera to use
-async function camStart(onCode){
+// the camera on, onCode called once with the first code seen that ok takes (a direct link's, unless given); throws, saying why, if
+// there's no camera to use
+async function camStart(onCode,ok=t=>t.startsWith(RTC_TAG)){
   camStop();
   if(!camOK()) throw new Error(window.isSecureContext===false?'This page can’t use the camera: it was opened from another device’s address. Open the game file on this device instead.':'This browser has no camera to use.');
   let stream;
@@ -23,14 +25,14 @@ async function camStart(onCode){
   catch(e){ throw new Error(e&&e.name==='NotAllowedError'?'The camera is blocked. Allow it for this page, then press Back and try again.':'No camera found, or another app is using it.'); }
   const v=$('#wifiCam'); scan.stream=stream; v.srcObject=stream; try{ await v.play(); } catch(e){}
   if(!scan.det&&typeof BarcodeDetector==='function') try{ if((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) scan.det=new BarcodeDetector({formats:['qr_code']}); } catch(e){}
-  scan.on=onCode; scanTick();
+  scan.on=onCode; scan.ok=ok; scanTick();
 }
 async function scanTick(){
   scan.timer=0; if(!scan.stream||scan.busy) return;
   const v=$('#wifiCam'); let text=null; scan.busy=true;
   try{
     if(v.readyState>=2&&v.videoWidth){
-      if(scan.det) text=(await scan.det.detect(v)).map(b=>b.rawValue).find(t=>t&&t.startsWith(RTC_TAG))||null;
+      if(scan.det) text=(await scan.det.detect(v)).map(b=>b.rawValue).find(t=>t&&scan.ok(t))||null;
       else if(typeof jsQR==='function'){
         const k=Math.min(1,SCAN_PX/Math.max(v.videoWidth,v.videoHeight)), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
         if(!scan.cv) scan.cv=document.createElement('canvas'); if(scan.cv.width!==w||scan.cv.height!==h){ scan.cv.width=w; scan.cv.height=h; }
@@ -41,7 +43,7 @@ async function scanTick(){
   } catch(e){}
   scan.busy=false;
   if(!scan.stream) return;
-  if(text&&text.startsWith(RTC_TAG)&&scan.on){ const fn=scan.on; scan.on=null; fn(text); return; }
+  if(text&&scan.ok(text)&&scan.on){ const fn=scan.on; scan.on=null; fn(text); return; }
   scan.timer=setTimeout(scanTick,SCAN_MS);
 }
 function camStop(){ clearTimeout(scan.timer); scan.timer=0; scan.on=null; if(scan.stream) scan.stream.getTracks().forEach(t=>t.stop()); scan.stream=null;
@@ -56,8 +58,9 @@ function wifiView(view){
 function wifiStatus(text,bad){ const p=$('#wifiStatus'); p.textContent=text||''; p.classList.toggle('bad',!!bad); $('#wifiRetry').hidden=!bad; }
 // how: 'relink' goes straight to this device's side of the direct link (its role kept); otherwise the two cards
 function wifiOpen(how){
-  $('#wifiServer').textContent=net.served?'Link this device':'How to start it';
-  $('#wifiServe').hidden=$('#wifiServeNote').hidden=!net.served; // (Host only: through the relay alone)
+  $('#wifiServer').textContent=!net.served?'How to start it':inApp?'Host and play':'Link this device';
+  $('#wifiServe').hidden=$('#wifiServeNote').hidden=!net.served||inApp; // (Host only: through the relay alone, and not from a phone)
+  $('#wifiJoinHost').hidden=!inApp;
   $('#wifiBox').classList.remove('hidden');
   if(how==='relink'&&net.role) wifiDirect(net.role); else { wifiView('pick'); $('#wifiServer').focus(); }
 }
@@ -97,6 +100,20 @@ async function wifiDirect(role){
     }
   } catch(e){ fail(e); }
 }
+// in the app: the camera on another host's code (its bar's: an address ending ?wifi), and that device's game opened here, linking at once
+async function wifiJoinHost(){
+  const run=++wifi.run, live=()=>run===wifi.run&&wifiShown();
+  clearTimeout(wifi.timer); camStop(); wifi.role='join'; wifiView('link'); wifiStatus('');
+  const cam=$('#wifiScan'); $('#wifiShow').hidden=true; cam.hidden=false;
+  $('#wifiScanCap').textContent='Point the camera at the code on the host’s screen (Play over wifi, then Host and play there).';
+  try{ await camStart(url=>{ if(!live()) return; camStop(); cam.hidden=true; wifiStatus('Opening the host’s game…'); location.href=url; },t=>/^https?:\/\/[^\s/?#]+\/\?wifi$/.test(t)); }
+  catch(e){ if(live()) wifiStatus(e.message,true); }
+}
+if(inApp){
+  $('#wifiServerHead').textContent='From this phone';
+  $('#wifiServerNote').textContent='The easiest: this phone hosts, and the other device scans its code with its camera, then plays in its browser (or in this app: Join a host).';
+}
+
 // linked: the box has done its job
 netOn('seat',()=>{ if(net.via==='rtc') wifiLinked(); });
 netOn('peer',m=>{ if(m.on&&net.via==='rtc') wifiLinked(); });
@@ -110,6 +127,7 @@ $('#wifiServer').addEventListener('click',()=>{ if(net.served){ wifiClose(); joi
 $('#wifiServe').addEventListener('click',()=>{ wifiClose(); joinNet(true); });
 $('#wifiHost').addEventListener('click',()=>wifiDirect('host'));
 $('#wifiJoin').addEventListener('click',()=>wifiDirect('guest'));
-$('#wifiRetry').addEventListener('click',()=>wifiDirect(wifi.role));
+$('#wifiJoinHost').addEventListener('click',wifiJoinHost);
+$('#wifiRetry').addEventListener('click',()=>{ if(wifi.role==='join') wifiJoinHost(); else wifiDirect(wifi.role); });
 $('#pauseRelink').addEventListener('click',()=>wifiOpen('relink'));
 window.addEventListener('keydown',e=>{ if(e.key==='Escape'&&wifiShown()){ e.preventDefault(); e.stopImmediatePropagation(); wifiClose(); } },true); // (before the match's own Esc, which pauses)

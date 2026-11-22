@@ -86,6 +86,15 @@ The computer plays the computer teams and decides each turn's end, and each play
 
 If the other device can't open the page, allow Node through the computer's firewall for private networks, and check that both are on the same wifi (a guest network often keeps devices apart). The direct link needs the camera, which a browser only allows on a page opened from a file or from `localhost`, not from another device's address.
 
+### The Android app
+
+The game as an app for Android phones and tablets (`dist/Crater Derby.apk`, built with `node tools/build-apk.js`: [docs/android.md](docs/android.md)). It plays full screen in landscape, works without internet, and the phone itself can host wifi play while its owner plays: no computer needed.
+
+1. In the app, press **Play over wifi**, then **Host and play**. The bar over the teams shows a QR code.
+2. On the other device, scan the code with its camera app and play in the browser. Or, in the app on another phone, press **Play over wifi**, then **Join a host**, and point its camera at the code.
+
+Both must be on the same wifi, or the other device on the phone's own hotspot. While the two are linked, the app keeps a notification up, so it keeps hosting if you switch to another app (the match pauses until you're back). **Show my code** and **Scan a code** link two phones directly, as above. Android's Back button closes a box, pauses a match, or leaves another host's game for the app's own.
+
 ## King of the Hill
 
 The switch at the top of the setup screen picks the game: **Deathmatch** (everything above: last team standing) or **King of the Hill** (remembered in the browser). King of the Hill is always two teams (the 3 and 4 team buttons grey out; going back to Deathmatch brings back however many there were), of one to four vehicles each.

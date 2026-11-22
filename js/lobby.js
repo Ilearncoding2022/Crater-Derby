@@ -206,7 +206,7 @@ function lobbyShow(){
   let title='', sub='', qr=false, go=null, off=null;
   const btn=(label,fn)=>({label,fn});
   const code=()=>{ qr=net.urls.length>0; return net.urls.length?'Open '+joinURL(net.urls[0])+' or scan this code. All must be on the same wifi.'+(net.urls.length>1?' Other addresses to try: '+net.urls.slice(1).map(joinURL).join(', ')+'.':'')
-    :'The server\'s computer isn\'t on a network. Connect it to the wifi and restart the server.'; };
+    :noNet(); };
   if(st==='full'&&net.why==='replaced'){ title='Linked in another tab'; sub='This game is open in another tab of this browser, and that one has the link now.';
     go=btn('Link this tab instead',()=>{ netState('idle'); joinNet(); }); }
   else if(st==='full'&&net.why==='hosted'){ title='Another device hosts'; sub='Another device is already hosting on this server. Link this one as a player instead.';
@@ -238,7 +238,7 @@ function lobbyShow(){
   else if(lobby.linked||net.peer){ title='Linking…'; sub=host?'Player 2 is connected. Waiting for its setup screen.':'Waiting for the host\'s setup screen.'; off=btn('Play on this device only',playAlone); }
   else if(host){ title='Waiting for the other device';
     sub=net.urls.length?'Scan this code with its camera, or open '+joinURL(net.urls[0])+' on it. Both must be on the same wifi.'+(net.urls.length>1?' Other addresses to try: '+net.urls.slice(1).map(joinURL).join(', ')+'.':'')
-      :'The server\'s computer isn\'t on a network. Connect it to the wifi and restart the server.';
+      :noNet();
     qr=net.urls.length>0; off=btn('Play on this device only',playAlone); }
   else { title='Waiting for a host'; sub='The device that set up the match left. The next device to open the page will host.'; off=btn('Play on this device only',playAlone); }
   if(lobby.notice) sub=lobby.notice+' '+sub;
@@ -247,6 +247,9 @@ function lobbyShow(){
   for(const [el,b] of [[$('#netGo'),go],[$('#netOff'),off]]){ el.hidden=!b; if(b){ el.textContent=b.label; el.onclick=b.fn; } }
   bar.classList.toggle('linked',lobby.linked&&net.peer); bar.classList.toggle('qr',qr);
 }
+// the relay found no network to be reached on (in the app the relay is the phone's own)
+const noNet=()=>inApp?'This phone isn\'t on a wifi network. Join one, or turn on this phone\'s hotspot and connect the other device to it.'
+  :'The server\'s computer isn\'t on a network. Connect it to the wifi and restart the server.';
 // serve: as the server only (Host only)
 function joinNet(serve){ try{ sessionStorage.setItem(NET_STAY_KEY,serve===true?'serve':'on'); } catch(e){} netJoin(serve===true); lobbyShow(); }
 function playAlone(){ try{ sessionStorage.removeItem(NET_STAY_KEY); } catch(e){} if(lobby.linked) netSend('bye'); netLeave(); unlinkLobby(); lobbyShow(); }
